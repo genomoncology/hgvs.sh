@@ -1,0 +1,19 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "input": "NC_000015.10:g.23363682T>C",
+  "hgvs_g": "NC_000015.10:g.23363682T>C",
+  "transcript": "NR_038843.1",
+  "catalog": "refseq",
+  "gene": "GOLGA8S",
+  "strand": "+",
+  "canonical": false,
+  "hgvs_c": "NR_038843.1:n.1646T>C",
+  "location": {
+    "region": "exon",
+    "number": 14,
+    "total": 18
+  }
+}

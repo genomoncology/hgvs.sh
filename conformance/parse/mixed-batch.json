@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "status": "ok",
+      "input": "NC_000001.11:g.942934A>T",
+      "syntax": "hgvs.g",
+      "hgvs": "NC_000001.11:g.942934A>T",
+      "accession": "NC_000001.11",
+      "molecule": "genomic",
+      "location": {"point": {"anchor": {"number": 942934}}},
+      "edit": {"substitution": {"from": "A", "to": "T"}},
+      "predicted": false
+    },
+    {
+      "status": "error",
+      "input": "NC_000001.11:g.942934A>",
+      "error": {
+        "code": "invalid_input",
+        "message": "Unexpected end of HGVS expression."
+      }
+    }
+  ]
+}

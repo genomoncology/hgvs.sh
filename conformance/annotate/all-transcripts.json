@@ -1,0 +1,65 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+  "input": "NC_000013.11:g.32340301del",
+  "hgvs_g": "NC_000013.11:g.32340301del",
+  "names": [
+    {
+      "transcript": "NM_000059.4",
+      "catalog": "refseq",
+      "gene": "BRCA2",
+      "strand": "+",
+      "canonical": true,
+      "label": "mane_select",
+      "hgvs_c": "NM_000059.4:c.5946del",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_000050.3:p.(Ser1982ArgfsTer22)"
+      },
+      "mane_ensembl": "ENST00000380152.8",
+      "location": {
+        "region": "exon",
+        "number": 11,
+        "total": 27
+      },
+      "consequence": "frameshift",
+      "so_terms": ["SO:0001589"]
+    },
+    {
+      "transcript": "NM_000059.3",
+      "catalog": "refseq",
+      "gene": "BRCA2",
+      "strand": "+",
+      "canonical": false,
+      "hgvs_c": "NM_000059.3:c.5946del",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_000050.2:p.(Ser1982ArgfsTer22)"
+      },
+      "location": {
+        "region": "exon",
+        "number": 11,
+        "total": 27
+      },
+      "consequence": "frameshift",
+      "so_terms": ["SO:0001589"]
+    }
+  ],
+  "names_available": 2,
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 9325,
+        "classifications": [
+          {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "reviewed by expert panel"
+          }
+        ]
+      }
+    ]
+  }
+}

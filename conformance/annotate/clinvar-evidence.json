@@ -1,0 +1,101 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May"
+  },
+  "input": "NC_000005.10:g.1295113G>T",
+  "hgvs_g": "NC_000005.10:g.1295113G>T",
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 4530241,
+        "conditions": [
+          {
+            "accession": "RCV006254709",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Medulloblastoma WNT activated"
+            ]
+          },
+          {
+            "accession": "RCV006254710",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Medulloblastoma SHH activated and TP53 wild-type"
+            ]
+          },
+          {
+            "accession": "RCV006254711",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Giant cell glioblastoma"
+            ]
+          }
+        ],
+        "submissions": [
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Giant cell glioblastoma"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier II - Potential",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Medulloblastoma WNT activated"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Medulloblastoma SHH activated and TP53 wild-type"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

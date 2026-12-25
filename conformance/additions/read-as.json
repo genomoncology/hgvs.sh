@@ -1,0 +1,64 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+  },
+  "canonical_set": "mane",
+  "input": "BRCA2 6174delT",
+  "status": "ok",
+  "read_as": {
+    "name": "NC_000013.11:g.32340301del",
+    "assembly": "GRCh38",
+    "assembly_from": "request",
+    "chose_default_transcript": false,
+    "old_name": "6174delT",
+    "by_todays_numbers": "NM_000059.4:c.6174delT",
+    "said": [
+      "ClinVar lists 6174delT as another name for this variant.",
+      "By today's numbers 6174delT would be another variant.",
+      "ClinVar lists 6174delT as another name for this variant."
+    ]
+  },
+  "hgvs_g": "NC_000013.11:g.32340301del",
+  "names": [
+    {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "frameshift",
+      "gene": "BRCA2",
+      "hgvs_c": "NM_000059.4:c.5946del",
+      "label": "mane_select",
+      "location": {
+        "number": 11,
+        "region": "exon",
+        "total": 27
+      },
+      "mane_ensembl": "ENST00000380152.8",
+      "protein": {
+        "hgvs_p": "NP_000050.3:p.(Ser1982ArgfsTer22)",
+        "prediction": "known"
+      },
+      "so_terms": [
+        "SO:0001589"
+      ],
+      "strand": "+",
+      "transcript": "NM_000059.4"
+    }
+  ],
+  "names_available": 2,
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 9325,
+        "classifications": [
+          {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "reviewed by expert panel"
+          }
+        ]
+      }
+    ]
+  }
+}

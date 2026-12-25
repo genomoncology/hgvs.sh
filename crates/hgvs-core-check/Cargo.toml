@@ -1,0 +1,23 @@
+[package]
+name = "hgvs-core-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+path = "../hgvs-sdk/src/core/mod.rs"
+test = false
+doctest = false
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+memchr = "2"
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+
+[lints]
+workspace = true

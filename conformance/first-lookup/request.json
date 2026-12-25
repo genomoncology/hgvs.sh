@@ -1,0 +1,6 @@
+{
+  "variant": "NM_999999999.1:c.4G>A",
+  "assembly": "GRCh38",
+  "transcripts": "canonical",
+  "fields": ["names", "clinvar"]
+}

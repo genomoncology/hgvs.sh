@@ -1,0 +1,17 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=248956422>
+##contig=<ID=chr7,length=159345973>
+##contig=<ID=chr17,length=83257441>
+##FILTER=<ID=LowQual,Description="Low quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE_01
+chr7	140753336	ROW_LIMIT	A	T	50	PASS	.	GT:DP:GQ	0/1:20:30
+chr7	140753336	ROW_SHALLOW	A	T	50	PASS	.	GT:DP:GQ	0/1:19:30
+chr7	140753336	ROW_LOWGQ	A	T	50	PASS	.	GT:DP:GQ	0/1:20:29
+chr7	140753336	ROW_FAILED	A	T	50	LowQual	.	GT:DP:GQ	0/1:40:99
+chr7	140753336	ROW_NODEPTH	A	T	50	PASS	.	GT:DP:GQ	0/1:.:99
+chr17	7673776	ROW_TWO	G	A,C	50	PASS	.	GT:DP:GQ	1/2:40:99
+chr1	942934	ROW_SILENT	G	T	50	PASS	.	GT:DP:GQ	0/1:40:99
+chr1	10001	ROW_NORECORD	T	A	50	PASS	.	GT:DP:GQ	0/1:40:99

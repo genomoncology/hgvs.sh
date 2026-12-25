@@ -1,0 +1,94 @@
+{
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "chr7|140753336|A|T",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "names": [
+        {
+          "transcript": "NM_004333.6",
+          "catalog": "refseq",
+          "gene": "BRAF",
+          "strand": "-",
+          "canonical": true,
+          "label": "mane_select",
+          "mane_ensembl": "ENST00000646891.2",
+          "hgvs_c": "NM_004333.6:c.1799T>A",
+          "protein": {
+            "prediction": "known",
+            "hgvs_p": "NP_004324.2:p.(Val600Glu)"
+          },
+          "consequence": "missense",
+          "so_terms": ["SO:0001583"],
+          "location": {
+            "region": "exon",
+            "number": 15,
+            "total": 18
+          }
+        }
+      ],
+      "names_available": 17
+    },
+    {
+      "status": "ok",
+      "input": "NM_004333.6:c.1860+1G>A",
+      "hgvs_g": "NC_000007.14:g.140753274C>T",
+      "names": [
+        {
+          "transcript": "NM_004333.6",
+          "catalog": "refseq",
+          "gene": "BRAF",
+          "strand": "-",
+          "canonical": true,
+          "label": "mane_select",
+          "mane_ensembl": "ENST00000646891.2",
+          "hgvs_c": "NM_004333.6:c.1860+1G>A",
+          "protein": {
+            "prediction": "unknown",
+            "hgvs_p": "NP_004324.2:p.?"
+          },
+          "consequence": "splice_donor",
+          "so_terms": ["SO:0001575"],
+          "location": {
+            "region": "intron",
+            "number": 15,
+            "total": 17
+          }
+        }
+      ],
+      "names_available": 17
+    },
+    {
+      "status": "ok",
+      "input": "NM_004333.6:c.1A>G",
+      "hgvs_g": "NC_000007.14:g.140924703T>C",
+      "names": [
+        {
+          "transcript": "NM_004333.6",
+          "catalog": "refseq",
+          "gene": "BRAF",
+          "strand": "-",
+          "canonical": true,
+          "label": "mane_select",
+          "mane_ensembl": "ENST00000646891.2",
+          "hgvs_c": "NM_004333.6:c.1A>G",
+          "protein": {
+            "prediction": "unknown",
+            "hgvs_p": "NP_004324.2:p.(Met1?)"
+          },
+          "consequence": "start_codon",
+          "so_terms": [],
+          "location": {
+            "region": "exon",
+            "number": 1,
+            "total": 18
+          }
+        }
+      ],
+      "names_available": 17
+    }
+  ]
+}

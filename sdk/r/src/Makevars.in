@@ -1,0 +1,32 @@
+TARGET_DIR = $(CURDIR)/rust/target
+LIBDIR = $(TARGET_DIR)/release
+STATLIB = $(LIBDIR)/libhgvssh.a
+PKG_LIBS = -L$(LIBDIR) -lhgvssh @EXTRA_LIBS@
+OBJECTS = init.o
+
+all: $(SHLIB) clean_intermediate
+
+$(SHLIB): $(STATLIB) $(OBJECTS)
+
+$(STATLIB):
+	if [ -f ./rust/vendor.tar.xz ] && [ ! -d ./rust/vendor ]; then \
+		mkdir -p ./rust/vendor && tar -xJf ./rust/vendor.tar.xz -C ./rust; \
+	fi
+	export PATH="$(PATH):$(HOME)/.cargo/bin" && \
+		export CC="$(CC)" && \
+		export CFLAGS="$(CFLAGS)" && \
+		export R_INCLUDE_DIR="$(R_INCLUDE_DIR)" && \
+		@EXTRA_ENV@ && \
+		cargo build --release --offline --locked \
+			--config 'source.crates-io.replace-with="vendored-sources"' \
+			--config 'source.vendored-sources.directory="$(CURDIR)/rust/vendor"' \
+			--manifest-path ./rust/Cargo.toml \
+			--target-dir "$(TARGET_DIR)"
+
+clean_intermediate: $(SHLIB)
+	rm -Rf $(STATLIB) ./rust/target ./rust/vendor
+
+clean:
+	rm -Rf $(SHLIB) $(OBJECTS) $(STATLIB) ./rust/target ./rust/vendor
+
+.PHONY: all clean_intermediate clean

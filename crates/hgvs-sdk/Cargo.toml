@@ -1,0 +1,25 @@
+[package]
+name = "hgvs-sh"
+description = "Blocking client for targeted variant annotation"
+readme = "README.md"
+documentation = "https://github.com/genomoncology/hgvs.sh/blob/main/crates/hgvs-sdk/README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+autotests = false
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+memchr = "2"
+serde.workspace = true
+httpdate = "1"
+toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
+serde_json.workspace = true
+schemars.workspace = true
+ureq = { version = "3.5", default-features = false, features = ["rustls", "platform-verifier"] }
+
+[lints]
+workspace = true

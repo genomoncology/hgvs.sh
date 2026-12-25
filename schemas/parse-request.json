@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ParseRequest",
+  "description": "One written variant for POST /parse.",
+  "type": "object",
+  "properties": {
+    "variant": {
+      "description": "Original expression.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant"
+  ]
+}

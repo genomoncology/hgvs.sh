@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "input": "NC_000001.11:g.12722688_12722689delTT",
+  "hgvs_g": "NC_000001.11:g.12722695_12722696del",
+  "shift": "3prime",
+  "allele_key": {"chrom": "1", "pos": 12722695, "ref": "TT", "alt": ""},
+  "edit_kind": "del",
+  "moved_by": 7,
+  "left_bound": 12722683,
+  "right_bound": 12722695
+}

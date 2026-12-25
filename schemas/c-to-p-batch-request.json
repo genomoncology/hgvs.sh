@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToPBatchRequest",
+  "description": "Ordered coding inputs sharing one assembly and display choice.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "predicted": {
+      "description": "Enclose known predictions in parentheses.",
+      "type": "boolean"
+    },
+    "three_letter": {
+      "description": "Request three-letter amino acid names.",
+      "type": "boolean"
+    },
+    "variants": {
+      "description": "Original expressions including duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants",
+    "assembly",
+    "three_letter",
+    "predicted"
+  ]
+}

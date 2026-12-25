@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToGBatchRequest",
+  "description": "Ordered transcript inputs sharing the same mapping options.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "in_par": {
+      "description": "Optional pseudoautosomal chromosome choice.",
+      "$ref": "#/$defs/ParChromosome"
+    },
+    "normalize": {
+      "description": "Request normalization by the service.",
+      "type": "boolean"
+    },
+    "variants": {
+      "description": "Original expressions including duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants",
+    "assembly",
+    "normalize"
+  ],
+  "$defs": {
+    "ParChromosome": {
+      "description": "Explicit chromosome for a pseudoautosomal mapping.",
+      "oneOf": [
+        {
+          "description": "Map to X.",
+          "type": "string",
+          "const": "X"
+        },
+        {
+          "description": "Map to Y.",
+          "type": "string",
+          "const": "Y"
+        }
+      ]
+    }
+  }
+}

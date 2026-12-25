@@ -1,0 +1,1025 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May"
+  },
+  "input": "NC_000017.11:g.7673776G>A",
+  "hgvs_g": "NC_000017.11:g.7673776G>A",
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 12364,
+        "conditions": [
+          {
+            "accession": "RCV000013161",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Li-fraumeni-like syndrome"
+            ]
+          },
+          {
+            "accession": "RCV000144670",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "accession": "RCV000148905",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "accession": "RCV000210145",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "accession": "RCV000236400",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "not provided"
+            ]
+          },
+          {
+            "accession": "RCV000441472",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Squamous cell carcinoma of the head and neck"
+            ]
+          },
+          {
+            "accession": "RCV000722016",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Astrocytoma, anaplastic",
+              "Pleomorphic xanthoastrocytoma"
+            ]
+          },
+          {
+            "accession": "RCV000785546",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Ovarian neoplasm"
+            ]
+          },
+          {
+            "accession": "RCV001270278",
+            "kinds": [
+              "germline",
+              "somatic"
+            ],
+            "names": [
+              "Colorectal cancer"
+            ]
+          },
+          {
+            "accession": "RCV003315223",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Diffuse pediatric-type high-grade glioma, H3-wildtype and IDH-wildtype"
+            ]
+          },
+          {
+            "accession": "RCV004566738",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Adrenocortical carcinoma, hereditary"
+            ]
+          },
+          {
+            "accession": "RCV004668718",
+            "kinds": [
+              "oncogenicity"
+            ],
+            "names": [
+              "Neoplasm"
+            ]
+          },
+          {
+            "accession": "RCV004797589",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "TP53-related disorder"
+            ]
+          },
+          {
+            "accession": "RCV006253485",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Melanoma"
+            ]
+          },
+          {
+            "accession": "RCV006253486",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Low grade glioma"
+            ]
+          },
+          {
+            "accession": "RCV006253487",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Astrocytoma IDH-mutant"
+            ]
+          },
+          {
+            "accession": "RCV006253488",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Diffuse midline glioma, H3 K27M-mutant"
+            ]
+          },
+          {
+            "accession": "RCV006253490",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Diffuse glioma, H3 G34 mutant"
+            ]
+          },
+          {
+            "accession": "RCV006253492",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Signet ring cell carcinoma"
+            ]
+          },
+          {
+            "accession": "RCV006253491",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Juvenile type testicular granulosa cell tumor"
+            ]
+          },
+          {
+            "accession": "RCV006253484",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Rhabdomyosarcoma"
+            ]
+          },
+          {
+            "accession": "RCV006253489",
+            "kinds": [
+              "somatic"
+            ],
+            "names": [
+              "Medulloblastoma WNT activated"
+            ]
+          }
+        ],
+        "submissions": [
+          {
+            "submitter": "Genetic Services Laboratory, University of Chicago",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "not provided"
+            ]
+          },
+          {
+            "submitter": "Laboratory for Molecular Medicine, Mass General Brigham Personalized Medicine",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "MGZ Medical Genetics Center",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Diffuse glioma, H3 G34 mutant"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "Laboratory of Medical Genetics Unit, Bambino Gesù Children's Hospital",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Diffuse pediatric-type high-grade glioma, H3-wildtype and IDH-wildtype"
+            ]
+          },
+          {
+            "submitter": "Myriad Genetics, Inc.",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "All of Us Research Program, National Institutes of Health",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "Center for Genomic Medicine, Rigshospitalet, Copenhagen University Hospital",
+            "classifications": [
+              {
+                "kind": "oncogenicity",
+                "text": "Oncogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Neoplasm"
+            ]
+          },
+          {
+            "submitter": "Center for Personalized Medicine, Children's Hospital Los Angeles",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Department of Clinical Biochemistry, Naestved Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier II - Potential",
+                "review_status": "no assertion criteria provided",
+                "assertion_type": "prognostic",
+                "clinical_significance": "better outcome"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Colorectal cancer"
+            ]
+          },
+          {
+            "submitter": "Color Diagnostics, LLC DBA Color Health",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Quest Diagnostics Nichols Institute San Juan Capistrano",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "not provided"
+            ]
+          },
+          {
+            "submitter": "Mayo Clinic Laboratories, Mayo Clinic",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "not provided"
+            ]
+          },
+          {
+            "submitter": "GeneDx",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "not provided"
+            ]
+          },
+          {
+            "submitter": "Baylor Genetics",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "maternal"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Sema4, Sema4",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Genome-Nilou Lab",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Institute of Human Genetics, Clinical Exome/Genome Diagnostics Group, University Hospital Bonn",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Mendelics",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "Genome-Nilou Lab",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Women's Health and Genetics/Laboratory Corporation of America, LabCorp",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "Ambry Genetics",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Institute of Biochemistry, Molecular Biology and Biotechnology, University of Colombo",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Squamous cell carcinoma of the head and neck"
+            ]
+          },
+          {
+            "submitter": "Institute of Biochemistry, Molecular Biology and Biotechnology, University of Colombo",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Colorectal cancer"
+            ]
+          },
+          {
+            "submitter": "Counsyl",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Pathway Genomics",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "CSER _CC_NCGL, University of Washington",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely benign",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "University of Washington Department of Laboratory Medicine, University of Washington",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Illumina Laboratory Services, Illumina",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "German Consortium for Hereditary Breast and Ovarian Cancer, University Hospital Cologne",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Ovarian neoplasm"
+            ]
+          },
+          {
+            "submitter": "GeneKor MSA",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Neuberg Centre For Genomic Medicine, NCGM",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "BRCAlab, Lund University",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "KCCC/NGS Laboratory, Kuwait Cancer Control Center",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "submitter": "Baylor Genetics",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "unknown"
+            ],
+            "conditions": [
+              "Adrenocortical carcinoma, hereditary"
+            ]
+          },
+          {
+            "submitter": "Molecular Diagnostics Laboratory, Catalan Institute of Oncology",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "submitter": "Clinical Genetics and Genomics, Karolinska University Hospital",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "no assertion criteria provided"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "TP53-related disorder"
+            ]
+          },
+          {
+            "submitter": "St. Jude Molecular Pathology, St. Jude Children's Research Hospital",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Pleomorphic xanthoastrocytoma",
+              "Astrocytoma, anaplastic"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier II - Potential",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Low grade glioma"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Signet ring cell carcinoma"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Astrocytoma IDH-mutant"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Melanoma"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Rhabdomyosarcoma"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Diffuse midline glioma, H3 K27M-mutant"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier II - Potential",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Juvenile type testicular granulosa cell tumor"
+            ]
+          },
+          {
+            "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
+            "classifications": [
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis"
+              }
+            ],
+            "origins": [
+              "somatic"
+            ],
+            "conditions": [
+              "Medulloblastoma WNT activated"
+            ]
+          },
+          {
+            "submitter": "Labcorp Genetics (formerly Invitae), Labcorp",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "submitter": "Institute of Human Genetics, FAU Erlangen, Friedrich-Alexander-Universität Erlangen-Nürnberg",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "Li-Fraumeni syndrome"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

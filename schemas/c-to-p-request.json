@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToPRequest",
+  "description": "Request a protein description for a coding input.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "predicted": {
+      "description": "Enclose known predictions in parentheses.",
+      "type": "boolean"
+    },
+    "three_letter": {
+      "description": "Request three-letter amino acid names.",
+      "type": "boolean"
+    },
+    "variant": {
+      "description": "Original expression.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "three_letter",
+    "predicted"
+  ]
+}

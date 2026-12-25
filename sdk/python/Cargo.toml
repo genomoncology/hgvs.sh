@@ -1,0 +1,50 @@
+[package]
+name = "hgvs-sh-python"
+description = "Thin PyO3 binding for the hgvs-sh Python package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+hgvs-sh = { path = "../../crates/hgvs-sdk" }
+pyo3 = { version = "0.29", features = ["extension-module", "abi3-py310"] }
+serde.workspace = true
+serde_json.workspace = true
+
+# Mirrors workspace lints with unsafe_code lowered from forbid to deny because
+# PyO3 procedural macros emit internal unsafe blocks. No manual unsafe is written.
+[lints.rust]
+missing_debug_implementations = "forbid"
+missing_docs = "deny"
+unreachable_pub = "forbid"
+unsafe_code = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+wildcard_imports = "deny"
+missing_assert_message = "deny"
+fn_params_excessive_bools = "deny"
+ref_option = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+too_many_lines = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+float_arithmetic = "deny"

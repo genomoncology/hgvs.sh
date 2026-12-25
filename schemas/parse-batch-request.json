@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ParseBatchRequest",
+  "description": "A chunk of expressions, in caller order.",
+  "type": "object",
+  "properties": {
+    "variants": {
+      "description": "Expressions including any duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants"
+  ]
+}

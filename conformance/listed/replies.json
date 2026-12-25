@@ -1,0 +1,3150 @@
+{
+ "service": {
+  "version": "0.1.0",
+  "releases": {
+   "GRCh38": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23",
+    "gnomad": "4.1 exomes"
+   },
+   "GRCh37": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   }
+  }
+ },
+ "info": {
+  "version": "0.1.0",
+  "assemblies": [
+   {
+    "name": "GRCh38",
+    "sources": [
+     "names",
+     "clinvar",
+     "gnomad"
+    ],
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions",
+     "gnomad.status",
+     "gnomad.reason",
+     "gnomad.allele_count",
+     "gnomad.allele_number",
+     "gnomad.frequency",
+     "gnomad.homozygotes",
+     "gnomad.hemizygotes",
+     "gnomad.highest",
+     "gnomad.groups",
+     "gnomad.warnings"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "2026-12-23",
+     "gnomad": "4.1 exomes"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   },
+   {
+    "name": "GRCh37",
+    "sources": [
+     "names",
+     "clinvar"
+    ],
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "2026-12-23"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   }
+  ],
+  "transports": [
+   "json"
+  ],
+  "gene_lists": {
+   "GRCh37": {
+    "listed": 4431022,
+    "not_listed": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 76
+     },
+     {
+      "reason": "no_change",
+      "variants": 710
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 89886
+     },
+     {
+      "reason": "no_gene",
+      "variants": 444
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1565
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 2
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "no_exact_place",
+      "variants": 7323
+     },
+     {
+      "reason": "no_gene",
+      "variants": 444
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     }
+    ]
+   },
+   "GRCh38": {
+    "listed": 4430630,
+    "not_listed": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 75
+     },
+     {
+      "reason": "no_change",
+      "variants": 1063
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 89907
+     },
+     {
+      "reason": "no_gene",
+      "variants": 462
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1565
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 3
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "no_change",
+      "variants": 1
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 7329
+     },
+     {
+      "reason": "no_gene",
+      "variants": 462
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 1
+     }
+    ]
+   }
+  },
+  "clinvar_combinations": true,
+  "limits": {
+   "max_batch_size": 500,
+   "max_body_bytes": 524288,
+   "max_exon_to_exon_dup_span": 75000,
+   "max_exon_to_exon_span": 300000,
+   "max_hgvs_len": 4096,
+   "max_indel_span": 50000,
+   "max_literal_insert_len": 1000,
+   "max_reply_bytes": 8000000,
+   "max_request_ms": 20000,
+   "max_slide": 100000,
+   "max_tool_reply_bytes": 40000,
+   "max_transcripts": 100
+  }
+ },
+ "annotate": {
+  "GRCh38": {
+   "assembly": "GRCh38",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "We have NM_001388492.1's place on the genome, and not yet its protein. `/map/c-to-g` gives the place."
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "hgvs_g": "NC_000003.12:g.15645186G>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BTD",
+       "hgvs_c": "NM_000060.4:c.1330G>C",
+       "location": {
+        "number": 4,
+        "region": "exon",
+        "total": 4
+       },
+       "protein": {
+        "hgvs_p": "NP_000051.1:p.(Asp444His)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000060.4"
+      }
+     ],
+     "names_available": 15,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "hgvs_g": "NC_000007.14:g.103545080_103545081insCAATGTA",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "RELN",
+       "hgvs_c": "NM_005045.4:c.6523+45_6523+46insCATTGTA",
+       "label": "mane_select",
+       "location": {
+        "number": 42,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000428762.6",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005045.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "hgvs_g": "NC_000006.12:g.129192639=",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "LAMA2",
+       "hgvs_c": "NM_000426.4:c.1609-41=",
+       "label": "mane_select",
+       "location": {
+        "number": 11,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000421865.3",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "+",
+       "transcript": "NM_000426.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "hgvs_g": "NC_000013.11:g.32376670_32379317del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "inframe_deletion",
+       "gene": "BRCA2",
+       "hgvs_c": "NM_000059.3:c.8633_8755del",
+       "protein": {
+        "hgvs_p": "NP_000050.2:p.(Glu2878_Glu2918del)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001822"
+       ],
+       "strand": "+",
+       "transcript": "NM_000059.3"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "hgvs_g": "NC_000019.10:g.7131614_7132859del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "INSR",
+       "hgvs_c": "NM_000208.3:c.2683-542_2842+544del",
+       "protein": {
+        "hgvs_p": "NP_000199.2:p.(Glu895Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_000208.3"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "ok",
+     "hgvs_g": "NC_000003.12:g.5349869_5396688del",
+     "names": [],
+     "names_available": 0,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156839,
+        "name": "NC_000003.12:g.5349869_5396688del",
+        "place": "not_exact"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "hgvs_g": "NC_000002.12:g.212318971_212325768del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "ERBB4",
+       "hgvs_c": "NM_005235.2:c.83-200865_83-194068del",
+       "location": {
+        "number": 1,
+        "region": "intron",
+        "total": 27
+       },
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005235.2"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156818,
+        "name": "NM_005235.2:c.83-200865_83-194068del",
+        "change": "NC_000002.11:g.213183696_213190493del",
+        "place": "other_build"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "No matching transcript placement or protein was found on GRCh38."
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "hgvs_g": "NC_000012.12:g.1839550_1875411delinsCA",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "CACNA2D4",
+       "hgvs_c": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+       "protein": {
+        "hgvs_p": "NP_758952.4:p.(Tyr574ProfsTer6)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_172364.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.12:g.1839550_1875410del"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 17,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000004.12:g.3074911A>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "HTT",
+       "hgvs_c": "NM_002111.8:c.92A>C",
+       "location": {
+        "number": 1,
+        "region": "exon",
+        "total": 67
+       },
+       "note": {
+        "code": "other_bases",
+        "message": "On GRCh38 the genome has other bases here than NM_002111.8, so a paper can have another name for this change."
+       },
+       "protein": {
+        "hgvs_p": "NP_002102.4:p.(Gln31Pro)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_002111.8"
+      }
+     ],
+     "names_available": 1,
+     "genes_without_canonical": [
+      "HTT"
+     ],
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 2265259,
+        "name": "NM_001388492.1:c.86A>C",
+        "change": "NC_000004.12:g.3074905A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 2345798,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Uncertain significance",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "GRCh37": {
+   "assembly": "GRCh37",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "We have NM_001388492.1's place on the genome, and not yet its protein. `/map/c-to-g` gives the place."
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.8:g.46924434A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 8,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.8:g.46924443A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "hgvs_g": "NC_000003.11:g.15686693G>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BTD",
+       "hgvs_c": "NM_000060.4:c.1330G>C",
+       "location": {
+        "number": 4,
+        "region": "exon",
+        "total": 4
+       },
+       "protein": {
+        "hgvs_p": "NP_000051.1:p.(Asp444His)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000060.4"
+      }
+     ],
+     "names_available": 16,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "hgvs_g": "NC_000007.13:g.103185527_103185528insCAATGTA",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "RELN",
+       "hgvs_c": "NM_005045.4:c.6523+45_6523+46insCATTGTA",
+       "label": "mane_select",
+       "location": {
+        "number": 42,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000428762.6",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005045.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "hgvs_g": "NC_000006.11:g.129513784=",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "LAMA2",
+       "hgvs_c": "NM_000426.4:c.1609-41=",
+       "label": "mane_select",
+       "location": {
+        "number": 11,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000421865.3",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "+",
+       "transcript": "NM_000426.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "hgvs_g": "NC_000013.10:g.32950807_32953454del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "inframe_deletion",
+       "gene": "BRCA2",
+       "hgvs_c": "NM_000059.3:c.8633_8755del",
+       "protein": {
+        "hgvs_p": "NP_000050.2:p.(Glu2878_Glu2918del)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001822"
+       ],
+       "strand": "+",
+       "transcript": "NM_000059.3"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "hgvs_g": "NC_000019.9:g.7131625_7132870del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "INSR",
+       "hgvs_c": "NM_000208.3:c.2683-542_2842+544del",
+       "protein": {
+        "hgvs_p": "NP_000199.2:p.(Glu895Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_000208.3"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "hgvs_g": "NC_000002.11:g.213183696_213190493del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "ERBB4",
+       "hgvs_c": "NM_005235.2:c.83-200865_83-194068del",
+       "location": {
+        "number": 1,
+        "region": "intron",
+        "total": 27
+       },
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005235.2"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 156818,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "not provided",
+          "review_status": "no classification provided"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "ok",
+     "hgvs_g": "NC_000002.11:g.10282454T>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "C2orf48",
+       "hgvs_c": "NM_182626.2:c.145T>C",
+       "location": {
+        "number": 2,
+        "region": "exon",
+        "total": 3
+       },
+       "protein": {
+        "hgvs_p": "NP_872432.1:p.(Cys49Arg)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_182626.2"
+      }
+     ],
+     "names_available": 3,
+     "genes_without_canonical": [
+      "C2orf48",
+      "RRM2"
+     ],
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 2259439,
+        "name": "NM_182626.2:c.145T>C",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "hgvs_g": "NC_000012.11:g.1948716_1984577delinsCA",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "CACNA2D4",
+       "hgvs_c": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+       "protein": {
+        "hgvs_p": "NP_758952.4:p.(Tyr574ProfsTer6)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_172364.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.11:g.1948716_1984577del35862insTG",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "hgvs_g": "NC_000007.13:g.140453136A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 18,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    }
+   ]
+  }
+ },
+ "clinvar": {
+  "GRCh38": {
+   "assembly": "GRCh38",
+   "releases": {
+    "clinvar": "2026_May"
+   },
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000004.12:g.3074911A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 2265259,
+        "name": "NM_001388492.1:c.86A>C",
+        "change": "NC_000004.12:g.3074905A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 2345798,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Uncertain significance",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "hgvs_g": "NC_000003.12:g.15645186G>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "hgvs_g": "NC_000007.14:g.103545080_103545081insCAATGTA",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "hgvs_g": "NC_000006.12:g.129192639=",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "hgvs_g": "NC_000013.11:g.32376670_32379317del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "hgvs_g": "NC_000019.10:g.7131614_7132859del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "ok",
+     "hgvs_g": "NC_000003.12:g.5349869_5396688del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156839,
+        "name": "NC_000003.12:g.5349869_5396688del",
+        "place": "not_exact"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "hgvs_g": "NC_000002.12:g.212318971_212325768del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156818,
+        "name": "NM_005235.2:c.83-200865_83-194068del",
+        "change": "NC_000002.11:g.213183696_213190493del",
+        "place": "other_build"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "No matching transcript placement or protein was found on GRCh38."
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "hgvs_g": "NC_000012.12:g.1839550_1875411delinsCA",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.12:g.1839550_1875410del"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000004.12:g.3074911A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 2265259,
+        "name": "NM_001388492.1:c.86A>C",
+        "change": "NC_000004.12:g.3074905A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 2345798,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Uncertain significance",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "GRCh37": {
+   "assembly": "GRCh37",
+   "releases": {
+    "clinvar": "2026_May"
+   },
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000004.11:g.3076638A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 2265259,
+        "name": "NM_001388492.1:c.86A>C",
+        "change": "NC_000004.11:g.3076632A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 2345798,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Uncertain significance",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "hgvs_g": "NC_000021.8:g.46924434A>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.8:g.46924443A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "hgvs_g": "NC_000003.11:g.15686693G>C",
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "hgvs_g": "NC_000007.13:g.103185527_103185528insCAATGTA",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "hgvs_g": "NC_000006.11:g.129513784=",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "hgvs_g": "NC_000013.10:g.32950807_32953454del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "hgvs_g": "NC_000019.9:g.7131625_7132870del",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "hgvs_g": "NC_000002.11:g.213183696_213190493del",
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 156818,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "not provided",
+          "review_status": "no classification provided"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "ok",
+     "hgvs_g": "NC_000002.11:g.10282454T>C",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 2259439,
+        "name": "NM_182626.2:c.145T>C",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "hgvs_g": "NC_000012.11:g.1948716_1984577delinsCA",
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.11:g.1948716_1984577del35862insTG",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "hgvs_g": "NC_000007.13:g.140453136A>T",
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    }
+   ]
+  }
+ },
+ "search": {
+  "GRCh38": {
+   "assembly": "GRCh38",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "We have NM_001388492.1's place on the genome, and not yet its protein. `/map/c-to-g` gives the place."
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_001379500.1:c.2832A>C",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000060.4:c.1330G>C",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000003.12:g.15645186G>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BTD",
+       "hgvs_c": "NM_000060.4:c.1330G>C",
+       "location": {
+        "number": 4,
+        "region": "exon",
+        "total": 4
+       },
+       "protein": {
+        "hgvs_p": "NP_000051.1:p.(Asp444His)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000060.4"
+      }
+     ],
+     "names_available": 15,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000007.14:g.103545080_103545081insCAATGTA",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "RELN",
+       "hgvs_c": "NM_005045.4:c.6523+45_6523+46insCATTGTA",
+       "label": "mane_select",
+       "location": {
+        "number": 42,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000428762.6",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005045.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000426.4:c.1609-41=",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000006.12:g.129192639=",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "LAMA2",
+       "hgvs_c": "NM_000426.4:c.1609-41=",
+       "label": "mane_select",
+       "location": {
+        "number": 11,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000421865.3",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "+",
+       "transcript": "NM_000426.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000059.3:c.8633_8755del",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000013.11:g.32376670_32379317del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "inframe_deletion",
+       "gene": "BRCA2",
+       "hgvs_c": "NM_000059.3:c.8633_8755del",
+       "protein": {
+        "hgvs_p": "NP_000050.2:p.(Glu2878_Glu2918del)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001822"
+       ],
+       "strand": "+",
+       "transcript": "NM_000059.3"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000208.3:c.2683-542_2842+544del",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000019.10:g.7131614_7132859del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "INSR",
+       "hgvs_c": "NM_000208.3:c.2683-542_2842+544del",
+       "protein": {
+        "hgvs_p": "NP_000199.2:p.(Glu895Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_000208.3"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000003.12:g.5349869_5396688del",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000003.12:g.5349869_5396688del",
+     "names": [],
+     "names_available": 0,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156839,
+        "name": "NC_000003.12:g.5349869_5396688del",
+        "place": "not_exact"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_005235.2:c.83-200865_83-194068del",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.12:g.212318971_212325768del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "ERBB4",
+       "hgvs_c": "NM_005235.2:c.83-200865_83-194068del",
+       "location": {
+        "number": 1,
+        "region": "intron",
+        "total": 27
+       },
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005235.2"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 156818,
+        "name": "NM_005235.2:c.83-200865_83-194068del",
+        "change": "NC_000002.11:g.213183696_213190493del",
+        "place": "other_build"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "No matching transcript placement or protein was found on GRCh38."
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000012.12:g.1839550_1875411delinsCA",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "CACNA2D4",
+       "hgvs_c": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+       "protein": {
+        "hgvs_p": "NP_758952.4:p.(Tyr574ProfsTer6)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_172364.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.12:g.1839550_1875410del"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_004333.6:c.1799T>A",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 17,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000004.12:g.3074911A>C",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000004.12:g.3074911A>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "HTT",
+       "hgvs_c": "NM_002111.8:c.92A>C",
+       "location": {
+        "number": 1,
+        "region": "exon",
+        "total": 67
+       },
+       "note": {
+        "code": "other_bases",
+        "message": "On GRCh38 the genome has other bases here than NM_002111.8, so a paper can have another name for this change."
+       },
+       "protein": {
+        "hgvs_p": "NP_002102.4:p.(Gln31Pro)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_002111.8"
+      }
+     ],
+     "names_available": 1,
+     "genes_without_canonical": [
+      "HTT"
+     ],
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 2265259,
+        "name": "NM_001388492.1:c.86A>C",
+        "change": "NC_000004.12:g.3074905A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 2345798,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Uncertain significance",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000021.9:g.45504520A>C",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000021.9:g.45504520A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.9:g.45504529A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "GRCh37": {
+   "assembly": "GRCh37",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "NM_001388492.1:c.86A>C",
+     "status": "error",
+     "error": {
+      "code": "not_found",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#not_found",
+      "message": "We have NM_001388492.1's place on the genome, and not yet its protein. `/map/c-to-g` gives the place."
+     }
+    },
+    {
+     "input": "NM_001379500.1:c.2832A>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_001379500.1:c.2832A>C",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000021.8:g.46924434A>C",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "COL18A1",
+       "hgvs_c": "NM_001379500.1:c.2832A>C",
+       "label": "mane_select",
+       "location": {
+        "number": 34,
+        "region": "exon",
+        "total": 42
+       },
+       "mane_ensembl": "ENST00000651438.1",
+       "protein": {
+        "hgvs_p": "NP_001366429.1:p.(Pro944=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_001379500.1"
+      }
+     ],
+     "names_available": 8,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 340260,
+        "name": "NM_001379500.1:c.2832A>C",
+        "change": "NC_000021.8:g.46924443A>C"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 3340102,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Likely benign",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000060.4:c.1330G>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000060.4:c.1330G>C",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000003.11:g.15686693G>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BTD",
+       "hgvs_c": "NM_000060.4:c.1330G>C",
+       "location": {
+        "number": 4,
+        "region": "exon",
+        "total": 4
+       },
+       "protein": {
+        "hgvs_p": "NP_000051.1:p.(Asp444His)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000060.4"
+      }
+     ],
+     "names_available": 16,
+     "clinvar": {
+      "listed_by_name": [
+       {
+        "variant_id": 4082545,
+        "name": "NM_000060.4:c.1330G>C",
+        "place": "none"
+       }
+      ],
+      "records": [
+       {
+        "variant_id": 1900,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000007.13:g.103185527_103185528insCAATGTA",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "RELN",
+       "hgvs_c": "NM_005045.4:c.6523+45_6523+46insCATTGTA",
+       "label": "mane_select",
+       "location": {
+        "number": 42,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000428762.6",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005045.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 259610,
+        "name": "NM_005045.4:c.6523+43_6523+44insTACATTG",
+        "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000426.4:c.1609-41=",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000426.4:c.1609-41=",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000006.11:g.129513784=",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "LAMA2",
+       "hgvs_c": "NM_000426.4:c.1609-41=",
+       "label": "mane_select",
+       "location": {
+        "number": 11,
+        "region": "intron",
+        "total": 64
+       },
+       "mane_ensembl": "ENST00000421865.3",
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "+",
+       "transcript": "NM_000426.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 504071,
+        "name": "NM_000426.4:c.1609-41=",
+        "place": "no_change"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000059.3:c.8633_8755del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000059.3:c.8633_8755del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000013.10:g.32950807_32953454del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "inframe_deletion",
+       "gene": "BRCA2",
+       "hgvs_c": "NM_000059.3:c.8633_8755del",
+       "protein": {
+        "hgvs_p": "NP_000050.2:p.(Glu2878_Glu2918del)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001822"
+       ],
+       "strand": "+",
+       "transcript": "NM_000059.3"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 224446,
+        "name": "NM_000059.3:c.8633_8755del",
+        "place": "none"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_000208.3:c.2683-542_2842+544del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000208.3:c.2683-542_2842+544del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000019.9:g.7131625_7132870del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "INSR",
+       "hgvs_c": "NM_000208.3:c.2683-542_2842+544del",
+       "protein": {
+        "hgvs_p": "NP_000199.2:p.(Glu895Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_000208.3"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 14696,
+        "name": "NM_000208.3:c.2683-542_2842+544del",
+        "place": "not_exact",
+        "bases": 1226
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000003.12:g.5349869_5396688del",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NM_005235.2:c.83-200865_83-194068del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_005235.2:c.83-200865_83-194068del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.11:g.213183696_213190493del",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "intronic",
+       "gene": "ERBB4",
+       "hgvs_c": "NM_005235.2:c.83-200865_83-194068del",
+       "location": {
+        "number": 1,
+        "region": "intron",
+        "total": 27
+       },
+       "protein": {
+        "prediction": "absent"
+       },
+       "so_terms": [
+        "SO:0001627"
+       ],
+       "strand": "-",
+       "transcript": "NM_005235.2"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 156818,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "not provided",
+          "review_status": "no classification provided"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_182626.2:c.145T>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_182626.2:c.145T>C",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.11:g.10282454T>C",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "C2orf48",
+       "hgvs_c": "NM_182626.2:c.145T>C",
+       "location": {
+        "number": 2,
+        "region": "exon",
+        "total": 3
+       },
+       "protein": {
+        "hgvs_p": "NP_872432.1:p.(Cys49Arg)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_182626.2"
+      }
+     ],
+     "names_available": 3,
+     "genes_without_canonical": [
+      "C2orf48",
+      "RRM2"
+     ],
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 2259439,
+        "name": "NM_182626.2:c.145T>C",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000012.11:g.1948716_1984577delinsCA",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "exon_spanning",
+       "gene": "CACNA2D4",
+       "hgvs_c": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+       "protein": {
+        "hgvs_p": "NP_758952.4:p.(Tyr574ProfsTer6)",
+        "prediction": "known"
+       },
+       "so_terms": [],
+       "strand": "-",
+       "transcript": "NM_172364.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "listed_by_name": [
+       {
+        "variant_id": 375308,
+        "name": "NM_172364.4:c.1720-74_2551+1189delinsTG",
+        "change": "NC_000012.11:g.1948716_1984577del35862insTG",
+        "place": "not_compared"
+       }
+      ]
+     }
+    },
+    {
+     "input": "NM_004333.6:c.1799T>A",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_004333.6:c.1799T>A",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000007.13:g.140453136A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 18,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "NC_000004.12:g.3074911A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    },
+    {
+     "input": "NC_000021.9:g.45504520A>C",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {
+       "requested_assembly": "GRCh37",
+       "variant_assembly": "GRCh38"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "This accession belongs to GRCh38, not GRCh37. Request assembly GRCh38 instead."
+     }
+    }
+   ]
+  }
+ },
+ "pages": {
+  "GRCh38": {
+   "NM_001388492.1:c.86A>C": "ClinVar lists `NM_001388492.1:c.86A>C` for another change: `NC_000004.12:g.3074905A>C`.\n\n[ClinVar record 2265259](https://www.ncbi.nlm.nih.gov/clinvar/variation/2265259/) for that name\n\n- Inherited disease: **Uncertain significance** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 2345798](https://www.ncbi.nlm.nih.gov/clinvar/variation/2345798/), May 2026\n\n[HTT in ClinVar](https://hgvs.example/gene/HTT), [this variant among its 776](https://hgvs.example/gene/HTT/variants/1#v2345798)\n\n[LOC109461479 in ClinVar](https://hgvs.example/gene/LOC109461479), [this variant among its 30](https://hgvs.example/gene/LOC109461479/variants/1#v2345798)\n\n[LOC129929027 in ClinVar](https://hgvs.example/gene/LOC129929027), [this variant among its 34](https://hgvs.example/gene/LOC129929027/variants/1#v2345798)",
+   "NM_001379500.1:c.2832A>C": "ClinVar lists `NM_001379500.1:c.2832A>C` for another change: `NC_000021.9:g.45504529A>C`.\n\n[ClinVar record 340260](https://www.ncbi.nlm.nih.gov/clinvar/variation/340260/) for that name\n\n- Inherited disease: **Likely benign** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 3340102](https://www.ncbi.nlm.nih.gov/clinvar/variation/3340102/), May 2026\n\n[COL18A1 in ClinVar](https://hgvs.example/gene/COL18A1), [this variant among its 3,253](https://hgvs.example/gene/COL18A1/variants/24#v3340102)\n\n[SLC19A1 in ClinVar](https://hgvs.example/gene/SLC19A1), [this variant among its 1,312](https://hgvs.example/gene/SLC19A1/variants/12#v3340102)",
+   "NM_000060.4:c.1330G>C": "ClinVar lists `NM_000060.4:c.1330G>C`, without a place on the genome.\n\n[ClinVar record 4082545](https://www.ncbi.nlm.nih.gov/clinvar/variation/4082545/) for that name\n\n- Inherited disease: **Conflicting classifications of pathogenicity** (Criteria provided, conflicting classifications)\n- Tumor: No classification\n\n[ClinVar record 1900](https://www.ncbi.nlm.nih.gov/clinvar/variation/1900/), May 2026\n\n[BTD in ClinVar](https://hgvs.example/gene/BTD), [this variant among its 931](https://hgvs.example/gene/BTD/variants/7#v1900)",
+   "NM_005045.4:c.6523+43_6523+44insTACATTG": "ClinVar lists `NM_005045.4:c.6523+43_6523+44insTACATTG` for another change: `NC_000007.14:g.103545081_103545082insCAATGTA`.\n\n[ClinVar record 259610](https://www.ncbi.nlm.nih.gov/clinvar/variation/259610/) for that name\n\n[RELN in ClinVar](https://hgvs.example/gene/RELN)",
+   "NM_000426.4:c.1609-41=": "ClinVar lists `NM_000426.4:c.1609-41=`.\n\n[ClinVar record 504071](https://www.ncbi.nlm.nih.gov/clinvar/variation/504071/) for that name\n\n[LAMA2 in ClinVar](https://hgvs.example/gene/LAMA2)",
+   "NM_000059.3:c.8633_8755del": "ClinVar lists `NM_000059.3:c.8633_8755del`, without a place on the genome.\n\n[ClinVar record 224446](https://www.ncbi.nlm.nih.gov/clinvar/variation/224446/) for that name\n\n[BRCA2 in ClinVar](https://hgvs.example/gene/BRCA2)",
+   "NM_000208.3:c.2683-542_2842+544del": "ClinVar lists `NM_000208.3:c.2683-542_2842+544del` for a change of 1,226 bases, without one exact place on a chromosome.\n\n[ClinVar record 14696](https://www.ncbi.nlm.nih.gov/clinvar/variation/14696/) for that name\n\n[INSR in ClinVar](https://hgvs.example/gene/INSR)",
+   "NC_000003.12:g.5349869_5396688del": "ClinVar lists `NC_000003.12:g.5349869_5396688del`, without one exact place on a chromosome.\n\n[ClinVar record 156839](https://www.ncbi.nlm.nih.gov/clinvar/variation/156839/) for that name",
+   "NM_005235.2:c.83-200865_83-194068del": "ClinVar lists `NM_005235.2:c.83-200865_83-194068del` for `NC_000002.11:g.213183696_213190493del` on the other build.\n\n[ClinVar record 156818](https://www.ncbi.nlm.nih.gov/clinvar/variation/156818/) for that name\n\n[ERBB4 in ClinVar](https://hgvs.example/gene/ERBB4)",
+   "NM_182626.2:c.145T>C": "",
+   "NM_172364.4:c.1720-74_2551+1189delinsTG": "ClinVar lists `NM_172364.4:c.1720-74_2551+1189delinsTG` for another change: `NC_000012.12:g.1839550_1875410del`.\n\n[ClinVar record 375308](https://www.ncbi.nlm.nih.gov/clinvar/variation/375308/) for that name\n\n[CACNA2D4 in ClinVar](https://hgvs.example/gene/CACNA2D4)",
+   "NM_004333.6:c.1799T>A": "- Inherited disease: **Conflicting classifications of pathogenicity** (Criteria provided, conflicting classifications)\n- Inherited disease: 15 of 21 submissions: somatic, not inherited\n- Tumor: **Tier I - Strong**, for diagnosis (14), a poorer outlook (1), response to a drug (2) (Clinical impact · Criteria provided, multiple submitters). Also Tier II - Potential, for diagnosis (5)\n- Tumor: **Oncogenic** (Oncogenicity · Criteria provided, single submitter)\n- Tumor: A poorer outlook (ClinVar: poor outcome) in Colorectal cancer (1). Response to a drug (ClinVar: sensitivity/response) in Melanoma (2). [ClinVar names the drug](https://www.ncbi.nlm.nih.gov/clinvar/variation/13961/)\n\n[ClinVar record 13961](https://www.ncbi.nlm.nih.gov/clinvar/variation/13961/), May 2026\n\n[BRAF in ClinVar](https://hgvs.example/gene/BRAF), [this variant among its 1,557](https://hgvs.example/gene/BRAF/variants/13#v13961)",
+   "NC_000004.12:g.3074911A>C": "ClinVar lists `NM_001388492.1:c.86A>C` for another change: `NC_000004.12:g.3074905A>C`.\n\n[ClinVar record 2265259](https://www.ncbi.nlm.nih.gov/clinvar/variation/2265259/) for that name\n\n- Inherited disease: **Uncertain significance** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 2345798](https://www.ncbi.nlm.nih.gov/clinvar/variation/2345798/), May 2026\n\n[HTT in ClinVar](https://hgvs.example/gene/HTT), [this variant among its 776](https://hgvs.example/gene/HTT/variants/1#v2345798)\n\n[LOC109461479 in ClinVar](https://hgvs.example/gene/LOC109461479), [this variant among its 30](https://hgvs.example/gene/LOC109461479/variants/1#v2345798)\n\n[LOC129929027 in ClinVar](https://hgvs.example/gene/LOC129929027), [this variant among its 34](https://hgvs.example/gene/LOC129929027/variants/1#v2345798)",
+   "NC_000021.9:g.45504520A>C": "ClinVar lists `NM_001379500.1:c.2832A>C` for another change: `NC_000021.9:g.45504529A>C`.\n\n[ClinVar record 340260](https://www.ncbi.nlm.nih.gov/clinvar/variation/340260/) for that name\n\n- Inherited disease: **Likely benign** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 3340102](https://www.ncbi.nlm.nih.gov/clinvar/variation/3340102/), May 2026\n\n[COL18A1 in ClinVar](https://hgvs.example/gene/COL18A1), [this variant among its 3,253](https://hgvs.example/gene/COL18A1/variants/24#v3340102)\n\n[SLC19A1 in ClinVar](https://hgvs.example/gene/SLC19A1), [this variant among its 1,312](https://hgvs.example/gene/SLC19A1/variants/12#v3340102)"
+  },
+  "GRCh37": {
+   "NM_001388492.1:c.86A>C": "ClinVar lists `NM_001388492.1:c.86A>C` for another change: `NC_000004.11:g.3076632A>C`.\n\n[ClinVar record 2265259](https://www.ncbi.nlm.nih.gov/clinvar/variation/2265259/) for that name\n\n- Inherited disease: **Uncertain significance** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 2345798](https://www.ncbi.nlm.nih.gov/clinvar/variation/2345798/), May 2026\n\n[HTT in ClinVar](https://hgvs.example/gene/HTT?assembly=GRCh37), [this variant among its 776](https://hgvs.example/gene/HTT/variants/1?assembly=GRCh37#v2345798)\n\n[LOC109461479 in ClinVar](https://hgvs.example/gene/LOC109461479?assembly=GRCh37), [this variant among its 30](https://hgvs.example/gene/LOC109461479/variants/1?assembly=GRCh37#v2345798)\n\n[LOC129929027 in ClinVar](https://hgvs.example/gene/LOC129929027?assembly=GRCh37), [this variant among its 34](https://hgvs.example/gene/LOC129929027/variants/1?assembly=GRCh37#v2345798)",
+   "NM_001379500.1:c.2832A>C": "ClinVar lists `NM_001379500.1:c.2832A>C` for another change: `NC_000021.8:g.46924443A>C`.\n\n[ClinVar record 340260](https://www.ncbi.nlm.nih.gov/clinvar/variation/340260/) for that name\n\n- Inherited disease: **Likely benign** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 3340102](https://www.ncbi.nlm.nih.gov/clinvar/variation/3340102/), May 2026\n\n[COL18A1 in ClinVar](https://hgvs.example/gene/COL18A1?assembly=GRCh37), [this variant among its 3,254](https://hgvs.example/gene/COL18A1/variants/24?assembly=GRCh37#v3340102)\n\n[SLC19A1 in ClinVar](https://hgvs.example/gene/SLC19A1?assembly=GRCh37), [this variant among its 1,312](https://hgvs.example/gene/SLC19A1/variants/12?assembly=GRCh37#v3340102)",
+   "NM_000060.4:c.1330G>C": "ClinVar lists `NM_000060.4:c.1330G>C`, without a place on the genome.\n\n[ClinVar record 4082545](https://www.ncbi.nlm.nih.gov/clinvar/variation/4082545/) for that name\n\n- Inherited disease: **Conflicting classifications of pathogenicity** (Criteria provided, conflicting classifications)\n- Tumor: No classification\n\n[ClinVar record 1900](https://www.ncbi.nlm.nih.gov/clinvar/variation/1900/), May 2026\n\n[BTD in ClinVar](https://hgvs.example/gene/BTD?assembly=GRCh37), [this variant among its 931](https://hgvs.example/gene/BTD/variants/7?assembly=GRCh37#v1900)",
+   "NM_005045.4:c.6523+43_6523+44insTACATTG": "ClinVar lists `NM_005045.4:c.6523+43_6523+44insTACATTG` for another change: `NC_000007.13:g.103185528_103185529insCAATGTA`.\n\n[ClinVar record 259610](https://www.ncbi.nlm.nih.gov/clinvar/variation/259610/) for that name\n\n[RELN in ClinVar](https://hgvs.example/gene/RELN?assembly=GRCh37)",
+   "NM_000426.4:c.1609-41=": "ClinVar lists `NM_000426.4:c.1609-41=`.\n\n[ClinVar record 504071](https://www.ncbi.nlm.nih.gov/clinvar/variation/504071/) for that name\n\n[LAMA2 in ClinVar](https://hgvs.example/gene/LAMA2?assembly=GRCh37)",
+   "NM_000059.3:c.8633_8755del": "ClinVar lists `NM_000059.3:c.8633_8755del`, without a place on the genome.\n\n[ClinVar record 224446](https://www.ncbi.nlm.nih.gov/clinvar/variation/224446/) for that name\n\n[BRCA2 in ClinVar](https://hgvs.example/gene/BRCA2?assembly=GRCh37)",
+   "NM_000208.3:c.2683-542_2842+544del": "ClinVar lists `NM_000208.3:c.2683-542_2842+544del` for a change of 1,226 bases, without one exact place on a chromosome.\n\n[ClinVar record 14696](https://www.ncbi.nlm.nih.gov/clinvar/variation/14696/) for that name\n\n[INSR in ClinVar](https://hgvs.example/gene/INSR?assembly=GRCh37)",
+   "NC_000003.12:g.5349869_5396688del": "ClinVar lists `NC_000003.12:g.5349869_5396688del`, without one exact place on a chromosome.\n\n[ClinVar record 156839](https://www.ncbi.nlm.nih.gov/clinvar/variation/156839/) for that name",
+   "NM_005235.2:c.83-200865_83-194068del": "- Inherited disease: **not provided** (No classification provided)\n- Tumor: No classification\n\n[ClinVar record 156818](https://www.ncbi.nlm.nih.gov/clinvar/variation/156818/), May 2026\n\n[ERBB4 in ClinVar](https://hgvs.example/gene/ERBB4?assembly=GRCh37), [this variant among its 756](https://hgvs.example/gene/ERBB4/variants/1?assembly=GRCh37#v156818)",
+   "NM_182626.2:c.145T>C": "ClinVar lists `NM_182626.2:c.145T>C` for a change, which this service can't compare with this one.\n\n[ClinVar record 2259439](https://www.ncbi.nlm.nih.gov/clinvar/variation/2259439/) for that name",
+   "NM_172364.4:c.1720-74_2551+1189delinsTG": "ClinVar lists `NM_172364.4:c.1720-74_2551+1189delinsTG` for `NC_000012.11:g.1948716_1984577del35862insTG`, which this service can't compare with this one.\n\n[ClinVar record 375308](https://www.ncbi.nlm.nih.gov/clinvar/variation/375308/) for that name\n\n[CACNA2D4 in ClinVar](https://hgvs.example/gene/CACNA2D4?assembly=GRCh37)",
+   "NM_004333.6:c.1799T>A": "- Inherited disease: **Conflicting classifications of pathogenicity** (Criteria provided, conflicting classifications)\n- Inherited disease: 15 of 21 submissions: somatic, not inherited\n- Tumor: **Tier I - Strong**, for diagnosis (14), a poorer outlook (1), response to a drug (2) (Clinical impact · Criteria provided, multiple submitters). Also Tier II - Potential, for diagnosis (5)\n- Tumor: **Oncogenic** (Oncogenicity · Criteria provided, single submitter)\n- Tumor: A poorer outlook (ClinVar: poor outcome) in Colorectal cancer (1). Response to a drug (ClinVar: sensitivity/response) in Melanoma (2). [ClinVar names the drug](https://www.ncbi.nlm.nih.gov/clinvar/variation/13961/)\n\n[ClinVar record 13961](https://www.ncbi.nlm.nih.gov/clinvar/variation/13961/), May 2026\n\n[BRAF in ClinVar](https://hgvs.example/gene/BRAF?assembly=GRCh37), [this variant among its 1,557](https://hgvs.example/gene/BRAF/variants/13?assembly=GRCh37#v13961)",
+   "NC_000004.12:g.3074911A>C": "ClinVar lists `NM_001388492.1:c.86A>C` for another change: `NC_000004.12:g.3074905A>C`.\n\n[ClinVar record 2265259](https://www.ncbi.nlm.nih.gov/clinvar/variation/2265259/) for that name\n\n- Inherited disease: **Uncertain significance** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 2345798](https://www.ncbi.nlm.nih.gov/clinvar/variation/2345798/), May 2026\n\n[HTT in ClinVar](https://hgvs.example/gene/HTT), [this variant among its 776](https://hgvs.example/gene/HTT/variants/1#v2345798)\n\n[LOC109461479 in ClinVar](https://hgvs.example/gene/LOC109461479), [this variant among its 30](https://hgvs.example/gene/LOC109461479/variants/1#v2345798)\n\n[LOC129929027 in ClinVar](https://hgvs.example/gene/LOC129929027), [this variant among its 34](https://hgvs.example/gene/LOC129929027/variants/1#v2345798)",
+   "NC_000021.9:g.45504520A>C": "ClinVar lists `NM_001379500.1:c.2832A>C` for another change: `NC_000021.9:g.45504529A>C`.\n\n[ClinVar record 340260](https://www.ncbi.nlm.nih.gov/clinvar/variation/340260/) for that name\n\n- Inherited disease: **Likely benign** (Criteria provided, single submitter)\n- Tumor: No classification\n\n[ClinVar record 3340102](https://www.ncbi.nlm.nih.gov/clinvar/variation/3340102/), May 2026\n\n[COL18A1 in ClinVar](https://hgvs.example/gene/COL18A1), [this variant among its 3,253](https://hgvs.example/gene/COL18A1/variants/24#v3340102)\n\n[SLC19A1 in ClinVar](https://hgvs.example/gene/SLC19A1), [this variant among its 1,312](https://hgvs.example/gene/SLC19A1/variants/12#v3340102)"
+  }
+ }
+}

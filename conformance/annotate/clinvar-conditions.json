@@ -1,0 +1,63 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May"
+  },
+  "input": "NC_000017.11:g.7673776G>C",
+  "hgvs_g": "NC_000017.11:g.7673776G>C",
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 140821,
+        "conditions": [
+          {
+            "accession": "RCV000129010",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Hereditary cancer-predisposing syndrome"
+            ]
+          },
+          {
+            "accession": "RCV000785299",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Ovarian neoplasm"
+            ]
+          },
+          {
+            "accession": "RCV001380073",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Li-Fraumeni syndrome"
+            ]
+          },
+          {
+            "accession": "RCV002288620",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "Li-Fraumeni syndrome 1"
+            ]
+          },
+          {
+            "accession": "RCV004719707",
+            "kinds": [
+              "germline"
+            ],
+            "names": [
+              "not provided"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

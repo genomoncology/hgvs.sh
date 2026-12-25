@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "input": "NC_012920.1:m.3243A>G",
+  "hgvs_g": "NC_012920.1:m.3243A>G",
+  "shift": "3prime",
+  "allele_key": {"chrom": "MT", "pos": 3243, "ref": "A", "alt": "G"},
+  "edit_kind": "sub",
+  "moved_by": 0,
+  "left_bound": 3243,
+  "right_bound": 3243
+}

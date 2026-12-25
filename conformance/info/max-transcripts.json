@@ -1,0 +1,22 @@
+{
+  "version": "0.1.0",
+  "assemblies": [
+    {
+      "name": "GRCh38",
+      "sources": ["names", "clinvar"],
+      "fields": ["names.protein.hgvs_p", "names.mane_ensembl", "clinvar.records.variant_id"],
+      "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+      "catalogs": ["refseq"],
+      "transcript_ranking": true
+    }
+  ],
+  "transports": ["json"],
+  "limits": {
+    "max_batch_size": 25,
+    "max_hgvs_len": 1000,
+    "max_indel_span": 100000,
+    "max_literal_insert_len": 10000,
+    "max_body_bytes": 1048576,
+    "max_transcripts": 100
+  }
+}

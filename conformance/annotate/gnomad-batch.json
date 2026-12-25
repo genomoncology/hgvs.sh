@@ -1,0 +1,74 @@
+{
+  "assembly": "GRCh38",
+  "releases": {"gnomad": "4.1 exomes"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "NC_000007.14:g.117559401G>A",
+      "hgvs_g": "NC_000007.14:g.117559401G>A",
+      "gnomad": {
+        "status": "zero",
+        "allele_count": 0,
+        "allele_number": 857804,
+        "frequency": 0.0,
+        "homozygotes": 0,
+        "highest": null,
+        "groups": [
+          {"group": "afr", "allele_count": 0, "allele_number": 20848, "frequency": 0.0, "homozygotes": 0},
+          {"group": "amr", "allele_count": 0, "allele_number": 43932, "frequency": 0.0, "homozygotes": 0},
+          {"group": "asj", "allele_count": 0, "allele_number": 22464, "frequency": 0.0, "homozygotes": 0},
+          {"group": "eas", "allele_count": 0, "allele_number": 36962, "frequency": 0.0, "homozygotes": 0},
+          {"group": "fin", "allele_count": 0, "allele_number": 50858, "frequency": 0.0, "homozygotes": 0},
+          {"group": "mid", "allele_count": 0, "allele_number": 4614, "frequency": 0.0, "homozygotes": 0},
+          {"group": "nfe", "allele_count": 0, "allele_number": 563768, "frequency": 0.0, "homozygotes": 0},
+          {"group": "sas", "allele_count": 0, "allele_number": 73904, "frequency": 0.0, "homozygotes": 0},
+          {"group": "remaining", "allele_count": 0, "allele_number": 40454, "frequency": 0.0, "homozygotes": 0}
+        ],
+        "warnings": ["AC0"]
+      }
+    },
+    {
+      "status": "ok",
+      "input": "NC_000017.11:g.7669497T>G",
+      "hgvs_g": "NC_000017.11:g.7669497T>G",
+      "gnomad": {
+        "status": "not_seen"
+      }
+    },
+    {
+      "status": "ok",
+      "input": "NC_000017.11:g.7669496C>T",
+      "hgvs_g": "NC_000017.11:g.7669496C>T",
+      "gnomad": {
+        "status": "not_covered",
+        "reason": "gnomAD read too few people well enough here"
+      }
+    },
+    {
+      "status": "ok",
+      "input": "NC_000023.11:g.154031133C>G",
+      "hgvs_g": "NC_000023.11:g.154031133C>G",
+      "gnomad": {
+        "status": "seen",
+        "allele_count": 645,
+        "allele_number": 1096032,
+        "frequency": 0.000588486,
+        "homozygotes": 8,
+        "hemizygotes": 206,
+        "highest": {"group": "eas", "allele_count": 619, "allele_number": 30198, "frequency": 0.020498, "homozygotes": 8, "hemizygotes": 189},
+        "groups": [
+          {"group": "afr", "allele_count": 0, "allele_number": 26359, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "amr", "allele_count": 0, "allele_number": 35205, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "asj", "allele_count": 0, "allele_number": 19375, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "eas", "allele_count": 619, "allele_number": 30198, "frequency": 0.020498, "homozygotes": 8, "hemizygotes": 189},
+          {"group": "fin", "allele_count": 0, "allele_number": 40525, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "mid", "allele_count": 0, "allele_number": 4131, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "nfe", "allele_count": 0, "allele_number": 840102, "frequency": 0.0, "homozygotes": 0, "hemizygotes": 0},
+          {"group": "sas", "allele_count": 14, "allele_number": 54099, "frequency": 0.000258785, "homozygotes": 0, "hemizygotes": 9},
+          {"group": "remaining", "allele_count": 12, "allele_number": 46038, "frequency": 0.000260654, "homozygotes": 0, "hemizygotes": 8}
+        ],
+        "warnings": []
+      }
+    }
+  ]
+}

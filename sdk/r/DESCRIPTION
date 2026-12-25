@@ -1,0 +1,18 @@
+Package: hgvssh
+Title: Vectorized Client for the hgvs.sh Variant API
+Version: 0.1.0
+Authors@R: person(
+    given = "GenomOncology",
+    role = c("aut", "cre", "cph"),
+    email = "ian@genomoncology.com"
+  )
+Description: Vectorized R client for the hgvs.sh HTTP API built over the shared
+    Rust SDK. Parse, validate, normalize, project, and annotate genomic and
+    transcript variants into data frames with one row per input and per-row
+    error reporting.
+URL: https://hgvs.sh
+License: MIT + file LICENSE | Apache License (== 2.0)
+Depends: R (>= 4.2)
+OS_type: unix
+SystemRequirements: Cargo (rustc >= 1.95)
+Encoding: UTF-8

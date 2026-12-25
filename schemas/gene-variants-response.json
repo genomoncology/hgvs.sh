@@ -1,0 +1,357 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GenePage",
+  "description": "One page of a gene's variants, returned by `GET /gene/{gene}/variants/{page}`.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Genome build.",
+      "type": "string"
+    },
+    "canonical_set": {
+      "description": "The rule that picked the default transcripts.",
+      "type": "string"
+    },
+    "gene": {
+      "description": "The service's own symbol for the gene.",
+      "type": "string"
+    },
+    "next": {
+      "description": "The address of the next page.",
+      "type": "string"
+    },
+    "page": {
+      "description": "Which page this is, counted from 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "pages": {
+      "description": "How many pages there are.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "per_page": {
+      "description": "How many variants a full page has.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "previous": {
+      "description": "The address of the page before.",
+      "type": "string"
+    },
+    "releases": {
+      "description": "Release of each source.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "rows": {
+      "description": "The variants, in the service's order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GeneVariant"
+      }
+    },
+    "status": {
+      "description": "Always `ok`.",
+      "$ref": "#/$defs/Success"
+    },
+    "variants": {
+      "description": "How many variants all pages have.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "gene",
+    "assembly",
+    "releases",
+    "variants",
+    "page",
+    "pages",
+    "per_page",
+    "rows"
+  ],
+  "$defs": {
+    "GeneClassification": {
+      "description": "One of ClinVar's classifications of a gene's variant.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`germline`, `somatic`, `oncogenicity` or `no_classification`.",
+          "type": "string"
+        },
+        "review_status": {
+          "description": "How well it was reviewed.",
+          "type": "string"
+        },
+        "statements": {
+          "description": "What a tumor tier is about, from the submissions that give one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GeneStatement"
+          }
+        },
+        "submissions": {
+          "description": "How many submissions are of this kind.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "description": "ClinVar's own words, or `null` when it gives none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "GeneLocation": {
+      "description": "Where in a transcript a variant lies.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "Which one, counted from 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "region": {
+          "description": "`exon` or `intron`.",
+          "type": "string"
+        },
+        "total": {
+          "description": "How many the transcript has.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "region"
+      ]
+    },
+    "GeneProtein": {
+      "description": "A predicted protein change.",
+      "type": "object",
+      "properties": {
+        "hgvs_p": {
+          "description": "The name, when there is one.",
+          "type": "string"
+        },
+        "prediction": {
+          "description": "`known`, `unknown`, `absent` or `refused`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "prediction"
+      ]
+    },
+    "GeneRecord": {
+      "description": "ClinVar's record of one of a gene's variants.",
+      "type": "object",
+      "properties": {
+        "classifications": {
+          "description": "Its classifications.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GeneClassification"
+          }
+        },
+        "submissions": {
+          "description": "How many submissions the record has, of all kinds.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "variant_id": {
+          "description": "ClinVar's Variation ID.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "classifications",
+        "submissions"
+      ]
+    },
+    "GeneStatement": {
+      "description": "How many submissions give a tumor tier for the same use.",
+      "type": "object",
+      "properties": {
+        "assertion_type": {
+          "description": "ClinVar's word for the use, such as `therapeutic`.",
+          "type": "string"
+        },
+        "clinical_significance": {
+          "description": "What it says there, such as `resistance`.",
+          "type": "string"
+        },
+        "submissions": {
+          "description": "How many submissions say this.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The tier, or `null` when ClinVar gives none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "text",
+        "submissions"
+      ]
+    },
+    "GeneVariant": {
+      "description": "One of a gene's variants, with its name on the gene's transcript and ClinVar's record.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "The service's address for everything about this variant.",
+          "type": "string"
+        },
+        "assembly": {
+          "description": "Genome build.",
+          "type": "string"
+        },
+        "canonical_set": {
+          "description": "The rule that picked the default transcripts.",
+          "type": "string"
+        },
+        "clinvar": {
+          "description": "ClinVar's record.",
+          "$ref": "#/$defs/GeneRecord"
+        },
+        "gene": {
+          "description": "The service's own symbol for the gene.",
+          "type": "string"
+        },
+        "gene_from": {
+          "description": "Who puts the variant into this gene: `clinvar`, or `transcripts` when ClinVar doesn't.",
+          "type": "string"
+        },
+        "hgvs_g": {
+          "description": "The variant on the genome.",
+          "type": "string"
+        },
+        "hgvs_g_on_y": {
+          "description": "The same change on Y, where X and Y are alike.",
+          "type": "string"
+        },
+        "input": {
+          "description": "The gene as it was typed. The list of all variants has it, and the four after it. For a\nvariant to read first, the gene's own reply says them.",
+          "type": "string"
+        },
+        "lies_in": {
+          "description": "The genes that hold this variant, when this gene doesn't.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "The name on the gene's transcript. Absent when the change can't be named there.",
+          "$ref": "#/$defs/GeneVariantName"
+        },
+        "position": {
+          "description": "The first position in `hgvs_g`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "releases": {
+          "description": "Release of each source.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "hgvs_g",
+        "position",
+        "gene_from",
+        "clinvar",
+        "address"
+      ]
+    },
+    "GeneVariantName": {
+      "description": "A variant's name on a gene's transcript.",
+      "type": "object",
+      "properties": {
+        "canonical": {
+          "description": "Whether it is the gene's default transcript.",
+          "type": "boolean"
+        },
+        "consequence": {
+          "description": "What the change does, such as `missense`.",
+          "type": "string"
+        },
+        "hgvs_c": {
+          "description": "The name, `c.` or `n.`.",
+          "type": "string"
+        },
+        "location": {
+          "description": "The exon or intron.",
+          "$ref": "#/$defs/GeneLocation"
+        },
+        "protein": {
+          "description": "The predicted protein change.",
+          "$ref": "#/$defs/GeneProtein"
+        },
+        "so_terms": {
+          "description": "The same as Sequence Ontology accessions.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "transcript": {
+          "description": "Accession with its version.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "transcript",
+        "canonical"
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

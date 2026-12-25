@@ -1,0 +1,38 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+  "input": "chr7|140753336|A|T",
+  "hgvs_g": "NC_000007.14:g.140753336A>T",
+  "names": [
+    {
+      "transcript": "NM_004333.6",
+      "gene": "BRAF",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799T>A"
+    }
+  ],
+  "names_available": 17,
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 13961,
+        "classifications": [
+          {
+            "kind": "germline",
+            "text": "Conflicting classifications of pathogenicity"
+          },
+          {
+            "kind": "somatic",
+            "text": "Tier I - Strong"
+          },
+          {
+            "kind": "oncogenicity",
+            "text": "Oncogenic"
+          }
+        ]
+      }
+    ]
+  }
+}

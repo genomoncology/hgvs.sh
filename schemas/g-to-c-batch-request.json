@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GToCBatchRequest",
+  "description": "Ordered genomic inputs sharing the same mapping options.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "normalize": {
+      "description": "Request normalization by the service.",
+      "type": "boolean"
+    },
+    "transcript": {
+      "description": "Exact transcript for all rows if provided.",
+      "type": "string"
+    },
+    "variants": {
+      "description": "Original expressions including duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants",
+    "assembly",
+    "normalize"
+  ]
+}

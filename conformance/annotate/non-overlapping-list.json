@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "input": "NC_000001.11:g.2577208A>T",
+  "hgvs_g": "NC_000001.11:g.2577208A>T",
+  "names": [
+    {
+      "transcript": "NR_121638.1",
+      "catalog": "refseq",
+      "gene": "LOC100996583",
+      "strand": "+",
+      "canonical": false,
+      "hgvs_c": "NR_121638.1:n.72-4352A>T",
+      "protein": {
+        "prediction": "absent"
+      },
+      "location": {
+        "region": "intron",
+        "number": 1,
+        "total": 3
+      },
+      "consequence": "noncoding",
+      "so_terms": ["SO:0001619"]
+    },
+    {
+      "transcript": "NM_004333.6",
+      "catalog": "refseq",
+      "gene": "BRAF",
+      "strand": "-",
+      "canonical": false,
+      "label": "mane_select",
+      "mane_ensembl": "ENST00000646891.2",
+      "error": {
+        "code": "no_overlap",
+        "message": "Transcript NM_004333.6 does not overlap NC_000001.11:g.2577208A>T."
+      }
+    }
+  ],
+  "names_available": 1,
+  "genes_without_canonical": ["LOC100996583"]
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToGRequest",
+  "description": "Map one transcript expression to the reference genome.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "in_par": {
+      "description": "Optional pseudoautosomal chromosome choice.",
+      "$ref": "#/$defs/ParChromosome"
+    },
+    "normalize": {
+      "description": "Request normalization by the service.",
+      "type": "boolean"
+    },
+    "variant": {
+      "description": "Original transcript expression.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "normalize"
+  ],
+  "$defs": {
+    "ParChromosome": {
+      "description": "Explicit chromosome for a pseudoautosomal mapping.",
+      "oneOf": [
+        {
+          "description": "Map to X.",
+          "type": "string",
+          "const": "X"
+        },
+        {
+          "description": "Map to Y.",
+          "type": "string",
+          "const": "Y"
+        }
+      ]
+    }
+  }
+}

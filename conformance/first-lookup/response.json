@@ -1,0 +1,36 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "synthetic", "clinvar": "synthetic"},
+  "input": "NM_999999999.1:c.4G>A",
+  "hgvs_g": "NC_000007.14:g.140753336A>T",
+  "names": [
+    {
+      "transcript": "NM_999999999.1",
+      "catalog": "refseq",
+      "gene": "SYNGENE",
+      "strand": "+",
+      "canonical": true,
+      "label": "mane_select",
+      "hgvs_c": "NM_999999999.1:c.4G>A",
+      "protein": {"prediction": "known", "hgvs_p": "NP_999999999.1:p.(Ala2Thr)"},
+      "location": {"region": "exon", "number": 1, "total": 1}
+    }
+  ],
+  "names_available": 1,
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 900000001,
+        "classifications": [
+          {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "criteria provided, single submitter"
+          }
+        ]
+      }
+    ]
+  }
+}

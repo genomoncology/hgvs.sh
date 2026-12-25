@@ -1,0 +1,4 @@
+max_retries = 0
+timeout_ms = 2000
+[profiles.once]
+max_retries = 1

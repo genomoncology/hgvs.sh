@@ -1,0 +1,57 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {"clinvar": "2026_May"},
+  "input": "chr7|140753336|A|T",
+  "hgvs_g": "NC_000007.14:g.140753336A>T",
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 13961,
+        "classifications": [
+          {
+            "kind": "germline",
+            "text": "Conflicting classifications of pathogenicity",
+            "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+            "kind": "somatic",
+            "text": "Tier I - Strong",
+            "review_status": "criteria provided, multiple submitters",
+            "statements": [
+              {
+                "text": "Tier I - Strong",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis",
+                "submissions": 14
+              },
+              {
+                "text": "Tier I - Strong",
+                "assertion_type": "prognostic",
+                "clinical_significance": "poor outcome",
+                "submissions": 1
+              },
+              {
+                "text": "Tier I - Strong",
+                "assertion_type": "therapeutic",
+                "clinical_significance": "sensitivity/response",
+                "submissions": 2
+              },
+              {
+                "text": "Tier II - Potential",
+                "assertion_type": "diagnostic",
+                "clinical_significance": "supports diagnosis",
+                "submissions": 5
+              }
+            ]
+          },
+          {
+            "kind": "oncogenicity",
+            "text": "Oncogenic",
+            "review_status": "criteria provided, single submitter"
+          }
+        ]
+      }
+    ]
+  }
+}

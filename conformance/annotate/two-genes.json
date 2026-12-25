@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+  "input": "NC_000001.11:g.1000000A>G",
+  "hgvs_g": "NC_000001.11:g.1000000A>G",
+  "names": [
+    {
+      "transcript": "NM_900000001.1",
+      "catalog": "refseq",
+      "gene": "SYN1",
+      "strand": "+",
+      "canonical": true,
+      "label": "mane_select",
+      "hgvs_c": "NM_900000001.1:c.100A>G",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_900000001.1:p.(Lys34Glu)"
+      },
+      "location": {
+        "region": "exon",
+        "number": 2,
+        "total": 5
+      }
+    },
+    {
+      "transcript": "NM_900000002.1",
+      "catalog": "refseq",
+      "gene": "SYN2",
+      "strand": "-",
+      "canonical": true,
+      "label": "mane_select",
+      "hgvs_c": "NM_900000002.1:c.50T>C",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_900000002.1:p.(Ile17Thr)"
+      },
+      "location": {
+        "region": "exon",
+        "number": 1,
+        "total": 3
+      }
+    }
+  ],
+  "names_available": 4,
+  "clinvar": {
+    "status": "no_match"
+  }
+}

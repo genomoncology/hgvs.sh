@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ErrorEnvelope",
+  "description": "Structured diagnostic printed on stderr in JSON mode.",
+  "type": "object",
+  "properties": {
+    "error": {
+      "description": "Diagnostic body.",
+      "$ref": "#/$defs/Problem"
+    },
+    "status": {
+      "description": "Optional service status.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "error"
+  ],
+  "$defs": {
+    "Problem": {
+      "description": "Details of a service refusal or a local failure.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Machine-readable reason.",
+          "type": "string"
+        },
+        "details": {
+          "description": "Optional structured context, such as ambiguous candidate IDs."
+        },
+        "docs_url": {
+          "description": "Link to the service's error reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Diagnostic for the caller.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "Correlation identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

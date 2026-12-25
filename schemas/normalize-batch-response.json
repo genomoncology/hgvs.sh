@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NormalizeBatchResponse",
+  "description": "Wire response to a single accepted batch POST /normalize chunk.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Requested assembly.",
+      "type": "string"
+    },
+    "results": {
+      "description": "One outcome per input position.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NormalizeBatchItem"
+      }
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "assembly",
+    "results"
+  ],
+  "$defs": {
+    "AlleleKey": {
+      "description": "Placement-independent identity within an assembly.",
+      "type": "object",
+      "properties": {
+        "alt": {
+          "description": "Replacement sequence, empty for deletions.",
+          "type": "string"
+        },
+        "chrom": {
+          "description": "Chromosome without a chr prefix (`MT` for the mitochondrial genome).",
+          "type": "string",
+          "minLength": 1
+        },
+        "pos": {
+          "description": "Rightmost start or the left flank for an insertion.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "ref": {
+          "description": "Replaced sequence, empty for insertions.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "chrom",
+        "pos",
+        "ref",
+        "alt"
+      ]
+    },
+    "EditKind": {
+      "description": "Kind of edit returned by the service.",
+      "oneOf": [
+        {
+          "description": "Substitution.",
+          "type": "string",
+          "const": "sub"
+        },
+        {
+          "description": "Deletion.",
+          "type": "string",
+          "const": "del"
+        },
+        {
+          "description": "Insertion.",
+          "type": "string",
+          "const": "ins"
+        },
+        {
+          "description": "Duplication.",
+          "type": "string",
+          "const": "dup"
+        },
+        {
+          "description": "Inversion.",
+          "type": "string",
+          "const": "inv"
+        },
+        {
+          "description": "Deletion with insertion.",
+          "type": "string",
+          "const": "delins"
+        },
+        {
+          "description": "Unchanged sequence.",
+          "type": "string",
+          "const": "identity"
+        }
+      ]
+    },
+    "NormalizeBatchItem": {
+      "description": "One outcome inside a batch POST /normalize response.",
+      "oneOf": [
+        {
+          "description": "A successful lookup outcome.",
+          "type": "object",
+          "properties": {
+            "allele_key": {
+              "description": "Rightmost allele identity even when left placement is requested.",
+              "$ref": "#/$defs/AlleleKey"
+            },
+            "edit_kind": {
+              "description": "Service classification of the edit.",
+              "$ref": "#/$defs/EditKind"
+            },
+            "hgvs_g": {
+              "description": "Genomic spelling (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome). With `5prime` this is a left-shifted spelling, not the HGVS name. HGVS shifts to the 3' end.",
+              "type": "string",
+              "minLength": 1
+            },
+            "input": {
+              "description": "Original expression.",
+              "type": "string"
+            },
+            "left_bound": {
+              "description": "Earliest equivalent start position.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "moved_by": {
+              "description": "Signed displacement in bases, positive towards the right.",
+              "type": "integer",
+              "format": "int64"
+            },
+            "right_bound": {
+              "description": "Latest equivalent start position.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "shift": {
+              "description": "Placement of the normalized description.",
+              "$ref": "#/$defs/Shift"
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "hgvs_g",
+            "shift",
+            "allele_key",
+            "edit_kind",
+            "moved_by",
+            "left_bound",
+            "right_bound"
+          ]
+        },
+        {
+          "description": "A refused input.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "description": "The original refusal and its details.",
+              "$ref": "#/$defs/Problem"
+            },
+            "input": {
+              "description": "Input as submitted.",
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "error"
+          ]
+        }
+      ]
+    },
+    "Problem": {
+      "description": "Details of a service refusal or a local failure.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Machine-readable reason.",
+          "type": "string"
+        },
+        "details": {
+          "description": "Optional structured context, such as ambiguous candidate IDs."
+        },
+        "docs_url": {
+          "description": "Link to the service's error reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Diagnostic for the caller.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "Correlation identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Shift": {
+      "description": "Requested genomic placement.",
+      "oneOf": [
+        {
+          "description": "Rightmost equivalent placement.",
+          "type": "string",
+          "const": "3prime"
+        },
+        {
+          "description": "Leftmost equivalent placement.",
+          "type": "string",
+          "const": "5prime"
+        }
+      ]
+    }
+  }
+}

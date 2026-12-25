@@ -1,0 +1,36 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "input": "NC_000009.12:g.133257521T>C",
+  "hgvs_g": "NC_000009.12:g.133257521T>C",
+  "names": [
+    {
+      "transcript": "NM_020469.2",
+      "catalog": "refseq",
+      "gene": "ABO",
+      "strand": "-",
+      "canonical": false,
+      "hgvs_c": "NM_020469.2:c.262A>G",
+      "protein": {
+        "prediction": "refused",
+        "error": {
+          "code": "other_bases",
+          "message": "On GRCh38 the genome has more or fewer bases here than NM_020469.2. They can shift the reading frame or undo a shift, so our protein name could be wrong."
+        }
+      },
+      "location": {
+        "region": "exon",
+        "number": 6,
+        "total": 7
+      },
+      "note": {
+        "code": "other_bases",
+        "message": "On GRCh38 the genome has other bases here than NM_020469.2, so a paper can have another name for this change."
+      }
+    }
+  ],
+  "names_available": 1,
+  "genes_without_canonical": ["ABO"]
+}

@@ -1,0 +1,27 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {"gnomad": "4.1 exomes"},
+  "input": "NC_000007.14:g.117559592_117559594del",
+  "hgvs_g": "NC_000007.14:g.117559592_117559594del",
+  "gnomad": {
+    "status": "seen",
+    "allele_count": 18037,
+    "allele_number": 1460114,
+    "frequency": 0.0123531,
+    "homozygotes": 57,
+    "highest": {"group": "nfe", "allele_count": 16638, "allele_number": 1110560, "frequency": 0.0149816, "homozygotes": 48},
+    "groups": [
+      {"group": "afr", "allele_count": 77, "allele_number": 33444, "frequency": 0.00230236, "homozygotes": 1},
+      {"group": "amr", "allele_count": 177, "allele_number": 44718, "frequency": 0.00395814, "homozygotes": 1},
+      {"group": "asj", "allele_count": 165, "allele_number": 26112, "frequency": 0.00631893, "homozygotes": 0},
+      {"group": "eas", "allele_count": 1, "allele_number": 39622, "frequency": 2.52385e-05, "homozygotes": 0},
+      {"group": "fin", "allele_count": 147, "allele_number": 53322, "frequency": 0.00275684, "homozygotes": 1},
+      {"group": "mid", "allele_count": 10, "allele_number": 5764, "frequency": 0.00173491, "homozygotes": 0},
+      {"group": "nfe", "allele_count": 16638, "allele_number": 1110560, "frequency": 0.0149816, "homozygotes": 48},
+      {"group": "sas", "allele_count": 213, "allele_number": 86228, "frequency": 0.0024702, "homozygotes": 0},
+      {"group": "remaining", "allele_count": 609, "allele_number": 60344, "frequency": 0.0100921, "homozygotes": 6}
+    ],
+    "warnings": []
+  }
+}

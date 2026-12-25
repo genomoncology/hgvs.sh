@@ -1,0 +1,34 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May"
+  },
+  "input": "NC_000001.11:g.942934G>T",
+  "hgvs_g": "NC_000001.11:g.942934G>T",
+  "clinvar": {
+    "records": [
+      {
+        "variant_id": 1120563,
+        "submissions": [
+          {
+            "submitter": "Labcorp Genetics (formerly Invitae), Labcorp",
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely benign",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "origins": [
+              "germline"
+            ],
+            "conditions": [
+              "not provided"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

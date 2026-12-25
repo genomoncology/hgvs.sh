@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "releases": {"names": "2026-12-23"},
+  "input": "NM_004333.6:c.1860+1G>A",
+  "transcript": "NM_004333.6",
+  "protein": {
+    "prediction": "unknown",
+    "hgvs_p": "NP_004324.2:p.?"
+  },
+  "consequence": "splice_donor",
+  "so_terms": ["SO:0001575"],
+  "location": {
+    "region": "intron",
+    "number": 15,
+    "total": 17
+  }
+}

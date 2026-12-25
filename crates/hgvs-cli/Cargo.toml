@@ -1,0 +1,44 @@
+[package]
+name = "hgvs-cli"
+description = "Command-line client for targeted variant annotation"
+documentation = "https://github.com/genomoncology/hgvs.sh/blob/main/docs/commands.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+autotests = false
+
+[[bin]]
+name = "hgvs"
+path = "src/main.rs"
+
+[[test]]
+name = "lookup"
+path = "tests/lookup.rs"
+
+[dependencies]
+hgvs-sh = { path = "../hgvs-sdk" }
+hgvs-excel = { path = "../hgvs-excel" }
+# Static cap belongs here only. A library must never cap a host application.
+log = { version = "0.4", features = ["max_level_debug", "release_max_level_debug"] }
+clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "derive", "suggestions"] }
+clap_complete = "4.6"
+clap_mangen = "0.2"
+ctrlc = "3.5"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+rustyline = { version = "19", default-features = false }
+same-file = "1"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rawzip = "0.5.3"
+hgvs-loopback = { path = "../hgvs-loopback" }
+hgvs-table-web = { path = "../hgvs-table-web" }
+hgvs-vcf-web = { path = "../hgvs-vcf-web" }
+
+[lints]
+workspace = true

@@ -1,0 +1,67 @@
+{
+  "input": "NC_000001.11:g.942934A>T",
+  "cases": [
+    {
+      "name": "no_connection",
+      "kind": "no_connection",
+      "error": "transport",
+      "code": "connection_error",
+      "status": null,
+      "request_id": null
+    },
+    {
+      "name": "timeout",
+      "kind": "timeout",
+      "timeout_ms": 150,
+      "error": "transport",
+      "code": "timeout",
+      "status": null,
+      "request_id": null
+    },
+    {
+      "name": "too_large",
+      "kind": "too_large",
+      "pad_bytes": 8389120,
+      "request_id_sent": "req-big",
+      "error": "limit",
+      "code": "response_too_large",
+      "status": 200,
+      "request_id": "req-big"
+    },
+    {
+      "name": "cut_off",
+      "kind": "raw_http",
+      "raw_http": "HTTP/1.1 200 OK\r\nConnection: close\r\nX-Request-Id: req-cut\r\nContent-Length: 64\r\n\r\n{",
+      "error": "transport",
+      "code": "invalid_response",
+      "status": 200,
+      "request_id": "req-cut"
+    },
+    {
+      "name": "redirect",
+      "kind": "redirect",
+      "status_sent": 307,
+      "request_id_sent": "req-redir",
+      "error": "transport",
+      "code": "redirect",
+      "status": 307,
+      "request_id": "req-redir"
+    },
+    {
+      "name": "packed_reply",
+      "kind": "gzip",
+      "fixture": "parse/genomic.json",
+      "hgvs": "NC_000001.11:g.942934A>T"
+    },
+    {
+      "name": "packed_too_large",
+      "kind": "gzip_too_large",
+      "pad_bytes": 8389120,
+      "request_id_sent": "req-gz-big",
+      "error": "limit",
+      "code": "response_too_large",
+      "status": 200,
+      "request_id": "req-gz-big"
+    }
+  ]
+}

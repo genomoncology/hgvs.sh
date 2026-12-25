@@ -1,0 +1,15 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=248956422>
+##contig=<ID=chr7,length=159345973>
+##contig=<ID=chr17,length=83257441>
+##contig=<ID=chrX,length=156040895>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE_01
+chr1	942934	ROW_ELSEWHERE	G	T	50	PASS	.	GT:GQ	0/1:99
+chr7	117559401	ROW_ZERO	G	A	50	PASS	.	GT:GQ	0/1:99
+chr7	117564751	ROW_LEFT_OUT	C	T	50	PASS	.	GT:GQ	0/1:99
+chr17	7669496	ROW_SHALLOW	C	T	50	PASS	.	GT:GQ	0/1:10
+chr17	7686806	ROW_FEW	A	G	50	PASS	.	GT:GQ	0/1:99
+chr17	31257766	ROW_HARDLY_READ	C	A	50	PASS	.	GT:GQ	0/1:99
+chrX	154031133	ROW_ON_X	C	G	50	PASS	.	GT:GQ	0/1:99

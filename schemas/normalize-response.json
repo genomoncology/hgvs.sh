@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NormalizeResponse",
+  "description": "A single successfully normalized expression.",
+  "type": "object",
+  "properties": {
+    "allele_key": {
+      "description": "Rightmost allele identity even when left placement is requested.",
+      "$ref": "#/$defs/AlleleKey"
+    },
+    "assembly": {
+      "description": "Requested assembly.",
+      "type": "string"
+    },
+    "edit_kind": {
+      "description": "Service classification of the edit.",
+      "$ref": "#/$defs/EditKind"
+    },
+    "hgvs_g": {
+      "description": "Genomic spelling (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome). With `5prime` this is a left-shifted spelling, not the HGVS name. HGVS shifts to the 3' end.",
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "description": "Original expression.",
+      "type": "string"
+    },
+    "left_bound": {
+      "description": "Earliest equivalent start position.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "moved_by": {
+      "description": "Signed displacement in bases, positive towards the right.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "right_bound": {
+      "description": "Latest equivalent start position.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "shift": {
+      "description": "Placement of the normalized description.",
+      "$ref": "#/$defs/Shift"
+    },
+    "status": {
+      "description": "Completion marker.",
+      "$ref": "#/$defs/Success"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "assembly",
+    "input",
+    "hgvs_g",
+    "shift",
+    "allele_key",
+    "edit_kind",
+    "moved_by",
+    "left_bound",
+    "right_bound"
+  ],
+  "$defs": {
+    "AlleleKey": {
+      "description": "Placement-independent identity within an assembly.",
+      "type": "object",
+      "properties": {
+        "alt": {
+          "description": "Replacement sequence, empty for deletions.",
+          "type": "string"
+        },
+        "chrom": {
+          "description": "Chromosome without a chr prefix (`MT` for the mitochondrial genome).",
+          "type": "string",
+          "minLength": 1
+        },
+        "pos": {
+          "description": "Rightmost start or the left flank for an insertion.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "ref": {
+          "description": "Replaced sequence, empty for insertions.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "chrom",
+        "pos",
+        "ref",
+        "alt"
+      ]
+    },
+    "EditKind": {
+      "description": "Kind of edit returned by the service.",
+      "oneOf": [
+        {
+          "description": "Substitution.",
+          "type": "string",
+          "const": "sub"
+        },
+        {
+          "description": "Deletion.",
+          "type": "string",
+          "const": "del"
+        },
+        {
+          "description": "Insertion.",
+          "type": "string",
+          "const": "ins"
+        },
+        {
+          "description": "Duplication.",
+          "type": "string",
+          "const": "dup"
+        },
+        {
+          "description": "Inversion.",
+          "type": "string",
+          "const": "inv"
+        },
+        {
+          "description": "Deletion with insertion.",
+          "type": "string",
+          "const": "delins"
+        },
+        {
+          "description": "Unchanged sequence.",
+          "type": "string",
+          "const": "identity"
+        }
+      ]
+    },
+    "Shift": {
+      "description": "Requested genomic placement.",
+      "oneOf": [
+        {
+          "description": "Rightmost equivalent placement.",
+          "type": "string",
+          "const": "3prime"
+        },
+        {
+          "description": "Leftmost equivalent placement.",
+          "type": "string",
+          "const": "5prime"
+        }
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

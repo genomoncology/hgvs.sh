@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TranscriptsBatchResponse",
+  "description": "Transcript overlaps returned by POST /transcripts.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly. Always present.",
+      "type": "string"
+    },
+    "canonical_set": {
+      "description": "Canonical transcript set when the service chooses defaults.",
+      "type": "string",
+      "minLength": 1
+    },
+    "releases": {
+      "description": "Release of the names data.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "results": {
+      "description": "One outcome per input position.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AnnotationBatchItem"
+      }
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "assembly",
+    "releases",
+    "results"
+  ],
+  "$defs": {
+    "AnnotationBatchItem": {
+      "description": "One outcome inside a batch POST /transcripts response.",
+      "oneOf": [
+        {
+          "description": "A successful lookup outcome.",
+          "type": "object",
+          "properties": {
+            "genes_without_canonical": {
+              "description": "Overlapping genes with no canonical transcript, when any. Returned only when a `names` path is requested.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "hgvs_g": {
+              "description": "Normalized genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome). Always present on an `ok` row.",
+              "type": "string"
+            },
+            "input": {
+              "description": "Variant as submitted. Always present.",
+              "type": "string"
+            },
+            "names": {
+              "description": "Transcript placements in service order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TranscriptName"
+              }
+            },
+            "names_available": {
+              "description": "Total overlapping transcripts available.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "hgvs_g",
+            "names",
+            "names_available"
+          ]
+        },
+        {
+          "description": "A refused input.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "description": "The original refusal and its details.",
+              "$ref": "#/$defs/Problem"
+            },
+            "input": {
+              "description": "Input as submitted.",
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "error"
+          ]
+        }
+      ]
+    },
+    "ClinVarStatement": {
+      "description": "How many submissions give a tumor tier for the same use.",
+      "type": "object",
+      "properties": {
+        "assertion_type": {
+          "description": "What the tier is about in ClinVar's word, such as `diagnostic`, `prognostic` or\n`therapeutic`. Absent when ClinVar gives no use.",
+          "type": "string",
+          "minLength": 1
+        },
+        "clinical_significance": {
+          "description": "What it says there in ClinVar's words, such as `poor outcome` or `resistance`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "submissions": {
+          "description": "How many submissions say this.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The tier, or `null` when ClinVar gives none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "text",
+        "submissions"
+      ]
+    },
+    "NameLocation": {
+      "description": "Exon or intron position for one transcript name.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "One-based region number, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "region": {
+          "description": "Type of region (`exon` or `intron`), when requested.",
+          "$ref": "#/$defs/Region"
+        },
+        "total": {
+          "description": "Total regions of this type, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "NameNote": {
+      "description": "What to know about a name on a transcript.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Its kind. `other_bases` means that the genome has other bases there than the transcript, so a\npaper can have another name for the change.",
+          "type": "string"
+        },
+        "message": {
+          "description": "The same as a sentence.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Problem": {
+      "description": "Details of a service refusal or a local failure.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Machine-readable reason.",
+          "type": "string"
+        },
+        "details": {
+          "description": "Optional structured context, such as ambiguous candidate IDs."
+        },
+        "docs_url": {
+          "description": "Link to the service's error reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Diagnostic for the caller.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "Correlation identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Region": {
+      "description": "Region containing the whole edit.",
+      "oneOf": [
+        {
+          "description": "Exonic.",
+          "type": "string",
+          "const": "exon"
+        },
+        {
+          "description": "Intronic.",
+          "type": "string",
+          "const": "intron"
+        }
+      ]
+    },
+    "Strand": {
+      "description": "Transcript orientation on the reference.",
+      "oneOf": [
+        {
+          "description": "Plus strand.",
+          "type": "string",
+          "const": "+"
+        },
+        {
+          "description": "Minus strand.",
+          "type": "string",
+          "const": "-"
+        }
+      ]
+    },
+    "TranscriptName": {
+      "description": "One transcript placement or placement error. Unplaced and non-overlapping rows keep `catalog`, `strand`, `label` and `mane_ensembl` when requested and available.",
+      "type": "object",
+      "properties": {
+        "canonical": {
+          "description": "Whether this row is the canonical transcript for its gene. Always present on a `names` row.",
+          "type": "boolean"
+        },
+        "catalog": {
+          "description": "Transcript catalog, e.g. `refseq`. Present only when requested.",
+          "type": "string",
+          "minLength": 1
+        },
+        "chosen_version": {
+          "description": "NCBI's chosen transcript version when the service holds another version of the same accession (only with `canonical: true`, returned with any `names` path).",
+          "type": "string",
+          "minLength": 1
+        },
+        "error": {
+          "description": "Per-transcript refusal when placement failed (`hgvs_c` is absent). Always present when placement failed.",
+          "$ref": "#/$defs/Problem"
+        },
+        "gene": {
+          "description": "Gene symbol, e.g. `BRAF`. Always present on a `names` row.",
+          "type": "string"
+        },
+        "hgvs_c": {
+          "description": "Transcript-level HGVS description (`c.` for coding and `n.` for noncoding transcripts). Always present unless placement failed (then `error` is set).",
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "description": "Selection designation. Fixed values in priority order: `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (NCBI's RefSeq Select, for a transcript that MANE doesn't name), `listed` (on the list that the operator of a private service supplied). Any other text is kept as-is. Present only when requested and assigned.",
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "description": "Exon or intron position. Present only when requested and assigned.",
+          "$ref": "#/$defs/NameLocation"
+        },
+        "mane_ensembl": {
+          "description": "Paired MANE Ensembl transcript accession when known, e.g. `ENST00000646891.2`. Present only when requested (`names` or `names.mane_ensembl`) and the transcript has a partner.",
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "description": "What to know about the name, such as that the genome has other bases there than this transcript. Sent with any `names` path.",
+          "$ref": "#/$defs/NameNote"
+        },
+        "strand": {
+          "description": "Transcript orientation on the reference. Present only when requested.",
+          "$ref": "#/$defs/Strand"
+        },
+        "transcript": {
+          "description": "Versioned transcript accession, e.g. `NM_004333.6`. Always present on a `names` row.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "transcript",
+        "gene",
+        "canonical"
+      ]
+    }
+  }
+}

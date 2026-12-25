@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GToCRequest",
+  "description": "Map one genomic expression to a transcript.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "normalize": {
+      "description": "Request normalization by the service.",
+      "type": "boolean"
+    },
+    "transcript": {
+      "description": "Exact versioned accession, or omit for automatic selection.",
+      "type": "string"
+    },
+    "variant": {
+      "description": "Original genomic expression.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "normalize"
+  ]
+}

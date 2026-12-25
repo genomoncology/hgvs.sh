@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NormalizeRequest",
+  "description": "One expression submitted to POST /normalize.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "shift": {
+      "description": "Placement requested for the rendered description.",
+      "$ref": "#/$defs/Shift"
+    },
+    "variant": {
+      "description": "Expression as entered.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "shift"
+  ],
+  "$defs": {
+    "Shift": {
+      "description": "Requested genomic placement.",
+      "oneOf": [
+        {
+          "description": "Rightmost equivalent placement.",
+          "type": "string",
+          "const": "3prime"
+        },
+        {
+          "description": "Leftmost equivalent placement.",
+          "type": "string",
+          "const": "5prime"
+        }
+      ]
+    }
+  }
+}

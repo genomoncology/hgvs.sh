@@ -1,0 +1,746 @@
+[
+  {
+    "name": "annotate_top",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_releases",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "annotate_names",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["names", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_names_protein",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["names", 0, "protein", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_names_location",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["names", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_clinvar",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["clinvar", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_clinvar_records",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["clinvar", "records", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_clinvar_records_classifications",
+    "operation": "annotate",
+    "fixture": "annotate/one-gene.json",
+    "request": {"variant": "chr7|140753336|A|T"},
+    "path": ["clinvar", "records", 0, "classifications", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_releases",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "annotate_batch_row_names",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "names", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row_names_protein",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "names", 0, "protein", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row_names_location",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "names", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row_clinvar",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "clinvar", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row_clinvar_records",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "clinvar", "records", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_row_clinvar_records_classifications",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "clinvar", "records", 0, "classifications", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_error_row",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_batch_error",
+    "operation": "annotate",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_top",
+    "operation": "transcripts",
+    "fixture": "transcripts/overlap.json",
+    "request": {"variant": "NC_000001.11:g.2000000C>T"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_releases",
+    "operation": "transcripts",
+    "fixture": "transcripts/overlap.json",
+    "request": {"variant": "NC_000001.11:g.2000000C>T"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "transcripts_names",
+    "operation": "transcripts",
+    "fixture": "transcripts/overlap.json",
+    "request": {"variant": "NC_000001.11:g.2000000C>T"},
+    "path": ["names", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_names_location",
+    "operation": "transcripts",
+    "fixture": "transcripts/overlap.json",
+    "request": {"variant": "NC_000001.11:g.2000000C>T"},
+    "path": ["names", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch_row",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch_releases",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "transcripts_batch_row_names",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "names", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch_row_names_location",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "names", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch_error_row",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "transcripts_batch_error",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_top",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript.json",
+    "request": {"variant": "NC_000007.14:g.140753336A>T"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_releases",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript.json",
+    "request": {"variant": "NC_000007.14:g.140753336A>T"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "g_to_c_location",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript.json",
+    "request": {"variant": "NC_000007.14:g.140753336A>T"},
+    "path": ["location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_batch",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_batch_row",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_batch_releases",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "g_to_c_batch_row_location",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_batch_error_row",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "g_to_c_batch_error",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_top",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_releases",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "c_to_g_allele_key",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["allele_key", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_batch",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_batch_row",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_batch_releases",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "c_to_g_batch_row_allele_key",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["results", 0, "allele_key", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_batch_error_row",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_g_batch_error",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_top",
+    "operation": "c-to-p",
+    "fixture": "map/protein.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_releases",
+    "operation": "c-to-p",
+    "fixture": "map/protein.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "c_to_p_protein",
+    "operation": "c-to-p",
+    "fixture": "map/protein.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["protein", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_location",
+    "operation": "c-to-p",
+    "fixture": "map/protein.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A"},
+    "path": ["location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch_row",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch_releases",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "c_to_p_batch_row_protein",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 0, "protein", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch_row_location",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 0, "location", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch_error_row",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "c_to_p_batch_error",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_gnomad",
+    "operation": "annotate",
+    "fixture": "annotate/gnomad.json",
+    "request": {"variant": "NC_000007.14:g.117559592_117559594del", "fields": ["gnomad"]},
+    "path": ["gnomad", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_gnomad_group",
+    "operation": "annotate",
+    "fixture": "annotate/gnomad.json",
+    "request": {"variant": "NC_000007.14:g.117559592_117559594del", "fields": ["gnomad"]},
+    "path": ["gnomad", "groups", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_top",
+    "operation": "normalize",
+    "fixture": "normalize/shift-3prime.json",
+    "request": {"variant": "NC_000001.11:g.12722688_12722689delTT"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_allele_key",
+    "operation": "normalize",
+    "fixture": "normalize/shift-3prime.json",
+    "request": {"variant": "NC_000001.11:g.12722688_12722689delTT"},
+    "path": ["allele_key", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_batch",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_batch_row",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_batch_row_allele_key",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["results", 0, "allele_key", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_batch_error_row",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_batch_error",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_top",
+    "operation": "validate",
+    "fixture": "validate/mismatch.json",
+    "request": {"variant": "NC_000001.11:g.942934A>T"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_issues",
+    "operation": "validate",
+    "fixture": "validate/mismatch.json",
+    "request": {"variant": "NC_000001.11:g.942934A>T"},
+    "path": ["issues", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_batch",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_batch_row",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_batch_row_issues",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["results", 0, "issues", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_batch_error_row",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "validate_batch_error",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "parse_top",
+    "operation": "parse",
+    "fixture": "parse/genomic.json",
+    "request": {"variant": "NC_000001.11:g.942934A>T"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "parse_batch",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "parse_batch_row",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["results", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "parse_batch_error_row",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["results", 1, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "parse_batch_error",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["results", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_name_error",
+    "operation": "annotate",
+    "fixture": "annotate/unplaced-row.json",
+    "request": {"variant": "chr7|140753336|A|T", "transcripts": ["NM_004333.6", "NM_900000003.1"]},
+    "path": ["names", 1, "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_protein_error",
+    "operation": "annotate",
+    "fixture": "annotate/protein-refused.json",
+    "request": {"variant": "NC_000009.12:g.133257521T>C", "fields": ["names"]},
+    "path": ["names", 0, "protein", "error", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_clinvar_no_match",
+    "operation": "annotate",
+    "fixture": "annotate/no-clinvar-match.json",
+    "request": {"variant": "NM_004333.6:c.1860+1G>A"},
+    "path": ["clinvar", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "normalize_releases",
+    "operation": "normalize",
+    "fixture": "normalize/shift-3prime.json",
+    "request": {"variant": "NC_000001.11:g.12722688_12722689delTT"},
+    "path": ["releases"],
+    "value": {"names": "2026-12-23"}
+  },
+  {
+    "name": "parse_assembly",
+    "operation": "parse",
+    "fixture": "parse/genomic.json",
+    "request": {"variant": "NC_000001.11:g.942934A>T"},
+    "path": ["assembly"],
+    "value": "GRCh38"
+  },
+  {
+    "name": "info_top",
+    "operation": "info",
+    "fixture": "info/max-transcripts.json",
+    "request": {},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "info_assembly",
+    "operation": "info",
+    "fixture": "info/max-transcripts.json",
+    "request": {},
+    "path": ["assemblies", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "info_limits",
+    "operation": "info",
+    "fixture": "info/max-transcripts.json",
+    "request": {},
+    "path": ["limits", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "search_top",
+    "operation": "search",
+    "fixture": "additions/read-as.json",
+    "request": {"variant": "BRCA2 6174delT"},
+    "path": ["added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "search_releases",
+    "operation": "search",
+    "fixture": "additions/read-as.json",
+    "request": {"variant": "BRCA2 6174delT"},
+    "path": ["releases", "added_later"],
+    "value": "2026-12-25"
+  },
+  {
+    "name": "search_read_as",
+    "operation": "search",
+    "fixture": "additions/read-as.json",
+    "request": {"variant": "BRCA2 6174delT"},
+    "path": ["read_as", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "search_names",
+    "operation": "search",
+    "fixture": "additions/read-as.json",
+    "request": {"variant": "BRCA2 6174delT"},
+    "path": ["names", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "search_clinvar_records",
+    "operation": "search",
+    "fixture": "additions/read-as.json",
+    "request": {"variant": "BRCA2 6174delT"},
+    "path": ["clinvar", "records", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  }
+]

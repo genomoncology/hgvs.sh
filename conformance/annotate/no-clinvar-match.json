@@ -1,0 +1,35 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+  "input": "NM_004333.6:c.1860+1G>A",
+  "hgvs_g": "NC_000007.14:g.140753274C>T",
+  "names": [
+    {
+      "transcript": "NM_004333.6",
+      "catalog": "refseq",
+      "gene": "BRAF",
+      "strand": "-",
+      "canonical": true,
+      "label": "mane_select",
+      "mane_ensembl": "ENST00000646891.2",
+      "hgvs_c": "NM_004333.6:c.1860+1G>A",
+      "protein": {
+        "prediction": "unknown",
+        "hgvs_p": "NP_004324.2:p.?"
+      },
+      "location": {
+        "region": "intron",
+        "number": 15,
+        "total": 17
+      },
+      "consequence": "splice_donor",
+      "so_terms": ["SO:0001575"]
+    }
+  ],
+  "names_available": 17,
+  "clinvar": {
+    "status": "no_match"
+  }
+}

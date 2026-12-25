@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GToCResponse",
+  "description": "A completed genomic to transcript mapping.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "canonical": {
+      "description": "Whether this row is the canonical transcript for its gene.",
+      "type": "boolean"
+    },
+    "canonical_set": {
+      "description": "Canonical transcript set used by the service, when the assembly has one.",
+      "type": "string",
+      "minLength": 1
+    },
+    "catalog": {
+      "description": "Transcript catalog, e.g. `refseq`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "chosen_version": {
+      "description": "NCBI's chosen transcript version when the service holds another version of the same accession (only with `canonical: true`).",
+      "type": "string",
+      "minLength": 1
+    },
+    "gene": {
+      "description": "Gene symbol, e.g. `BRAF`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "hgvs_c": {
+      "description": "Transcript-level HGVS description (`c.` for coding and `n.` for noncoding transcripts).",
+      "type": "string",
+      "minLength": 1
+    },
+    "hgvs_g": {
+      "description": "Normalized genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome).",
+      "type": "string"
+    },
+    "input": {
+      "description": "Original expression.",
+      "type": "string"
+    },
+    "label": {
+      "description": "Selection designation. Fixed values in priority order: `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (NCBI's RefSeq Select, for a transcript that MANE doesn't name), `listed` (on the list that the operator of a private service supplied). Any other text is kept as-is.",
+      "type": "string",
+      "minLength": 1
+    },
+    "location": {
+      "description": "Exon or intron position, when assigned.",
+      "$ref": "#/$defs/NameLocation"
+    },
+    "mane_ensembl": {
+      "description": "Paired MANE Ensembl transcript accession when known, e.g. `ENST00000646891.2`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "releases": {
+      "description": "Data releases keyed by part (`names`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "description": "Completion marker.",
+      "$ref": "#/$defs/Success"
+    },
+    "strand": {
+      "description": "Transcript orientation.",
+      "$ref": "#/$defs/Strand"
+    },
+    "transcript": {
+      "description": "Versioned transcript accession.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "assembly",
+    "releases",
+    "input",
+    "hgvs_g",
+    "transcript",
+    "catalog",
+    "gene",
+    "strand",
+    "canonical",
+    "hgvs_c"
+  ],
+  "$defs": {
+    "NameLocation": {
+      "description": "Exon or intron position for one transcript name.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "One-based region number, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "region": {
+          "description": "Type of region (`exon` or `intron`), when requested.",
+          "$ref": "#/$defs/Region"
+        },
+        "total": {
+          "description": "Total regions of this type, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "Region": {
+      "description": "Region containing the whole edit.",
+      "oneOf": [
+        {
+          "description": "Exonic.",
+          "type": "string",
+          "const": "exon"
+        },
+        {
+          "description": "Intronic.",
+          "type": "string",
+          "const": "intron"
+        }
+      ]
+    },
+    "Strand": {
+      "description": "Transcript orientation on the reference.",
+      "oneOf": [
+        {
+          "description": "Plus strand.",
+          "type": "string",
+          "const": "+"
+        },
+        {
+          "description": "Minus strand.",
+          "type": "string",
+          "const": "-"
+        }
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

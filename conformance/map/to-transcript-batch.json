@@ -1,0 +1,33 @@
+{
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "NC_000007.14:g.140753336A>T",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "transcript": "NM_004333.6",
+      "catalog": "refseq",
+      "gene": "BRAF",
+      "strand": "-",
+      "canonical": true,
+      "label": "mane_select",
+      "mane_ensembl": "ENST00000646891.2",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "location": {
+        "region": "exon",
+        "number": 15,
+        "total": 18
+      }
+    },
+    {
+      "status": "error",
+      "input": "NC_000001.11:g.942934A>T",
+      "error": {
+        "code": "reference_mismatch",
+        "message": "The stated reference differs from the indexed sequence."
+      }
+    }
+  ]
+}

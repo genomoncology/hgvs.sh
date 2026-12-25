@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ValidationResponse",
+  "description": "A completed single check. Inspect the result to decide whether the input passed.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Assembly requested.",
+      "type": "string"
+    },
+    "expected_ref": {
+      "description": "Stated sequence on mismatch.",
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "description": "Expression as submitted.",
+      "type": "string"
+    },
+    "issues": {
+      "description": "Findings from the completed checks.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ValidationIssue"
+      }
+    },
+    "matching_assembly": {
+      "description": "The other build, if the stated sequence fits there at the same number. It can fit by chance.",
+      "type": "string"
+    },
+    "matching_name": {
+      "description": "The name to send with that build, if it is the one that was meant.",
+      "type": "string"
+    },
+    "observed_ref": {
+      "description": "Indexed sequence on mismatch.",
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_ok": {
+      "description": "Required, even when no comparison took place.",
+      "$ref": "#/$defs/ReferenceCheck"
+    },
+    "status": {
+      "description": "Completion marker, including for a negative check.",
+      "$ref": "#/$defs/Success"
+    },
+    "syntax_ok": {
+      "description": "Whether syntax passed.",
+      "type": "boolean"
+    },
+    "valid": {
+      "description": "Whether the requested checks passed.",
+      "type": "boolean"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "assembly",
+    "input",
+    "valid",
+    "syntax_ok",
+    "reference_ok",
+    "issues"
+  ],
+  "$defs": {
+    "ReferenceCheck": {
+      "description": "A reference comparison has a boolean answer only when performed.",
+      "anyOf": [
+        {
+          "description": "True for a match, false for a mismatch.",
+          "type": "boolean"
+        },
+        {
+          "description": "Explicit JSON null. Checking was disabled or syntax failed.",
+          "type": "null"
+        }
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    },
+    "ValidationIssue": {
+      "description": "A finding on a completed check. Infrastructure failures are separate errors.",
+      "oneOf": [
+        {
+          "description": "The original input failed syntax validation.",
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "invalid_input"
+            },
+            "message": {
+              "description": "Diagnostic from the service.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "code",
+            "message"
+          ]
+        },
+        {
+          "description": "The stated sequence differs from the indexed reference.",
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "reference_mismatch"
+            },
+            "message": {
+              "description": "Diagnostic from the service.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      ]
+    }
+  }
+}

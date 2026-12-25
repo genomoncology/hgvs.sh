@@ -1,0 +1,83 @@
+{
+  "assembly": "GRCh38",
+  "releases": {"clinvar": "2026_May"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "chr12|25245350|C|T",
+      "hgvs_g": "NC_000012.12:g.25245350C>T",
+      "clinvar": {"records": [{"variant_id": 12582, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, single submitter", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "diagnostic", "clinical_significance": "supports diagnosis", "submissions": 7},
+          {"text": "Tier I - Strong", "assertion_type": "prognostic", "clinical_significance": "better outcome", "submissions": 1},
+          {"text": "Tier II - Potential", "assertion_type": "diagnostic", "clinical_significance": "supports diagnosis", "submissions": 3}
+        ]},
+        {"kind": "oncogenicity", "text": "Oncogenic", "review_status": "criteria provided, single submitter"}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr7|140753336|A|T",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "clinvar": {"records": [{"variant_id": 13961, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, multiple submitters", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "diagnostic", "clinical_significance": "supports diagnosis", "submissions": 14},
+          {"text": "Tier I - Strong", "assertion_type": "prognostic", "clinical_significance": "poor outcome", "submissions": 1},
+          {"text": "Tier I - Strong", "assertion_type": "therapeutic", "clinical_significance": "sensitivity/response", "submissions": 2},
+          {"text": "Tier II - Potential", "assertion_type": "diagnostic", "clinical_significance": "supports diagnosis", "submissions": 5}
+        ]},
+        {"kind": "oncogenicity", "text": "Oncogenic", "review_status": "criteria provided, single submitter"}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr11|32392019|C|A",
+      "hgvs_g": "NC_000011.10:g.32392019C>A",
+      "clinvar": {"records": [{"variant_id": 3024186, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "no assertion criteria provided", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "prognostic", "clinical_significance": "poor outcome", "submissions": 1}
+        ]}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr7|55191822|T|G",
+      "hgvs_g": "NC_000007.14:g.55191822T>G",
+      "clinvar": {"records": [{"variant_id": 16609, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, multiple submitters", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "therapeutic", "clinical_significance": "sensitivity/response", "submissions": 3}
+        ]},
+        {"kind": "oncogenicity", "text": "Oncogenic", "review_status": "criteria provided, single submitter"}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr9|130872201|G|C",
+      "hgvs_g": "NC_000009.12:g.130872201G>C",
+      "clinvar": {"records": [{"variant_id": 3906852, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, single submitter", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "therapeutic", "clinical_significance": "resistance", "submissions": 1}
+        ]}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr14|95094125|A|T",
+      "hgvs_g": "NC_000014.9:g.95094125A>T",
+      "clinvar": {"records": [{"variant_id": 933031, "classifications": [
+        {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, multiple submitters", "statements": [
+          {"text": "Tier I - Strong", "assertion_type": "diagnostic", "clinical_significance": "supports diagnosis", "submissions": 2},
+          {"text": "Tier III - Unknown", "submissions": 1}
+        ]}
+      ]}]}
+    },
+    {
+      "status": "ok",
+      "input": "chr5|112838399|C|A",
+      "hgvs_g": "NC_000005.10:g.112838399C>A",
+      "clinvar": {"records": [{"variant_id": 810, "classifications": [
+        {"kind": "oncogenicity", "text": "Oncogenic", "review_status": "criteria provided, single submitter"}
+      ]}]}
+    }
+  ]
+}

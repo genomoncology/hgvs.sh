@@ -1,0 +1,934 @@
+//! What to ask for each row.
+
+use super::{
+    Missing, Refusal,
+    beside::{Given, LeftOut, Others, Own, Pair},
+    columns::{self, Columns},
+    cut::{self, Found, accessions, changes, read_changes, read_proteins, shown},
+    facts::Fact,
+    genes::is_gene,
+    grammar,
+    hidden::{self, is_hidden, marked, plain},
+    is_nothing,
+    note::{Note, Reason},
+    reading::Table,
+    same_protein::same_protein,
+    sheet::Sheet,
+    whose::{Habits, Names, Whose},
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
+
+const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
+const NO_GENE: &str = "The row names no gene and no transcript.";
+const ONLY_PROTEIN: &str =
+    "A protein change alone is looked up by its gene, and the row names none.";
+const RAISED: &str = "A cell of this row has raised or lowered text, such as a footnote mark, and it was read as part of the name. See whether it belongs to it.";
+const SWAPPED: &str = "The DNA and the protein change stand in each other's column.";
+const GENE_ABOVE: &str = "The gene is from a row above.";
+const TRANSCRIPT_ABOVE: &str = "The transcript is from a row above.";
+
+/// One change of a row: the name to ask for, or why there is none.
+#[derive(Clone, Debug, Default)]
+pub struct Asked {
+    /// The name, as it is sent.
+    pub name: Option<String>,
+    /// Why nothing can be asked.
+    pub(super) refused: Option<Note>,
+    /// What to say about how the name was made.
+    pub(super) notes: Vec<Note>,
+    /// The gene that the table names, to compare with the answer.
+    pub(super) gene: Option<String>,
+    /// Whether the row itself names its gene or its transcript.
+    is_own: bool,
+    /// The genes that speak for or against the one in the answer, each with where it stands.
+    pub(super) named: Vec<(String, String)>,
+    /// The transcripts that the table names, if none of them can be asked for.
+    pub(super) unused: Vec<String>,
+    /// Whether only the protein change is known.
+    pub(super) only_protein: bool,
+    /// What to say about a hidden sign in its cells that can change the meaning.
+    pub(super) hidden: Option<String>,
+    /// What the table calls it.
+    pub(super) class: String,
+    /// Whether that is one word for several changes, so that nobody can tell which it is about.
+    pub(super) shares_class: bool,
+    /// A place on a chromosome that doesn't say its genome build.
+    pub(super) on_genome: Option<OnGenome>,
+    /// The places in the genome that other columns give for it.
+    pub(super) beside: Vec<Given>,
+    /// The changes that other columns name beside it.
+    pub(super) own: Vec<Own>,
+    /// The protein changes that stand there with a DNA change or a place.
+    pub(super) pairs: Vec<Pair>,
+    /// The text that a person wrote for this row, if it isn't what the table says.
+    pub(super) corrected: Option<String>,
+}
+
+impl Asked {
+    /// Whether the row gives places for it that can be on either genome build.
+    pub(super) fn has_places(&self) -> bool {
+        self.beside.iter().any(Given::has_number)
+    }
+
+    pub(super) fn refused(reason: Reason, text: impl Into<String>) -> Self {
+        Self {
+            refused: Some(Note::doubt(reason, text)),
+            ..Self::default()
+        }
+    }
+
+    /// Why nothing can be asked, if that is so.
+    pub fn refusal(&self) -> Option<&str> {
+        self.refused.as_ref().map(|note| note.text.as_str())
+    }
+
+    fn doubt(&mut self, reason: Reason, text: impl Into<String>) {
+        self.notes.push(Note::doubt(reason, text));
+    }
+
+    fn says(&mut self, reason: Reason, text: impl Into<String>) {
+        self.notes.push(Note::says(reason, text));
+    }
+}
+
+/// What speaks for the genome build of a place such as `chr7:g.140753336A>T`.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct OnGenome {
+    /// Whether it names bases that can be compared.
+    pub(super) has_bases: bool,
+    /// Whether a person, a heading or a title names the build.
+    pub(super) is_said: bool,
+}
+
+/// What a row of the file is.
+#[derive(Clone, Debug)]
+pub(super) enum Row {
+    /// Above the first headings, or without any text. It gets no cells.
+    Outside,
+    /// The headings of a table.
+    Headings,
+    /// Its changes, or none.
+    Changes(Vec<Asked>),
+}
+
+/// The names to ask for a whole file.
+#[derive(Clone, Debug, Default)]
+pub struct Questions {
+    pub(super) tables: Vec<Table>,
+    pub(super) rows: Vec<Row>,
+    /// Whether one table that can't be read stops the others, as in the command.
+    pub(super) is_whole: bool,
+    /// The rows for which a person wrote another text, with that text and what the table says.
+    pub(super) corrected: BTreeMap<usize, (String, Vec<Asked>)>,
+}
+
+/// The gene or transcript of a table that doesn't name one.
+#[derive(Clone, Debug, Default)]
+pub(super) struct On {
+    pub(super) gene: Option<String>,
+    pub(super) transcript: Option<String>,
+}
+
+impl On {
+    pub(super) fn read(text: &str) -> Result<Self, Refusal> {
+        let text = text.trim();
+        if is_gene(text) {
+            return Ok(Self {
+                gene: Some(text.to_owned()),
+                transcript: None,
+            });
+        }
+        match accessions(text).pop().filter(|name| name == text) {
+            Some(name) if is_transcript(&name) => Ok(Self {
+                gene: None,
+                transcript: Some(name),
+            }),
+            Some(name) if grammar::is_accession(&name) && !name.contains('.') => Err(format!(
+                "'{name}' has no version. Write the transcript with one, as in NM_004333.6."
+            )
+            .into()),
+            _ => Err(format!(
+                "'{text}' is no gene that we know, such as BRAF, and no transcript such as NM_004333.6. Write the official gene name, which genenames.org finds, or a transcript."
+            )
+            .into()),
+        }
+    }
+}
+
+/// Whether the service can look a transcript up by this name.
+pub(super) fn is_transcript(name: &str) -> bool {
+    ["NM_", "NR_", "XM_", "XR_"]
+        .iter()
+        .any(|lead| name.starts_with(lead))
+        && name.contains('.')
+        && grammar::is_accession(name)
+}
+
+/// Whether the name says where a `g.` or `m.` change is.
+fn is_chromosome(name: &str) -> bool {
+    (name.starts_with("NC_") && name.contains('.') || name.starts_with("chr"))
+        && grammar::is_accession(name)
+}
+
+/// Why a change can't be read. The text says itself if that is because of a hidden sign.
+fn unreadable(text: String) -> Note {
+    let reason = if hidden::is_said(&text) {
+        Reason::HiddenSign
+    } else {
+        Reason::NoChange
+    };
+    Note::doubt(reason, text)
+}
+
+/// Say why nothing was found in a cell with a text.
+pub(super) fn no_change(cell: &str) -> Asked {
+    let text = cut::nearly(cell);
+    Asked {
+        refused: Some(unreadable(text.unwrap_or_else(|| NO_CHANGE.to_owned()))),
+        ..Asked::default()
+    }
+}
+
+/// The item for one of several changes: its own, or the only one there is.
+fn share<T>(items: &[T], at: usize, of: usize) -> Option<&T> {
+    match items {
+        [only] => Some(only),
+        _ if items.len() == of => items.get(at),
+        _ => None,
+    }
+}
+
+/// A column that names a value once for several rows. An empty cell means the one above only if
+/// the table never repeats a value itself.
+#[derive(Clone, Debug)]
+struct Once {
+    column: Option<usize>,
+    last: Option<String>,
+}
+
+impl Once {
+    fn see(&mut self, sheet: &Sheet, row: usize) {
+        let cell = self.column.map_or("", |column| sheet.cell(row, column));
+        if cell.is_empty() {
+            return;
+        }
+        let cell = plain(cell);
+        if self.last.as_ref() == Some(&cell) {
+            self.column = None;
+        }
+        self.last = Some(cell);
+    }
+
+    fn holds(&self) -> bool {
+        self.column.is_some()
+    }
+}
+
+/// Finds out what all rows of a table tell about each of them, one row after the other.
+#[derive(Clone, Debug)]
+pub(super) struct Learning {
+    /// The next row.
+    pub(super) row: usize,
+    habits: Habits,
+    gene: Once,
+    transcript: Once,
+}
+
+impl Learning {
+    pub(super) fn new(columns: Columns) -> Self {
+        let once = |column| Once { column, last: None };
+        Self {
+            row: columns.header + 1,
+            habits: Habits::default(),
+            gene: once(columns.gene),
+            transcript: once(columns.transcript),
+        }
+    }
+
+    pub(super) fn see(&mut self, sheet: &Sheet, columns: Columns) {
+        let row = self.row;
+        self.row += 1;
+        self.gene.see(sheet, row);
+        self.transcript.see(sheet, row);
+        let dna = columns.dna;
+        if let Some(column) = dna.filter(|column| sheet.has(row, *column, Fact::Change)) {
+            let found = changes(sheet.cell(row, column)).into_iter();
+            for word in found.filter_map(|found| found.before) {
+                self.habits.learn(&word);
+            }
+        }
+    }
+
+    pub(super) fn finish(mut self, columns: Columns) -> Habits {
+        self.habits.fills_gene = self.gene.holds();
+        // Beside a gene it follows the gene, and a new gene never takes the transcript above.
+        self.habits.fills_transcript = if columns.gene.is_some() {
+            self.gene.holds()
+        } else {
+            self.transcript.holds()
+        };
+        self.habits
+    }
+}
+
+/// Reads the rows of one table.
+pub(super) struct Reader<'a> {
+    pub(super) sheet: &'a Sheet,
+    pub(super) columns: Columns,
+    pub(super) on: &'a On,
+    pub(super) whose: Whose<'a>,
+    pub(super) is_build_said: bool,
+    pub(super) others: &'a Others,
+}
+
+impl<'a> Reader<'a> {
+    fn cell(&self, row: usize, column: Option<usize>) -> &'a str {
+        column.map_or("", |column| self.sheet.cell(row, column))
+    }
+
+    fn is_raised(&self, row: usize, columns: [Option<usize>; 2]) -> bool {
+        let mut columns = columns.into_iter().flatten();
+        columns.any(|column| self.sheet.is_raised(row, column))
+    }
+
+    /// The changes of a row. A mark behind a name, such as a raised `a`, can't be told from a
+    /// letter of it, so nothing that was read with one is sure.
+    pub(super) fn row(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
+        let mut asked = self.read(row, names);
+        if names.of.is_raised || self.is_raised(row, [self.columns.dna, self.columns.protein]) {
+            for one in &mut asked {
+                one.doubt(Reason::RaisedText, RAISED);
+            }
+        }
+        self.say_hidden(row, names, &mut asked);
+        self.note_others(row, &mut asked);
+        asked
+    }
+
+    /// Note what the columns that weren't taken say about these changes.
+    pub(super) fn note_others(&self, row: usize, asked: &mut [Asked]) {
+        let header = self.columns.header;
+        self.others.note(self.sheet, header, row, asked);
+    }
+
+    /// A sign that nobody sees and that can be a lost minus is said for each change of the row.
+    fn say_hidden(&self, row: usize, names: Names<'_>, asked: &mut Vec<Asked>) {
+        let is_said = |one: &Asked| {
+            let refused = one.refused.as_ref();
+            refused.is_some_and(|note| note.reason == Reason::HiddenSign)
+        };
+        // A change that isn't read because of its sign says so itself.
+        let dna = self.columns.dna.filter(|_| !asked.iter().any(is_said));
+        let own = [dna, self.columns.protein].map(|column| self.cell(row, column));
+        let own = own.into_iter().find_map(hidden::note_of);
+        if asked.is_empty() && own.is_some() {
+            asked.push(Asked::default());
+        }
+        let mut names = [names.gene, names.transcript].into_iter();
+        let Some(note) = own.or_else(|| names.find_map(hidden::note_of)) else {
+            return;
+        };
+        for one in asked {
+            if one.name.is_some() {
+                one.hidden = Some(note.clone());
+                continue;
+            }
+            if !is_said(one) {
+                let text = format!("{note} {}", one.refusal().unwrap_or_default());
+                one.refused = Some(Note::doubt(Reason::HiddenSign, text.trim_end()));
+            }
+        }
+    }
+
+    fn read(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
+        let dna = self.cell(row, self.columns.dna);
+        let protein = self.cell(row, self.columns.protein);
+        let is_heading = |column: Option<usize>, cell: &str| {
+            !cell.is_empty() && cell == self.cell(self.columns.header, column)
+        };
+        if is_heading(self.columns.dna, dna) || is_heading(self.columns.protein, protein) {
+            return Vec::new();
+        }
+        let is_swapped = changes(dna).is_empty()
+            && !read_proteins(dna, false).found.is_empty()
+            && !changes(protein).is_empty();
+        let (dna, protein) = if is_swapped {
+            (protein, dna)
+        } else {
+            (dna, protein)
+        };
+        let beside = read_proteins(protein, self.columns.bare_protein);
+        let own = read_changes(dna);
+        if !own.found.is_empty() {
+            let unread = own.unread.into_iter().chain(beside.unread).next();
+            let unread = unread.filter(|text| !text.contains(is_hidden));
+            let unread = unread.map(|text| {
+                format!(
+                    "'{}' in the cell wasn't read, so see whether it changes the meaning.",
+                    shown(&text)
+                )
+            });
+            let beside = beside.found;
+            let differ = differ(&own.found, &beside);
+            let found = pair(own.found, &beside);
+            let mut asked = self.asked(row, names, &found, beside.len());
+            if is_swapped {
+                for one in &mut asked {
+                    one.says(Reason::Swapped, SWAPPED);
+                }
+            }
+            for one in &mut asked {
+                if let Some(differ) = &differ {
+                    one.notes.push(differ.clone());
+                }
+                if let Some(unread) = &unread {
+                    one.doubt(Reason::UnreadWord, unread);
+                }
+            }
+            return asked;
+        }
+        let only = if is_nothing(dna) {
+            beside
+        } else {
+            read_proteins(dna, false)
+        };
+        if !only.found.is_empty() {
+            let found: Vec<_> = only
+                .found
+                .into_iter()
+                .map(|protein| Found {
+                    protein: Some(protein),
+                    ..Found::default()
+                })
+                .collect();
+            return self.asked(row, names, &found, 0);
+        }
+        if is_nothing(dna) {
+            return Vec::new();
+        }
+        vec![no_change(dna)]
+    }
+
+    fn asked(&self, row: usize, names: Names<'_>, found: &[Found], beside: usize) -> Vec<Asked> {
+        let class = self.cell(row, self.columns.class);
+        let classes: Vec<_> = class.split([';', ',', '\n']).map(str::trim).collect();
+        let ask = |(at, one): (usize, &Found)| {
+            let mut asked = self.ask_for(row, names, one, at, found.len());
+            asked.class = match found.len() {
+                1 => class.to_owned(),
+                count if count == classes.len() => {
+                    classes.get(at).copied().unwrap_or_default().to_owned()
+                }
+                _ => {
+                    asked.shares_class = true;
+                    class.to_owned()
+                }
+            };
+            if beside > 0 && found.iter().all(|one| one.protein.is_none()) {
+                let plural = |count: usize| if count == 1 { "" } else { "s" };
+                let text = format!(
+                    "The row has {} DNA change{} and {beside} protein change{}, so the protein changes weren't compared.",
+                    found.len(),
+                    plural(found.len()),
+                    plural(beside)
+                );
+                asked.doubt(Reason::NotCompared, text);
+            }
+            asked
+        };
+        found.iter().enumerate().map(ask).collect()
+    }
+
+    /// The name for one of `of` changes, and what puts the gene of its row in doubt.
+    pub(super) fn ask_for(
+        &self,
+        row: usize,
+        names: Names<'_>,
+        one: &Found,
+        at: usize,
+        of: usize,
+    ) -> Asked {
+        let before = self.whose.gene_before(one.before.as_deref());
+        let names = self.whose.names_of(before, names);
+        let mut asked = self.ask(names, one, at, of, before);
+        asked.named = if asked.is_own {
+            let before = before.map(|gene| ("The row".to_owned(), gene.to_owned()));
+            before.into_iter().collect()
+        } else {
+            self.whose.named(row, names)
+        };
+        let has = |text: &str| asked.notes.iter().any(|note| note.text == text);
+        let is_transcript = has(TRANSCRIPT_ABOVE);
+        if is_transcript || has(GENE_ABOVE) {
+            let doubt = self
+                .whose
+                .doubt(one.before.as_deref(), names, is_transcript);
+            asked.notes.extend(doubt);
+        }
+        asked
+    }
+
+    /// What speaks for the build of a place, if its chromosome doesn't say it. The mitochondrial
+    /// sequence is the same on both builds.
+    fn on_genome(&self, reference: &str, one: &Found) -> Option<OnGenome> {
+        let has_build = !reference.starts_with("chr") || reference.starts_with("chrM");
+        (!has_build).then_some(OnGenome {
+            has_bases: one.has_bases,
+            is_said: self.is_build_said,
+        })
+    }
+
+    /// The name for one change, with the most exact place that the row gives. `beside` is the gene
+    /// that stands with it.
+    pub(super) fn ask(
+        &self,
+        names: Names<'_>,
+        one: &Found,
+        at: usize,
+        of: usize,
+        beside: Option<&str>,
+    ) -> Asked {
+        let mut asked = Asked {
+            only_protein: one.change.is_empty(),
+            refused: one.problem.clone().map(unreadable),
+            ..Asked::default()
+        };
+        if asked.refused.is_some() {
+            return asked;
+        }
+        let Ok(known) = protein_of(one, &mut asked) else {
+            return asked;
+        };
+        let before = beside.map(str::to_owned);
+        let genes = columns::gene_of(if is_nothing(names.gene) {
+            ""
+        } else {
+            names.gene
+        });
+        let table_gene = genes
+            .as_ref()
+            .ok()
+            .and_then(|genes| share(genes, at, of))
+            .cloned();
+        asked.gene = table_gene.clone().or_else(|| before.clone());
+        let in_row = accessions(names.transcript);
+        let in_gene = accessions(names.gene);
+        let fits = |name: &&String| match one.change.chars().next() {
+            Some('g' | 'm') => is_chromosome(name),
+            _ => is_transcript(name),
+        };
+        let usable = |names: &[String]| {
+            let usable: Vec<_> = names.iter().filter(fits).cloned().collect();
+            share(&usable, at, of).cloned()
+        };
+        let own = one.reference.as_ref().filter(fits).cloned();
+        let from_row = own.is_none().then(|| usable(&in_row)).flatten();
+        if from_row.is_some() && names.of.transcript_above {
+            asked.says(Reason::FromAbove, TRANSCRIPT_ABOVE);
+        }
+        let on = self.on.transcript.clone().filter(|name| fits(&name));
+        let from_gene = (own.is_none() && from_row.is_none())
+            .then(|| usable(&in_gene))
+            .flatten();
+        if from_gene.is_some() && names.of.gene_above {
+            asked.says(Reason::FromAbove, GENE_ABOVE);
+        }
+        let own_gene = table_gene.as_ref().filter(|_| !names.of.gene_above);
+        let own_gene = own_gene.or(before.as_ref()).filter(|gene| is_gene(gene));
+        asked.is_own = own_gene.is_some()
+            || own.is_some()
+            || from_row.is_some() && !names.of.transcript_above
+            || from_gene.is_some() && !names.of.gene_above;
+        let reference = own.or(from_row).or(from_gene).or(on);
+        let change = [one.change.as_str(), known.as_deref().unwrap_or_default()];
+        let change = change.join(" ").trim().to_owned();
+        if let Some(reference) = reference.filter(|_| !asked.only_protein) {
+            asked.on_genome = self.on_genome(&reference, one);
+            asked.name = Some(format!("{reference}:{change}"));
+            return asked;
+        }
+        if one.change.starts_with(['g', 'm']) {
+            let kind = one.change.get(..1).unwrap_or_default();
+            let text = format!("A {kind}. change needs its chromosome, such as NC_000007.14.");
+            asked.refused = Some(Note::doubt(Reason::NoChromosome, text));
+            return asked;
+        }
+        let unused = one.reference.iter().chain(&in_row).chain(&in_gene);
+        asked.unused = marked_once(unused);
+        let gene = own_gene.cloned().or_else(|| self.on.gene.clone());
+        let gene = gene.or(table_gene).or(before);
+        if let Some(gene) = gene.as_ref().filter(|gene| is_gene(gene)) {
+            if names.of.gene_above && self.on.gene.is_none() {
+                asked.says(Reason::FromAbove, GENE_ABOVE);
+            }
+            asked.name = Some(format!("{gene} {change}"));
+        } else {
+            let word = one.before.as_deref().filter(|_| gene.is_none());
+            asked.refused = Some(no_gene(genes, names.gene, word, &asked));
+        }
+        asked
+    }
+}
+
+/// Names for a note, each once.
+fn marked_once<'n>(names: impl Iterator<Item = &'n String>) -> Vec<String> {
+    let mut found = Vec::new();
+    for name in names.map(|name| marked(name)) {
+        if !found.contains(&name) {
+            found.push(name);
+        }
+    }
+    found
+}
+
+/// The protein change of a cell written anew, if it is one that we can read. An error means that
+/// nothing is left to ask for, and `asked` says why.
+fn protein_of(one: &Found, asked: &mut Asked) -> Result<Option<String>, ()> {
+    let Some(name) = one.protein.as_deref() else {
+        return Ok(None);
+    };
+    if let Some(read) = grammar::protein(name.trim_start_matches("p.")) {
+        return Ok(Some(format!("p.{}", read.text)));
+    }
+    let odd = if name.contains("ins") {
+        format!(
+            "'{}' could hold a name, so it wasn't sent. Write an insertion as in D770_N771insSVD or Asp770_Asn771insSerValAsp. It wasn't read",
+            shown(name)
+        )
+    } else {
+        format!(
+            "'{}' has signs that we don't know in a protein change, so it wasn't sent",
+            shown(name)
+        )
+    };
+    if asked.only_protein {
+        asked.refused = Some(Note::doubt(Reason::NoChange, format!("{odd}.")));
+        return Err(());
+    }
+    asked.doubt(Reason::NotCompared, format!("{odd} or compared."));
+    Ok(None)
+}
+
+/// Why a row can't be asked for by a gene.
+fn no_gene(
+    genes: Result<Vec<String>, String>,
+    cell: &str,
+    before: Option<&str>,
+    asked: &Asked,
+) -> Note {
+    let transcript = "or a transcript such as NM_004333.6";
+    let (reason, text) = match (genes, asked.unused.as_slice()) {
+        (Err(date), _) => (Reason::UnknownGene, date),
+        (Ok(genes), _) if genes.len() > 1 => (
+            Reason::OtherGene,
+            format!("The row names several genes: {}.", genes.join(", ")),
+        ),
+        (Ok(genes), _) if !genes.is_empty() || !is_nothing(cell) && accessions(cell).is_empty() => {
+            (
+                Reason::UnknownGene,
+                format!(
+                    "'{}' isn't an official gene name that we know, so it wasn't sent. Write the official one, which genenames.org finds, {transcript}.",
+                    shown(genes.first().map_or(cell, String::as_str))
+                ),
+            )
+        }
+        (Ok(_), _) if asked.only_protein => (Reason::NoGene, ONLY_PROTEIN.to_owned()),
+        (Ok(_), []) => match before {
+            Some(word) if word.chars().any(char::is_alphanumeric) => (
+                Reason::UnknownGene,
+                format!(
+                    "'{}' before the change isn't a gene name that we know, so nothing was sent. If it is one, give the row the official name, which genenames.org finds, {transcript}.",
+                    shown(word)
+                ),
+            ),
+            _ => (Reason::NoGene, NO_GENE.to_owned()),
+        },
+        (Ok(_), [name]) if !name.contains('.') => (
+            Reason::NoGene,
+            format!("{name} has no version, and the row names no gene."),
+        ),
+        (Ok(_), [name]) => (
+            Reason::NoGene,
+            format!("{name} can't be looked up, and the row names no gene."),
+        ),
+        (Ok(_), names) => (
+            Reason::NoGene,
+            format!(
+                "The row names several transcripts, {}, and no gene.",
+                names.join(", ")
+            ),
+        ),
+    };
+    Note::doubt(reason, text)
+}
+
+/// Say where a protein change beside the DNA change isn't the one in the protein column.
+fn differ(found: &[Found], beside: &[String]) -> Option<Note> {
+    let pairs = found
+        .iter()
+        .filter_map(|one| one.protein.as_ref())
+        .zip(beside);
+    let is_paired = found.len() == beside.len() && found.iter().all(|one| one.protein.is_some());
+    let pairs = pairs.filter(|_| is_paired);
+    let said = pairs.map(|(own, other)| (same_protein(own, other), own, other));
+    let said: Vec<_> = said.collect();
+    let find = |wanted: Option<bool>| said.iter().find(|(is_same, ..)| *is_same == wanted);
+    let (is_same, own, other) = find(Some(false)).or_else(|| find(None))?;
+    let text = format!(
+        "The row has two protein changes, {} and {}. Only the first was compared.",
+        shown(own),
+        shown(other)
+    );
+    Some(Note {
+        is_doubt: is_same.is_some(),
+        ..Note::says(Reason::NotCompared, text)
+    })
+}
+
+/// Give each DNA change its protein change from the other column, if there are as many. The same
+/// change on both copies counts once.
+pub(super) fn pair(mut found: Vec<Found>, beside: &[String]) -> Vec<Found> {
+    let give = |found: &mut Vec<Found>| {
+        if found.len() == beside.len() && found.iter().all(|one| one.protein.is_none()) {
+            for (one, protein) in found.iter_mut().zip(beside) {
+                one.protein = Some(protein.clone());
+            }
+        }
+    };
+    give(&mut found);
+    let mut once: Vec<Found> = Vec::new();
+    for one in found {
+        if !once.contains(&one) {
+            once.push(one);
+        }
+    }
+    give(&mut once);
+    once
+}
+
+impl Questions {
+    /// The changes of all rows.
+    pub(super) fn changes(&self) -> impl Iterator<Item = &Asked> {
+        self.changes_in(0..self.rows.len())
+    }
+
+    pub(super) fn changes_in(&self, rows: Range<usize>) -> impl Iterator<Item = &Asked> {
+        let rows = self.rows.get(rows).unwrap_or_default().iter();
+        rows.flat_map(|row| match row {
+            Row::Changes(asked) => asked.as_slice(),
+            _ => &[],
+        })
+    }
+
+    /// The changes of the tables on this genome build.
+    pub(super) fn changes_on(&self, build: &str) -> impl Iterator<Item = &Asked> {
+        let tables = self.tables.iter().filter(move |table| table.build == build);
+        tables.flat_map(|table| self.changes_in(table.from..table.end))
+    }
+
+    /// The genome builds of the tables, each once.
+    pub(super) fn builds(&self) -> Vec<&str> {
+        let mut builds: Vec<&str> = Vec::new();
+        for table in &self.tables {
+            if !builds.contains(&table.build.as_str()) {
+                builds.push(&table.build);
+            }
+        }
+        builds
+    }
+
+    /// The table that a row, counted from 0, belongs to.
+    pub(super) fn table_of(&self, row: usize) -> Option<&Table> {
+        let at = self.tables.partition_point(|table| table.end <= row);
+        self.tables.get(at)
+    }
+
+    /// Every name once, in the order of the file.
+    pub fn names(&self) -> Vec<String> {
+        each_once(self.changes())
+    }
+
+    /// The changes of each row with its number in the file, counted from 1.
+    pub fn rows(&self) -> impl Iterator<Item = (usize, &[Asked])> {
+        let rows = self.rows.iter().enumerate();
+        rows.filter_map(|(row, asked)| match asked {
+            Row::Changes(asked) => Some((row + 1, asked.as_slice())),
+            _ => None,
+        })
+    }
+
+    /// The changes of one row, counted from 0.
+    pub fn asked(&self, row: usize) -> &[Asked] {
+        match self.rows.get(row) {
+            Some(Row::Changes(asked)) => asked,
+            _ => &[],
+        }
+    }
+
+    /// The row after the last one of each table, counted from 0.
+    pub fn ends(&self) -> Vec<usize> {
+        self.tables.iter().map(|table| table.end).collect()
+    }
+
+    /// Whether one choice for a table, counted from 0, can settle this reason for all of its rows.
+    /// One transcript can't, if the table asks for several genes by their names.
+    pub fn is_settled_at_once(&self, table: usize, reason: Reason) -> bool {
+        let Some(table) = self.tables.get(table) else {
+            return false;
+        };
+        let by_gene = |one: &'_ Asked| {
+            let (gene, _) = one.name.as_deref()?.split_once(' ')?;
+            (!gene.contains(':')).then(|| gene.to_owned())
+        };
+        let mut genes = self.changes_in(table.from..table.end).filter_map(by_gene);
+        let is_on_transcript =
+            matches!(reason, Reason::DefaultTranscript | Reason::OtherTranscript);
+        reason.settled_by().is_some()
+            && reason.helps_on(&table.build)
+            && (!is_on_transcript
+                || genes
+                    .next()
+                    .is_none_or(|first| genes.all(|gene| gene == first)))
+    }
+
+    /// How many of these rows, counted from 0 and in their order, have a variant.
+    pub fn count_with_variant(&self, rows: &[usize]) -> usize {
+        let has_variant = |row: &&usize| matches!(self.rows.get(**row), Some(Row::Changes(asked)) if !asked.is_empty());
+        rows.iter().filter(has_variant).count()
+    }
+
+    /// The first row of headings, counted from 1.
+    pub fn header_row(&self) -> usize {
+        let first = self.tables.first();
+        first.map_or(1, |table| table.columns.header + 1)
+    }
+
+    /// Why nothing can be asked for the whole file, if that is so.
+    pub fn refusal(&self) -> Option<Refusal> {
+        let mut refused = self
+            .tables
+            .iter()
+            .filter_map(|table| table.refusal.as_ref());
+        let all = self.tables.iter().all(|table| table.refusal.is_some());
+        if (self.is_whole || all)
+            && let Some(refusal) = refused.next()
+        {
+            return Some(refusal.clone());
+        }
+        if self.changes().next().is_none() {
+            return Some(columns::no_changes());
+        }
+        needs_gene(self.changes())
+    }
+
+    /// The columns that were taken from each table in the file.
+    pub fn tables<'a>(&'a self, sheet: &'a Sheet) -> impl Iterator<Item = Taken<'a>> {
+        self.tables.iter().map(|table| {
+            let of = &table.columns;
+            let named = |column: usize| (sheet.cell(of.header, column), column + 1);
+            let columns = [
+                (Use::Gene, of.gene),
+                (Use::Transcript, of.transcript),
+                (Use::Dna, of.dna),
+                (Use::Protein, of.protein),
+                (Use::Class, of.class),
+            ];
+            let columns = columns.into_iter().filter_map(|(what, column)| {
+                let (heading, number) = named(column?);
+                Some((what, heading, number))
+            });
+            let refusal = table.refusal.clone();
+            Taken {
+                rows: table.from + 1..table.end + 1,
+                header_row: of.header + 1,
+                columns: columns.collect(),
+                left_out: table
+                    .others
+                    .columns
+                    .all()
+                    .into_iter()
+                    .map(|(column, holds)| {
+                        let (heading, number) = named(column);
+                        LeftOut {
+                            heading,
+                            number,
+                            holds,
+                        }
+                    })
+                    .collect(),
+                build: &table.build,
+                refusal: refusal.or_else(|| needs_gene(self.changes_in(table.from..table.end))),
+            }
+        })
+    }
+}
+
+/// The names of some changes, each once and in their order.
+pub(super) fn each_once<'q>(asked: impl Iterator<Item = &'q Asked>) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    let names = asked.filter_map(|one| one.name.as_ref());
+    names.filter(|name| seen.insert(*name)).cloned().collect()
+}
+
+/// Say that a table needs a gene, if nothing can be asked and a row lacks one.
+fn needs_gene<'q>(asked: impl Iterator<Item = &'q Asked>) -> Option<Refusal> {
+    let mut lacks = false;
+    for one in asked {
+        if one.name.is_some() {
+            return None;
+        }
+        lacks |= matches!(one.refusal(), Some(NO_GENE | ONLY_PROTEIN));
+    }
+    lacks.then(|| Refusal {
+        message: "The table names no gene and no transcript.".to_owned(),
+        missing: Some(Missing::Gene),
+    })
+}
+
+/// What a column is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// The gene.
+    Gene,
+    /// The transcript.
+    Transcript,
+    /// The DNA change.
+    Dna,
+    /// The protein change.
+    Protein,
+    /// The table's own classification.
+    Class,
+}
+
+impl Use {
+    /// What it is called in a sentence.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gene => "Gene",
+            Self::Transcript => "Transcript",
+            Self::Dna => "DNA change",
+            Self::Protein => "Protein change",
+            Self::Class => "Classification",
+        }
+    }
+}
+
+/// What was taken from a table.
+#[derive(Clone, Debug)]
+pub struct Taken<'a> {
+    /// Its rows in the file with whatever stands above its headings, counted from 1.
+    pub rows: Range<usize>,
+    /// The row of the headings, counted from 1.
+    pub header_row: usize,
+    /// What each column is for, its heading and its number.
+    pub columns: Vec<(Use, &'a str, usize)>,
+    /// Other columns with variants, which weren't asked for.
+    pub left_out: Vec<LeftOut<'a>>,
+    /// The genome build that it is read on.
+    pub build: &'a str,
+    /// Why nothing can be asked for it, if that is so.
+    pub refusal: Option<Refusal>,
+}

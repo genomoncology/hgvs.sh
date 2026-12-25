@@ -1,0 +1,20 @@
+{
+  "assembly": "GRCh38",
+  "releases": {"names": "2026-12-23"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "NM_004333.6:c.1799T>A",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "allele_key": {"chrom": "7", "pos": 140753336, "ref": "A", "alt": "T"}
+    },
+    {
+      "status": "error",
+      "input": "NM_000000.1:c.1A>T",
+      "error": {
+        "code": "not_found",
+        "message": "Transcript NM_000000.1 was not found in the active catalog."
+      }
+    }
+  ]
+}

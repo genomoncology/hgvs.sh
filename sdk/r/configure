@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+
+PATH="${PATH}:${HOME}/.cargo/bin"
+export PATH
+
+if [ ! -f src/rust/Cargo.toml ]; then
+    echo "ERROR: this package lacks its Rust code. In a clone of the repository, run 'Rscript bootstrap.R' in sdk/r before 'R CMD build'." >&2
+    exit 1
+fi
+
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "ERROR: cargo is required to install hgvssh from source." >&2
+    exit 1
+fi
+
+if ! command -v rustc >/dev/null 2>&1; then
+    echo "ERROR: rustc is required to install hgvssh from source." >&2
+    exit 1
+fi
+
+EXTRA_LIBS=""
+EXTRA_ENV="true"
+case "$(uname -s)" in
+    Darwin)
+        EXTRA_LIBS="-framework Security -framework CoreFoundation"
+        if [ -z "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
+            EXTRA_ENV="export MACOSX_DEPLOYMENT_TARGET=11.0"
+        fi
+        ;;
+    Linux)
+        EXTRA_LIBS="-lpthread -ldl -lm"
+        ;;
+esac
+
+sed \
+    -e "s|@EXTRA_LIBS@|${EXTRA_LIBS}|g" \
+    -e "s|@EXTRA_ENV@|${EXTRA_ENV}|g" \
+    src/Makevars.in > src/Makevars

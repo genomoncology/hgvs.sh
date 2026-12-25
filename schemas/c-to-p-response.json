@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToPResponse",
+  "description": "Completed single coding-to-protein projection.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Requested assembly.",
+      "type": "string"
+    },
+    "codon": {
+      "description": "One-based codon when the service identifies a single site.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 1
+    },
+    "consequence": {
+      "description": "Consequence reported by the service.",
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "description": "Original expression.",
+      "type": "string"
+    },
+    "location": {
+      "description": "Exon or intron position, when assigned.",
+      "$ref": "#/$defs/NameLocation"
+    },
+    "protein": {
+      "description": "Protein prediction and optional qualified protein description.",
+      "$ref": "#/$defs/ProjectedProtein"
+    },
+    "releases": {
+      "description": "Data releases keyed by part (`names`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "so_terms": {
+      "description": "Sequence Ontology identifiers in service order, possibly empty.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "description": "Successful request, including when no protein description is available.",
+      "$ref": "#/$defs/Success"
+    },
+    "transcript": {
+      "description": "Versioned transcript used for the projection.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "assembly",
+    "releases",
+    "input",
+    "transcript",
+    "protein",
+    "consequence",
+    "so_terms"
+  ],
+  "$defs": {
+    "NameLocation": {
+      "description": "Exon or intron position for one transcript name.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "One-based region number, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "region": {
+          "description": "Type of region (`exon` or `intron`), when requested.",
+          "$ref": "#/$defs/Region"
+        },
+        "total": {
+          "description": "Total regions of this type, when requested.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "Prediction": {
+      "description": "What `POST /map/c-to-p` can report about the protein (never `refused`).",
+      "oneOf": [
+        {
+          "description": "A specific change or a synonymous prediction.",
+          "type": "string",
+          "const": "known"
+        },
+        {
+          "description": "The effect can't be predicted. The service reports a qualified `p.?`, or `p.(Met1?)` for a changed start codon.",
+          "type": "string",
+          "const": "unknown"
+        },
+        {
+          "description": "No protein description was supplied.",
+          "type": "string",
+          "const": "absent"
+        }
+      ]
+    },
+    "ProjectedProtein": {
+      "description": "Protein outcome for `POST /map/c-to-p`. Unlike `annotate`, `prediction` is never `refused`.",
+      "type": "object",
+      "properties": {
+        "hgvs_p": {
+          "description": "Qualified protein description, omitted for an absent prediction.",
+          "type": "string",
+          "minLength": 1
+        },
+        "prediction": {
+          "description": "Whether the service supplied a known, unknown or absent prediction.",
+          "$ref": "#/$defs/Prediction"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "prediction"
+      ]
+    },
+    "Region": {
+      "description": "Region containing the whole edit.",
+      "oneOf": [
+        {
+          "description": "Exonic.",
+          "type": "string",
+          "const": "exon"
+        },
+        {
+          "description": "Intronic.",
+          "type": "string",
+          "const": "intron"
+        }
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

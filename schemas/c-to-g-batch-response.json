@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToGBatchResponse",
+  "description": "Wire response to a single accepted batch POST /map/c-to-g chunk.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "releases": {
+      "description": "Data releases keyed by part (`names`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "results": {
+      "description": "One outcome per input position.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CToGBatchItem"
+      }
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "assembly",
+    "releases",
+    "results"
+  ],
+  "$defs": {
+    "AlleleKey": {
+      "description": "Placement-independent identity within an assembly.",
+      "type": "object",
+      "properties": {
+        "alt": {
+          "description": "Replacement sequence, empty for deletions.",
+          "type": "string"
+        },
+        "chrom": {
+          "description": "Chromosome without a chr prefix (`MT` for the mitochondrial genome).",
+          "type": "string",
+          "minLength": 1
+        },
+        "pos": {
+          "description": "Rightmost start or the left flank for an insertion.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "ref": {
+          "description": "Replaced sequence, empty for insertions.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "chrom",
+        "pos",
+        "ref",
+        "alt"
+      ]
+    },
+    "CToGBatchItem": {
+      "description": "One outcome inside a batch POST /map/c-to-g response.",
+      "oneOf": [
+        {
+          "description": "A successful lookup outcome.",
+          "type": "object",
+          "properties": {
+            "allele_key": {
+              "description": "Canonical identity on this assembly.",
+              "$ref": "#/$defs/AlleleKey"
+            },
+            "hgvs_g": {
+              "description": "Versioned genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome).",
+              "type": "string"
+            },
+            "input": {
+              "description": "Original expression.",
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "hgvs_g",
+            "allele_key"
+          ]
+        },
+        {
+          "description": "A refused input.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "description": "The original refusal and its details.",
+              "$ref": "#/$defs/Problem"
+            },
+            "input": {
+              "description": "Input as submitted.",
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "error"
+          ]
+        }
+      ]
+    },
+    "Problem": {
+      "description": "Details of a service refusal or a local failure.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Machine-readable reason.",
+          "type": "string"
+        },
+        "details": {
+          "description": "Optional structured context, such as ambiguous candidate IDs."
+        },
+        "docs_url": {
+          "description": "Link to the service's error reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Diagnostic for the caller.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "Correlation identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

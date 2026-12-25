@@ -1,0 +1,30 @@
+{
+  "assembly": "GRCh38",
+  "results": [
+    {
+      "status": "ok",
+      "input": "NC_000001.11:g.942934A>T",
+      "valid": false,
+      "syntax_ok": true,
+      "reference_ok": false,
+      "issues": [
+        {
+          "code": "reference_mismatch",
+          "message": "You wrote A. The reference here is G. On GRCh37, position 942934 has the base you wrote, perhaps by chance. If you mean GRCh37, send `NC_000001.10:g.942934A>T` with assembly GRCh37."
+        }
+      ],
+      "expected_ref": "A",
+      "observed_ref": "G",
+      "matching_assembly": "GRCh37",
+      "matching_name": "NC_000001.10:g.942934A>T"
+    },
+    {
+      "status": "error",
+      "input": "NC_000001.11:g.1_200000del",
+      "error": {
+        "code": "limit.indel_span",
+        "message": "This change is too long. The limit is 50,000 reference bases. Send a shorter change."
+      }
+    }
+  ]
+}

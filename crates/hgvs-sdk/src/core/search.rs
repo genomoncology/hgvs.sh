@@ -1,0 +1,697 @@
+//! What a protein change or a name from a paper can mean.
+
+use super::{
+    AnnotationResult, BatchItem, ClinVar, ErrorEnvelope, Problem, SameNumber, Success,
+    TranscriptName, Transcripts,
+    annotate::{
+        check_envelope_meta, check_row, optional_object, optional_objects, valid_transcript_hgvs,
+    },
+    defaults,
+    info::known_releases,
+    object, objects, optional, unfamiliar, unfamiliar_message,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use serde_json::{Map, Value};
+use std::collections::BTreeMap;
+
+/// One name submitted to POST /search.
+#[derive(Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "SearchRequest")]
+pub(crate) struct WireSearchRequest<'a> {
+    /// Gene and protein change, or a variant as a paper writes it.
+    pub(crate) variant: &'a str,
+    /// Reference assembly.
+    pub(crate) assembly: &'a str,
+}
+
+/// An ordered chunk of names sharing one assembly.
+#[derive(Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "SearchBatchRequest")]
+pub(crate) struct WireSearchBatchRequest<'a> {
+    /// Names including duplicates.
+    pub(crate) variants: &'a [String],
+    /// Reference assembly.
+    pub(crate) assembly: &'a str,
+}
+
+/// One name to search for, such as `BRAF V600E`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchRequest {
+    pub(crate) variant: String,
+    pub(crate) assembly: Option<String>,
+}
+
+impl SearchRequest {
+    /// Create a search using the client's default assembly.
+    pub fn new(variant: impl AsRef<str>) -> Self {
+        Self {
+            variant: variant.as_ref().to_owned(),
+            assembly: None,
+        }
+    }
+
+    /// Override the reference assembly for this search.
+    pub fn assembly(mut self, assembly: impl AsRef<str>) -> Self {
+        self.assembly = Some(assembly.as_ref().to_owned());
+        self
+    }
+
+    /// The same for a caller who may have named none. Then the client's own stays.
+    #[doc(hidden)]
+    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
+        self.assembly = assembly.map(str::to_owned);
+        self
+    }
+}
+
+single_request_from!(SearchRequest);
+delegate_schema!(SearchRequest => WireSearchRequest);
+
+impl Serialize for SearchRequest {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        WireSearchRequest {
+            variant: self.variant.trim(),
+            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+        }
+        .serialize(serializer)
+    }
+}
+
+/// An ordered list of names sharing one assembly.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchBatchRequest<I = Vec<String>> {
+    pub(crate) variants: I,
+    pub(crate) assembly: Option<String>,
+}
+
+impl<I> SearchBatchRequest<I>
+where
+    I: IntoIterator,
+    I::Item: AsRef<str>,
+{
+    /// Create a batch search using the client's default assembly.
+    pub fn new(variants: I) -> Self {
+        Self {
+            variants,
+            assembly: None,
+        }
+    }
+
+    /// Override the reference assembly for every name in this batch.
+    pub fn assembly(mut self, assembly: impl AsRef<str>) -> Self {
+        self.assembly = Some(assembly.as_ref().to_owned());
+        self
+    }
+
+    /// The same for a caller who may have named none. Then the client's own stays.
+    #[doc(hidden)]
+    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
+        self.assembly = assembly.map(str::to_owned);
+        self
+    }
+}
+
+batch_request_from!(SearchBatchRequest);
+delegate_schema!(batch SearchBatchRequest => WireSearchBatchRequest);
+
+/// The names as they are sent.
+pub(super) fn trimmed(typed: &[String]) -> Vec<String> {
+    typed.iter().map(|name| name.trim().to_owned()).collect()
+}
+
+impl Serialize for SearchBatchRequest<Vec<String>> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let variants = trimmed(&self.variants);
+        WireSearchBatchRequest {
+            variants: &variants,
+            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+        }
+        .serialize(serializer)
+    }
+}
+
+/// One DNA change that gives the protein change.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DnaChange {
+    /// How many bases differ from the transcript.
+    pub bases_changed: u32,
+    /// Versioned transcript accession, e.g. `NM_004333.6`.
+    pub transcript: String,
+    /// Whether that is the gene's default transcript.
+    pub canonical: bool,
+    /// The change on the transcript.
+    pub hgvs_c: String,
+    /// The change of the protein.
+    pub hgvs_p: String,
+    /// The change on the genome. Missing when it has no single place there.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_g: Option<String>,
+    /// The same change on Y, for a gene that is on both X and Y.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_g_on_y: Option<String>,
+    /// How many of the new bases this genome already has. ClinVar isn't looked up then.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "u32")]
+    pub bases_in_reference: Option<u32>,
+    /// ClinVar records or an explicit no-match.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "ClinVar")]
+    pub clinvar: Option<ClinVar>,
+    /// Why the change has no place on the genome.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Problem")]
+    pub error: Option<Problem>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// What the default transcript has where the name fits only on another one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CanonicalHas {
+    /// The gene's default transcript.
+    pub transcript: String,
+    /// Its amino acid at that number. Missing when its protein is shorter.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub amino_acid: Option<String>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// The same name in an older count, which left out the first amino acids.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OlderCount {
+    /// How many amino acids that count left out.
+    pub left_out: u32,
+    /// The name in today's count, ready to search for.
+    pub variant: String,
+    /// ClinVar's records of that change. Missing when it has none.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "ClinVar")]
+    pub clinvar: Option<ClinVar>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// Another variant that ClinVar lists under the name that was sent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AlsoListed {
+    /// The name, as ClinVar lists it.
+    pub name: String,
+    /// The exact name of today, ready to send.
+    pub variant: String,
+    /// Its protein change today, as ClinVar writes it.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub protein: Option<String>,
+    /// Its ClinVar records.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "ClinVar")]
+    pub clinvar: Option<ClinVar>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// One of several meanings of a name, as for the `X` in `KRAS G12X`, or the only one of a name in
+/// another count: `SOD1 D90A` is D91A today.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct Reading {
+    /// What the name means here: `stop` or `any_change` for an `X`, `another_count` for a number that
+    /// isn't today's, or a word that is newer.
+    pub means: String,
+    /// The name with only this meaning, ready to search for.
+    pub variant: String,
+    /// How many amino acids the count of the name leaves out, for `another_count`.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "u32")]
+    pub left_out: Option<u32>,
+    /// The name as ClinVar lists it for this change, for `another_count`.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub clinvar_lists: Option<String>,
+    /// Gene symbol.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub gene: Option<String>,
+    /// Whether the name fits on the gene's default transcript.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "bool")]
+    pub fits_canonical: Option<bool>,
+    /// What the default transcript has there, when the name doesn't fit on it.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "CanonicalHas")]
+    pub canonical_has: Option<CanonicalHas>,
+    /// What a paper with an older count may mean.
+    #[serde(
+        default,
+        deserialize_with = "optional_objects",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<OlderCount>")]
+    pub older_count: Option<Vec<OlderCount>>,
+    /// Other variants that ClinVar lists under this name.
+    #[serde(
+        default,
+        deserialize_with = "optional_objects",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<AlsoListed>")]
+    pub also_listed: Option<Vec<AlsoListed>>,
+    /// The DNA changes of this meaning.
+    #[serde(default, deserialize_with = "objects")]
+    pub changes: Vec<DnaChange>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// How a name from a paper was read, and what in it agrees or wasn't compared.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReadAs {
+    /// The exact name that was looked up.
+    pub name: String,
+    /// The reference assembly it was looked up on.
+    pub assembly: String,
+    /// Where the assembly comes from: `text` when the name states it, or `request`.
+    pub assembly_from: String,
+    /// Whether the name states no transcript, so that the gene's default one was taken.
+    pub chose_default_transcript: bool,
+    /// The protein change in the text agrees. A text whose protein change disagrees is refused.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "bool")]
+    pub protein_agrees: Option<bool>,
+    /// A transcript on which the protein change agrees, when the gene's default one has another
+    /// there. Others can give it too.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub protein_agrees_on: Option<String>,
+    /// Whether ClinVar gives the rs number in the text.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "bool")]
+    pub rsid_agrees: Option<bool>,
+    /// Another assembly on which the same position and bases fit.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub also_fits: Option<String>,
+    /// Parts of the text that nobody compared with the variant.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<String>")]
+    pub not_compared: Option<Vec<String>>,
+    /// The text as ClinVar lists it, if it's an older name of this variant.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub old_name: Option<String>,
+    /// What an older name would mean by today's numbers: another variant than this one.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub by_todays_numbers: Option<String>,
+    /// Other variants that ClinVar lists under the text.
+    #[serde(
+        default,
+        deserialize_with = "optional_objects",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<AlsoListed>")]
+    pub also_listed: Option<Vec<AlsoListed>>,
+    /// What the service says about this reading, in sentences for people.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<String>")]
+    pub said: Option<Vec<String>>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// Which kind of answer a search gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchKind {
+    /// The DNA changes that give a protein change, in `changes`.
+    Changes,
+    /// Several meanings with their own DNA changes, in `readings`.
+    Readings,
+    /// One variant, with `read_as` beside it.
+    Variant,
+    /// A kind that is newer than this client. Its fields are in `more`.
+    Unknown,
+}
+
+impl std::fmt::Display for SearchKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Changes => "changes",
+            Self::Readings => "readings",
+            Self::Variant => "variant",
+            Self::Unknown => "unknown",
+        })
+    }
+}
+
+/// A successful search.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct SearchResponse {
+    /// Completion marker.
+    pub status: Success,
+    /// What the name can mean.
+    #[serde(flatten, deserialize_with = "read_result")]
+    pub result: SearchResult,
+}
+
+flat_result_and_batch! {
+    /// What a name can mean: DNA changes in `changes`, several `readings`, or one variant with `read_as`.
+    result SearchResult,
+    /// One outcome inside a batch POST /search response.
+    item SearchBatchItem read by read_row,
+    /// Wire response to a single accepted batch POST /search chunk.
+    batch SearchBatchResponse,
+    envelope {
+        /// Reference assembly.
+        assembly: String,
+        /// Canonical transcript set of the service, when the assembly has one.
+        #[serde(
+            default,
+            deserialize_with = "optional",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[schemars(with = "String")]
+        canonical_set: Option<String>,
+        /// Data releases keyed by part (`names`, `clinvar`).
+        #[serde(deserialize_with = "known_releases")]
+        releases: BTreeMap<String, String>,
+    },
+    row {
+        /// Name as you typed it, with the spaces around it.
+        input: String,
+        /// Gene symbol of `changes`.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        gene: Option<String>,
+        /// Whether the name fits on the gene's default transcript. Missing for a gene without one.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "bool")]
+        fits_canonical: Option<bool>,
+        /// What the default transcript has there, when the name doesn't fit on it.
+        #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "CanonicalHas")]
+        canonical_has: Option<Box<CanonicalHas>>,
+        /// What a paper with an older count may mean.
+        #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<OlderCount>")]
+        older_count: Option<Vec<OlderCount>>,
+        /// Other variants that ClinVar lists under this name.
+        #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<AlsoListed>")]
+        also_listed: Option<Vec<AlsoListed>>,
+        /// The DNA changes that give the protein change.
+        #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<DnaChange>")]
+        changes: Option<Vec<DnaChange>>,
+        /// Several meanings of the name, each with its own DNA changes.
+        #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<Reading>")]
+        readings: Option<Vec<Reading>>,
+        /// How the name of one variant was read.
+        #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "ReadAs")]
+        read_as: Option<Box<ReadAs>>,
+        /// That variant on the genome.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        hgvs_g: Option<String>,
+        /// Its canonical transcript placements.
+        #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<TranscriptName>")]
+        names: Option<Vec<TranscriptName>>,
+        /// Total overlapping transcripts available.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "u64")]
+        names_available: Option<u64>,
+        /// Overlapping genes with no canonical transcript, when any.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<String>")]
+        genes_without_canonical: Option<Vec<String>>,
+        /// ClinVar records of that variant, or an explicit no-match.
+        #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "ClinVar")]
+        clinvar: Option<ClinVar>,
+        /// Another place that the name can mean, when it's a position without its genome build that fits the other build too. Left out when the request names the build.
+        #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "SameNumber")]
+        same_number_on_other_build: Option<Box<SameNumber>>,
+    }
+}
+
+/// Whether an answer has one of the kinds that this client knows.
+fn is_known(row: &Map<String, Value>) -> bool {
+    let has_names = || {
+        let names = row.get("names").map(objects::<TranscriptName, _>);
+        names.is_some_and(|names| names.is_ok())
+    };
+    row.contains_key("changes")
+        || row.contains_key("readings")
+        || (row.get("hgvs_g").is_some_and(Value::is_string) && has_names())
+}
+
+/// The fields to read, and those to keep as they came. A new kind of answer may use a known name
+/// for something else, so none of its fields is read.
+fn split(mut row: Map<String, Value>) -> (Map<String, Value>, Map<String, Value>) {
+    if is_known(&row) {
+        return (row, Map::new());
+    }
+    let shared = ["status", "input", "assembly", "canonical_set", "releases"];
+    let shared = shared.into_iter().filter_map(|name| row.remove_entry(name));
+    (shared.collect(), row)
+}
+
+fn read_result<'de, D: Deserializer<'de>>(decoder: D) -> Result<SearchResult, D::Error> {
+    let (known, more) = split(Map::deserialize(decoder)?);
+    let mut result: SearchResult =
+        serde_json::from_value(Value::Object(known)).map_err(de::Error::custom)?;
+    result.more.extend(more);
+    Ok(result)
+}
+
+fn unreadable_answer() -> String {
+    unfamiliar("answer", "")
+}
+
+/// Read one row of a list. A row that can't be read is refused alone.
+fn read_row(json: &str) -> serde_json::Result<SearchBatchItem> {
+    let row: Map<String, Value> = serde_json::from_str(json)?;
+    if row.get("status").is_none_or(|status| status != "ok") {
+        return object(&mut serde_json::Deserializer::from_str(json));
+    }
+    let (known, rest) = split(row);
+    match serde_json::from_value(Value::Object(known)) {
+        Ok(mut item) => {
+            if let SearchBatchItem::Ok { more, .. } = &mut item {
+                more.extend(rest);
+            }
+            Ok(item)
+        }
+        Err(error) => {
+            let message = unfamiliar_message(&error).unwrap_or_else(unreadable_answer);
+            Err(de::Error::custom(message))
+        }
+    }
+}
+
+fn check_changes(changes: &[DnaChange]) -> bool {
+    changes
+        .iter()
+        .all(|change| valid_transcript_hgvs(&change.transcript, &change.hgvs_c))
+}
+
+impl SearchResult {
+    /// Which kind of answer this is.
+    pub fn kind(&self) -> SearchKind {
+        if self.readings.is_some() {
+            SearchKind::Readings
+        } else if self.changes.is_some() {
+            SearchKind::Changes
+        } else if self.hgvs_g.is_some() {
+            SearchKind::Variant
+        } else {
+            SearchKind::Unknown
+        }
+    }
+
+    /// The one variant that the name means, as an annotation gives it.
+    pub fn record(&self) -> Option<AnnotationResult> {
+        if self.kind() != SearchKind::Variant {
+            return None;
+        }
+        Some(AnnotationResult {
+            assembly: self.assembly.clone(),
+            canonical_set: self.canonical_set.clone(),
+            releases: self.releases.clone(),
+            input: self.input.clone(),
+            hgvs_g: self.hgvs_g.clone()?,
+            names: self.names.clone(),
+            names_available: self.names_available,
+            genes_without_canonical: self.genes_without_canonical.clone(),
+            clinvar: self.clinvar.clone(),
+            gnomad: None,
+            same_number_on_other_build: self.same_number_on_other_build.clone(),
+            more: self.more.clone(),
+        })
+    }
+
+    /// The service's sentences about how it read the name, each once and none that is empty. `None` if it
+    /// sends no list, and then a caller has only the fields to go by.
+    pub fn said(&self) -> Option<Vec<&str>> {
+        let mut once: Vec<&str> = Vec::new();
+        for said in self.read_as.as_ref()?.said.as_ref()? {
+            if !said.trim().is_empty() && !once.contains(&said.as_str()) {
+                once.push(said);
+            }
+        }
+        Some(once)
+    }
+
+    /// Check that the reply answers this name on this assembly.
+    pub fn matches(&self, input: &str, assembly: &str) -> bool {
+        self.input == input && self.assembly == assembly && check_search_row(self)
+    }
+}
+
+fn check_search_row(row: &SearchResult) -> bool {
+    let fields: Vec<_> = defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
+    match row.kind() {
+        SearchKind::Changes => row.changes.as_deref().is_some_and(check_changes),
+        SearchKind::Readings => row
+            .readings
+            .iter()
+            .flatten()
+            .all(|reading| check_changes(&reading.changes)),
+        SearchKind::Variant => row.record().is_some_and(|record| {
+            check_row(&record, &Transcripts::Canonical, &fields)
+                && check_envelope_meta(
+                    &record.assembly,
+                    &row.assembly,
+                    record.canonical_set.as_deref(),
+                    &record.releases,
+                    &fields,
+                    true,
+                )
+        }),
+        SearchKind::Unknown => true,
+    }
+}
+
+impl SearchBatchResponse {
+    /// Check that the chunk answers these names on this assembly.
+    pub fn matches(&self, inputs: &[String], assembly: &str) -> bool {
+        self.assembly == assembly && self.check_rows(inputs, |_| true)
+    }
+
+    /// The outcomes. A damaged one is refused alone.
+    pub fn into_checked_items(self) -> Vec<BatchItem<SearchResult>> {
+        let items = self.into_items().into_iter();
+        let checked = items.map(|item| match item {
+            BatchItem::Ok { result } if !check_search_row(&result) => BatchItem::Error {
+                input: result.input,
+                error: ErrorEnvelope::new("invalid_response", &unreadable_answer()).error,
+                more: result.more,
+            },
+            sound => sound,
+        });
+        checked.collect()
+    }
+}

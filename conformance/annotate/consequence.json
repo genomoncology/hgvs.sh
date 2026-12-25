@@ -1,0 +1,68 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "input": "NC_000015.10:g.23363682T>C",
+  "hgvs_g": "NC_000015.10:g.23363682T>C",
+  "names": [
+    {
+      "transcript": "NM_001355465.1",
+      "catalog": "refseq",
+      "gene": "GOLGA8S",
+      "strand": "+",
+      "canonical": false,
+      "hgvs_c": "NM_001355465.1:c.621T>C",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_001342394.1:p.(Asp207=)"
+      },
+      "consequence": "synonymous",
+      "so_terms": ["SO:0001819"],
+      "location": {
+        "region": "exon",
+        "number": 14,
+        "total": 18
+      }
+    },
+    {
+      "transcript": "NM_001355465.2",
+      "catalog": "refseq",
+      "gene": "GOLGA8S",
+      "strand": "+",
+      "canonical": false,
+      "hgvs_c": "NM_001355465.2:c.621T>C",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_001342394.1:p.(Asp207=)"
+      },
+      "consequence": "synonymous",
+      "so_terms": ["SO:0001819"],
+      "location": {
+        "region": "exon",
+        "number": 14,
+        "total": 18
+      }
+    },
+    {
+      "transcript": "NR_038843.1",
+      "catalog": "refseq",
+      "gene": "GOLGA8S",
+      "strand": "+",
+      "canonical": false,
+      "hgvs_c": "NR_038843.1:n.1646T>C",
+      "protein": {
+        "prediction": "absent"
+      },
+      "consequence": "noncoding",
+      "so_terms": ["SO:0001619"],
+      "location": {
+        "region": "exon",
+        "number": 14,
+        "total": 18
+      }
+    }
+  ],
+  "names_available": 3,
+  "genes_without_canonical": ["GOLGA8S"]
+}

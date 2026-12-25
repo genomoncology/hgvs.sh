@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ParseBatchResponse",
+  "description": "Wire response to a single accepted batch POST /parse chunk.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "description": "One outcome per input position.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ParseBatchItem"
+      }
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "results"
+  ],
+  "$defs": {
+    "ParseBatchItem": {
+      "description": "One outcome inside a batch POST /parse response.",
+      "oneOf": [
+        {
+          "description": "A successful lookup outcome.",
+          "type": "object",
+          "properties": {
+            "accession": {
+              "description": "Reference identifier when given.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "edit": {
+              "description": "Structured change, including any embedded protein site.",
+              "type": "object",
+              "additionalProperties": true,
+              "minProperties": 1
+            },
+            "hgvs": {
+              "description": "Expanded HGVS spelling of this expression.",
+              "type": "string",
+              "minLength": 1
+            },
+            "input": {
+              "description": "Expression exactly as submitted.",
+              "type": "string"
+            },
+            "location": {
+              "description": "Structured coordinates when separate from the edit.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true,
+              "minProperties": 1
+            },
+            "molecule": {
+              "description": "Molecule named by the expression.",
+              "type": "string",
+              "minLength": 1
+            },
+            "predicted": {
+              "description": "Whether the change was marked as predicted.",
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            },
+            "syntax": {
+              "description": "Notation family, for example hgvs.g.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "syntax",
+            "hgvs",
+            "molecule",
+            "edit",
+            "predicted"
+          ]
+        },
+        {
+          "description": "A refused input.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "description": "The original refusal and its details.",
+              "$ref": "#/$defs/Problem"
+            },
+            "input": {
+              "description": "Input as submitted.",
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status",
+            "input",
+            "error"
+          ]
+        }
+      ]
+    },
+    "Problem": {
+      "description": "Details of a service refusal or a local failure.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Machine-readable reason.",
+          "type": "string"
+        },
+        "details": {
+          "description": "Optional structured context, such as ambiguous candidate IDs."
+        },
+        "docs_url": {
+          "description": "Link to the service's error reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Diagnostic for the caller.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "Correlation identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

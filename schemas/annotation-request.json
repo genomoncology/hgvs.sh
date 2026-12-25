@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnnotationRequest",
+  "description": "A single POST /annotate wire request.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "fields": {
+      "description": "Reply paths to return, e.g. `names`, `clinvar`, `names.protein.hgvs_p`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "transcripts": {
+      "description": "Transcript scope: canonical, all, or specific accessions.",
+      "$ref": "#/$defs/Transcripts"
+    },
+    "variant": {
+      "description": "Input as entered by the caller.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "transcripts",
+    "fields"
+  ],
+  "$defs": {
+    "Transcripts": {
+      "description": "Which transcripts to include: \"canonical\", \"all\", or a list of accessions.",
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "canonical"
+        },
+        {
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      ]
+    }
+  }
+}

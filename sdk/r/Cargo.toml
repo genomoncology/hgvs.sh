@@ -1,0 +1,50 @@
+[package]
+name = "hgvs-sh-r"
+description = "Thin registered C binding for the hgvssh R package"
+version.workspace = true
+# savvy-macro 0.11 emits bare #[no_mangle], which requires edition 2021.
+edition = "2021"
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+name = "hgvssh"
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[dependencies]
+hgvs-sh = { path = "../../crates/hgvs-sdk" }
+savvy = "0.11"
+serde_json.workspace = true
+
+# Mirrors workspace lints with unsafe_code lowered from forbid to deny because
+# savvy procedural macros emit FFI glue. No manual unsafe is written.
+[lints.rust]
+missing_debug_implementations = "forbid"
+missing_docs = "deny"
+unreachable_pub = "forbid"
+unsafe_code = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+wildcard_imports = "deny"
+missing_assert_message = "deny"
+fn_params_excessive_bools = "deny"
+ref_option = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+too_many_lines = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+float_arithmetic = "deny"

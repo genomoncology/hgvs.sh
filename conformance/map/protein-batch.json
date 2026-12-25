@@ -1,0 +1,31 @@
+{
+  "assembly": "GRCh38",
+  "releases": {"names": "2026-12-23"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "NM_004333.6:c.1799T>A",
+      "transcript": "NM_004333.6",
+      "protein": {
+        "prediction": "known",
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)"
+      },
+      "consequence": "missense",
+      "so_terms": ["SO:0001583"],
+      "codon": 600,
+      "location": {
+        "region": "exon",
+        "number": 15,
+        "total": 18
+      }
+    },
+    {
+      "status": "error",
+      "input": "NM_004333.6:c.1799A>T",
+      "error": {
+        "code": "reference_mismatch",
+        "message": "The stated reference differs from the indexed sequence."
+      }
+    }
+  ]
+}

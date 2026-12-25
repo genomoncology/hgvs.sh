@@ -1,0 +1,39 @@
+{
+  "status": "ok",
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23"},
+  "input": "NC_000001.11:g.2000000C>T",
+  "hgvs_g": "NC_000001.11:g.2000000C>T",
+  "names": [
+    {
+      "transcript": "NM_001304360.2",
+      "catalog": "refseq",
+      "gene": "CFAP74",
+      "strand": "-",
+      "canonical": true,
+      "label": "mane_select",
+      "mane_ensembl": "ENST00000682832.2",
+      "hgvs_c": "NM_001304360.2:c.-20+3701G>A",
+      "location": {
+        "region": "intron",
+        "number": 1,
+        "total": 38
+      }
+    },
+    {
+      "transcript": "NM_001304360.1",
+      "catalog": "refseq",
+      "gene": "CFAP74",
+      "strand": "-",
+      "canonical": false,
+      "hgvs_c": "NM_001304360.1:c.-20+3701G>A",
+      "location": {
+        "region": "intron",
+        "number": 1,
+        "total": 38
+      }
+    }
+  ],
+  "names_available": 2
+}

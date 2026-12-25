@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServiceInfo",
+  "description": "The configured service's answer to an explicit GET /info.",
+  "type": "object",
+  "properties": {
+    "assemblies": {
+      "description": "Available reference assemblies in service order, with the default build first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AssemblyInfo"
+      },
+      "minItems": 1
+    },
+    "limits": {
+      "description": "Limits applied by this deployment.",
+      "$ref": "#/$defs/ServiceLimits"
+    },
+    "transports": {
+      "description": "Available wire formats.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "version": {
+      "description": "Server software version.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "version",
+    "assemblies",
+    "transports",
+    "limits"
+  ],
+  "$defs": {
+    "AssemblyInfo": {
+      "description": "Capabilities advertised for one reference assembly.",
+      "type": "object",
+      "properties": {
+        "catalogs": {
+          "description": "Available transcript catalogs, possibly empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fields": {
+          "description": "Qualified annotation field names in service order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "Reference assembly name, e.g. GRCh38.",
+          "type": "string"
+        },
+        "releases": {
+          "description": "Release label for each enabled source.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "sources": {
+          "description": "Enabled sources in service order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "transcript_ranking": {
+          "description": "Whether the service can rank transcript hits.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "sources",
+        "fields",
+        "releases",
+        "catalogs",
+        "transcript_ranking"
+      ]
+    },
+    "ServiceLimits": {
+      "description": "Active request limits reported by the service.",
+      "type": "object",
+      "properties": {
+        "max_batch_size": {
+          "description": "Maximum inputs per request.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "max_body_bytes": {
+          "description": "Maximum request body length in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "max_hgvs_len": {
+          "description": "Maximum HGVS expression length.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "max_indel_span": {
+          "description": "Maximum length of a reference interval in an indel.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "max_literal_insert_len": {
+          "description": "Maximum length of an explicitly supplied insertion.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "max_transcripts": {
+          "description": "Longest `transcripts` list in one request, when the service reports it.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "max_batch_size",
+        "max_hgvs_len",
+        "max_indel_span",
+        "max_literal_insert_len",
+        "max_body_bytes"
+      ]
+    }
+  }
+}

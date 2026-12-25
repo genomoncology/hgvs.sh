@@ -1,0 +1,107 @@
+//! What a cell holds, found once and kept, because finding the columns asks it many times.
+
+use super::{
+    columns::{first_word, is_heading},
+    cut::{accessions, changes, is_date, is_symbol, proteins},
+    genes::is_gene,
+    hidden::{is_seen, readings},
+    is_nothing,
+};
+
+/// One thing that a cell can hold.
+#[derive(Clone, Copy, Debug)]
+#[repr(u16)]
+pub(super) enum Fact {
+    /// A DNA change.
+    Change = 1,
+    /// One on a transcript.
+    Dna = 1 << 1,
+    /// One on a chromosome.
+    Place = 1 << 2,
+    /// A protein change with its `p.` or in three letters.
+    Protein = 1 << 4,
+    /// The same, also with a hidden sign that nobody can read.
+    MarkedProtein = 1 << 5,
+    /// The same, also as short as `G12D`.
+    BareProtein = 1 << 6,
+    /// A word that can be a gene, also one that a spreadsheet made a date of.
+    Symbol = 1 << 7,
+    /// The official name of a gene.
+    Gene = 1 << 8,
+    /// The accession of a transcript or of a protein.
+    Transcript = 1 << 9,
+    /// Nothing, in one of the ways to say so.
+    Nothing = 1 << 10,
+    /// A heading that we know, such as `Gene`.
+    Heading = 1 << 11,
+}
+
+/// All that a cell holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Facts {
+    facts: u16,
+    /// How many DNA changes it holds, up to 255.
+    changes: u8,
+}
+
+impl Facts {
+    pub(super) fn of(cell: &str) -> Self {
+        let found = changes(cell);
+        let mut facts = Self {
+            changes: u8::try_from(found.len()).unwrap_or(u8::MAX),
+            ..Self::default()
+        };
+        let starts = |signs: &[char]| found.iter().any(|one| one.change.starts_with(signs));
+        facts.set(Fact::Change, !found.is_empty());
+        facts.set(Fact::Dna, starts(&['c', 'n']));
+        facts.set(Fact::Place, starts(&['g']));
+        let has_protein = |cell: &str, bare: bool| !proteins(cell, bare).is_empty();
+        let has_own = has_protein(cell, false);
+        facts.set(Fact::Protein, has_own);
+        // Without a hidden sign, both ways to read a cell are the cell.
+        let ways = readings(cell);
+        let is_plain = cell.chars().all(is_seen);
+        let any = |bare: bool| ways.iter().any(|cell| has_protein(cell, bare));
+        facts.set(
+            Fact::MarkedProtein,
+            if is_plain { has_own } else { any(false) },
+        );
+        let has_bare = if is_plain {
+            has_protein(cell, true)
+        } else {
+            any(true)
+        };
+        facts.set(Fact::BareProtein, has_bare);
+        let is_one = |cell: &String| {
+            is_symbol(first_word(cell)) || is_gene(cell.trim()) || is_date(cell.trim())
+        };
+        facts.set(Fact::Symbol, ways.iter().any(is_one));
+        let is_known = |cell: &String| is_symbol(first_word(cell)) && is_gene(first_word(cell));
+        facts.set(Fact::Gene, ways.iter().any(is_known));
+        let is_transcript = |name: &String| {
+            !name.starts_with(['c', 'L']) && !name.starts_with("NC_") && !name.starts_with("NG_")
+        };
+        facts.set(Fact::Transcript, accessions(cell).iter().any(is_transcript));
+        facts.set(Fact::Nothing, is_nothing(cell));
+        facts.set(Fact::Heading, is_heading(cell));
+        facts
+    }
+
+    fn set(&mut self, fact: Fact, holds: bool) {
+        if holds {
+            self.facts |= fact as u16;
+        }
+    }
+
+    pub(super) fn has(self, fact: Fact) -> bool {
+        self.facts & fact as u16 != 0
+    }
+
+    /// The most DNA changes that it can hold.
+    pub(super) fn most_changes(self) -> usize {
+        match self.changes {
+            u8::MAX => usize::MAX,
+            count => usize::from(count),
+        }
+    }
+}

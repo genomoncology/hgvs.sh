@@ -1,0 +1,926 @@
+//! Which columns hold the gene, the transcript, the changes and the table's own classification.
+
+use super::{
+    super::vcf::NOTE_COLUMN,
+    Missing, Refusal,
+    beside::{Beside, Number},
+    builds::{build_of, glued},
+    cut::{changes, is_date, proteins, symbols},
+    facts::{Fact, Facts},
+    hidden::plain,
+    place::{Place, is_chromosome, only_number, read},
+    sheet::Sheet,
+    verdict,
+};
+use std::collections::BTreeSet;
+
+const NO_HEADINGS: &str =
+    "The table has no headings above its first variant. Add a row with a heading for each column.";
+const NO_CHANGES: &str =
+    "The table has no column with DNA or protein changes, such as c.76A>T or p.Gly12Ser.";
+
+/// The columns that a person names, by heading, number or letter, and the row of the headings.
+#[derive(Clone, Debug, Default)]
+pub struct Choice {
+    /// Column with the gene.
+    pub gene: Option<String>,
+    /// Column with the transcript.
+    pub transcript: Option<String>,
+    /// Column with the DNA change.
+    pub dna: Option<String>,
+    /// Column with the protein change.
+    pub protein: Option<String>,
+    /// Column with the table's own classification.
+    pub class: Option<String>,
+    /// Row of the headings, counted from 1.
+    pub header_row: Option<usize>,
+}
+
+impl Choice {
+    /// Whether a person chose anything.
+    pub(super) fn is_some(&self) -> bool {
+        let columns = [
+            &self.gene,
+            &self.transcript,
+            &self.dna,
+            &self.protein,
+            &self.class,
+        ];
+        self.header_row.is_some() || columns.iter().any(|column| column.is_some())
+    }
+}
+
+/// Where everything is. Rows and columns are counted from 0.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Columns {
+    pub(super) header: usize,
+    pub(super) gene: Option<usize>,
+    pub(super) transcript: Option<usize>,
+    pub(super) dna: Option<usize>,
+    pub(super) protein: Option<usize>,
+    pub(super) class: Option<usize>,
+    /// Whether the column of the protein changes may write them without `p.`: its heading says that
+    /// it holds them, or a person does.
+    pub(super) bare_protein: bool,
+    /// Another column that seems to hold genes. It wasn't read, so it can contradict what was.
+    pub(super) other_gene: Option<usize>,
+}
+
+impl Columns {
+    /// Whether something was taken from a column.
+    pub(super) fn has(&self, column: usize) -> bool {
+        let taken = [
+            self.gene,
+            self.transcript,
+            self.dna,
+            self.protein,
+            self.class,
+        ];
+        taken.contains(&Some(column))
+    }
+}
+
+/// The words of a heading in small letters. A capital behind a small letter begins a new one, as
+/// in `geneSymbol`.
+fn words(heading: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut was_small = false;
+    for sign in plain(heading).chars() {
+        if !sign.is_alphanumeric() || was_small && sign.is_uppercase() {
+            words.push(String::new());
+        }
+        was_small = sign.is_lowercase();
+        if let Some(word) = words.last_mut().filter(|_| sign.is_alphanumeric()) {
+            word.extend(sign.to_lowercase());
+        }
+    }
+    words.retain(|word| !word.is_empty());
+    words
+}
+
+fn has(heading: &str, wanted: &[&str]) -> bool {
+    words(heading)
+        .iter()
+        .any(|word| wanted.contains(&word.as_str()))
+}
+
+fn says_gene(heading: &str) -> bool {
+    has(heading, &["gene", "genes", "symbol", "hgnc", "locus"])
+}
+
+fn says_transcript(heading: &str) -> bool {
+    has(
+        heading,
+        &["transcript", "transcripts", "refseq", "accession"],
+    )
+}
+
+fn says_dna(heading: &str) -> bool {
+    has(
+        heading,
+        &[
+            "cdna",
+            "dna",
+            "nucleotide",
+            "hgvsc",
+            "c",
+            "coding",
+            "variant",
+            "variants",
+            "mutation",
+            "hgvs",
+        ],
+    )
+}
+
+/// `P` or `AA` alone can head anything, such as the numbers of patients.
+pub(super) fn says_protein(heading: &str) -> bool {
+    has(
+        heading,
+        &[
+            "protein",
+            "proteins",
+            "amino",
+            "aminoacid",
+            "aachange",
+            "hgvsp",
+            "peptide",
+        ],
+    ) || has(heading, &["aa", "p"])
+        && has(
+            heading,
+            &[
+                "change",
+                "changes",
+                "hgvs",
+                "mutation",
+                "variant",
+                "substitution",
+            ],
+        )
+}
+
+fn says_class(heading: &str) -> bool {
+    has(
+        heading,
+        &[
+            "classification",
+            "class",
+            "acmg",
+            "pathogenicity",
+            "interpretation",
+            "significance",
+            "verdict",
+        ],
+    ) && !has(heading, &["clinvar"])
+}
+
+fn says_chromosome(heading: &str) -> bool {
+    has(
+        heading,
+        &["chr", "chrom", "chromosome", "chromosomal", "cytoband"],
+    )
+}
+
+/// The number of a place on its chromosome, and not of one in the transcript or the protein.
+fn says_number(heading: &str) -> bool {
+    has(
+        heading,
+        &[
+            "pos",
+            "position",
+            "start",
+            "coordinate",
+            "coordinates",
+            "bp",
+        ],
+    ) && !has(
+        heading,
+        &["cdna", "cds", "coding", "protein", "aa", "amino"],
+    )
+}
+
+/// The number where that place ends.
+fn says_end(heading: &str) -> bool {
+    has(heading, &["end", "stop"])
+}
+
+/// Whether a number is one on a chromosome, and that of a variant.
+fn says_on_genome(heading: &str) -> bool {
+    let is_genome = has(
+        heading,
+        &[
+            "chr",
+            "chrom",
+            "chromosome",
+            "chromosomal",
+            "genomic",
+            "genome",
+        ],
+    ) || build_of(heading).or_else(|| glued(heading)).is_some();
+    let of_others = [
+        "gene",
+        "exon",
+        "intron",
+        "transcript",
+        "amplicon",
+        "region",
+        "probe",
+        "primer",
+        "tss",
+    ];
+    is_genome && !has(heading, &of_others)
+}
+
+/// Whether the column is from an earlier run.
+fn is_ours(heading: &str) -> bool {
+    let name = heading.trim_end_matches(|sign: char| sign.is_ascii_digit() || sign == '_');
+    super::HEADINGS.contains(&name)
+}
+
+/// The column that a spreadsheet calls so, such as `AB`.
+fn of_letters(name: &str) -> Option<usize> {
+    if name.is_empty() || name.len() > 3 || !name.bytes().all(|sign| sign.is_ascii_alphabetic()) {
+        return None;
+    }
+    let digits = name
+        .bytes()
+        .map(|sign| usize::from(sign.to_ascii_uppercase() - b'A') + 1);
+    Some(digits.fold(0, |column, digit| column * 26 + digit) - 1)
+}
+
+/// The column that a person means.
+fn named(sheet: &Sheet, header: usize, wanted: &str) -> Result<usize, Refusal> {
+    let heads = sheet.row(header);
+    let seen = |text: &str| plain(text).trim().to_lowercase();
+    let is = |head: &String| seen(head) == seen(wanted);
+    let mut found = heads
+        .iter()
+        .enumerate()
+        .filter(|(_, head)| is(head))
+        .map(|(at, _)| at);
+    match (found.next(), found.count()) {
+        (Some(at), 0) => return Ok(at),
+        (Some(_), more) => {
+            return Err(format!(
+                "{} columns have the heading '{wanted}'. Give the number of the column.",
+                more + 1
+            )
+            .into());
+        }
+        (None, _) => {}
+    }
+    let number = wanted
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .and_then(|number| number.checked_sub(1));
+    let column = number.or_else(|| of_letters(wanted.trim()));
+    column.filter(|at| *at < sheet.width()).ok_or_else(|| {
+        let heads: Vec<_> = heads
+            .iter()
+            .map(|head| head.trim())
+            .filter(|head| !head.is_empty())
+            .collect();
+        format!(
+            "The table has no column '{wanted}'. Its headings are {}.",
+            heads.join(", ")
+        )
+        .into()
+    })
+}
+
+/// What the columns hold, counted over all rows.
+struct Finder<'a> {
+    sheet: &'a Sheet,
+    header: usize,
+    /// The genome build that is asked for.
+    build: &'a str,
+    /// The rows with a change.
+    body: Vec<usize>,
+}
+
+impl Finder<'_> {
+    /// Whether the heading of a column says that it is on the build that is asked for. None if it
+    /// names no build.
+    fn is_on_build(&self, column: usize) -> Option<bool> {
+        // Merged headings above are about places, and not about a change on a transcript beside them.
+        let is_place = self.holds_places(column);
+        let from = if is_place { 0 } else { self.header };
+        let over = build_over(self.sheet, from..=self.header, column)?;
+        Some(over.build == self.build)
+    }
+
+    /// Whether a column has places on a chromosome and no change on a transcript.
+    fn holds_places(&self, column: usize) -> bool {
+        let any = |fact| {
+            self.body
+                .iter()
+                .any(|row| self.sheet.has(*row, column, fact))
+        };
+        !any(Fact::Dna) && any(Fact::Change)
+    }
+
+    /// The column of the changes among those with some. One on the other build is never taken if
+    /// there is another. Of places on a chromosome, one that names this build goes first.
+    fn dna(&self, guess: usize, counts: &[usize]) -> usize {
+        let has_some = |column: &usize| counts.get(*column).is_some_and(|count| *count > 0);
+        let open = (0..counts.len())
+            .filter(has_some)
+            .filter(|column| self.is_on_build(*column) != Some(false));
+        let open: Vec<_> = open.collect();
+        let mut said = open
+            .iter()
+            .filter(|column| self.is_on_build(**column) == Some(true));
+        match said.next() {
+            Some(column) if self.holds_places(guess) => *column,
+            _ if open.contains(&guess) => guess,
+            _ => {
+                let most = |column: &&usize| (counts.get(**column), usize::MAX - **column);
+                open.iter().max_by_key(most).copied().unwrap_or(guess)
+            }
+        }
+    }
+
+    fn heading(&self, column: usize) -> &str {
+        self.sheet.cell(self.header, column)
+    }
+
+    /// Whether at least half of the cells with a text are as they should be, by their row.
+    fn mostly(&self, column: usize, is: impl Fn(usize) -> bool) -> bool {
+        let is_text = |row: &usize| {
+            !self.sheet.has(*row, column, Fact::Nothing)
+                || self.sheet.cell(*row, column).eq_ignore_ascii_case("na")
+        };
+        let (mut all, mut good) = (0_usize, 0_usize);
+        for row in self.body.iter().copied().filter(is_text) {
+            all += 1;
+            good += usize::from(is(row));
+        }
+        good > 0 && good * 2 >= all
+    }
+
+    fn mostly_has(&self, column: usize, fact: Fact) -> bool {
+        self.mostly(column, |row| self.sheet.has(row, column, fact))
+    }
+
+    fn free(&self, taken: Columns) -> impl Iterator<Item = usize> {
+        (0..self.sheet.width())
+            .filter(move |column| !taken.has(*column))
+            .filter(|column| !is_ours(self.heading(*column)))
+    }
+
+    fn gene(&self, taken: Columns) -> Option<usize> {
+        let mut columns = self
+            .free(taken)
+            .filter(|column| says_gene(self.heading(*column)));
+        columns.find(|column| self.mostly_has(*column, Fact::Symbol))
+    }
+
+    /// A column that says it holds genes, or holds them, and that isn't one of those taken.
+    fn other_gene(&self, taken: Columns) -> Option<usize> {
+        let has_text = |column: usize| {
+            let mut rows = self.body.iter();
+            rows.any(|row| !self.sheet.has(*row, column, Fact::Nothing))
+        };
+        self.free(taken).find(|column| {
+            says_gene(self.heading(*column)) && has_text(*column)
+                || self.mostly_has(*column, Fact::Gene)
+        })
+    }
+
+    fn transcript(&self, taken: Columns) -> Option<usize> {
+        let mut columns: Vec<_> = self
+            .free(taken)
+            .filter(|column| self.mostly_has(*column, Fact::Transcript))
+            .collect();
+        if columns
+            .iter()
+            .any(|column| self.is_on_build(*column) != Some(false))
+        {
+            columns.retain(|column| self.is_on_build(*column) != Some(false));
+        }
+        let said = columns
+            .iter()
+            .find(|column| says_transcript(self.heading(**column)));
+        said.or(columns.first()).copied()
+    }
+
+    /// Whether most cells of a column hold a DNA name of their own, or a place with its bases. A
+    /// protein change in such a cell belongs to that name, and not to the one in another column. Half
+    /// of them aren't enough, because a few rows can have the two columns the wrong way round.
+    fn has_own_names(&self, column: usize) -> bool {
+        let is_named = |row: usize| {
+            let places = || read(self.sheet.cell(row, column)).places;
+            self.sheet.has(row, column, Fact::Change)
+                || places().iter().any(|place| place.is_change)
+        };
+        let rows = self.body.iter().copied();
+        let rows = rows.filter(|row| !self.sheet.has(*row, column, Fact::Nothing));
+        let (named, others): (Vec<_>, Vec<_>) = rows.partition(|row| is_named(*row));
+        named.len() > others.len()
+    }
+
+    fn protein(&self, taken: Columns) -> Option<usize> {
+        let is_protein = |column: usize| {
+            let bare = says_protein(self.heading(column));
+            self.mostly_has(column, protein_change(bare))
+        };
+        let columns: Vec<_> = self
+            .free(taken)
+            .filter(|column| is_protein(*column) && !self.has_own_names(*column))
+            .collect();
+        let said = columns
+            .iter()
+            .find(|column| says_protein(self.heading(**column)));
+        said.or(columns.first()).copied()
+    }
+
+    fn class(&self, taken: Columns) -> Option<usize> {
+        let columns = self
+            .free(taken)
+            .filter(|column| says_class(self.heading(*column)));
+        let columns: Vec<_> = columns
+            .filter(|column| {
+                self.mostly(*column, |row| {
+                    let mut parts = self.sheet.cell(row, *column).split([';', ',']);
+                    parts.any(|part| verdict::read(part).is_some())
+                })
+            })
+            .collect();
+        let said = columns
+            .iter()
+            .find(|column| has(self.heading(**column), &["acmg"]));
+        said.or(columns.first()).copied()
+    }
+
+    /// The columns with variants that weren't taken. One that was taken for its protein changes or
+    /// transcripts can hold DNA changes or places too.
+    fn beside(&self, taken: Columns) -> Beside {
+        let (mut beside, mut numbers) = (Beside::default(), Vec::new());
+        let held = Held::of(self.sheet, self.header);
+        let free: Vec<_> = self.free(taken).collect();
+        let all = self.free(Columns::default());
+        for column in all.filter(|column| Some(*column) != taken.dna) {
+            let heading = self.heading(column);
+            let Some(held) = held.get(column).filter(|held| held.texts > 0) else {
+                continue;
+            };
+            if heading.trim() == NOTE_COLUMN {
+                continue;
+            }
+            let mostly = |count: usize| count > 0 && count * 2 >= held.texts;
+            let places = held.places + held.unread;
+            let cells = |is: &dyn Fn(&str) -> bool| {
+                self.mostly(column, |row| is(self.sheet.cell(row, column)))
+            };
+            if mostly(held.dna) {
+                beside.dna.push(column);
+            } else if mostly(held.proteins) && free.contains(&column) && !self.has_own_names(column)
+            {
+                beside.protein.push(column);
+            } else if mostly(places) {
+                beside.places.push(column);
+                if held.unread > held.places {
+                    beside.open.push(column);
+                }
+            } else if !free.contains(&column) {
+                // What it was taken for is compared elsewhere.
+            } else if cells(&|cell| is_chromosome(cell, says_chromosome(heading))) {
+                beside.chromosomes.push(column);
+            } else if (says_number(heading) || says_end(heading))
+                && cells(&|cell| only_number(cell).is_some())
+            {
+                numbers.push(column);
+            } else if says_gene(heading) && self.mostly_has(column, Fact::Gene) {
+                beside.open.push(column);
+            }
+        }
+        self.pair_numbers(&numbers, &mut beside);
+        beside
+    }
+
+    /// Find the chromosome of each number, which stands before it, and where the place ends.
+    fn pair_numbers(&self, numbers: &[usize], beside: &mut Beside) {
+        let mut numbers = numbers.iter().copied().peekable();
+        while let Some(column) = numbers.next() {
+            let heading = self.heading(column);
+            if !says_number(heading) {
+                continue;
+            }
+            let end = numbers.next_if(|next| says_end(self.heading(*next)));
+            let before = beside.chromosomes.iter().rfind(|other| **other < column);
+            match before.or(beside.chromosomes.first()).copied() {
+                Some(chromosome) => beside.numbers.push(Number {
+                    column,
+                    end,
+                    chromosome,
+                    is_said: says_on_genome(heading),
+                }),
+                None => beside.open.push(column),
+            }
+        }
+    }
+}
+
+/// How many cells of a column hold what, below the headings.
+#[derive(Clone, Copy, Default)]
+struct Held {
+    texts: usize,
+    dna: usize,
+    proteins: usize,
+    places: usize,
+    /// Cells that name a place in a way that can't be read.
+    unread: usize,
+}
+
+impl Held {
+    /// The numbers for each column.
+    fn of(sheet: &Sheet, header: usize) -> Vec<Self> {
+        let bare = (0..sheet.width()).map(|column| says_protein(sheet.cell(header, column)));
+        let bare: Vec<_> = bare.map(protein_change).collect();
+        let mut held = vec![Self::default(); sheet.width()];
+        for row in header + 1..sheet.len() {
+            let cells = sheet.facts(row).zip(sheet.row(row));
+            for ((held, protein), (facts, cell)) in held.iter_mut().zip(&bare).zip(cells) {
+                if facts.has(Fact::Nothing) {
+                    continue;
+                }
+                let found = (!facts.has(Fact::Dna)).then(|| read(cell));
+                let found = found.unwrap_or_default();
+                held.texts += 1;
+                held.dna += usize::from(facts.has(Fact::Dna));
+                held.proteins += usize::from(facts.has(*protein));
+                let is_read = found.places.iter().any(Place::has_number);
+                held.places += usize::from(is_read);
+                held.unread += usize::from(!is_read && found.is_unread);
+            }
+        }
+        held
+    }
+}
+
+pub(super) fn first_word(cell: &str) -> &str {
+    let words = cell.trim().split([' ', '(', ',', ';', '/', '\n', ':']);
+    words.into_iter().next().unwrap_or_default()
+}
+
+/// A protein change, also one with a hidden sign that nobody can read. It is `bare` where it can
+/// stand without its `p.`.
+fn protein_change(bare: bool) -> Fact {
+    if bare {
+        Fact::BareProtein
+    } else {
+        Fact::MarkedProtein
+    }
+}
+
+/// How many cells of each column hold what is wanted there.
+fn count(sheet: &Sheet, wanted: impl Fn(usize) -> Fact) -> Vec<usize> {
+    let mut counts = vec![0_usize; sheet.width()];
+    let wanted: Vec<_> = (0..counts.len()).map(wanted).collect();
+    for row in 0..sheet.len() {
+        for ((facts, count), wanted) in sheet.facts(row).zip(&mut counts).zip(&wanted) {
+            *count += usize::from(facts.has(*wanted));
+        }
+    }
+    counts
+}
+
+/// The headings of the columns above the first change. Several rows may stand there, so it is the
+/// one with the most words that we know, and the lowest of those. A protein change is no heading, and
+/// its row must not be taken for one: it would get no answer.
+fn find_header(sheet: &Sheet, first: usize, column: usize) -> Option<usize> {
+    let is_heading = |row: &usize| {
+        let cell = sheet.cell(*row, column);
+        !cell.is_empty() && !sheet.has(*row, column, Fact::Protein)
+    };
+    let rows = (0..first).filter(is_heading);
+    // A row of variants whose change stands in another column is never the headings.
+    let is_variant = |row: usize| known(sheet, row) == 0 && holds_change(sheet, row);
+    rows.max_by_key(|row| (!is_variant(*row), known(sheet, *row)))
+}
+
+/// Whether a cell is a heading that we know.
+pub(super) fn is_heading(cell: &str) -> bool {
+    cell.len() <= 60
+        && (says_gene(cell)
+            || says_transcript(cell)
+            || says_dna(cell)
+            || says_protein(cell)
+            || says_class(cell))
+}
+
+/// How many cells of a row are such headings.
+fn known(sheet: &Sheet, row: usize) -> usize {
+    sheet
+        .facts(row)
+        .filter(|facts| facts.has(Fact::Heading))
+        .count()
+}
+
+pub(super) fn holds_change(sheet: &Sheet, row: usize) -> bool {
+    let mut cells = sheet.facts(row);
+    cells.any(|facts| facts.has(Fact::Change) || facts.has(Fact::Protein))
+}
+
+/// The headings of a table without our own.
+pub(super) fn headings(sheet: &Sheet, header: usize) -> impl Iterator<Item = &str> {
+    let cells = sheet.row(header).iter().map(String::as_str);
+    cells.filter(|cell| !is_ours(cell.trim()))
+}
+
+/// Whether the headings of these columns are what they should be, and not the texts of a variant.
+pub(super) fn is_headed(sheet: &Sheet, columns: Columns) -> bool {
+    let says = |column: Option<usize>, says: fn(&str) -> bool| {
+        column.is_some_and(|column| says(sheet.cell(columns.header, column)))
+    };
+    says(columns.dna, says_dna) || says(columns.protein, says_protein)
+}
+
+/// The columns of a row that hold a text.
+pub(super) fn texts(sheet: &Sheet, row: usize) -> impl Iterator<Item = usize> {
+    let cells = sheet.row(row).iter().enumerate();
+    cells.filter_map(|(at, cell)| (!cell.trim().is_empty()).then_some(at))
+}
+
+/// The first row that belongs to a table below another one: its headings, or a title or a row of
+/// merged headings above them that names a genome build.
+pub(super) fn top(sheet: &Sheet, header: usize) -> usize {
+    let is_build = |cell: &String| build_of(cell).or_else(|| glued(cell)).is_some();
+    let says_build = |row: usize| sheet.row(row).iter().any(is_build);
+    let mut top = header;
+    for row in (0..header).rev() {
+        if holds_change(sheet, row) || !says_build(row) && texts(sheet, row).nth(1).is_some() {
+            break;
+        }
+        if says_build(row) {
+            top = row;
+        }
+    }
+    top
+}
+
+/// What the heading of a column says about its genome build.
+pub(super) struct Over<'s> {
+    /// The heading.
+    pub(super) text: &'s str,
+    pub(super) build: &'static str,
+    /// Whether the build stands there as a word of its own. Glued to other letters, as in
+    /// `POShg19`, it can speak against another build, but it confirms none.
+    pub(super) is_sure: bool,
+}
+
+/// The genome build that the heading of a column names, with the text that says so. It can also
+/// stand in a row above the headings, over several columns that are merged there. A text that stands
+/// alone where the table begins is a title, and not about one column.
+pub(super) fn build_over(
+    sheet: &Sheet,
+    rows: std::ops::RangeInclusive<usize>,
+    column: usize,
+) -> Option<Over<'_>> {
+    let header = *rows.end();
+    let begins = texts(sheet, header).next();
+    rows.rev().find_map(|row| {
+        let mut above = texts(sheet, row);
+        if row < header && above.next() <= begins && above.next().is_none() {
+            return None;
+        }
+        let over = |at: &usize| !sheet.cell(row, *at).is_empty();
+        let at = if row == header {
+            Some(column)
+        } else {
+            (0..=column).rev().find(over)
+        };
+        let text = sheet.cell(row, at?);
+        let whole = build_of(text);
+        Some(Over {
+            text,
+            build: whole.or_else(|| glued(text))?,
+            is_sure: whole.is_some(),
+        })
+    })
+}
+
+/// The first rows of the tables that stand below each other in one sheet. A new one begins with a
+/// row of headings, if the one above it holds a variant. A row with a number is no such row.
+pub(super) fn starts(sheet: &Sheet) -> Vec<usize> {
+    let is_heading = |row: usize| {
+        if holds_change(sheet, row) || known(sheet, row) < 2 {
+            return false;
+        }
+        let has = |says: fn(&str) -> bool| {
+            let mut cells = sheet.row(row).iter();
+            cells.any(|cell| cell.len() <= 60 && says(cell))
+        };
+        let about = usize::from(has(says_gene) || has(says_transcript));
+        let about = about + usize::from(has(says_class));
+        let changes = usize::from(has(says_dna)) + usize::from(has(says_protein));
+        let mut cells = sheet.row(row).iter();
+        let has_number = cells.any(|cell| cell.trim().parse::<f64>().is_ok());
+        !has_number && changes > 0 && about + changes >= 2
+    };
+    let (mut starts, mut has_variant) = (vec![0], false);
+    for row in 0..sheet.len() {
+        if has_variant && is_heading(row) {
+            starts.push(row);
+            has_variant = false;
+        }
+        has_variant = has_variant || holds_change(sheet, row);
+    }
+    starts
+}
+
+/// The first change in a row that stands outside of the columns that were read.
+pub(super) fn elsewhere(
+    sheet: &Sheet,
+    row: usize,
+    columns: Option<Columns>,
+) -> Option<(String, usize)> {
+    let is_free = |at: usize| {
+        columns.is_none_or(|of| of.dna != Some(at) && of.protein != Some(at))
+            && !is_ours(sheet.cell(columns.map_or(0, |of| of.header), at))
+    };
+    let is_change = |facts: Facts| facts.has(Fact::Change) || facts.has(Fact::Protein);
+    let cells = sheet.row(row).iter().zip(sheet.facts(row)).enumerate();
+    let mut cells = cells.filter(|(at, (_, facts))| is_change(*facts) && is_free(*at));
+    cells.find_map(|(at, (cell, _))| {
+        let found = changes(cell).into_iter().next().map(|found| found.change);
+        let found = found.or_else(|| proteins(cell, false).into_iter().next());
+        found.map(|change| (change, at))
+    })
+}
+
+/// The column with the most changes, and one whose heading says so before others with as many.
+fn fullest(counts: &[usize], says: impl Fn(usize) -> bool) -> Option<usize> {
+    let columns = counts.iter().enumerate().filter(|(_, count)| **count > 0);
+    let best = columns.max_by_key(|(at, count)| (**count, says(*at), usize::MAX - at));
+    best.map(|(at, _)| at)
+}
+
+pub(super) fn no_changes() -> Refusal {
+    Refusal {
+        message: NO_CHANGES.to_owned(),
+        missing: Some(Missing::Changes),
+    }
+}
+
+/// Refuse a table with a column for each variant and not a row.
+fn check_side(sheet: &Sheet, counts: &[usize]) -> Result<(), Refusal> {
+    // A row can only be too wide with more changes than any column has, and two are never too many.
+    let enough = counts.iter().copied().max().unwrap_or_default().max(2);
+    let different = |row: usize| {
+        let most = sheet.facts(row).map(Facts::most_changes);
+        if most.fold(0, usize::saturating_add) <= enough {
+            return 0;
+        }
+        let all = sheet.row(row).iter().flat_map(|cell| changes(cell));
+        let all = all.map(|found| found.change);
+        all.collect::<BTreeSet<_>>().len()
+    };
+    let widest = (0..sheet.len()).map(different).enumerate();
+    let widest = widest.max_by_key(|(row, count)| (*count, usize::MAX - row));
+    match widest {
+        Some((row, count)) if count > 2 && counts.iter().all(|column| *column < count) => {
+            Err(format!(
+                "Row {} holds {count} DNA changes side by side, and each variant needs its own row. Turn the table, and try again. In Excel, copy it and choose Paste Special, Transpose.",
+                row + 1
+            )
+            .into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether a cell in the first rows is a heading as `is` wants it.
+fn heads(sheet: &Sheet, column: usize, is: impl Fn(&str) -> bool) -> bool {
+    let mut cells = (0..sheet.len().min(50)).map(|row| sheet.cell(row, column));
+    cells.any(is)
+}
+
+/// How many DNA changes each column holds. Places on the genome count only where there is nothing
+/// else, and our own columns never do.
+fn count_dna(sheet: &Sheet) -> Vec<usize> {
+    let theirs = |mut counts: Vec<usize>| {
+        for (column, count) in counts.iter_mut().enumerate() {
+            if *count > 0 && heads(sheet, column, is_ours) {
+                *count = 0;
+            }
+        }
+        counts
+    };
+    let counts = theirs(count(sheet, |_| Fact::Dna));
+    if counts.iter().any(|count| *count > 0) {
+        return counts;
+    }
+    theirs(count(sheet, |_| Fact::Change))
+}
+
+/// The column with the changes, before the row of the headings is known.
+#[derive(Clone, Copy)]
+struct Guess {
+    dna: Option<usize>,
+    protein: Option<usize>,
+}
+
+impl Guess {
+    fn new(sheet: &Sheet, dna: &[usize]) -> Self {
+        let bare: Vec<_> = (0..sheet.width())
+            .map(|column| heads(sheet, column, says_protein))
+            .collect();
+        let is_bare = |at: usize| bare.get(at).copied().unwrap_or_default();
+        let proteins = count(sheet, |at| protein_change(is_bare(at)));
+        let says = |cell: &str| says_dna(cell) && !Facts::of(cell).has(Fact::Dna);
+        Self {
+            dna: fullest(dna, |column| heads(sheet, column, says)),
+            protein: fullest(&proteins, |column| heads(sheet, column, says_protein)),
+        }
+    }
+
+    /// The row of the headings, above the first change.
+    fn header(self, sheet: &Sheet) -> Result<usize, Refusal> {
+        let Some(column) = self.dna.or(self.protein) else {
+            return Err(no_changes());
+        };
+        let bare = heads(sheet, column, says_protein);
+        let holds = |row: &usize| {
+            let has = |fact| sheet.has(*row, column, fact);
+            has(Fact::Change) || self.dna.is_none() && has(protein_change(bare))
+        };
+        let first = (0..sheet.len()).find(holds);
+        let header = first.and_then(|first| find_header(sheet, first, column));
+        header.ok_or_else(|| NO_HEADINGS.to_owned().into())
+    }
+}
+
+/// Find the columns, and the others that hold variants too.
+pub(super) fn find(
+    sheet: &Sheet,
+    choice: &Choice,
+    build: &str,
+) -> Result<(Columns, Beside), Refusal> {
+    let counts = count_dna(sheet);
+    if choice.dna.is_none() {
+        check_side(sheet, &counts)?;
+    }
+    let guess = Guess::new(sheet, &counts);
+    let header = match choice.header_row {
+        Some(row) => {
+            let found = row.checked_sub(1).filter(|row| *row < sheet.len());
+            found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
+        }
+        None => guess.header(sheet)?,
+    };
+    let given = |wanted: &Option<String>| {
+        let wanted = wanted.as_ref();
+        wanted
+            .map(|wanted| named(sheet, header, wanted))
+            .transpose()
+    };
+    let mut columns = Columns {
+        header,
+        gene: given(&choice.gene)?,
+        transcript: given(&choice.transcript)?,
+        dna: given(&choice.dna)?.or(guess.dna),
+        protein: given(&choice.protein)?,
+        class: given(&choice.class)?,
+        bare_protein: choice.protein.is_some(),
+        other_gene: None,
+    };
+    let full = columns.dna.or(columns.protein).or(guess.protein);
+    let has_change = |row: &usize| full.is_some_and(|at| !sheet.has(*row, at, Fact::Nothing));
+    let finder = Finder {
+        sheet,
+        header,
+        build,
+        body: (header + 1..sheet.len()).filter(has_change).collect(),
+    };
+    let mut finder = finder;
+    if let (None, Some(guess)) = (&choice.dna, columns.dna) {
+        let taken = finder.dna(guess, &counts);
+        columns.dna = Some(taken);
+        let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
+        finder.body = (header + 1..sheet.len()).filter(has_change).collect();
+    }
+    columns.gene = columns.gene.or_else(|| finder.gene(columns));
+    columns.transcript = columns.transcript.or_else(|| finder.transcript(columns));
+    columns.protein = columns.protein.or_else(|| finder.protein(columns));
+    columns.class = columns.class.or_else(|| finder.class(columns));
+    columns.other_gene = finder.other_gene(columns);
+    let heading = columns.protein.map(|column| sheet.cell(header, column));
+    columns.bare_protein |= heading.is_some_and(says_protein);
+    if columns.dna.is_none() && columns.protein.is_none() {
+        return Err(no_changes());
+    }
+    Ok((columns, finder.beside(columns)))
+}
+
+/// The only gene in a cell, or why there is none.
+pub(super) fn gene_of(cell: &str) -> Result<Vec<String>, String> {
+    if is_date(&plain(cell)) {
+        return Err(format!(
+            "The gene is the date {cell}, which a spreadsheet makes of names such as SEPT2 or MARCH1."
+        ));
+    }
+    Ok(symbols(cell))
+}

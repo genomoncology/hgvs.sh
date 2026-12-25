@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "input": "NP_004324.2:p.(V600E)",
+  "syntax": "hgvs.p",
+  "hgvs": "NP_004324.2:p.(Val600Glu)",
+  "accession": "NP_004324.2",
+  "molecule": "protein",
+  "edit": {"substitution": {"site": {"residue": "Val", "position": 600}, "to": "Glu"}},
+  "predicted": true
+}

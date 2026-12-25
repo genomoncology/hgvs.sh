@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ValidationRequest",
+  "description": "Single expression sent to POST /validate.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "check_ref": {
+      "description": "Request a reference comparison after the syntax check.",
+      "type": "boolean"
+    },
+    "variant": {
+      "description": "Expression as written.",
+      "type": "string"
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variant",
+    "assembly",
+    "check_ref"
+  ]
+}

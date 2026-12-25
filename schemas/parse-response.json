@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ParseResponse",
+  "description": "A successful single syntax request.",
+  "type": "object",
+  "properties": {
+    "accession": {
+      "description": "Reference identifier when given.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "edit": {
+      "description": "Structured change, including any embedded protein site.",
+      "type": "object",
+      "additionalProperties": true,
+      "minProperties": 1
+    },
+    "hgvs": {
+      "description": "Expanded HGVS spelling of this expression.",
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "description": "Expression exactly as submitted.",
+      "type": "string"
+    },
+    "location": {
+      "description": "Structured coordinates when separate from the edit.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true,
+      "minProperties": 1
+    },
+    "molecule": {
+      "description": "Molecule named by the expression.",
+      "type": "string",
+      "minLength": 1
+    },
+    "predicted": {
+      "description": "Whether the change was marked as predicted.",
+      "type": "boolean"
+    },
+    "status": {
+      "description": "Successful parse marker.",
+      "$ref": "#/$defs/Success"
+    },
+    "syntax": {
+      "description": "Notation family, for example hgvs.g.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "input",
+    "syntax",
+    "hgvs",
+    "molecule",
+    "edit",
+    "predicted"
+  ],
+  "$defs": {
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

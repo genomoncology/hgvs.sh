@@ -1,0 +1,5 @@
+/target/
+/fuzz/target/
+/sdk/r/src/rust/
+.env
+.env.*

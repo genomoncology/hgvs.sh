@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["clippy", "rustfmt", "llvm-tools-preview"]
+# A web page runs the core, so the checks compile it for a browser too.
+targets = ["wasm32-unknown-unknown"]

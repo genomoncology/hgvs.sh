@@ -1,0 +1,50 @@
+[package]
+name = "hgvs-sh-node"
+description = "Thin Node-API binding for the hgvs-sh Node package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+name = "hgvs_sh_node"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+hgvs-sh = { path = "../../crates/hgvs-sdk" }
+neon = { version = "1.1", default-features = false, features = ["napi-8"] }
+serde.workspace = true
+serde_json.workspace = true
+
+# Mirrors workspace lints with unsafe_code lowered from forbid to deny because
+# the Node-API entry macro emits internal unsafe setup. No manual unsafe is written.
+[lints.rust]
+missing_debug_implementations = "forbid"
+missing_docs = "deny"
+unreachable_pub = "forbid"
+unsafe_code = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+wildcard_imports = "deny"
+missing_assert_message = "deny"
+fn_params_excessive_bools = "deny"
+ref_option = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+too_many_lines = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+float_arithmetic = "deny"

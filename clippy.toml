@@ -1,0 +1,19 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-methods = [
+    { path = "std::io::stdout", reason = "Write through the terminal module" },
+    { path = "std::io::stderr", reason = "Write through the terminal module" },
+    { path = "clap_builder::error::Error::exit", reason = "Display parser errors through the terminal module" },
+    { path = "clap_builder::error::Error::print", reason = "Display parser errors through the terminal module" },
+    { path = "clap_builder::Parser::parse", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "clap_builder::Parser::parse_from", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "clap_builder::Command::get_matches", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "clap_builder::Command::get_matches_from", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "clap_builder::Command::print_help", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "clap_builder::Command::print_long_help", reason = "Use fallible parsing and display output through the terminal module" },
+    { path = "std::thread::sleep", reason = "Use explicit synchronization in tests and deadline-aware waits in production" },
+    { path = "std::net::TcpListener::bind", reason = "Only the isolated loopback test helper may bind a listener" },
+]

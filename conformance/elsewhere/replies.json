@@ -1,0 +1,3226 @@
+{
+ "service": {
+  "version": "0.1.0",
+  "releases": {
+   "GRCh38": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23",
+    "gnomad": "4.1 exomes"
+   },
+   "GRCh37": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   }
+  }
+ },
+ "info": {
+  "version": "0.1.0",
+  "assemblies": [
+   {
+    "name": "GRCh38",
+    "sources": [
+     "names",
+     "clinvar",
+     "gnomad"
+    ],
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions",
+     "gnomad.status",
+     "gnomad.reason",
+     "gnomad.allele_count",
+     "gnomad.allele_number",
+     "gnomad.frequency",
+     "gnomad.homozygotes",
+     "gnomad.hemizygotes",
+     "gnomad.highest",
+     "gnomad.groups",
+     "gnomad.warnings"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "2026-12-23",
+     "gnomad": "4.1 exomes"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   },
+   {
+    "name": "GRCh37",
+    "sources": [
+     "names",
+     "clinvar"
+    ],
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "2026-12-23"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   }
+  ],
+  "transports": [
+   "json"
+  ],
+  "gene_lists": {
+   "GRCh37": {
+    "listed": 4431022,
+    "not_listed": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 76
+     },
+     {
+      "reason": "no_change",
+      "variants": 710
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 89886
+     },
+     {
+      "reason": "no_gene",
+      "variants": 444
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1565
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 2
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "no_exact_place",
+      "variants": 7323
+     },
+     {
+      "reason": "no_gene",
+      "variants": 444
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     }
+    ]
+   },
+   "GRCh38": {
+    "listed": 4430630,
+    "not_listed": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 75
+     },
+     {
+      "reason": "no_change",
+      "variants": 1063
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 89907
+     },
+     {
+      "reason": "no_gene",
+      "variants": 462
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1565
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 3
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "no_change",
+      "variants": 1
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 7329
+     },
+     {
+      "reason": "no_gene",
+      "variants": 462
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 1
+     }
+    ]
+   }
+  },
+  "clinvar_combinations": true,
+  "limits": {
+   "max_batch_size": 500,
+   "max_body_bytes": 524288,
+   "max_exon_to_exon_dup_span": 75000,
+   "max_exon_to_exon_span": 300000,
+   "max_hgvs_len": 4096,
+   "max_indel_span": 50000,
+   "max_literal_insert_len": 1000,
+   "max_reply_bytes": 8000000,
+   "max_request_ms": 20000,
+   "max_slide": 100000,
+   "max_tool_reply_bytes": 40000,
+   "max_transcripts": 100
+  }
+ },
+ "annotate": {
+  "assembly": "GRCh38",
+  "releases": {
+   "clinvar": "2026_May",
+   "names": "2026-12-23"
+  },
+  "canonical_set": "mane",
+  "results": [
+   {
+    "input": "NM_020919.4:c.3529G>T",
+    "status": "ok",
+    "hgvs_g": "NC_000002.12:g.201723425C>A",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "nonsense",
+      "gene": "ALS2",
+      "hgvs_c": "NM_020919.4:c.3529G>T",
+      "label": "mane_select",
+      "location": {
+       "number": 22,
+       "region": "exon",
+       "total": 34
+      },
+      "mane_ensembl": "ENST00000264276.11",
+      "protein": {
+       "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001587"
+      ],
+      "strand": "-",
+      "transcript": "NM_020919.4"
+     }
+    ],
+    "names_available": 2,
+    "clinvar": {
+     "status": "no_match",
+     "only_together": {
+      "variant_id": 208553,
+      "combinations": [
+       {
+        "variant_id": 42138,
+        "with": [
+         {
+          "variant_id": 242672,
+          "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+          "variant": "NM_020919.4:c.1821_1825dup"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "input": "NM_020919.4:c.3529G>C",
+    "status": "ok",
+    "hgvs_g": "NC_000002.12:g.201723425C>G",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "ALS2",
+      "hgvs_c": "NM_020919.4:c.3529G>C",
+      "label": "mane_select",
+      "location": {
+       "number": 22,
+       "region": "exon",
+       "total": 34
+      },
+      "mane_ensembl": "ENST00000264276.11",
+      "protein": {
+       "hgvs_p": "NP_065970.2:p.(Gly1177Arg)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_020919.4"
+     }
+    ],
+    "names_available": 2,
+    "clinvar": {
+     "status": "no_match"
+    }
+   },
+   {
+    "input": "NM_000769.4:c.680C>T",
+    "status": "ok",
+    "hgvs_g": "NC_000010.11:g.94781858C>T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "CYP2C19",
+      "hgvs_c": "NM_000769.4:c.680C>T",
+      "label": "mane_select",
+      "location": {
+       "number": 5,
+       "region": "exon",
+       "total": 9
+      },
+      "mane_ensembl": "ENST00000371321.9",
+      "protein": {
+       "hgvs_p": "NP_000760.1:p.(Pro227Leu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "+",
+      "transcript": "NM_000769.4"
+     }
+    ],
+    "names_available": 3,
+    "clinvar": {
+     "status": "no_match",
+     "as_haplotype": {
+      "variant_id": 39353,
+      "name": "CYP2C19*10",
+      "classified_for": "drug_response"
+     }
+    }
+   },
+   {
+    "input": "NM_002116.8:c.448C>T",
+    "status": "ok",
+    "hgvs_g": "NC_000006.12:g.29943372C>T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "synonymous",
+      "gene": "HLA-A",
+      "hgvs_c": "NM_002116.8:c.448C>T",
+      "label": "mane_select",
+      "location": {
+       "number": 3,
+       "region": "exon",
+       "total": 8
+      },
+      "mane_ensembl": "ENST00000376809.10",
+      "protein": {
+       "hgvs_p": "NP_002107.3:p.(Leu150=)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001819"
+      ],
+      "strand": "+",
+      "transcript": "NM_002116.8"
+     }
+    ],
+    "names_available": 2,
+    "clinvar": {
+     "status": "no_match",
+     "only_together": {
+      "variant_id": 1727021,
+      "combinations": [
+       {
+        "variant_id": 1723892,
+        "with": [
+         {
+          "variant_id": 1727010,
+          "name": "NM_002116.8(HLA-A):c.302A>G (p.Asp101Gly)",
+          "variant": "NM_002116.8:c.302A>G"
+         },
+         {
+          "variant_id": 1727011,
+          "name": "NM_002116.8(HLA-A):c.307G>C (p.Gly103Arg)",
+          "variant": "NM_002116.8:c.307G>C"
+         },
+         {
+          "variant_id": 1727012,
+          "name": "NM_002116.8(HLA-A):c.311C>T (p.Thr104Ile)",
+          "variant": "NM_002116.8:c.311C>T"
+         },
+         {
+          "variant_id": 1727013,
+          "name": "NM_002116.8(HLA-A):c.313C>G (p.Leu105Val)",
+          "variant": "NM_002116.8:c.313C>G"
+         },
+         {
+          "variant_id": 1727014,
+          "name": "NM_002116.8(HLA-A):c.314T>C (p.Leu105Pro)",
+          "variant": "NM_002116.8:c.314T>C"
+         },
+         {
+          "variant_id": 1727015,
+          "name": "NM_002116.8(HLA-A):c.317G>T (p.Arg106Leu)",
+          "variant": "NM_002116.8:c.317G>T"
+         },
+         {
+          "variant_id": 1727016,
+          "name": "NM_002116.8(HLA-A):c.319G>C (p.Gly107Arg)",
+          "variant": "NM_002116.8:c.319G>C"
+         },
+         {
+          "variant_id": 1727017,
+          "name": "NM_002116.8(HLA-A):c.363A>G (p.Ile121Met)",
+          "variant": "NM_002116.8:c.363A>G"
+         },
+         {
+          "variant_id": 1727018,
+          "name": "NM_002116.8(HLA-A):c.385T>C (p.Ser129Pro)",
+          "variant": "NM_002116.8:c.385T>C"
+         },
+         {
+          "variant_id": 1727019,
+          "name": "NM_002116.8(HLA-A):c.397T>C (p.Phe133Leu)",
+          "variant": "NM_002116.8:c.397T>C"
+         },
+         {
+          "variant_id": 1727020,
+          "name": "NM_002116.8(HLA-A):c.413G>A (p.Arg138Gln)",
+          "variant": "NM_002116.8:c.413G>A"
+         },
+         {
+          "variant_id": 1727022,
+          "name": "NM_002116.8(HLA-A):c.502A>C (p.Lys168Gln)",
+          "variant": "NM_002116.8:c.502A>C"
+         },
+         {
+          "variant_id": 1727023,
+          "name": "NM_002116.8(HLA-A):c.524A>G (p.His175Arg)",
+          "variant": "NM_002116.8:c.524A>G"
+         },
+         {
+          "variant_id": 1727024,
+          "name": "NM_002116.8(HLA-A):c.527A>T (p.Glu176Val)",
+          "variant": "NM_002116.8:c.527A>T"
+         },
+         {
+          "variant_id": 1727025,
+          "name": "NM_002116.8(HLA-A):c.555T>G (p.Asp185Glu)",
+          "variant": "NM_002116.8:c.555T>G"
+         },
+         {
+          "variant_id": 1727026,
+          "name": "NM_002116.8(HLA-A):c.622C>G (p.Pro208Ala)",
+          "variant": "NM_002116.8:c.622C>G"
+         },
+         {
+          "variant_id": 1727027,
+          "name": "NM_002116.8(HLA-A):c.633A>G (p.Thr211=)",
+          "variant": "NM_002116.8:c.633A>G"
+         },
+         {
+          "variant_id": 1727028,
+          "name": "NM_002116.8(HLA-A):c.642C>T (p.Thr214=)",
+          "variant": "NM_002116.8:c.642C>T"
+         },
+         {
+          "variant_id": 1727029,
+          "name": "NM_002116.8(HLA-A):c.649C>G (p.Pro217Ala)",
+          "variant": "NM_002116.8:c.649C>G"
+         },
+         {
+          "variant_id": 1727030,
+          "name": "NM_002116.8(HLA-A):c.651C>T (p.Pro217=)",
+          "variant": "NM_002116.8:c.651C>T"
+         },
+         {
+          "variant_id": 1727031,
+          "name": "NM_002116.8(HLA-A):c.41C>T (p.Ser14Leu)",
+          "variant": "NM_002116.8:c.41C>T"
+         },
+         {
+          "variant_id": 1727032,
+          "name": "NM_002116.8(HLA-A):c.652A>G (p.Ile218Val)",
+          "variant": "NM_002116.8:c.652A>G"
+         },
+         {
+          "variant_id": 1727033,
+          "name": "NM_002116.8(HLA-A):c.691G>A (p.Gly231Ser)",
+          "variant": "NM_002116.8:c.691G>A"
+         },
+         {
+          "variant_id": 1727034,
+          "name": "NM_002116.8(HLA-A):c.762C>T (p.Leu254=)",
+          "variant": "NM_002116.8:c.762C>T"
+         },
+         {
+          "variant_id": 1727035,
+          "name": "NM_002116.8(HLA-A):c.808G>T (p.Ala270Ser)",
+          "variant": "NM_002116.8:c.808G>T"
+         },
+         {
+          "variant_id": 1727036,
+          "name": "NM_002116.8(HLA-A):c.829G>C (p.Glu277Gln)",
+          "variant": "NM_002116.8:c.829G>C"
+         },
+         {
+          "variant_id": 1727037,
+          "name": "NM_002116.8(HLA-A):c.899T>C (p.Leu300Pro)",
+          "variant": "NM_002116.8:c.899T>C"
+         },
+         {
+          "variant_id": 1727038,
+          "name": "NM_002116.8(HLA-A):c.945G>A (p.Leu315=)",
+          "variant": "NM_002116.8:c.945G>A"
+         },
+         {
+          "variant_id": 1727039,
+          "name": "NM_002116.8(HLA-A):c.952C>T (p.Leu318Phe)",
+          "variant": "NM_002116.8:c.952C>T"
+         },
+         {
+          "variant_id": 1727040,
+          "name": "NM_002116.8(HLA-A):c.961G>A (p.Val321Met)",
+          "variant": "NM_002116.8:c.961G>A"
+         },
+         {
+          "variant_id": 1727041,
+          "name": "NM_002116.8(HLA-A):c.964A>T (p.Ile322Phe)",
+          "variant": "NM_002116.8:c.964A>T"
+         },
+         {
+          "variant_id": 1727042,
+          "name": "NM_002116.8(HLA-A):c.180C>T (p.Phe60=)",
+          "variant": "NM_002116.8:c.180C>T"
+         },
+         {
+          "variant_id": 1727043,
+          "name": "NM_002116.8(HLA-A):c.967A>G (p.Thr323Ala)",
+          "variant": "NM_002116.8:c.967A>G"
+         },
+         {
+          "variant_id": 1727044,
+          "name": "NM_002116.8(HLA-A):c.987C>T (p.Ala329=)",
+          "variant": "NM_002116.8:c.987C>T"
+         },
+         {
+          "variant_id": 1727045,
+          "name": "NM_002116.8(HLA-A):c.992T>G (p.Met331Arg)",
+          "variant": "NM_002116.8:c.992T>G"
+         },
+         {
+          "variant_id": 1727046,
+          "name": "NM_002116.8(HLA-A):c.1029T>C (p.Ser343=)",
+          "variant": "NM_002116.8:c.1029T>C"
+         },
+         {
+          "variant_id": 1727047,
+          "name": "NM_002116.8(HLA-A):c.1033A>T (p.Thr345Ser)",
+          "variant": "NM_002116.8:c.1033A>T"
+         },
+         {
+          "variant_id": 1727048,
+          "name": "NM_002116.8(HLA-A):c.1072G>A (p.Val358Met)",
+          "variant": "NM_002116.8:c.1072G>A"
+         },
+         {
+          "variant_id": 1727049,
+          "name": "NM_002116.8(HLA-A):c.1077C>T (p.Ser359=)",
+          "variant": "NM_002116.8:c.1077C>T"
+         },
+         {
+          "variant_id": 1727050,
+          "name": "NM_002116.8(HLA-A):c.282G>C (p.Gln94His)",
+          "variant": "NM_002116.8:c.282G>C"
+         },
+         {
+          "variant_id": 1727051,
+          "name": "NM_002116.8(HLA-A):c.299T>A (p.Val100Glu)",
+          "variant": "NM_002116.8:c.299T>A"
+         },
+         {
+          "variant_id": 1727052,
+          "name": "NM_002116.8(HLA-A):c.301G>A (p.Asp101Asn)",
+          "variant": "NM_002116.8:c.301G>A"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "input": "NM_000448.3:c.987del",
+    "status": "ok",
+    "hgvs_g": "NC_000011.10:g.36574291del",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "frameshift",
+      "gene": "RAG1",
+      "hgvs_c": "NM_000448.3:c.987del",
+      "label": "mane_select",
+      "location": {
+       "number": 2,
+       "region": "exon",
+       "total": 2
+      },
+      "mane_ensembl": "ENST00000299440.6",
+      "protein": {
+       "hgvs_p": "NP_000439.2:p.(Ser330LeufsTer15)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001589"
+      ],
+      "strand": "+",
+      "transcript": "NM_000448.3"
+     }
+    ],
+    "names_available": 6,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 624577,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "no assertion criteria provided"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chr2|201723425|C|A",
+    "status": "ok",
+    "hgvs_g": "NC_000002.12:g.201723425C>A",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "nonsense",
+      "gene": "ALS2",
+      "hgvs_c": "NM_020919.4:c.3529G>T",
+      "label": "mane_select",
+      "location": {
+       "number": 22,
+       "region": "exon",
+       "total": 34
+      },
+      "mane_ensembl": "ENST00000264276.11",
+      "protein": {
+       "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001587"
+      ],
+      "strand": "-",
+      "transcript": "NM_020919.4"
+     }
+    ],
+    "names_available": 2,
+    "clinvar": {
+     "status": "no_match",
+     "only_together": {
+      "variant_id": 208553,
+      "combinations": [
+       {
+        "variant_id": 42138,
+        "with": [
+         {
+          "variant_id": 242672,
+          "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+          "variant": "NM_020919.4:c.1821_1825dup"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "input": "chr2|201723425|C|G",
+    "status": "ok",
+    "hgvs_g": "NC_000002.12:g.201723425C>G",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "ALS2",
+      "hgvs_c": "NM_020919.4:c.3529G>C",
+      "label": "mane_select",
+      "location": {
+       "number": 22,
+       "region": "exon",
+       "total": 34
+      },
+      "mane_ensembl": "ENST00000264276.11",
+      "protein": {
+       "hgvs_p": "NP_065970.2:p.(Gly1177Arg)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_020919.4"
+     }
+    ],
+    "names_available": 2,
+    "clinvar": {
+     "status": "no_match"
+    }
+   },
+   {
+    "input": "chr7|140753336|A|T",
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chr9|133255801|C|T",
+    "status": "ok",
+    "hgvs_g": "NC_000009.12:g.133255801C>T",
+    "names": [
+     {
+      "canonical": false,
+      "catalog": "refseq",
+      "consequence": "synonymous",
+      "gene": "ABO",
+      "hgvs_c": "NM_020469.2:c.930G>A",
+      "location": {
+       "number": 7,
+       "region": "exon",
+       "total": 7
+      },
+      "protein": {
+       "hgvs_p": "NP_065202.2:p.(Leu310=)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001819"
+      ],
+      "strand": "-",
+      "transcript": "NM_020469.2"
+     }
+    ],
+    "names_available": 1,
+    "genes_without_canonical": [
+     "ABO"
+    ],
+    "clinvar": {
+     "status": "no_match",
+     "only_together": {
+      "variant_id": 1696776,
+      "combinations": [
+       {
+        "variant_id": 17736,
+        "with": [
+         {
+          "variant_id": 242740,
+          "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+          "variant": "NC_000009.12:g.133255928C>G"
+         },
+         {
+          "variant_id": 1696777,
+          "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+          "variant": "NC_000009.12:g.133255935G>T"
+         },
+         {
+          "variant_id": 1696778,
+          "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+          "variant": "NC_000009.12:g.133256074G>A"
+         },
+         {
+          "variant_id": 1696779,
+          "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+          "variant": "NC_000009.12:g.133256205G>C"
+         },
+         {
+          "variant_id": 1696780,
+          "name": "NM_020469.4(ABO):c.297A>G (p.Thr99=)",
+          "variant": "NC_000009.12:g.133257486T>C"
+         },
+         {
+          "variant_id": 1696781,
+          "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+          "variant": "NC_000009.12:g.133256028C>T"
+         }
+        ]
+       },
+       {
+        "variant_id": 2573152,
+        "with": [
+         {
+          "variant_id": 242740,
+          "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+          "variant": "NC_000009.12:g.133255928C>G"
+         },
+         {
+          "variant_id": 1696777,
+          "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+          "variant": "NC_000009.12:g.133255935G>T"
+         },
+         {
+          "variant_id": 1696778,
+          "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+          "variant": "NC_000009.12:g.133256074G>A"
+         },
+         {
+          "variant_id": 1696779,
+          "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+          "variant": "NC_000009.12:g.133256205G>C"
+         },
+         {
+          "variant_id": 1696781,
+          "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+          "variant": "NC_000009.12:g.133256028C>T"
+         },
+         {
+          "variant_id": 2573155,
+          "name": "NM_020469.4(ABO):c.-1_4dup (p.Met(?_1)_Ala2(?))",
+          "variant": "NC_000009.12:g.133275186_133275190dup"
+         },
+         {
+          "variant_id": 2573156,
+          "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+          "variant": "NC_000009.12:g.133257486T>G"
+         }
+        ]
+       },
+       {
+        "variant_id": 2573153,
+        "with": [
+         {
+          "variant_id": 242740,
+          "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+          "variant": "NC_000009.12:g.133255928C>G"
+         },
+         {
+          "variant_id": 1696777,
+          "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+          "variant": "NC_000009.12:g.133255935G>T"
+         },
+         {
+          "variant_id": 1696778,
+          "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+          "variant": "NC_000009.12:g.133256074G>A"
+         },
+         {
+          "variant_id": 1696779,
+          "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+          "variant": "NC_000009.12:g.133256205G>C"
+         },
+         {
+          "variant_id": 1696781,
+          "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+          "variant": "NC_000009.12:g.133256028C>T"
+         },
+         {
+          "variant_id": 2573156,
+          "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+          "variant": "NC_000009.12:g.133257486T>G"
+         },
+         {
+          "variant_id": 2573157,
+          "name": "NM_020469.4(ABO):c.15dup (p.Arg6Alafs)",
+          "variant": "NC_000009.12:g.133275175dup"
+         }
+        ]
+       },
+       {
+        "variant_id": 2573154,
+        "with": [
+         {
+          "variant_id": 242740,
+          "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+          "variant": "NC_000009.12:g.133255928C>G"
+         },
+         {
+          "variant_id": 1696777,
+          "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+          "variant": "NC_000009.12:g.133255935G>T"
+         },
+         {
+          "variant_id": 1696778,
+          "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+          "variant": "NC_000009.12:g.133256074G>A"
+         },
+         {
+          "variant_id": 1696781,
+          "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+          "variant": "NC_000009.12:g.133256028C>T"
+         },
+         {
+          "variant_id": 2573156,
+          "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+          "variant": "NC_000009.12:g.133257486T>G"
+         },
+         {
+          "variant_id": 2573158,
+          "name": "NM_020469.4(ABO):c.496delA (p.Thr166Profs)",
+          "variant": "NC_000009.12:g.133256235del"
+         },
+         {
+          "variant_id": 2573159,
+          "name": "NM_020469.4(ABO):c.526C= (p.Arg176=)",
+          "variant": "NC_000009.12:g.133256205="
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "input": "chr10|94781858|C|T",
+    "status": "ok",
+    "hgvs_g": "NC_000010.11:g.94781858C>T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "CYP2C19",
+      "hgvs_c": "NM_000769.4:c.680C>T",
+      "label": "mane_select",
+      "location": {
+       "number": 5,
+       "region": "exon",
+       "total": 9
+      },
+      "mane_ensembl": "ENST00000371321.9",
+      "protein": {
+       "hgvs_p": "NP_000760.1:p.(Pro227Leu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "+",
+      "transcript": "NM_000769.4"
+     }
+    ],
+    "names_available": 3,
+    "clinvar": {
+     "status": "no_match",
+     "as_haplotype": {
+      "variant_id": 39353,
+      "name": "CYP2C19*10",
+      "classified_for": "drug_response"
+     }
+    }
+   }
+  ]
+ },
+ "search": {
+  "GRCh38": {
+   "assembly": "GRCh38",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "ALS2 c.3529G>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": true
+     },
+     "hgvs_g": "NC_000002.12:g.201723425C>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "nonsense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>T",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001587"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 208553,
+       "combinations": [
+        {
+         "variant_id": 42138,
+         "with": [
+          {
+           "variant_id": 242672,
+           "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+           "variant": "NM_020919.4:c.1821_1825dup"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_020919.4:c.3529G>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.12:g.201723425C>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "nonsense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>T",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001587"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 208553,
+       "combinations": [
+        {
+         "variant_id": 42138,
+         "with": [
+          {
+           "variant_id": 242672,
+           "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+           "variant": "NM_020919.4:c.1821_1825dup"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_020919.4:c.3529G>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>C",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.12:g.201723425C>G",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>C",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Arg)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match"
+     }
+    },
+    {
+     "input": "NM_000769.4:c.680C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000769.4:c.680C>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000010.11:g.94781858C>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "CYP2C19",
+       "hgvs_c": "NM_000769.4:c.680C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 9
+       },
+       "mane_ensembl": "ENST00000371321.9",
+       "protein": {
+        "hgvs_p": "NP_000760.1:p.(Pro227Leu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000769.4"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "status": "no_match",
+      "as_haplotype": {
+       "variant_id": 39353,
+       "name": "CYP2C19*10",
+       "classified_for": "drug_response"
+      }
+     }
+    },
+    {
+     "input": "NM_002116.8:c.448C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_002116.8:c.448C>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000006.12:g.29943372C>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "HLA-A",
+       "hgvs_c": "NM_002116.8:c.448C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 3,
+        "region": "exon",
+        "total": 8
+       },
+       "mane_ensembl": "ENST00000376809.10",
+       "protein": {
+        "hgvs_p": "NP_002107.3:p.(Leu150=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_002116.8"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 1727021,
+       "combinations": [
+        {
+         "variant_id": 1723892,
+         "with": [
+          {
+           "variant_id": 1727010,
+           "name": "NM_002116.8(HLA-A):c.302A>G (p.Asp101Gly)",
+           "variant": "NM_002116.8:c.302A>G"
+          },
+          {
+           "variant_id": 1727011,
+           "name": "NM_002116.8(HLA-A):c.307G>C (p.Gly103Arg)",
+           "variant": "NM_002116.8:c.307G>C"
+          },
+          {
+           "variant_id": 1727012,
+           "name": "NM_002116.8(HLA-A):c.311C>T (p.Thr104Ile)",
+           "variant": "NM_002116.8:c.311C>T"
+          },
+          {
+           "variant_id": 1727013,
+           "name": "NM_002116.8(HLA-A):c.313C>G (p.Leu105Val)",
+           "variant": "NM_002116.8:c.313C>G"
+          },
+          {
+           "variant_id": 1727014,
+           "name": "NM_002116.8(HLA-A):c.314T>C (p.Leu105Pro)",
+           "variant": "NM_002116.8:c.314T>C"
+          },
+          {
+           "variant_id": 1727015,
+           "name": "NM_002116.8(HLA-A):c.317G>T (p.Arg106Leu)",
+           "variant": "NM_002116.8:c.317G>T"
+          },
+          {
+           "variant_id": 1727016,
+           "name": "NM_002116.8(HLA-A):c.319G>C (p.Gly107Arg)",
+           "variant": "NM_002116.8:c.319G>C"
+          },
+          {
+           "variant_id": 1727017,
+           "name": "NM_002116.8(HLA-A):c.363A>G (p.Ile121Met)",
+           "variant": "NM_002116.8:c.363A>G"
+          },
+          {
+           "variant_id": 1727018,
+           "name": "NM_002116.8(HLA-A):c.385T>C (p.Ser129Pro)",
+           "variant": "NM_002116.8:c.385T>C"
+          },
+          {
+           "variant_id": 1727019,
+           "name": "NM_002116.8(HLA-A):c.397T>C (p.Phe133Leu)",
+           "variant": "NM_002116.8:c.397T>C"
+          },
+          {
+           "variant_id": 1727020,
+           "name": "NM_002116.8(HLA-A):c.413G>A (p.Arg138Gln)",
+           "variant": "NM_002116.8:c.413G>A"
+          },
+          {
+           "variant_id": 1727022,
+           "name": "NM_002116.8(HLA-A):c.502A>C (p.Lys168Gln)",
+           "variant": "NM_002116.8:c.502A>C"
+          },
+          {
+           "variant_id": 1727023,
+           "name": "NM_002116.8(HLA-A):c.524A>G (p.His175Arg)",
+           "variant": "NM_002116.8:c.524A>G"
+          },
+          {
+           "variant_id": 1727024,
+           "name": "NM_002116.8(HLA-A):c.527A>T (p.Glu176Val)",
+           "variant": "NM_002116.8:c.527A>T"
+          },
+          {
+           "variant_id": 1727025,
+           "name": "NM_002116.8(HLA-A):c.555T>G (p.Asp185Glu)",
+           "variant": "NM_002116.8:c.555T>G"
+          },
+          {
+           "variant_id": 1727026,
+           "name": "NM_002116.8(HLA-A):c.622C>G (p.Pro208Ala)",
+           "variant": "NM_002116.8:c.622C>G"
+          },
+          {
+           "variant_id": 1727027,
+           "name": "NM_002116.8(HLA-A):c.633A>G (p.Thr211=)",
+           "variant": "NM_002116.8:c.633A>G"
+          },
+          {
+           "variant_id": 1727028,
+           "name": "NM_002116.8(HLA-A):c.642C>T (p.Thr214=)",
+           "variant": "NM_002116.8:c.642C>T"
+          },
+          {
+           "variant_id": 1727029,
+           "name": "NM_002116.8(HLA-A):c.649C>G (p.Pro217Ala)",
+           "variant": "NM_002116.8:c.649C>G"
+          },
+          {
+           "variant_id": 1727030,
+           "name": "NM_002116.8(HLA-A):c.651C>T (p.Pro217=)",
+           "variant": "NM_002116.8:c.651C>T"
+          },
+          {
+           "variant_id": 1727031,
+           "name": "NM_002116.8(HLA-A):c.41C>T (p.Ser14Leu)",
+           "variant": "NM_002116.8:c.41C>T"
+          },
+          {
+           "variant_id": 1727032,
+           "name": "NM_002116.8(HLA-A):c.652A>G (p.Ile218Val)",
+           "variant": "NM_002116.8:c.652A>G"
+          },
+          {
+           "variant_id": 1727033,
+           "name": "NM_002116.8(HLA-A):c.691G>A (p.Gly231Ser)",
+           "variant": "NM_002116.8:c.691G>A"
+          },
+          {
+           "variant_id": 1727034,
+           "name": "NM_002116.8(HLA-A):c.762C>T (p.Leu254=)",
+           "variant": "NM_002116.8:c.762C>T"
+          },
+          {
+           "variant_id": 1727035,
+           "name": "NM_002116.8(HLA-A):c.808G>T (p.Ala270Ser)",
+           "variant": "NM_002116.8:c.808G>T"
+          },
+          {
+           "variant_id": 1727036,
+           "name": "NM_002116.8(HLA-A):c.829G>C (p.Glu277Gln)",
+           "variant": "NM_002116.8:c.829G>C"
+          },
+          {
+           "variant_id": 1727037,
+           "name": "NM_002116.8(HLA-A):c.899T>C (p.Leu300Pro)",
+           "variant": "NM_002116.8:c.899T>C"
+          },
+          {
+           "variant_id": 1727038,
+           "name": "NM_002116.8(HLA-A):c.945G>A (p.Leu315=)",
+           "variant": "NM_002116.8:c.945G>A"
+          },
+          {
+           "variant_id": 1727039,
+           "name": "NM_002116.8(HLA-A):c.952C>T (p.Leu318Phe)",
+           "variant": "NM_002116.8:c.952C>T"
+          },
+          {
+           "variant_id": 1727040,
+           "name": "NM_002116.8(HLA-A):c.961G>A (p.Val321Met)",
+           "variant": "NM_002116.8:c.961G>A"
+          },
+          {
+           "variant_id": 1727041,
+           "name": "NM_002116.8(HLA-A):c.964A>T (p.Ile322Phe)",
+           "variant": "NM_002116.8:c.964A>T"
+          },
+          {
+           "variant_id": 1727042,
+           "name": "NM_002116.8(HLA-A):c.180C>T (p.Phe60=)",
+           "variant": "NM_002116.8:c.180C>T"
+          },
+          {
+           "variant_id": 1727043,
+           "name": "NM_002116.8(HLA-A):c.967A>G (p.Thr323Ala)",
+           "variant": "NM_002116.8:c.967A>G"
+          },
+          {
+           "variant_id": 1727044,
+           "name": "NM_002116.8(HLA-A):c.987C>T (p.Ala329=)",
+           "variant": "NM_002116.8:c.987C>T"
+          },
+          {
+           "variant_id": 1727045,
+           "name": "NM_002116.8(HLA-A):c.992T>G (p.Met331Arg)",
+           "variant": "NM_002116.8:c.992T>G"
+          },
+          {
+           "variant_id": 1727046,
+           "name": "NM_002116.8(HLA-A):c.1029T>C (p.Ser343=)",
+           "variant": "NM_002116.8:c.1029T>C"
+          },
+          {
+           "variant_id": 1727047,
+           "name": "NM_002116.8(HLA-A):c.1033A>T (p.Thr345Ser)",
+           "variant": "NM_002116.8:c.1033A>T"
+          },
+          {
+           "variant_id": 1727048,
+           "name": "NM_002116.8(HLA-A):c.1072G>A (p.Val358Met)",
+           "variant": "NM_002116.8:c.1072G>A"
+          },
+          {
+           "variant_id": 1727049,
+           "name": "NM_002116.8(HLA-A):c.1077C>T (p.Ser359=)",
+           "variant": "NM_002116.8:c.1077C>T"
+          },
+          {
+           "variant_id": 1727050,
+           "name": "NM_002116.8(HLA-A):c.282G>C (p.Gln94His)",
+           "variant": "NM_002116.8:c.282G>C"
+          },
+          {
+           "variant_id": 1727051,
+           "name": "NM_002116.8(HLA-A):c.299T>A (p.Val100Glu)",
+           "variant": "NM_002116.8:c.299T>A"
+          },
+          {
+           "variant_id": 1727052,
+           "name": "NM_002116.8(HLA-A):c.301G>A (p.Asp101Asn)",
+           "variant": "NM_002116.8:c.301G>A"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_000448.3:c.987del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000448.3:c.987del",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000011.10:g.36574291del",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "frameshift",
+       "gene": "RAG1",
+       "hgvs_c": "NM_000448.3:c.987del",
+       "label": "mane_select",
+       "location": {
+        "number": 2,
+        "region": "exon",
+        "total": 2
+       },
+       "mane_ensembl": "ENST00000299440.6",
+       "protein": {
+        "hgvs_p": "NP_000439.2:p.(Ser330LeufsTer15)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001589"
+       ],
+       "strand": "+",
+       "transcript": "NM_000448.3"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 624577,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Pathogenic",
+          "review_status": "no assertion criteria provided"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr9:g.133255801C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000009.12:g.133255801C>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000009.12:g.133255801C>T",
+     "names": [
+      {
+       "canonical": false,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "ABO",
+       "hgvs_c": "NM_020469.2:c.930G>A",
+       "location": {
+        "number": 7,
+        "region": "exon",
+        "total": 7
+       },
+       "protein": {
+        "hgvs_p": "NP_065202.2:p.(Leu310=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "-",
+       "transcript": "NM_020469.2"
+      }
+     ],
+     "names_available": 1,
+     "genes_without_canonical": [
+      "ABO"
+     ],
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 1696776,
+       "combinations": [
+        {
+         "variant_id": 17736,
+         "with": [
+          {
+           "variant_id": 242740,
+           "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+           "variant": "NC_000009.12:g.133255928C>G"
+          },
+          {
+           "variant_id": 1696777,
+           "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+           "variant": "NC_000009.12:g.133255935G>T"
+          },
+          {
+           "variant_id": 1696778,
+           "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+           "variant": "NC_000009.12:g.133256074G>A"
+          },
+          {
+           "variant_id": 1696779,
+           "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+           "variant": "NC_000009.12:g.133256205G>C"
+          },
+          {
+           "variant_id": 1696780,
+           "name": "NM_020469.4(ABO):c.297A>G (p.Thr99=)",
+           "variant": "NC_000009.12:g.133257486T>C"
+          },
+          {
+           "variant_id": 1696781,
+           "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+           "variant": "NC_000009.12:g.133256028C>T"
+          }
+         ]
+        },
+        {
+         "variant_id": 2573152,
+         "with": [
+          {
+           "variant_id": 242740,
+           "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+           "variant": "NC_000009.12:g.133255928C>G"
+          },
+          {
+           "variant_id": 1696777,
+           "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+           "variant": "NC_000009.12:g.133255935G>T"
+          },
+          {
+           "variant_id": 1696778,
+           "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+           "variant": "NC_000009.12:g.133256074G>A"
+          },
+          {
+           "variant_id": 1696779,
+           "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+           "variant": "NC_000009.12:g.133256205G>C"
+          },
+          {
+           "variant_id": 1696781,
+           "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+           "variant": "NC_000009.12:g.133256028C>T"
+          },
+          {
+           "variant_id": 2573155,
+           "name": "NM_020469.4(ABO):c.-1_4dup (p.Met(?_1)_Ala2(?))",
+           "variant": "NC_000009.12:g.133275186_133275190dup"
+          },
+          {
+           "variant_id": 2573156,
+           "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+           "variant": "NC_000009.12:g.133257486T>G"
+          }
+         ]
+        },
+        {
+         "variant_id": 2573153,
+         "with": [
+          {
+           "variant_id": 242740,
+           "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+           "variant": "NC_000009.12:g.133255928C>G"
+          },
+          {
+           "variant_id": 1696777,
+           "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+           "variant": "NC_000009.12:g.133255935G>T"
+          },
+          {
+           "variant_id": 1696778,
+           "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+           "variant": "NC_000009.12:g.133256074G>A"
+          },
+          {
+           "variant_id": 1696779,
+           "name": "NM_020469.4(ABO):c.526C>G (p.Arg176Gly)",
+           "variant": "NC_000009.12:g.133256205G>C"
+          },
+          {
+           "variant_id": 1696781,
+           "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+           "variant": "NC_000009.12:g.133256028C>T"
+          },
+          {
+           "variant_id": 2573156,
+           "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+           "variant": "NC_000009.12:g.133257486T>G"
+          },
+          {
+           "variant_id": 2573157,
+           "name": "NM_020469.4(ABO):c.15dup (p.Arg6Alafs)",
+           "variant": "NC_000009.12:g.133275175dup"
+          }
+         ]
+        },
+        {
+         "variant_id": 2573154,
+         "with": [
+          {
+           "variant_id": 242740,
+           "name": "NM_020469.4(ABO):c.803G>C (p.Gly268Ala)",
+           "variant": "NC_000009.12:g.133255928C>G"
+          },
+          {
+           "variant_id": 1696777,
+           "name": "NM_020469.4(ABO):c.796C>A (p.Leu266Met)",
+           "variant": "NC_000009.12:g.133255935G>T"
+          },
+          {
+           "variant_id": 1696778,
+           "name": "NM_020469.4(ABO):c.657C>T (p.His219=)",
+           "variant": "NC_000009.12:g.133256074G>A"
+          },
+          {
+           "variant_id": 1696781,
+           "name": "NM_020469.4(ABO):c.703G>A (p.Gly235Ser)",
+           "variant": "NC_000009.12:g.133256028C>T"
+          },
+          {
+           "variant_id": 2573156,
+           "name": "NM_020469.4(ABO):c.297A>C (p.Thr99=)",
+           "variant": "NC_000009.12:g.133257486T>G"
+          },
+          {
+           "variant_id": 2573158,
+           "name": "NM_020469.4(ABO):c.496delA (p.Thr166Profs)",
+           "variant": "NC_000009.12:g.133256235del"
+          },
+          {
+           "variant_id": 2573159,
+           "name": "NM_020469.4(ABO):c.526C= (p.Arg176=)",
+           "variant": "NC_000009.12:g.133256205="
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "TTN E4739D",
+     "status": "ok",
+     "gene": "TTN",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 1,
+       "transcript": "NM_001267550.2",
+       "canonical": true,
+       "hgvs_c": "NM_001267550.2:c.14217A>C",
+       "hgvs_p": "NP_001254479.2:p.(Glu4739Asp)",
+       "hgvs_g": "NC_000002.12:g.178738236T>G",
+       "clinvar": {
+        "status": "no_match",
+        "only_together": {
+         "variant_id": 242419,
+         "combinations": [
+          {
+           "variant_id": 424838,
+           "with": [
+            {
+             "variant_id": 242427,
+             "name": "NM_001267550.2(TTN):c.84105A>T (p.Leu28035Phe)",
+             "variant": "NM_001267550.2:c.84105A>T"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_001267550.2",
+       "canonical": true,
+       "hgvs_c": "NM_001267550.2:c.14217A>T",
+       "hgvs_p": "NP_001254479.2:p.(Glu4739Asp)",
+       "hgvs_g": "NC_000002.12:g.178738236T>A",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    },
+    {
+     "input": "CYP2C19 F448L",
+     "status": "ok",
+     "gene": "CYP2C19",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342T>C",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852783T>C",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1344C>A",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852785C>A",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1344C>G",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852785C>G",
+       "clinvar": {
+        "status": "no_match",
+        "as_haplotype": {
+         "variant_id": 633935,
+         "name": "CYP2C19*25",
+         "classified_for": "drug_response"
+        }
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTA",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTG",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTG",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTT",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTT",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    },
+    {
+     "input": "MTHFR c.677C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000001.11:g.11796321G>A",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "old_name": "677C-T"
+     },
+     "hgvs_g": "NC_000001.11:g.11796321G>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "MTHFR",
+       "hgvs_c": "NM_005957.5:c.665C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 12
+       },
+       "mane_ensembl": "ENST00000376590.9",
+       "protein": {
+        "hgvs_p": "NP_005948.3:p.(Ala222Val)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_005957.5"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 3520,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "drug response",
+          "review_status": "reviewed by expert panel"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "MTHFR c.677C>T p.A222V",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000001.11:g.11796321G>A",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "protein_agrees": true,
+      "old_name": "677C-T"
+     },
+     "hgvs_g": "NC_000001.11:g.11796321G>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "MTHFR",
+       "hgvs_c": "NM_005957.5:c.665C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 12
+       },
+       "mane_ensembl": "ENST00000376590.9",
+       "protein": {
+        "hgvs_p": "NP_005948.3:p.(Ala222Val)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_005957.5"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 3520,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "drug response",
+          "review_status": "reviewed by expert panel"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000007.14:g.140753336A>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 17,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T p.V640E",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000007.14:g.140753336A>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "protein_agrees": true,
+      "protein_agrees_on": "NM_001374244.1"
+     },
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 17,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T p.V600E",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000007.14:g.140753336A>T",
+      "assembly": "GRCh38",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "protein_agrees": true
+     },
+     "hgvs_g": "NC_000007.14:g.140753336A>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "BRAF",
+       "hgvs_c": "NM_004333.6:c.1799T>A",
+       "label": "mane_select",
+       "location": {
+        "number": 15,
+        "region": "exon",
+        "total": 18
+       },
+       "mane_ensembl": "ENST00000646891.2",
+       "protein": {
+        "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_004333.6"
+      }
+     ],
+     "names_available": 17,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 13961,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Conflicting classifications of pathogenicity",
+          "review_status": "criteria provided, conflicting classifications"
+         },
+         {
+          "kind": "somatic",
+          "text": "Tier I - Strong",
+          "review_status": "criteria provided, multiple submitters",
+          "statements": [
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 14
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "prognostic",
+            "clinical_significance": "poor outcome",
+            "submissions": 1
+           },
+           {
+            "text": "Tier I - Strong",
+            "assertion_type": "therapeutic",
+            "clinical_significance": "sensitivity/response",
+            "submissions": 2
+           },
+           {
+            "text": "Tier II - Potential",
+            "assertion_type": "diagnostic",
+            "clinical_significance": "supports diagnosis",
+            "submissions": 5
+           }
+          ]
+         },
+         {
+          "kind": "oncogenicity",
+          "text": "Oncogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr8:g.145738770del",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "Check the variant and field selection."
+     }
+    },
+    {
+     "input": "chr8:g.145738770del p.Leu765fs",
+     "status": "error",
+     "error": {
+      "code": "invalid_input",
+      "details": {},
+      "docs_url": "https://hgvs.example/docs/errors#invalid_input",
+      "message": "Check the variant and field selection."
+     }
+    }
+   ]
+  },
+  "GRCh37": {
+   "assembly": "GRCh37",
+   "releases": {
+    "clinvar": "2026_May",
+    "names": "2026-12-23"
+   },
+   "canonical_set": "mane",
+   "results": [
+    {
+     "input": "ALS2 c.3529G>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>T",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": true
+     },
+     "hgvs_g": "NC_000002.11:g.202588148C>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "nonsense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>T",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001587"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 208553,
+       "combinations": [
+        {
+         "variant_id": 42138,
+         "with": [
+          {
+           "variant_id": 242672,
+           "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+           "variant": "NM_020919.4:c.1821_1825dup"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_020919.4:c.3529G>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>T",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.11:g.202588148C>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "nonsense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>T",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Ter)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001587"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 208553,
+       "combinations": [
+        {
+         "variant_id": 42138,
+         "with": [
+          {
+           "variant_id": 242672,
+           "name": "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)",
+           "variant": "NM_020919.4:c.1821_1825dup"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_020919.4:c.3529G>C",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_020919.4:c.3529G>C",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000002.11:g.202588148C>G",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "ALS2",
+       "hgvs_c": "NM_020919.4:c.3529G>C",
+       "label": "mane_select",
+       "location": {
+        "number": 22,
+        "region": "exon",
+        "total": 34
+       },
+       "mane_ensembl": "ENST00000264276.11",
+       "protein": {
+        "hgvs_p": "NP_065970.2:p.(Gly1177Arg)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_020919.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "status": "no_match"
+     }
+    },
+    {
+     "input": "NM_000769.4:c.680C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000769.4:c.680C>T",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000010.10:g.96541615C>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "CYP2C19",
+       "hgvs_c": "NM_000769.4:c.680C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 9
+       },
+       "mane_ensembl": "ENST00000371321.9",
+       "protein": {
+        "hgvs_p": "NP_000760.1:p.(Pro227Leu)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "+",
+       "transcript": "NM_000769.4"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "status": "no_match",
+      "as_haplotype": {
+       "variant_id": 39353,
+       "name": "CYP2C19*10",
+       "classified_for": "drug_response"
+      }
+     }
+    },
+    {
+     "input": "NM_002116.8:c.448C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_002116.8:c.448C>T",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000006.11:g.29911149C>T",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "synonymous",
+       "gene": "HLA-A",
+       "hgvs_c": "NM_002116.8:c.448C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 3,
+        "region": "exon",
+        "total": 8
+       },
+       "mane_ensembl": "ENST00000376809.10",
+       "protein": {
+        "hgvs_p": "NP_002107.3:p.(Leu150=)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001819"
+       ],
+       "strand": "+",
+       "transcript": "NM_002116.8"
+      }
+     ],
+     "names_available": 3,
+     "clinvar": {
+      "status": "no_match",
+      "only_together": {
+       "variant_id": 1727021,
+       "combinations": [
+        {
+         "variant_id": 1723892,
+         "with": [
+          {
+           "variant_id": 1727010,
+           "name": "NM_002116.8(HLA-A):c.302A>G (p.Asp101Gly)",
+           "variant": "NM_002116.8:c.302A>G"
+          },
+          {
+           "variant_id": 1727011,
+           "name": "NM_002116.8(HLA-A):c.307G>C (p.Gly103Arg)",
+           "variant": "NM_002116.8:c.307G>C"
+          },
+          {
+           "variant_id": 1727012,
+           "name": "NM_002116.8(HLA-A):c.311C>T (p.Thr104Ile)",
+           "variant": "NM_002116.8:c.311C>T"
+          },
+          {
+           "variant_id": 1727013,
+           "name": "NM_002116.8(HLA-A):c.313C>G (p.Leu105Val)",
+           "variant": "NM_002116.8:c.313C>G"
+          },
+          {
+           "variant_id": 1727014,
+           "name": "NM_002116.8(HLA-A):c.314T>C (p.Leu105Pro)",
+           "variant": "NM_002116.8:c.314T>C"
+          },
+          {
+           "variant_id": 1727015,
+           "name": "NM_002116.8(HLA-A):c.317G>T (p.Arg106Leu)",
+           "variant": "NM_002116.8:c.317G>T"
+          },
+          {
+           "variant_id": 1727016,
+           "name": "NM_002116.8(HLA-A):c.319G>C (p.Gly107Arg)",
+           "variant": "NM_002116.8:c.319G>C"
+          },
+          {
+           "variant_id": 1727017,
+           "name": "NM_002116.8(HLA-A):c.363A>G (p.Ile121Met)",
+           "variant": "NM_002116.8:c.363A>G"
+          },
+          {
+           "variant_id": 1727018,
+           "name": "NM_002116.8(HLA-A):c.385T>C (p.Ser129Pro)",
+           "variant": "NM_002116.8:c.385T>C"
+          },
+          {
+           "variant_id": 1727019,
+           "name": "NM_002116.8(HLA-A):c.397T>C (p.Phe133Leu)",
+           "variant": "NM_002116.8:c.397T>C"
+          },
+          {
+           "variant_id": 1727020,
+           "name": "NM_002116.8(HLA-A):c.413G>A (p.Arg138Gln)",
+           "variant": "NM_002116.8:c.413G>A"
+          },
+          {
+           "variant_id": 1727022,
+           "name": "NM_002116.8(HLA-A):c.502A>C (p.Lys168Gln)",
+           "variant": "NM_002116.8:c.502A>C"
+          },
+          {
+           "variant_id": 1727023,
+           "name": "NM_002116.8(HLA-A):c.524A>G (p.His175Arg)",
+           "variant": "NM_002116.8:c.524A>G"
+          },
+          {
+           "variant_id": 1727024,
+           "name": "NM_002116.8(HLA-A):c.527A>T (p.Glu176Val)",
+           "variant": "NM_002116.8:c.527A>T"
+          },
+          {
+           "variant_id": 1727025,
+           "name": "NM_002116.8(HLA-A):c.555T>G (p.Asp185Glu)",
+           "variant": "NM_002116.8:c.555T>G"
+          },
+          {
+           "variant_id": 1727026,
+           "name": "NM_002116.8(HLA-A):c.622C>G (p.Pro208Ala)",
+           "variant": "NM_002116.8:c.622C>G"
+          },
+          {
+           "variant_id": 1727027,
+           "name": "NM_002116.8(HLA-A):c.633A>G (p.Thr211=)",
+           "variant": "NM_002116.8:c.633A>G"
+          },
+          {
+           "variant_id": 1727028,
+           "name": "NM_002116.8(HLA-A):c.642C>T (p.Thr214=)",
+           "variant": "NM_002116.8:c.642C>T"
+          },
+          {
+           "variant_id": 1727029,
+           "name": "NM_002116.8(HLA-A):c.649C>G (p.Pro217Ala)",
+           "variant": "NM_002116.8:c.649C>G"
+          },
+          {
+           "variant_id": 1727030,
+           "name": "NM_002116.8(HLA-A):c.651C>T (p.Pro217=)",
+           "variant": "NM_002116.8:c.651C>T"
+          },
+          {
+           "variant_id": 1727031,
+           "name": "NM_002116.8(HLA-A):c.41C>T (p.Ser14Leu)",
+           "variant": "NM_002116.8:c.41C>T"
+          },
+          {
+           "variant_id": 1727032,
+           "name": "NM_002116.8(HLA-A):c.652A>G (p.Ile218Val)",
+           "variant": "NM_002116.8:c.652A>G"
+          },
+          {
+           "variant_id": 1727033,
+           "name": "NM_002116.8(HLA-A):c.691G>A (p.Gly231Ser)",
+           "variant": "NM_002116.8:c.691G>A"
+          },
+          {
+           "variant_id": 1727034,
+           "name": "NM_002116.8(HLA-A):c.762C>T (p.Leu254=)",
+           "variant": "NM_002116.8:c.762C>T"
+          },
+          {
+           "variant_id": 1727035,
+           "name": "NM_002116.8(HLA-A):c.808G>T (p.Ala270Ser)",
+           "variant": "NM_002116.8:c.808G>T"
+          },
+          {
+           "variant_id": 1727036,
+           "name": "NM_002116.8(HLA-A):c.829G>C (p.Glu277Gln)",
+           "variant": "NM_002116.8:c.829G>C"
+          },
+          {
+           "variant_id": 1727037,
+           "name": "NM_002116.8(HLA-A):c.899T>C (p.Leu300Pro)",
+           "variant": "NM_002116.8:c.899T>C"
+          },
+          {
+           "variant_id": 1727038,
+           "name": "NM_002116.8(HLA-A):c.945G>A (p.Leu315=)",
+           "variant": "NM_002116.8:c.945G>A"
+          },
+          {
+           "variant_id": 1727039,
+           "name": "NM_002116.8(HLA-A):c.952C>T (p.Leu318Phe)",
+           "variant": "NM_002116.8:c.952C>T"
+          },
+          {
+           "variant_id": 1727040,
+           "name": "NM_002116.8(HLA-A):c.961G>A (p.Val321Met)",
+           "variant": "NM_002116.8:c.961G>A"
+          },
+          {
+           "variant_id": 1727041,
+           "name": "NM_002116.8(HLA-A):c.964A>T (p.Ile322Phe)",
+           "variant": "NM_002116.8:c.964A>T"
+          },
+          {
+           "variant_id": 1727042,
+           "name": "NM_002116.8(HLA-A):c.180C>T (p.Phe60=)",
+           "variant": "NM_002116.8:c.180C>T"
+          },
+          {
+           "variant_id": 1727043,
+           "name": "NM_002116.8(HLA-A):c.967A>G (p.Thr323Ala)",
+           "variant": "NM_002116.8:c.967A>G"
+          },
+          {
+           "variant_id": 1727044,
+           "name": "NM_002116.8(HLA-A):c.987C>T (p.Ala329=)",
+           "variant": "NM_002116.8:c.987C>T"
+          },
+          {
+           "variant_id": 1727045,
+           "name": "NM_002116.8(HLA-A):c.992T>G (p.Met331Arg)",
+           "variant": "NM_002116.8:c.992T>G"
+          },
+          {
+           "variant_id": 1727046,
+           "name": "NM_002116.8(HLA-A):c.1029T>C (p.Ser343=)",
+           "variant": "NM_002116.8:c.1029T>C"
+          },
+          {
+           "variant_id": 1727047,
+           "name": "NM_002116.8(HLA-A):c.1033A>T (p.Thr345Ser)",
+           "variant": "NM_002116.8:c.1033A>T"
+          },
+          {
+           "variant_id": 1727048,
+           "name": "NM_002116.8(HLA-A):c.1072G>A (p.Val358Met)",
+           "variant": "NM_002116.8:c.1072G>A"
+          },
+          {
+           "variant_id": 1727049,
+           "name": "NM_002116.8(HLA-A):c.1077C>T (p.Ser359=)",
+           "variant": "NM_002116.8:c.1077C>T"
+          },
+          {
+           "variant_id": 1727050,
+           "name": "NM_002116.8(HLA-A):c.282G>C (p.Gln94His)",
+           "variant": "NM_002116.8:c.282G>C"
+          },
+          {
+           "variant_id": 1727051,
+           "name": "NM_002116.8(HLA-A):c.299T>A (p.Val100Glu)",
+           "variant": "NM_002116.8:c.299T>A"
+          },
+          {
+           "variant_id": 1727052,
+           "name": "NM_002116.8(HLA-A):c.301G>A (p.Asp101Asn)",
+           "variant": "NM_002116.8:c.301G>A"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "input": "NM_000448.3:c.987del",
+     "status": "ok",
+     "read_as": {
+      "name": "NM_000448.3:c.987del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000011.9:g.36595841del",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "frameshift",
+       "gene": "RAG1",
+       "hgvs_c": "NM_000448.3:c.987del",
+       "label": "mane_select",
+       "location": {
+        "number": 2,
+        "region": "exon",
+        "total": 2
+       },
+       "mane_ensembl": "ENST00000299440.6",
+       "protein": {
+        "hgvs_p": "NP_000439.2:p.(Ser330LeufsTer15)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001589"
+       ],
+       "strand": "+",
+       "transcript": "NM_000448.3"
+      }
+     ],
+     "names_available": 6,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 624577,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Pathogenic",
+          "review_status": "no assertion criteria provided"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr9:g.133255801C>T",
+     "status": "error",
+     "error": {
+      "code": "reference_mismatch",
+      "details": {
+       "expected_ref": "C",
+       "matching_assembly": "GRCh38",
+       "matching_name": "NC_000009.12:g.133255801C>T",
+       "observed_ref": "T"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#reference_mismatch",
+      "message": "You wrote C. The reference here is T. On GRCh38, position 133255801 has the base you wrote, perhaps by chance. If you mean GRCh38, send `NC_000009.12:g.133255801C>T` with assembly GRCh38."
+     }
+    },
+    {
+     "input": "TTN E4739D",
+     "status": "ok",
+     "gene": "TTN",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 1,
+       "transcript": "NM_001267550.2",
+       "canonical": true,
+       "hgvs_c": "NM_001267550.2:c.14217A>C",
+       "hgvs_p": "NP_001254479.2:p.(Glu4739Asp)",
+       "hgvs_g": "NC_000002.11:g.179602963T>G",
+       "clinvar": {
+        "status": "no_match",
+        "only_together": {
+         "variant_id": 242419,
+         "combinations": [
+          {
+           "variant_id": 424838,
+           "with": [
+            {
+             "variant_id": 242427,
+             "name": "NM_001267550.2(TTN):c.84105A>T (p.Leu28035Phe)",
+             "variant": "NM_001267550.2:c.84105A>T"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_001267550.2",
+       "canonical": true,
+       "hgvs_c": "NM_001267550.2:c.14217A>T",
+       "hgvs_p": "NP_001254479.2:p.(Glu4739Asp)",
+       "hgvs_g": "NC_000002.11:g.179602963T>A",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    },
+    {
+     "input": "CYP2C19 F448L",
+     "status": "ok",
+     "gene": "CYP2C19",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342T>C",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612540T>C",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1344C>A",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612542C>A",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1344C>G",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612542C>G",
+       "clinvar": {
+        "status": "no_match",
+        "as_haplotype": {
+         "variant_id": 633935,
+         "name": "CYP2C19*25",
+         "classified_for": "drug_response"
+        }
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTA",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTG",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTG",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000769.4",
+       "canonical": true,
+       "hgvs_c": "NM_000769.4:c.1342_1344delinsCTT",
+       "hgvs_p": "NP_000760.1:p.(Phe448Leu)",
+       "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTT",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    },
+    {
+     "input": "MTHFR c.677C>T",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000001.10:g.11856378G>A",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "old_name": "677C-T"
+     },
+     "hgvs_g": "NC_000001.10:g.11856378G>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "MTHFR",
+       "hgvs_c": "NM_005957.5:c.665C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 12
+       },
+       "mane_ensembl": "ENST00000376590.9",
+       "protein": {
+        "hgvs_p": "NP_005948.3:p.(Ala222Val)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_005957.5"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 3520,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "drug response",
+          "review_status": "reviewed by expert panel"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "MTHFR c.677C>T p.A222V",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000001.10:g.11856378G>A",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "protein_agrees": true,
+      "old_name": "677C-T"
+     },
+     "hgvs_g": "NC_000001.10:g.11856378G>A",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "consequence": "missense",
+       "gene": "MTHFR",
+       "hgvs_c": "NM_005957.5:c.665C>T",
+       "label": "mane_select",
+       "location": {
+        "number": 5,
+        "region": "exon",
+        "total": 12
+       },
+       "mane_ensembl": "ENST00000376590.9",
+       "protein": {
+        "hgvs_p": "NP_005948.3:p.(Ala222Val)",
+        "prediction": "known"
+       },
+       "so_terms": [
+        "SO:0001583"
+       ],
+       "strand": "-",
+       "transcript": "NM_005957.5"
+      }
+     ],
+     "names_available": 4,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 3520,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "drug response",
+          "review_status": "reviewed by expert panel"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T",
+     "status": "error",
+     "error": {
+      "code": "reference_mismatch",
+      "details": {
+       "expected_ref": "A",
+       "matching_assembly": "GRCh38",
+       "matching_name": "NC_000007.14:g.140753336A>T",
+       "observed_ref": "T"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#reference_mismatch",
+      "message": "You wrote A. The reference here is T. On GRCh38, position 140753336 has the base you wrote, perhaps by chance. If you mean GRCh38, send `NC_000007.14:g.140753336A>T` with assembly GRCh38."
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T p.V640E",
+     "status": "error",
+     "error": {
+      "code": "reference_mismatch",
+      "details": {
+       "expected_ref": "A",
+       "matching_assembly": "GRCh38",
+       "matching_name": "NC_000007.14:g.140753336A>T",
+       "observed_ref": "T"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#reference_mismatch",
+      "message": "You wrote A. The reference here is T. On GRCh38, position 140753336 has the base you wrote, perhaps by chance. If you mean GRCh38, send `NC_000007.14:g.140753336A>T` with assembly GRCh38."
+     }
+    },
+    {
+     "input": "chr7:g.140753336A>T p.V600E",
+     "status": "error",
+     "error": {
+      "code": "reference_mismatch",
+      "details": {
+       "expected_ref": "A",
+       "matching_assembly": "GRCh38",
+       "matching_name": "NC_000007.14:g.140753336A>T",
+       "observed_ref": "T"
+      },
+      "docs_url": "https://hgvs.example/docs/errors#reference_mismatch",
+      "message": "You wrote A. The reference here is T. On GRCh38, position 140753336 has the base you wrote, perhaps by chance. If you mean GRCh38, send `NC_000007.14:g.140753336A>T` with assembly GRCh38."
+     }
+    },
+    {
+     "input": "chr8:g.145738770del",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000008.10:g.145738770del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false
+     },
+     "hgvs_g": "NC_000008.10:g.145738770del",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "gene": "RECQL4",
+       "hgvs_c": "NM_004260.4:c.2295del",
+       "label": "mane_select",
+       "location": {
+        "number": 14,
+        "region": "exon",
+        "total": 21
+       },
+       "mane_ensembl": "ENST00000617875.6",
+       "note": {
+        "code": "other_bases",
+        "message": "On GRCh37 the genome has other bases here than NM_004260.4, so a paper can have another name for this change."
+       },
+       "protein": {
+        "error": {
+         "code": "other_bases",
+         "message": "On GRCh37 the genome has more or fewer bases here than NM_004260.4. They can shift the reading frame or undo a shift, so our protein name could be wrong."
+        },
+        "prediction": "refused"
+       },
+       "strand": "-",
+       "transcript": "NM_004260.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 2098231,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Pathogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "input": "chr8:g.145738770del p.Leu765fs",
+     "status": "ok",
+     "read_as": {
+      "name": "NC_000008.10:g.145738770del",
+      "assembly": "GRCh37",
+      "assembly_from": "request",
+      "chose_default_transcript": false,
+      "not_compared": [
+       "p.Leu765fs"
+      ]
+     },
+     "hgvs_g": "NC_000008.10:g.145738770del",
+     "names": [
+      {
+       "canonical": true,
+       "catalog": "refseq",
+       "gene": "RECQL4",
+       "hgvs_c": "NM_004260.4:c.2295del",
+       "label": "mane_select",
+       "location": {
+        "number": 14,
+        "region": "exon",
+        "total": 21
+       },
+       "mane_ensembl": "ENST00000617875.6",
+       "note": {
+        "code": "other_bases",
+        "message": "On GRCh37 the genome has other bases here than NM_004260.4, so a paper can have another name for this change."
+       },
+       "protein": {
+        "error": {
+         "code": "other_bases",
+         "message": "On GRCh37 the genome has more or fewer bases here than NM_004260.4. They can shift the reading frame or undo a shift, so our protein name could be wrong."
+        },
+        "prediction": "refused"
+       },
+       "strand": "-",
+       "transcript": "NM_004260.4"
+      }
+     ],
+     "names_available": 2,
+     "clinvar": {
+      "records": [
+       {
+        "variant_id": 2098231,
+        "classifications": [
+         {
+          "kind": "germline",
+          "text": "Pathogenic",
+          "review_status": "criteria provided, single submitter"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

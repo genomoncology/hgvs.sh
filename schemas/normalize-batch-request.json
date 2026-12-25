@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NormalizeBatchRequest",
+  "description": "Ordered expressions normalized together.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "shift": {
+      "description": "Placement requested for all descriptions.",
+      "$ref": "#/$defs/Shift"
+    },
+    "variants": {
+      "description": "Expressions including duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants",
+    "assembly",
+    "shift"
+  ],
+  "$defs": {
+    "Shift": {
+      "description": "Requested genomic placement.",
+      "oneOf": [
+        {
+          "description": "Rightmost equivalent placement.",
+          "type": "string",
+          "const": "3prime"
+        },
+        {
+          "description": "Leftmost equivalent placement.",
+          "type": "string",
+          "const": "5prime"
+        }
+      ]
+    }
+  }
+}

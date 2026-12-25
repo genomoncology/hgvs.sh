@@ -1,0 +1,19 @@
+# Mirrors the workspace clippy.toml rules for hgvs-sdk and adds the pure-core interior-state rule
+# so item-level #[expect(clippy::disallowed_types, ...)] in core/ matches hgvs-core-check.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-types = [
+    { path = "std::cell::Cell", reason = "Interior state needs an item-level reason" },
+    { path = "std::cell::RefCell", reason = "Interior state needs an item-level reason" },
+    { path = "std::cell::OnceCell", reason = "Interior state needs an item-level reason" },
+]
+
+disallowed-methods = [
+    { path = "std::io::stdout", reason = "Write through the terminal module" },
+    { path = "std::io::stderr", reason = "Write through the terminal module" },
+    { path = "std::thread::sleep", reason = "Use explicit synchronization in tests and deadline-aware waits in production" },
+    { path = "std::net::TcpListener::bind", reason = "Only the isolated loopback test helper may bind a listener" },
+]

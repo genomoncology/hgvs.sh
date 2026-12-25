@@ -1,0 +1,119 @@
+# ClinVar's classifications, and the terms that `has` finds in each. The field, the text, and the terms with | between them.
+# These are all texts in ClinVar's release of 2026-05-03. The two after "Invented" are in no release.
+clinvar	Affects	Affects
+clinvar	Benign	Benign
+clinvar	Benign/Likely benign	Benign|Likely benign
+clinvar	Benign/Likely benign; association	Benign|Likely benign|association
+clinvar	Benign/Likely benign; drug response	Benign|Likely benign|drug response
+clinvar	Benign/Likely benign; drug response; other	Benign|Likely benign|drug response|other
+clinvar	Benign/Likely benign; other	Benign|Likely benign|other
+clinvar	Benign/Likely benign; other; risk factor	Benign|Likely benign|other|risk factor
+clinvar	Benign/Likely benign; risk factor	Benign|Likely benign|risk factor
+clinvar	Benign; Affects	Benign|Affects
+clinvar	Benign; Affects; association; other	Benign|Affects|association|other
+clinvar	Benign; association	Benign|association
+clinvar	Benign; confers sensitivity	Benign|confers sensitivity
+clinvar	Benign; drug response	Benign|drug response
+clinvar	Benign; other	Benign|other
+clinvar	Benign; protective	Benign|protective
+clinvar	Benign; risk factor	Benign|risk factor
+clinvar	Conflicting classifications of pathogenicity	Conflicting classifications of pathogenicity
+clinvar	Conflicting classifications of pathogenicity; Affects	Conflicting classifications of pathogenicity|Affects
+clinvar	Conflicting classifications of pathogenicity; association	Conflicting classifications of pathogenicity|association
+clinvar	Conflicting classifications of pathogenicity; association; risk factor	Conflicting classifications of pathogenicity|association|risk factor
+clinvar	Conflicting classifications of pathogenicity; drug response	Conflicting classifications of pathogenicity|drug response
+clinvar	Conflicting classifications of pathogenicity; drug response; other	Conflicting classifications of pathogenicity|drug response|other
+clinvar	Conflicting classifications of pathogenicity; other	Conflicting classifications of pathogenicity|other
+clinvar	Conflicting classifications of pathogenicity; other; risk factor	Conflicting classifications of pathogenicity|other|risk factor
+clinvar	Conflicting classifications of pathogenicity; protective	Conflicting classifications of pathogenicity|protective
+clinvar	Conflicting classifications of pathogenicity; risk factor	Conflicting classifications of pathogenicity|risk factor
+clinvar	Established risk allele	Established risk allele
+clinvar	Established risk allele; association	Established risk allele|association
+clinvar	Likely benign	Likely benign
+clinvar	Likely benign; Affects; association	Likely benign|Affects|association
+clinvar	Likely benign; association	Likely benign|association
+clinvar	Likely benign; drug response	Likely benign|drug response
+clinvar	Likely benign; drug response; other	Likely benign|drug response|other
+clinvar	Likely benign; other	Likely benign|other
+clinvar	Likely benign; risk factor	Likely benign|risk factor
+clinvar	Likely pathogenic	Likely pathogenic
+clinvar	Likely pathogenic, low penetrance	Likely pathogenic, low penetrance|Likely pathogenic
+clinvar	Likely pathogenic/Established risk allele	Likely pathogenic|Established risk allele
+clinvar	Likely pathogenic/Likely pathogenic, low penetrance	Likely pathogenic|Likely pathogenic, low penetrance
+clinvar	Likely pathogenic/Likely risk allele	Likely pathogenic|Likely risk allele
+clinvar	Likely pathogenic/Pathogenic, low penetrance	Likely pathogenic|Pathogenic, low penetrance|Pathogenic
+clinvar	Likely pathogenic; Affects	Likely pathogenic|Affects
+clinvar	Likely pathogenic; association	Likely pathogenic|association
+clinvar	Likely pathogenic; drug response	Likely pathogenic|drug response
+clinvar	Likely pathogenic; protective	Likely pathogenic|protective
+clinvar	Likely pathogenic; risk factor	Likely pathogenic|risk factor
+clinvar	Likely risk allele	Likely risk allele
+clinvar	Pathogenic	Pathogenic
+clinvar	Pathogenic, low penetrance	Pathogenic, low penetrance|Pathogenic
+clinvar	Pathogenic/Likely pathogenic	Pathogenic|Likely pathogenic
+clinvar	Pathogenic/Likely pathogenic, low penetrance	Pathogenic|Likely pathogenic, low penetrance|Likely pathogenic
+clinvar	Pathogenic/Likely pathogenic/Established risk allele	Pathogenic|Likely pathogenic|Established risk allele
+clinvar	Pathogenic/Likely pathogenic/Likely risk allele	Pathogenic|Likely pathogenic|Likely risk allele
+clinvar	Pathogenic/Likely pathogenic/Pathogenic, low penetrance	Pathogenic|Likely pathogenic|Pathogenic, low penetrance
+clinvar	Pathogenic/Likely pathogenic/Pathogenic, low penetrance/Established risk allele; risk factor	Pathogenic|Likely pathogenic|Pathogenic, low penetrance|Established risk allele|risk factor
+clinvar	Pathogenic/Likely pathogenic; association	Pathogenic|Likely pathogenic|association
+clinvar	Pathogenic/Likely pathogenic; drug response	Pathogenic|Likely pathogenic|drug response
+clinvar	Pathogenic/Likely pathogenic; other	Pathogenic|Likely pathogenic|other
+clinvar	Pathogenic/Likely pathogenic; risk factor	Pathogenic|Likely pathogenic|risk factor
+clinvar	Pathogenic/Likely risk allele	Pathogenic|Likely risk allele
+clinvar	Pathogenic/Pathogenic, low penetrance	Pathogenic|Pathogenic, low penetrance
+clinvar	Pathogenic/Pathogenic, low penetrance; other	Pathogenic|Pathogenic, low penetrance|other
+clinvar	Pathogenic; Affects	Pathogenic|Affects
+clinvar	Pathogenic; association	Pathogenic|association
+clinvar	Pathogenic; confers sensitivity	Pathogenic|confers sensitivity
+clinvar	Pathogenic; drug response	Pathogenic|drug response
+clinvar	Pathogenic; other	Pathogenic|other
+clinvar	Pathogenic; protective	Pathogenic|protective
+clinvar	Pathogenic; protective; risk factor	Pathogenic|protective|risk factor
+clinvar	Pathogenic; risk factor	Pathogenic|risk factor
+clinvar	Uncertain risk allele	Uncertain risk allele
+clinvar	Uncertain risk allele; risk factor	Uncertain risk allele|risk factor
+clinvar	Uncertain significance	Uncertain significance
+clinvar	Uncertain significance/Uncertain risk allele	Uncertain significance|Uncertain risk allele
+clinvar	Uncertain significance/VUS-high	Uncertain significance|VUS-high
+clinvar	Uncertain significance/VUS-low	Uncertain significance|VUS-low
+clinvar	Uncertain significance/VUS-mid	Uncertain significance|VUS-mid
+clinvar	Uncertain significance; Affects	Uncertain significance|Affects
+clinvar	Uncertain significance; Pathogenic/Likely pathogenic	Uncertain significance|Pathogenic|Likely pathogenic
+clinvar	Uncertain significance; association	Uncertain significance|association
+clinvar	Uncertain significance; drug response	Uncertain significance|drug response
+clinvar	Uncertain significance; other	Uncertain significance|other
+clinvar	Uncertain significance; risk factor	Uncertain significance|risk factor
+clinvar	VUS-high	VUS-high
+clinvar	VUS-low	VUS-low
+clinvar	VUS-mid	VUS-mid
+clinvar	association	association
+clinvar	association not found	association not found
+clinvar	association; drug response; risk factor	association|drug response|risk factor
+clinvar	association; risk factor	association|risk factor
+clinvar	confers sensitivity	confers sensitivity
+clinvar	confers sensitivity; other	confers sensitivity|other
+clinvar	conflicting data from submitters	conflicting data from submitters
+clinvar	drug response	drug response
+clinvar	drug response; other	drug response|other
+clinvar	drug response; risk factor	drug response|risk factor
+clinvar	no classifications from unflagged records	no classifications from unflagged records
+clinvar	not provided	not provided
+clinvar	other	other
+clinvar	other; risk factor	other|risk factor
+clinvar	protective	protective
+clinvar	protective; risk factor	protective|risk factor
+clinvar	risk factor	risk factor
+clinvar_tumor	Benign	Benign
+clinvar_tumor	Conflicting classifications of oncogenicity	Conflicting classifications of oncogenicity
+clinvar_tumor	Likely benign	Likely benign
+clinvar_tumor	Likely oncogenic	Likely oncogenic
+clinvar_tumor	Oncogenic	Oncogenic
+clinvar_tumor	Uncertain significance	Uncertain significance
+clinvar_tumor	Tier I - Strong	Tier I - Strong
+clinvar_tumor	Tier II - Potential	Tier II - Potential
+clinvar_tumor	Tier III - Unknown	Tier III - Unknown
+clinvar_tumor	Tier IV - Benign/Likely benign	Tier IV - Benign/Likely benign
+# Invented
+clinvar	Likely pathogenic, low penetrance; Affects; protective	Likely pathogenic, low penetrance|Likely pathogenic|Affects|protective
+clinvar	Uncertain risk allele/Pathogenic; confers sensitivity	Uncertain risk allele|Pathogenic|confers sensitivity

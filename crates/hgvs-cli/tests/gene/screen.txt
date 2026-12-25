@@ -1,0 +1,42 @@
+H3-3A
+62 variants in ClinVar, release 2026_May, on GRCh38
+
+Inherited disease
+   5  Pathogenic
+   6  Pathogenic/Likely pathogenic
+   9  Likely pathogenic
+   3  Conflicting classifications of pathogenicity
+  28  Uncertain significance
+   6  Likely benign
+   1  not provided
+   1  other
+  Read first
+    NM_002107.7:c.363G>A  p.(Met121Ile)  Pathogenic, 3 submissions
+    NM_002107.7:c.52A>G   p.(Arg18Gly)   Pathogenic, 2 submissions
+    NM_002107.7:c.326A>T  p.(Asn109Ile)  Pathogenic, 1 submission
+    NM_002107.7:c.335C>T  p.(Ala112Val)  Pathogenic, 1 submission
+    NM_002107.7:c.362T>C  p.(Met121Thr)  Pathogenic, 1 submission
+    NM_002107.7:c.377A>G  p.(Gln126Arg)  Pathogenic/Likely pathogenic, 5 submissions
+    NM_002107.7:c.137C>T  p.(Thr46Ile)   Pathogenic/Likely pathogenic, 4 submissions
+    NM_002107.7:c.68C>T   p.(Thr23Ile)   Pathogenic/Likely pathogenic, 3 submissions
+    NM_002107.7:c.365C>G  p.(Pro122Arg)  Pathogenic/Likely pathogenic, 2 submissions
+    NM_002107.7:c.121C>T  p.(Arg41Cys)   Pathogenic/Likely pathogenic, 2 submissions
+
+Tumors
+  4  Tier I - Strong, for diagnosis (4)
+  1  Likely oncogenic
+  Read first
+    NM_002107.7:c.83A>T            p.(Lys28Met)  Tier I - Strong, for diagnosis (2), 2 submissions; Likely oncogenic, 1 submission
+    NM_002107.7:c.103G>A           p.(Gly35Arg)  Tier I - Strong, for diagnosis (1), 1 submission
+    NM_002107.7:c.103G>T           p.(Gly35Trp)  Tier I - Strong, for diagnosis (1), 1 submission
+    NM_002107.7:c.103_104delinsTT  p.(Gly35Leu)  Tier I - Strong, for diagnosis (1), 1 submission
+
+Not listed
+  37 have no exact place, as is usual for gains and losses of long stretches
+
+Transcripts
+  NM_002107.7  [canonical, mane_select]  NP_002098.1  ENST00000366815.10
+  5 more, which --json lists
+
+Every variant, in the service's order
+  hgvs gene H3-3A --all

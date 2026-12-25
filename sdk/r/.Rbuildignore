@@ -1,0 +1,6 @@
+^Cargo\.toml$
+^bootstrap\.R$
+^scripts$
+^tests$
+^src/[^/]*\.rs$
+^target$

@@ -1,0 +1,97 @@
+{
+  "assembly": "GRCh38",
+  "canonical_set": "mane",
+  "releases": {"names": "2026-12-23", "clinvar": "2026_May"},
+  "results": [
+    {
+      "status": "ok",
+      "input": "chr7|140753336|A|T",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "names": [
+        {
+          "transcript": "NM_004333.6",
+          "catalog": "refseq",
+          "gene": "BRAF",
+          "strand": "-",
+          "canonical": true,
+          "label": "mane_select",
+          "mane_ensembl": "ENST00000646891.2",
+          "hgvs_c": "NM_004333.6:c.1799T>A",
+          "protein": {
+            "prediction": "known",
+            "hgvs_p": "NP_004324.2:p.(Val600Glu)"
+          },
+          "location": {
+            "region": "exon",
+            "number": 15,
+            "total": 18
+          },
+          "consequence": "missense",
+          "so_terms": ["SO:0001583"]
+        }
+      ],
+      "names_available": 17,
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 13961,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Conflicting classifications of pathogenicity",
+                "review_status": "criteria provided, conflicting classifications"
+              },
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, multiple submitters",
+                "statements": [
+                  {
+                    "text": "Tier I - Strong",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 14
+                  },
+                  {
+                    "text": "Tier I - Strong",
+                    "assertion_type": "prognostic",
+                    "clinical_significance": "poor outcome",
+                    "submissions": 1
+                  },
+                  {
+                    "text": "Tier I - Strong",
+                    "assertion_type": "therapeutic",
+                    "clinical_significance": "sensitivity/response",
+                    "submissions": 2
+                  },
+                  {
+                    "text": "Tier II - Potential",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 5
+                  }
+                ]
+              },
+              {
+                "kind": "oncogenicity",
+                "text": "Oncogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "error",
+      "input": "NC_000001.11:g.942934A>T",
+      "error": {
+        "code": "reference_mismatch",
+        "message": "The stated bases differ from the reference sequence.",
+        "details": {"expected_ref": "A", "observed_ref": "G"},
+        "request_id": "req-mixed-2",
+        "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch"
+      }
+    }
+  ]
+}

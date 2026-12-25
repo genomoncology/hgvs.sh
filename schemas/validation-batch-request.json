@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ValidationBatchRequest",
+  "description": "A batch of expressions sharing the same validation options.",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "check_ref": {
+      "description": "Compare against the reference for each syntactically valid input.",
+      "type": "boolean"
+    },
+    "variants": {
+      "description": "Expressions in caller order, including duplicates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$comment": "This schema is closed: send only the fields it lists.",
+  "additionalProperties": false,
+  "required": [
+    "variants",
+    "assembly",
+    "check_ref"
+  ]
+}

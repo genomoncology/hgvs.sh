@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CToGResponse",
+  "description": "A completed transcript to genomic mapping.",
+  "type": "object",
+  "properties": {
+    "allele_key": {
+      "description": "Canonical identity on this assembly.",
+      "$ref": "#/$defs/AlleleKey"
+    },
+    "assembly": {
+      "description": "Reference assembly.",
+      "type": "string"
+    },
+    "hgvs_g": {
+      "description": "Versioned genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome).",
+      "type": "string"
+    },
+    "input": {
+      "description": "Original expression.",
+      "type": "string"
+    },
+    "releases": {
+      "description": "Data releases keyed by part (`names`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "description": "Completion marker.",
+      "$ref": "#/$defs/Success"
+    }
+  },
+  "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "assembly",
+    "releases",
+    "input",
+    "hgvs_g",
+    "allele_key"
+  ],
+  "$defs": {
+    "AlleleKey": {
+      "description": "Placement-independent identity within an assembly.",
+      "type": "object",
+      "properties": {
+        "alt": {
+          "description": "Replacement sequence, empty for deletions.",
+          "type": "string"
+        },
+        "chrom": {
+          "description": "Chromosome without a chr prefix (`MT` for the mitochondrial genome).",
+          "type": "string",
+          "minLength": 1
+        },
+        "pos": {
+          "description": "Rightmost start or the left flank for an insertion.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "ref": {
+          "description": "Replaced sequence, empty for insertions.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "chrom",
+        "pos",
+        "ref",
+        "alt"
+      ]
+    },
+    "Success": {
+      "description": "Marker for a successfully completed lookup.",
+      "oneOf": [
+        {
+          "description": "Lookup completed, even if a selected source had no match.",
+          "type": "string",
+          "const": "ok"
+        }
+      ]
+    }
+  }
+}

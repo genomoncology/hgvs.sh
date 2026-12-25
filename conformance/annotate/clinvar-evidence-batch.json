@@ -1,0 +1,114 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May"
+  },
+  "results": [
+    {
+      "status": "ok",
+      "input": "NC_000001.11:g.942934G>T",
+      "hgvs_g": "NC_000001.11:g.942934G>T",
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 1120563,
+            "conditions": [
+              {
+                "accession": "RCV001450527",
+                "kinds": [
+                  "germline"
+                ],
+                "names": [
+                  "not provided"
+                ]
+              }
+            ],
+            "submissions": [
+              {
+                "submitter": "Labcorp Genetics (formerly Invitae), Labcorp",
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Likely benign",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ],
+                "origins": [
+                  "germline"
+                ],
+                "conditions": [
+                  "not provided"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "ok",
+      "input": "NC_000001.11:g.942935G>T",
+      "hgvs_g": "NC_000001.11:g.942935G>T",
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 1,
+            "conditions": [],
+            "submissions": []
+          },
+          {
+            "variant_id": 2,
+            "conditions": [
+              {
+                "accession": "RCV000000001",
+                "kinds": [
+                  "germline",
+                  "oncogenicity"
+                ],
+                "names": [
+                  "First condition",
+                  "Second condition"
+                ]
+              }
+            ],
+            "submissions": [
+              {
+                "submitter": null,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": null
+                  }
+                ],
+                "origins": [],
+                "conditions": []
+              },
+              {
+                "submitter": "Example laboratory",
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ],
+                "origins": [
+                  "germline"
+                ],
+                "conditions": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "ok",
+      "input": "NC_000001.11:g.10001T>A",
+      "hgvs_g": "NC_000001.11:g.10001T>A",
+      "clinvar": {
+        "status": "no_match"
+      }
+    }
+  ]
+}
