@@ -324,9 +324,6 @@ def main() -> None:
         sys.exit(f"R and Rscript are required on PATH (PATH={base_env['PATH']})")
     run([r_bin, "--version"], env=base_env)
 
-    if not allow_missing:
-        run([sys.executable, str(R_SDK_DIR / "scripts/check_schema_columns.py")], env=base_env)
-
     with TemporaryDirectory(prefix="hgvs-r-test-") as raw_tmp:
         tmp = Path(raw_tmp)
         install_lib = tmp / "empty-lib"

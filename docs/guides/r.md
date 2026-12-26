@@ -2,15 +2,11 @@
 
 Look up a column of variants from R and get a `data.frame` back.
 
-The variants that you look up are sent to `https://hgvs.sh`, which doesn't keep them. The answers are for research only, not for commercial or clinical use. Don't decide on anyone's care from them.
-
-`https://hgvs.sh` isn't live yet, so set `HGVS_URL` to the address of a service you can use before running these examples.
+> **`https://hgvs.sh` isn't live yet, and the packages aren't published.** Please come back later. If you have the address of a service, put it into `HGVS_URL`.
 
 ## Install
 
-It needs R 4.2 or later, on Linux or macOS. If R has to build the package, as on Linux, it also needs [Rust](https://rustup.rs) 1.95 or later and about three minutes.
-
-**Not released yet.**
+You need R 4.2 or later, on Linux or macOS. Where R has to build the package, as on Linux, it also needs [Rust](https://rustup.rs) 1.95 or later and about three minutes.
 
 ```r
 install.packages("hgvssh", repos = "https://genomoncology.r-universe.dev")
@@ -35,15 +31,13 @@ The tumor tier is for diagnosis (14), a poorer outlook (1), response to a drug (
 clinvar=2026_May|names=2026-12-23
 ```
 
-ClinVar can classify a variant in three ways: `germline` is about inherited disease, `somatic` about the clinical impact on a tumor, and `oncogenicity` about causing cancer. A tumor tier is about a use: diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, so never show it alone. The numbers count submissions. In a cell, `&` separates the three.
+In a cell, `&` separates the classifications. `NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), add `assembly = "GRCh37"`.
 
 If you have only a gene and a protein change, use `hgvs_search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
 
-You can also write `NC_000007.14:g.140753336A>T` or `chr7|140753336|A|T`. Positions are GRCh38's. For GRCh37, also called hg19, add `assembly = "GRCh37"`, with exactly that value. It holds for the whole call. With the wrong one, a position is refused, names another variant, or seems to have no record.
-
 ## Add the answers to your own data frame
 
-Send the whole column at once, which is much faster. If the column is a factor, wrap it in `as.character()`.
+Send the whole column at once, which is much faster. If it is a factor, wrap it in `as.character()`.
 
 ```r
 mine <- data.frame(
@@ -57,7 +51,7 @@ mine$clinvar <- flat$clinvar_classifications
 mine$tumor_use <- flat$clinvar_statements
 mine$clinvar_status <- flat$clinvar_status
 mine$note <- flat$note
-mine$pathogenic <- ifelse(is.na(mine$clinvar), NA, grepl("germline:(Likely p|P)athogenic", mine$clinvar))
+mine$pathogenic <- ifelse(is.na(mine$clinvar), NA, grepl("germline:([^&]*; )?(Likely p|P)athogenic", mine$clinvar))
 mine$problem <- flat$error_message
 mine$problem[is.na(flat$gene) & is.na(flat$error_message)] <- "No gene here. Is it the right build?"
 write.csv(mine, "answers.csv", row.names = FALSE)
@@ -74,14 +68,13 @@ print(mine[, c("gene", "clinvar", "pathogenic", "problem")])
 
 The rows stay in your order.
 
-- **Only `problem` tells you that a variant was refused.** A good row can lack a protein, so don't drop rows by that.
-- **Read `tumor_use` beside a tumor tier in `clinvar`.** It says what the tier is about.
-- **In `clinvar`, `""` means no record and `NA` means refused.** ClinVar has some changes only together with others, or as a haplotype. `clinvar_status` says so in place of `no_match`.
-- **`pathogenic` is about inherited disease.** It is true for "Pathogenic", "Likely pathogenic" and both together, but not for "Conflicting classifications of pathogenicity". So don't search the text for "pathogenic".
+- **Only `problem` tells you that a variant was refused.** A good row can lack a protein.
+- **In `clinvar`, `""` means no record and `NA` means refused.**
+- **`pathogenic` is about inherited disease.** Don't search the text for that word instead, because "Conflicting classifications of pathogenicity" has it too.
 
 ## All variants of a gene
 
-This counts a gene's variants, then takes all of them and prints those with a tumor tier:
+This prints the variants of a gene that have a tumor tier:
 
 ```r
 gene <- hgvs_gene("H3-3A")
@@ -99,16 +92,15 @@ NM_002107.7:c.103G>T | somatic:Tier I - Strong | for diagnosis (1)
 NM_002107.7:c.103_104delinsTT | somatic:Tier I - Strong | for diagnosis (1)
 ```
 
-`gene` also has the counts for each classification, the ones to read first, and what isn't listed and why. The order is the service's. If a page fails in between, `hgvs_gene_variants()` stops with an error that says how far it got, and gives you no table.
+`gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, `hgvs_gene_variants()` stops with an error and gives you no table.
 
-## What an answer means
+## Before you rely on an answer
 
-- **No record in ClinVar doesn't mean harmless.** Our copy of ClinVar has no record of this exact change, or it has the change only in another record, which `clinvar_status` tells.
-- **ClinVar lists some names for another change** than the one that the name means. `note` says so, with the address of the other record. Read it before the classification.
-- **The name can differ from yours.** You get the standard name. If you name a transcript, you get that one, also in an older version such as `NM_004333.5`. For a position you get the gene's default transcript, or all of them if it has none.
-- **Parentheses mark a prediction.** `p.(Val600Glu)` follows from the DNA. Nobody has to have seen the protein.
+- **No record in ClinVar doesn't mean harmless.** `clinvar_status` says if ClinVar has the change only together with others. `note` says if it lists your name for another change.
+- **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `clinvar_statements` says it, or `tumor_use` in the example above.
+- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
 
-`?hgvs_flatten` explains every column.
+[What an answer means](../answers.md) has the rest in two minutes.
 
 ## Errors
 
@@ -125,3 +117,5 @@ cat(answer, "\n")
 ```text
 You wrote G. The reference here is T.
 ```
+
+**More:** `?hgvs_flatten` explains every column · [all the details](../r.md)

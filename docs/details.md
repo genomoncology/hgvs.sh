@@ -4,7 +4,7 @@ The [README](../README.md) says what hgvs.sh is and how to begin. This page expl
 
 `https://hgvs.sh` isn't live yet, so set `HGVS_URL` (or pass `--url`) to the address of a service you can use.
 
-New here? One short page leads you to a first answer, for [the command](guides/command.md), [Python](guides/python.md), [R](guides/r.md), [Node.js](guides/node.md) or [Rust](guides/rust.md). This page has the details.
+New here? One short page leads you to a first answer, for [the command](guides/command.md), [Python](guides/python.md), [R](guides/r.md), [Node.js](guides/node.md) or [Rust](guides/rust.md). [What an answer means](answers.md) is the same for all of them. This page has the details.
 
 This development build provides `hgvs info`, `hgvs parse`, `hgvs validate`, `hgvs normalize`, `hgvs search`, `hgvs gene`, `hgvs transcripts`, `hgvs g-to-c`, `hgvs c-to-g`, `hgvs c-to-p`, `hgvs annotate`, `hgvs vcf`, `hgvs table` and a blocking Rust client for single and batch requests. No reference download is needed. Use a compatible endpoint and quote the variant.
 

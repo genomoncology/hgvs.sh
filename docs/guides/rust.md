@@ -2,15 +2,11 @@
 
 Look up variants from Rust, one at a time or as a list.
 
-The variants that you look up are sent to `https://hgvs.sh`, which doesn't keep them. The answers are for research only, not for commercial or clinical use. Don't decide on anyone's care from them.
-
-`https://hgvs.sh` isn't live yet, so set `HGVS_URL` to the address of a service you can use before running these examples.
+> **`https://hgvs.sh` isn't live yet, and the packages aren't published.** Please come back later. If you have the address of a service, put it into `HGVS_URL`.
 
 ## Install
 
-It needs Rust 1.95 or later. Run this in the folder of a Cargo project, which `cargo new` makes.
-
-**Not released yet.**
+You need Rust 1.95 or later. Run this in the folder of a Cargo project, which `cargo new` makes:
 
 ```sh
 cargo add hgvs-sh
@@ -46,15 +42,13 @@ somatic - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to
 oncogenicity - Oncogenic
 ```
 
-ClinVar can classify a variant in three ways: `germline` is about inherited disease, `somatic` about the clinical impact on a tumor, and `oncogenicity` about causing cancer. A tumor tier is about a use: diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, so never show it alone. The numbers count submissions.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), call `client.annotate(hgvs_sh::AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`.
 
 If you have only a gene and a protein change, use `client.search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
 
-You can also write `NC_000007.14:g.140753336A>T` or `chr7|140753336|A|T`. Positions are GRCh38's. For GRCh37, also called hg19, call `client.annotate(AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`, with exactly that value. It holds for the whole call. With the wrong one, a position is refused, names another variant, or seems to have no record.
-
 ## A list of variants
 
-Send the whole list at once, which is much faster.
+Send the whole list at once, which is much faster. It can be any iterator.
 
 ```rust
 use hgvs_sh::{BatchItem, ClientOptions};
@@ -82,11 +76,11 @@ chr11|5227002|T|A - HBB
 NM_004333.6:c.1799G>A - You wrote G. The reference here is T.
 ```
 
-A refused variant is a `BatchItem::Error` in its place in the list, so the others are still answered. Here, `result.clinvar` has what ClinVar says. The list can be any iterator.
+A refused variant is a `BatchItem::Error` in its place in the list. `result.clinvar` has what ClinVar says.
 
 ## All variants of a gene
 
-This counts a gene's variants, then goes through all of them and prints those with a tumor tier:
+This prints the variants of a gene that have a tumor tier:
 
 ```rust
 use hgvs_sh::ClientOptions;
@@ -116,19 +110,19 @@ NM_002107.7:c.103G>T - Tier I - Strong, for diagnosis (1)
 NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 ```
 
-`variants.gene()` also has the counts for each classification, the ones to read first, and what isn't listed and why. The order is the service's. If a page fails in between, the last item is an error that says how far it got. Without one, the loop has seen every variant.
+`variants.gene()` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the last item is an error, so without one the loop has seen every variant.
 
-## What an answer means
+## Before you rely on an answer
 
-- **No record in ClinVar doesn't mean harmless.** With `ClinVar::Empty { .. }`, our copy of ClinVar has no record of this exact change. `answer.releases` has the month of the copy.
-- **ClinVar has some changes only together with others,** or as a haplotype such as CYP2C19*10. `clinvar.elsewhere()` says so in a few words, and `clinvar.elsewhere_in_full(None)` with the numbers of the records.
-- **ClinVar lists some names for another change** than the one that the name means. `clinvar.listed_by_name()` has those records. Look at it before the classification.
-- **The name can differ from yours.** You get the standard name. If you name a transcript, you get that one, also in an older version such as `NM_004333.5`. For a position you get the gene's default transcript, or all of them if it has none.
-- **Parentheses mark a prediction.** `p.(Val600Glu)` follows from the DNA. Nobody has to have seen the protein.
+- **No record in ClinVar, `ClinVar::Empty { .. }`, doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name()` says if it lists your name for another change.
+- **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `summary()` says it.
+- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+
+[What an answer means](../answers.md) has the rest in two minutes.
 
 ## Errors
 
-A single variant that is refused returns an error, and so does a service that can't answer. In a list, only the service does. So a list of one tells the two apart:
+A refused variant returns an error, and so does a service that can't answer. In a list, only the service does. So a list of one tells the two apart:
 
 ```rust
 use hgvs_sh::{BatchItem, ClientOptions};
@@ -149,3 +143,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text
 You wrote G. The reference here is T.
 ```
+
+**More:** [all the details](../rust.md)

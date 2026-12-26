@@ -1,3 +1,4 @@
+# Generated from schemas/*.json. Do not edit.
 """Frozen dataclasses matching the service JSON schemas."""
 
 from __future__ import annotations
@@ -80,7 +81,11 @@ class ItemError(_Part):
         return "error"
 
     def to_dict(self) -> dict[str, Any]:
-        return self._newer({"status": "error", "input": self.input, "error": self.error.to_dict()})
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["error"] = self.error.to_dict()
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -139,20 +144,19 @@ class ParseResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "status": "ok",
-            "input": self.input,
-            "syntax": self.syntax,
-            "hgvs": self.hgvs,
-        }
-        if self.accession is not None:
-            out["accession"] = self.accession
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["syntax"] = self.syntax
+        out["hgvs"] = self.hgvs
+        if (accession := self.accession) is not None:
+            out["accession"] = accession
         out["molecule"] = self.molecule
-        if self.location is not None:
-            out["location"] = deepcopy(self.location)
+        if (location := self.location) is not None:
+            out["location"] = deepcopy(location)
         out["edit"] = deepcopy(self.edit)
         out["predicted"] = self.predicted
-        return self._newer(out)
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -191,24 +195,23 @@ class ValidationResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "status": "ok",
-            "input": self.input,
-            "assembly": self.assembly,
-            "valid": self.valid,
-            "syntax_ok": self.syntax_ok,
-            "reference_ok": self.reference_ok,
-            "issues": [issue.to_dict() for issue in self.issues],
-        }
-        if self.expected_ref is not None:
-            out["expected_ref"] = self.expected_ref
-        if self.observed_ref is not None:
-            out["observed_ref"] = self.observed_ref
-        if self.matching_assembly is not None:
-            out["matching_assembly"] = self.matching_assembly
-        if self.matching_name is not None:
-            out["matching_name"] = self.matching_name
-        return self._newer(out)
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["assembly"] = self.assembly
+        out["valid"] = self.valid
+        out["syntax_ok"] = self.syntax_ok
+        out["reference_ok"] = self.reference_ok
+        out["issues"] = [item.to_dict() for item in self.issues]
+        if (expected_ref := self.expected_ref) is not None:
+            out["expected_ref"] = expected_ref
+        if (observed_ref := self.observed_ref) is not None:
+            out["observed_ref"] = observed_ref
+        if (matching_assembly := self.matching_assembly) is not None:
+            out["matching_assembly"] = matching_assembly
+        if (matching_name := self.matching_name) is not None:
+            out["matching_name"] = matching_name
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -250,18 +253,18 @@ class NormalizeResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        return self._newer({
-            "status": "ok",
-            "input": self.input,
-            "assembly": self.assembly,
-            "hgvs_g": self.hgvs_g,
-            "shift": self.shift,
-            "allele_key": self.allele_key.to_dict(),
-            "edit_kind": self.edit_kind,
-            "moved_by": self.moved_by,
-            "left_bound": self.left_bound,
-            "right_bound": self.right_bound,
-        })
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["assembly"] = self.assembly
+        out["hgvs_g"] = self.hgvs_g
+        out["shift"] = self.shift
+        out["allele_key"] = self.allele_key.to_dict()
+        out["edit_kind"] = self.edit_kind
+        out["moved_by"] = self.moved_by
+        out["left_bound"] = self.left_bound
+        out["right_bound"] = self.right_bound
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -302,30 +305,29 @@ class GToCResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "status": "ok",
-            "input": self.input,
-            "assembly": self.assembly,
-            "releases": dict(self.releases),
-            "hgvs_g": self.hgvs_g,
-            "transcript": self.transcript,
-            "catalog": self.catalog,
-            "gene": self.gene,
-            "strand": self.strand,
-            "canonical": self.canonical,
-            "hgvs_c": self.hgvs_c,
-        }
-        if self.canonical_set is not None:
-            out["canonical_set"] = self.canonical_set
-        if self.label is not None:
-            out["label"] = self.label
-        if self.mane_ensembl is not None:
-            out["mane_ensembl"] = self.mane_ensembl
-        if self.chosen_version is not None:
-            out["chosen_version"] = self.chosen_version
-        if self.location is not None:
-            out["location"] = self.location.to_dict()
-        return self._newer(out)
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["assembly"] = self.assembly
+        out["releases"] = deepcopy(self.releases)
+        out["hgvs_g"] = self.hgvs_g
+        out["transcript"] = self.transcript
+        out["catalog"] = self.catalog
+        out["gene"] = self.gene
+        out["strand"] = self.strand
+        out["canonical"] = self.canonical
+        out["hgvs_c"] = self.hgvs_c
+        if (canonical_set := self.canonical_set) is not None:
+            out["canonical_set"] = canonical_set
+        if (label := self.label) is not None:
+            out["label"] = label
+        if (mane_ensembl := self.mane_ensembl) is not None:
+            out["mane_ensembl"] = mane_ensembl
+        if (chosen_version := self.chosen_version) is not None:
+            out["chosen_version"] = chosen_version
+        if (location := self.location) is not None:
+            out["location"] = location.to_dict()
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -350,14 +352,14 @@ class CToGResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        return self._newer({
-            "status": "ok",
-            "input": self.input,
-            "assembly": self.assembly,
-            "releases": dict(self.releases),
-            "hgvs_g": self.hgvs_g,
-            "allele_key": self.allele_key.to_dict(),
-        })
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["assembly"] = self.assembly
+        out["releases"] = deepcopy(self.releases)
+        out["hgvs_g"] = self.hgvs_g
+        out["allele_key"] = self.allele_key.to_dict()
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -391,21 +393,20 @@ class ProteinProjectionResult(_Part):
         return "ok"
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "status": "ok",
-            "input": self.input,
-            "assembly": self.assembly,
-            "releases": dict(self.releases),
-            "transcript": self.transcript,
-            "protein": self.protein.to_dict(),
-            "consequence": self.consequence,
-            "so_terms": list(self.so_terms),
-        }
-        if self.codon is not None:
-            out["codon"] = self.codon
-        if self.location is not None:
-            out["location"] = self.location.to_dict()
-        return self._newer(out)
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["input"] = self.input
+        out["assembly"] = self.assembly
+        out["releases"] = deepcopy(self.releases)
+        out["transcript"] = self.transcript
+        out["protein"] = self.protein.to_dict()
+        out["consequence"] = self.consequence
+        out["so_terms"] = list(self.so_terms)
+        if (codon := self.codon) is not None:
+            out["codon"] = codon
+        if (location := self.location) is not None:
+            out["location"] = location.to_dict()
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -418,7 +419,8 @@ class ProteinPrediction(_Part):
 
     # Written out, as for NameLocation, because every name of an answer has one. Each field is read once.
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"prediction": self.prediction}
+        out: dict[str, Any] = {}
+        out["prediction"] = self.prediction
         if (hgvs_p := self.hgvs_p) is not None:
             out["hgvs_p"] = hgvs_p
         if (error := self.error) is not None:
@@ -487,9 +489,8 @@ class TranscriptName(_Part):
     note: NameNote | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "transcript": self.transcript,
-        }
+        out: dict[str, Any] = {}
+        out["transcript"] = self.transcript
         if (catalog := self.catalog) is not None:
             out["catalog"] = catalog
         out["gene"] = self.gene
@@ -513,7 +514,7 @@ class TranscriptName(_Part):
         if (consequence := self.consequence) is not None:
             out["consequence"] = consequence
         if (so_terms := self.so_terms) is not None:
-            out["so_terms"] = [*so_terms]
+            out["so_terms"] = list(so_terms)
         if (location := self.location) is not None:
             out["location"] = location.to_dict()
         return self._newer(out) if self.more else out
@@ -534,13 +535,14 @@ class ClinVarStatement(_Part):
     clinical_significance: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"text": self.text}
-        if self.assertion_type is not None:
-            out["assertion_type"] = self.assertion_type
-        if self.clinical_significance is not None:
-            out["clinical_significance"] = self.clinical_significance
+        out: dict[str, Any] = {}
+        out["text"] = self.text
+        if (assertion_type := self.assertion_type) is not None:
+            out["assertion_type"] = assertion_type
+        if (clinical_significance := self.clinical_significance) is not None:
+            out["clinical_significance"] = clinical_significance
         out["submissions"] = self.submissions
-        return self._newer(out)
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -567,15 +569,17 @@ class ClinVarClassification(_Part):
         return _native.classification_summary(json.dumps(self.to_dict()))
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"kind": self.kind, "text": self.text}
-        if self.review_status is not None:
-            out["review_status"] = self.review_status
-        if self.assertion_type is not None:
-            out["assertion_type"] = self.assertion_type
-        if self.clinical_significance is not None:
-            out["clinical_significance"] = self.clinical_significance
-        if self.statements is not None:
-            out["statements"] = [statement.to_dict() for statement in self.statements]
+        out: dict[str, Any] = {}
+        out["kind"] = self.kind
+        out["text"] = self.text
+        if (review_status := self.review_status) is not None:
+            out["review_status"] = review_status
+        if (assertion_type := self.assertion_type) is not None:
+            out["assertion_type"] = assertion_type
+        if (clinical_significance := self.clinical_significance) is not None:
+            out["clinical_significance"] = clinical_significance
+        if (statements := self.statements) is not None:
+            out["statements"] = [item.to_dict() for item in statements]
         return self._newer(out) if self.more else out
 
 
@@ -598,12 +602,12 @@ class ClinVarSubmission(_Part):
     conditions: list[str] | None
 
     def to_dict(self) -> dict[str, Any]:
-        return self._newer({
-            "submitter": self.submitter,
-            "classifications": [c.to_dict() for c in self.classifications],
-            "origins": list(self.origins),
-            "conditions": None if self.conditions is None else list(self.conditions),
-        })
+        out: dict[str, Any] = {}
+        out["submitter"] = self.submitter
+        out["classifications"] = [item.to_dict() for item in self.classifications]
+        out["origins"] = list(self.origins)
+        out["conditions"] = None if self.conditions is None else list(self.conditions)
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -634,7 +638,10 @@ class ClinVarCombination(_Part):
     with_: list[ClinVarPartner]
 
     def to_dict(self) -> dict[str, Any]:
-        return self._newer({"variant_id": self.variant_id, "with": [other.to_dict() for other in self.with_]})
+        out: dict[str, Any] = {}
+        out["variant_id"] = self.variant_id
+        out["with"] = [item.to_dict() for item in self.with_]
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -726,16 +733,15 @@ class GnomadGroup(_Part):
     hemizygotes: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "group": self.group,
-            "allele_count": self.allele_count,
-            "allele_number": self.allele_number,
-            "frequency": self.frequency,
-            "homozygotes": self.homozygotes,
-        }
-        if self.hemizygotes is not None:
-            out["hemizygotes"] = self.hemizygotes
-        return self._newer(out)
+        out: dict[str, Any] = {}
+        out["group"] = self.group
+        out["allele_count"] = self.allele_count
+        out["allele_number"] = self.allele_number
+        out["frequency"] = self.frequency
+        out["homozygotes"] = self.homozygotes
+        if (hemizygotes := self.hemizygotes) is not None:
+            out["hemizygotes"] = hemizygotes
+        return self._newer(out) if self.more else out
 
 
 @dataclass(frozen=True)
@@ -812,27 +818,26 @@ class AnnotationResult(_Part):
         return hits[0] if len(hits) == 1 else None
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "status": "ok",
-            "assembly": self.assembly,
-        }
-        if self.canonical_set is not None:
-            out["canonical_set"] = self.canonical_set
-        out["releases"] = dict(self.releases)
+        out: dict[str, Any] = {}
+        out["status"] = self.status
+        out["assembly"] = self.assembly
+        if (canonical_set := self.canonical_set) is not None:
+            out["canonical_set"] = canonical_set
+        out["releases"] = deepcopy(self.releases)
         out["input"] = self.input
         out["hgvs_g"] = self.hgvs_g
-        if self.names is not None:
-            out["names"] = [row.to_dict() for row in self.names]
-        if self.names_available is not None:
-            out["names_available"] = self.names_available
-        if self.genes_without_canonical is not None:
-            out["genes_without_canonical"] = list(self.genes_without_canonical)
-        if self.clinvar is not None:
-            out["clinvar"] = self.clinvar.to_dict()
-        if self.gnomad is not None:
-            out["gnomad"] = self.gnomad.to_dict()
-        if self.same_number_on_other_build is not None:
-            out["same_number_on_other_build"] = self.same_number_on_other_build.to_dict()
+        if (names := self.names) is not None:
+            out["names"] = [item.to_dict() for item in names]
+        if (names_available := self.names_available) is not None:
+            out["names_available"] = names_available
+        if (genes_without_canonical := self.genes_without_canonical) is not None:
+            out["genes_without_canonical"] = list(genes_without_canonical)
+        if (clinvar := self.clinvar) is not None:
+            out["clinvar"] = clinvar.to_dict()
+        if (gnomad := self.gnomad) is not None:
+            out["gnomad"] = gnomad.to_dict()
+        if (same_number_on_other_build := self.same_number_on_other_build) is not None:
+            out["same_number_on_other_build"] = same_number_on_other_build.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -1132,7 +1137,7 @@ class GeneVariant(_Open):
     ``releases``. For one in ``Gene.inherited.top`` or ``Gene.tumor.top``, the ``Gene`` has them.
     """
 
-    _parts = {"name": GeneVariantName, "clinvar": GeneRecord}
+    _parts = {"clinvar": GeneRecord, "name": GeneVariantName}
 
     hgvs_g: str
     position: int
@@ -1240,15 +1245,7 @@ class Gene(_Open):
     which of the gene's records the list can't have, and why.
     """
 
-    _parts = {
-        "gene_from": GeneOrigins,
-        "in_other_genes": GeneNeighbors,
-        "inherited": GeneGroup,
-        "tumor": GeneGroup,
-        "not_listed": GeneReason,
-        "without_gene": GeneReason,
-        "transcripts": GeneTranscript,
-    }
+    _parts = {"gene_from": GeneOrigins, "inherited": GeneGroup, "tumor": GeneGroup, "not_listed": GeneReason, "without_gene": GeneReason, "transcripts": GeneTranscript, "in_other_genes": GeneNeighbors}
 
     gene: str
     assembly: str

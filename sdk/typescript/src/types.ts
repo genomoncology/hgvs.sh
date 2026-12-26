@@ -1,3 +1,4 @@
+// Generated from schemas/*.json. Do not edit.
 /** Typed response interfaces, literal unions, and call options matching schemas/*.json. */
 
 export type EditKind = "sub" | "del" | "ins" | "dup" | "delins" | "inv" | "identity";

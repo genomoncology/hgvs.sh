@@ -200,6 +200,8 @@ You can pass one variant or a whole list. A list is much faster than one variant
 - **A protein change in parentheses is a prediction,** as in `p.(Val600Glu)`. It follows from the DNA, and nobody has to have seen the protein.
 - **Read a search result before you take the first line.** Older papers can count differently, and the answer says so.
 
+[What an answer means](docs/answers.md) has more, in two minutes.
+
 ## Help
 
 Ask a question or report a bug in the [issues](https://github.com/genomoncology/hgvs.sh/issues). For a security problem, see [SECURITY.md](SECURITY.md). To build it yourself or change something, see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -211,9 +211,6 @@ def main() -> None:
     base_env["PATH"] = os.pathsep.join(path_parts)
     base_env.setdefault("CARGO_TARGET_DIR", str((REPO_ROOT / "target").resolve()))
 
-    if not allow_missing:
-        run([sys.executable, str(PYTHON_SDK_DIR / "scripts/check_schema_types.py")], env=base_env)
-
     with TemporaryDirectory(prefix="hgvs-py-test-") as raw_tmp:
         tmp = Path(raw_tmp)
         wheel_path: Path | None = None

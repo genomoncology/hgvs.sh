@@ -1,16 +1,12 @@
 # Python
 
-Look up variants from Python, one at a time or as a table.
+Look up variants from Python, one at a time or as a data frame.
 
-The variants that you look up are sent to `https://hgvs.sh`, which doesn't keep them. The answers are for research only, not for commercial or clinical use. Don't decide on anyone's care from them.
-
-`https://hgvs.sh` isn't live yet, so set `HGVS_URL` to the address of a service you can use before running these examples.
+> **`https://hgvs.sh` isn't live yet, and the packages aren't published.** Please come back later. If you have the address of a service, put it into `HGVS_URL`.
 
 ## Install
 
-It needs Python 3.10 or later, on Linux or macOS.
-
-**Not released yet.**
+You need Python 3.10 or later, on Linux or macOS.
 
 ```sh
 pip install hgvs-sh
@@ -41,15 +37,13 @@ oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
 
-ClinVar can classify a variant in three ways: `germline` is about inherited disease, `somatic` about the clinical impact on a tumor, and `oncogenicity` about causing cancer. A tumor tier is about a use: diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, so never show it alone. The numbers count submissions.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), add `assembly="GRCh37"`.
 
 If you have only a gene and a protein change, use `hgvs.search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
 
-You can also write `NC_000007.14:g.140753336A>T` or `chr7|140753336|A|T`. Positions are GRCh38's. For GRCh37, also called hg19, add `assembly="GRCh37"`, with exactly that value. It holds for the whole call. With the wrong one, a position is refused, names another variant, or seems to have no record.
-
 ## A list of variants, as a data frame
 
-Send the whole list at once, which is much faster. An empty cell would stop it, so take those out first, with `cells.dropna()` for a column of a data frame. This example also needs `pip install pandas`.
+Send the whole list at once, which is much faster. This example also needs `pip install pandas`. An empty cell would stop it, so take those out first with `cells.dropna()`.
 
 ```python
 import hgvs_sh as hgvs
@@ -68,8 +62,8 @@ for item in hgvs.annotate(variants):
         if item.clinvar:
             found = [c for record in item.clinvar.records or [] for c in record.classifications or []]
             row["clinvar"] = "; ".join(f"{c.kind}: {c.summary()}" for c in found) or item.clinvar.elsewhere() or "no record"
-            inherited = [c.text or "" for c in found if c.kind == "germline"]
-            row["pathogenic"] = any(text.startswith(("Pathogenic", "Likely pathogenic")) for text in inherited)
+            inherited = [part.strip() for c in found if c.kind == "germline" for part in (c.text or "").split(";")]
+            row["pathogenic"] = any(part.startswith(("Pathogenic", "Likely pathogenic")) for part in inherited)
             listed = item.clinvar.listed_by_name or []
             row["note"] = "; ".join(f"ClinVar lists {one.name} in record {one.variant_id}" for one in listed)
         if not names:
@@ -88,11 +82,11 @@ print(table[["gene", "pathogenic", "problem"]])
 2                   You wrote G. The reference here is T.
 ```
 
-`pathogenic` is about inherited disease. It is true for "Pathogenic", "Likely pathogenic" and both together, but not for BRAF's "Conflicting classifications of pathogenicity". So don't search for that word.
+A refused variant keeps its row. `pathogenic` is about inherited disease. Don't search the text for that word instead, because BRAF's "Conflicting classifications of pathogenicity" has it too.
 
 ## All variants of a gene
 
-This counts a gene's variants, then goes through all of them and prints those with a tumor tier:
+This prints the variants of a gene that have a tumor tier:
 
 ```python
 import hgvs_sh as hgvs
@@ -114,19 +108,19 @@ NM_002107.7:c.103G>T - Tier I - Strong, for diagnosis (1)
 NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 ```
 
-`gene` also has the counts for each classification, the ones to read first, and what isn't listed and why. The order is the service's. If a page fails in between, the loop ends with an error that says how far it got. Without one, it has seen every variant.
+`gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen every variant.
 
-## What an answer means
+## Before you rely on an answer
 
-- **No record in ClinVar doesn't mean harmless.** Our copy of ClinVar has no record of this exact change.
-- **ClinVar has some changes only together with others,** or as a haplotype such as CYP2C19*10. `clinvar.elsewhere()` says so in a few words, and is `None` otherwise. The numbers of the records are in `only_together` and `as_haplotype`.
-- **ClinVar lists some names for another change** than the one that the name means. `clinvar.listed_by_name` has those records. Look at it before the classification.
-- **The name can differ from yours.** You get the standard name. If you name a transcript, you get that one, also in an older version such as `NM_004333.5`. For a position you get the gene's default transcript, or all of them if it has none.
-- **Parentheses mark a prediction.** `p.(Val600Glu)` follows from the DNA. Nobody has to have seen the protein.
+- **No record in ClinVar doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name` says if it lists your name for another change.
+- **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `summary()` says it.
+- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+
+[What an answer means](../answers.md) has the rest in two minutes.
 
 ## Errors
 
-A single variant that is refused raises an error, and so does a service that can't answer. In a list, only the service does. So a list of one tells the two apart:
+A refused variant raises an error, and so does a service that can't answer. In a list, only the service does. So a list of one tells the two apart:
 
 ```python
 import hgvs_sh as hgvs
@@ -142,3 +136,5 @@ else:
 ```text
 You wrote G. The reference here is T.
 ```
+
+**More:** [all the details](../python.md) · [moving from Biocommons `hgvs`](../migrate-from-biocommons.md)
