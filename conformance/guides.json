@@ -3003,6 +3003,515 @@
       ]
     }
   ],
+  "GET /info": [
+    200,
+    {
+      "assemblies": [
+        {
+          "catalogs": [
+            "refseq"
+          ],
+          "fields": [
+            "names.transcript",
+            "names.catalog",
+            "names.gene",
+            "names.strand",
+            "names.canonical",
+            "names.label",
+            "names.mane_ensembl",
+            "names.hgvs_c",
+            "names.protein",
+            "names.protein.prediction",
+            "names.protein.hgvs_p",
+            "names.consequence",
+            "names.so_terms",
+            "names.location",
+            "names.location.region",
+            "names.location.number",
+            "names.location.total",
+            "clinvar.records",
+            "clinvar.records.variant_id",
+            "clinvar.records.classifications",
+            "clinvar.records.classifications.kind",
+            "clinvar.records.classifications.text",
+            "clinvar.records.classifications.review_status",
+            "clinvar.records.conditions",
+            "clinvar.records.submissions",
+            "gnomad.status",
+            "gnomad.reason",
+            "gnomad.allele_count",
+            "gnomad.allele_number",
+            "gnomad.frequency",
+            "gnomad.homozygotes",
+            "gnomad.hemizygotes",
+            "gnomad.highest",
+            "gnomad.groups",
+            "gnomad.warnings"
+          ],
+          "name": "GRCh38",
+          "releases": {
+            "clinvar": "2026_May",
+            "gnomad": "4.1 exomes",
+            "names": "2026-12-23"
+          },
+          "sources": [
+            "names",
+            "clinvar",
+            "gnomad"
+          ],
+          "transcript_ranking": true
+        },
+        {
+          "catalogs": [
+            "refseq"
+          ],
+          "fields": [
+            "names.transcript",
+            "names.catalog",
+            "names.gene",
+            "names.strand",
+            "names.canonical",
+            "names.label",
+            "names.mane_ensembl",
+            "names.hgvs_c",
+            "names.protein",
+            "names.protein.prediction",
+            "names.protein.hgvs_p",
+            "names.consequence",
+            "names.so_terms",
+            "names.location",
+            "names.location.region",
+            "names.location.number",
+            "names.location.total",
+            "clinvar.records",
+            "clinvar.records.variant_id",
+            "clinvar.records.classifications",
+            "clinvar.records.classifications.kind",
+            "clinvar.records.classifications.text",
+            "clinvar.records.classifications.review_status",
+            "clinvar.records.conditions",
+            "clinvar.records.submissions"
+          ],
+          "name": "GRCh37",
+          "releases": {
+            "clinvar": "2026_May",
+            "names": "2026-12-23"
+          },
+          "sources": [
+            "names",
+            "clinvar"
+          ],
+          "transcript_ranking": true
+        }
+      ],
+      "clinvar_combinations": true,
+      "gene_lists": {
+        "GRCh37": {
+          "listed": 4431022,
+          "not_listed": [
+            {
+              "reason": "limit_exceeded",
+              "variants": 76
+            },
+            {
+              "reason": "no_change",
+              "variants": 710
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 89886
+            },
+            {
+              "reason": "no_gene",
+              "variants": 444
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1565
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 727
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 2
+            }
+          ],
+          "records": 4524432,
+          "without_gene": [
+            {
+              "reason": "no_exact_place",
+              "variants": 7323
+            },
+            {
+              "reason": "no_gene",
+              "variants": 444
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1537
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 4
+            }
+          ]
+        },
+        "GRCh38": {
+          "listed": 4430630,
+          "not_listed": [
+            {
+              "reason": "limit_exceeded",
+              "variants": 75
+            },
+            {
+              "reason": "no_change",
+              "variants": 1063
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 89907
+            },
+            {
+              "reason": "no_gene",
+              "variants": 462
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1565
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 727
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 3
+            }
+          ],
+          "records": 4524432,
+          "without_gene": [
+            {
+              "reason": "no_change",
+              "variants": 1
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 7329
+            },
+            {
+              "reason": "no_gene",
+              "variants": 462
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1537
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 4
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 1
+            }
+          ]
+        }
+      },
+      "limits": {
+        "max_batch_size": 500,
+        "max_body_bytes": 524288,
+        "max_exon_to_exon_dup_span": 75000,
+        "max_exon_to_exon_span": 300000,
+        "max_hgvs_len": 4096,
+        "max_indel_span": 50000,
+        "max_literal_insert_len": 1000,
+        "max_reply_bytes": 8000000,
+        "max_request_ms": 20000,
+        "max_slide": 100000,
+        "max_tool_reply_bytes": 40000,
+        "max_transcripts": 100
+      },
+      "transports": [
+        "json"
+      ],
+      "version": "0.1.0"
+    }
+  ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "gnomad": {
+        "allele_count": 2,
+        "allele_number": 1460618,
+        "frequency": 1.36928e-06,
+        "groups": [
+          {
+            "allele_count": 0,
+            "allele_number": 33426,
+            "frequency": 0.0,
+            "group": "afr",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 44684,
+            "frequency": 0.0,
+            "group": "amr",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 26098,
+            "frequency": 0.0,
+            "group": "asj",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 39610,
+            "frequency": 0.0,
+            "group": "eas",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 53382,
+            "frequency": 0.0,
+            "group": "fin",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 5746,
+            "frequency": 0.0,
+            "group": "mid",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 1,
+            "allele_number": 1111098,
+            "frequency": 9.00011e-07,
+            "group": "nfe",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 1,
+            "allele_number": 86244,
+            "frequency": 1.1595e-05,
+            "group": "sas",
+            "homozygotes": 0
+          },
+          {
+            "allele_count": 0,
+            "allele_number": 60330,
+            "frequency": 0.0,
+            "group": "remaining",
+            "homozygotes": 0
+          }
+        ],
+        "highest": {
+          "allele_count": 1,
+          "allele_number": 86244,
+          "frequency": 1.1595e-05,
+          "group": "sas",
+          "homozygotes": 0
+        },
+        "homozygotes": 0,
+        "status": "seen",
+        "warnings": []
+      },
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "input": "NM_004333.6:c.1799T>A",
+      "releases": {
+        "gnomad": "4.1 exomes"
+      },
+      "status": "ok"
+    }
+  ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variants\": [\"NC_000007.14:g.140753336A>T\", \"NC_000011.10:g.5227002T>A\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "releases": {
+        "gnomad": "4.1 exomes"
+      },
+      "results": [
+        {
+          "gnomad": {
+            "allele_count": 2,
+            "allele_number": 1460618,
+            "frequency": 1.36928e-06,
+            "groups": [
+              {
+                "allele_count": 0,
+                "allele_number": 33426,
+                "frequency": 0.0,
+                "group": "afr",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 44684,
+                "frequency": 0.0,
+                "group": "amr",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 26098,
+                "frequency": 0.0,
+                "group": "asj",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 39610,
+                "frequency": 0.0,
+                "group": "eas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 53382,
+                "frequency": 0.0,
+                "group": "fin",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 5746,
+                "frequency": 0.0,
+                "group": "mid",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 1,
+                "allele_number": 1111098,
+                "frequency": 9.00011e-07,
+                "group": "nfe",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 1,
+                "allele_number": 86244,
+                "frequency": 1.1595e-05,
+                "group": "sas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 60330,
+                "frequency": 0.0,
+                "group": "remaining",
+                "homozygotes": 0
+              }
+            ],
+            "highest": {
+              "allele_count": 1,
+              "allele_number": 86244,
+              "frequency": 1.1595e-05,
+              "group": "sas",
+              "homozygotes": 0
+            },
+            "homozygotes": 0,
+            "status": "seen",
+            "warnings": []
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "NC_000007.14:g.140753336A>T",
+          "status": "ok"
+        },
+        {
+          "gnomad": {
+            "allele_count": 2335,
+            "allele_number": 1458356,
+            "frequency": 0.00160112,
+            "groups": [
+              {
+                "allele_count": 1897,
+                "allele_number": 33354,
+                "frequency": 0.0568747,
+                "group": "afr",
+                "homozygotes": 27
+              },
+              {
+                "allele_count": 109,
+                "allele_number": 44718,
+                "frequency": 0.0024375,
+                "group": "amr",
+                "homozygotes": 1
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 26114,
+                "frequency": 0.0,
+                "group": "asj",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 39668,
+                "frequency": 0.0,
+                "group": "eas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 53408,
+                "frequency": 0.0,
+                "group": "fin",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 23,
+                "allele_number": 5758,
+                "frequency": 0.00399444,
+                "group": "mid",
+                "homozygotes": 1
+              },
+              {
+                "allele_count": 35,
+                "allele_number": 1108842,
+                "frequency": 3.15645e-05,
+                "group": "nfe",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 70,
+                "allele_number": 86214,
+                "frequency": 0.000811933,
+                "group": "sas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 201,
+                "allele_number": 60280,
+                "frequency": 0.00333444,
+                "group": "remaining",
+                "homozygotes": 2
+              }
+            ],
+            "highest": {
+              "allele_count": 1897,
+              "allele_number": 33354,
+              "frequency": 0.0568747,
+              "group": "afr",
+              "homozygotes": 27
+            },
+            "homozygotes": 31,
+            "status": "seen",
+            "warnings": []
+          },
+          "hgvs_g": "NC_000011.10:g.5227002T>A",
+          "input": "NC_000011.10:g.5227002T>A",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
   "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799G>A\"}": [
     422,
     {
@@ -4636,6 +5145,157 @@
         "names": "2026-12-23"
       },
       "status": "ok"
+    }
+  ],
+  "POST /search {\"assembly\": \"GRCh38\", \"variants\": [\"BRAF c.1799T>A\", \"HBB c.20A>T\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "results": [
+        {
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, conflicting classifications",
+                    "text": "Conflicting classifications of pathogenicity"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, multiple submitters",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 14,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "prognostic",
+                        "clinical_significance": "poor outcome",
+                        "submissions": 1,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "therapeutic",
+                        "clinical_significance": "sensitivity/response",
+                        "submissions": 2,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 5,
+                        "text": "Tier II - Potential"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "variant_id": 13961
+              }
+            ]
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "BRAF c.1799T>A",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "BRAF",
+              "hgvs_c": "NM_004333.6:c.1799T>A",
+              "label": "mane_select",
+              "location": {
+                "number": 15,
+                "region": "exon",
+                "total": 18
+              },
+              "mane_ensembl": "ENST00000646891.2",
+              "protein": {
+                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_004333.6"
+            }
+          ],
+          "names_available": 17,
+          "read_as": {
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": true,
+            "name": "NM_004333.6:c.1799T>A"
+          },
+          "status": "ok"
+        },
+        {
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, multiple submitters, no conflicts",
+                    "text": "Pathogenic"
+                  }
+                ],
+                "variant_id": 15333
+              }
+            ]
+          },
+          "hgvs_g": "NC_000011.10:g.5227002T>A",
+          "input": "HBB c.20A>T",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "HBB",
+              "hgvs_c": "NM_000518.5:c.20A>T",
+              "label": "mane_select",
+              "location": {
+                "number": 1,
+                "region": "exon",
+                "total": 3
+              },
+              "mane_ensembl": "ENST00000335295.4",
+              "protein": {
+                "hgvs_p": "NP_000509.1:p.(Glu7Val)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_000518.5"
+            }
+          ],
+          "names_available": 2,
+          "read_as": {
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": true,
+            "name": "NM_000518.5:c.20A>T"
+          },
+          "status": "ok"
+        }
+      ]
     }
   ]
 }

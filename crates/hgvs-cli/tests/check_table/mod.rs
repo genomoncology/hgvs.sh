@@ -62,7 +62,7 @@ pub(super) const KRAS_G12S: [&str; 12] = [
 pub(super) const DATA_PREFIX: &str =
     "GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names 2026-12-23, asked ";
 
-/// An Excel file with one variant, for the examples of the README.
+/// An Excel file with one variant, for the examples of docs/details.md.
 pub(super) fn workbook() -> Vec<u8> {
     book::simple(&book::rows(&[&["Gene", "cDNA"], &["KRAS", "c.34G>A"]]))
 }

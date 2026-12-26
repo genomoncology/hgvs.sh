@@ -977,7 +977,7 @@ fn a_question_without_these_words_is_answered_as_before() {
 
 /// On autosomes `new_in_child and genotype = het` keeps one-copy variants only, but a boy's single
 /// copy on X or Y and a homoplasmic call on MT read as `hom`, while `or chromosome in (X, Y, MT)`
-/// would keep two new copies in PAR and on a girl's X. Both `hgvs filter-fields` and README must
+/// would keep two new copies in PAR and on a girl's X. Both `hgvs filter-fields` and docs/details.md must
 /// state that honestly rather than claiming one line matches GATK and slivar everywhere.
 #[test]
 fn new_in_child_and_genotype_het_on_boy_and_girl_matches_docs() {
@@ -1063,15 +1063,15 @@ fn new_in_child_and_genotype_het_on_boy_and_girl_matches_docs() {
         .lines()
         .find(|line| line.starts_with("new_in_child"))
         .unwrap();
-    let readme = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md"),
+    let details = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/details.md"),
     )
     .unwrap();
-    let bullet = readme
+    let bullet = details
         .lines()
         .find(|line| line.contains("Two new copies are new as well"))
         .unwrap();
-    for (where_name, text) in [("filter-fields", line), ("README", bullet)] {
+    for (where_name, text) in [("filter-fields", line), ("docs/details.md", bullet)] {
         assert!(
             !text.contains("For theirs, write new_in_child and genotype = het")
                 && !text.contains("gives theirs")

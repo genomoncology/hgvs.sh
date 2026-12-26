@@ -336,7 +336,7 @@ fn command_reference() -> io::Result<()> {
     let mut paths = Vec::new();
     collect_command_paths(&cmd, &["hgvs".to_owned()], &mut paths);
     let mut document = String::from(
-        "# hgvs command reference\n\nGenerated from the installed command grammar. See the [README](../README.md) for setup and regeneration.\n",
+        "# hgvs command reference\n\nGenerated from the installed command grammar. See [the details](details.md) for setup and regeneration.\n",
     );
     for path in paths {
         document.push_str(&format!("\n## {}\n\n```text\n", path.join(" ")));
@@ -365,16 +365,16 @@ fn command_reference() -> io::Result<()> {
 }
 
 #[test]
-fn readme_exit_codes_match() -> io::Result<()> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md");
-    let readme = std::fs::read_to_string(path)?;
+fn exit_codes_in_the_details_match() -> io::Result<()> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/details.md");
+    let details = std::fs::read_to_string(path)?;
     let mut expected = String::from("| Code | Meaning |\n|---|---|\n");
     for &(code, desc) in EXIT_CODES {
         let _ = writeln!(expected, "| {code} | {desc} |");
     }
     assert!(
-        readme.contains(&expected),
-        "README.md exit codes table is out of sync with offline::EXIT_CODES.\nExpected:\n{expected}"
+        details.contains(&expected),
+        "docs/details.md exit codes table is out of sync with offline::EXIT_CODES.\nExpected:\n{expected}"
     );
     Ok(())
 }

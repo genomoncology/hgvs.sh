@@ -152,7 +152,7 @@ fn an_unset_address_says_that_the_public_service_is_not_live() {
         assert!(said.contains(text), "{said}");
     }
     for doc in [
-        "README.md",
+        "docs/details.md",
         "conformance/README.md",
         "docs/migrate-from-biocommons.md",
         "docs/guides/command.md",
@@ -371,20 +371,25 @@ fn exit_code_tables_name_rows_that_the_client_cannot_read() {
 
     let help = command().arg("--help").output().unwrap();
     let help = String::from_utf8(help.stdout).unwrap();
-    for (name, text) in [("help", help), ("README.md", repo_file("README.md"))] {
+    for (name, text) in [
+        ("help", help),
+        ("docs/details.md", repo_file("docs/details.md")),
+    ] {
         assert!(text.contains("this client can't read"), "{name}");
     }
 }
 
 #[test]
-fn readme_says_that_refused_rows_go_again_whatever_the_batch_size() {
-    let readme = repo_file("README.md");
-    let after = readme.split("Then the error tells you to lower it.").nth(1);
+fn the_details_say_that_refused_rows_go_again_whatever_the_batch_size() {
+    let details = repo_file("docs/details.md");
+    let after = details
+        .split("Then the error tells you to lower it.")
+        .nth(1);
     assert!(
         after.is_some_and(|text| text.starts_with(
             " Rows that the service refused for its limit on size or time still go again in smaller requests."
         )),
-        "README.md must say so right after it explains --batch-size"
+        "docs/details.md must say so right after it explains --batch-size"
     );
 }
 
@@ -408,7 +413,7 @@ fn is_example_prose(line: &str) -> bool {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DocSource {
-    Readme,
+    Details,
     Reference,
 }
 
@@ -455,11 +460,11 @@ fn matches_pattern(actual: &str, pattern: &str) -> bool {
     true
 }
 
-fn parse_readme_examples() -> Vec<DocExample> {
-    let readme = repo_file("README.md").replace("\\\n", "");
+fn parse_details_examples() -> Vec<DocExample> {
+    let details = repo_file("docs/details.md").replace("\\\n", "");
     let mut examples = Vec::new();
     let mut in_shell = false;
-    for line in readme.lines() {
+    for line in details.lines() {
         if let Some(info) = line.strip_prefix("```") {
             in_shell = info == "sh";
             continue;
@@ -474,15 +479,15 @@ fn parse_readme_examples() -> Vec<DocExample> {
         if trimmed.starts_with("hgvs ") {
             assert_eq!(
                 line, trimmed,
-                "unexpected leading space before README command: {line:?}"
+                "unexpected leading space before a command: {line:?}"
             );
             examples.push(DocExample {
-                source: DocSource::Readme,
+                source: DocSource::Details,
                 command: line.to_owned(),
                 form: DocForm::NoPrintedOutput,
             });
         } else {
-            // Every non-hgvs line in README ```sh blocks must be a known setup/install/build line.
+            // Every non-hgvs line in docs/details.md ```sh blocks must be a known setup/install/build line.
             let known_other = [
                 "cargo install ",
                 "HGVS_INSTALL_URL=",
@@ -493,11 +498,15 @@ fn parse_readme_examples() -> Vec<DocExample> {
             ];
             assert!(
                 known_other.iter().any(|p| line.starts_with(p)),
-                "unclassified README shell line (misplaced hgvs command?): {line:?}"
+                "unclassified shell line in docs/details.md (misplaced hgvs command?): {line:?}"
             );
         }
     }
-    assert_eq!(examples.len(), 57, "README.md shell command count changed");
+    assert_eq!(
+        examples.len(),
+        57,
+        "the number of commands in docs/details.md changed"
+    );
     examples
 }
 
@@ -1042,8 +1051,8 @@ fn write_example_workspace(dir: &TempDir, settings: &str) -> std::io::Result<()>
 }
 
 #[test]
-fn every_shell_example_in_the_readme_and_help_runs_as_printed() {
-    let settings = repo_file("README.md");
+fn every_shell_example_in_the_details_and_help_runs_as_printed() {
+    let settings = repo_file("docs/details.md");
     let settings = settings.split("```toml\n").nth(1).unwrap();
     let settings = settings.split("```").next().unwrap();
     let binary =
@@ -1051,7 +1060,7 @@ fn every_shell_example_in_the_readme_and_help_runs_as_printed() {
     let folder = Path::new(&binary).parent().unwrap().to_str().unwrap();
     let path = format!("{folder}:{}", env::var("PATH").unwrap());
 
-    let mut all = parse_readme_examples();
+    let mut all = parse_details_examples();
     all.extend(parse_reference_examples());
     // A table asks for other variants than the rest, so it has its own recorded replies.
     let (tables, others): (Vec<_>, Vec<_>) = all
@@ -1060,7 +1069,7 @@ fn every_shell_example_in_the_readme_and_help_runs_as_printed() {
 
     let run = |url: &str, examples: &[DocExample]| -> std::io::Result<(Vec<String>, [usize; 4])> {
         let mut failed = Vec::new();
-        let mut tally = [0usize; 4]; // [readme_ran, readme_checked, ref_ran, ref_checked]
+        let mut tally = [0usize; 4]; // [details_ran, details_checked, ref_ran, ref_checked]
         for ex in examples {
             let dir = TempDir::new();
             write_example_workspace(&dir, settings)?;
@@ -1094,7 +1103,11 @@ fn every_shell_example_in_the_readme_and_help_runs_as_printed() {
                 drop(child.stdin.take());
             }
             let out = child.wait_with_output()?;
-            let base = if ex.source == DocSource::Readme { 0 } else { 2 };
+            let base = if ex.source == DocSource::Details {
+                0
+            } else {
+                2
+            };
             tally[base] += 1;
             let wants_one = (ex.command.contains("validate 'NC_000001.11:g.942934A>T'")
                 && !ex.command.contains("--no-check-ref"))
@@ -1131,6 +1144,6 @@ fn every_shell_example_in_the_readme_and_help_runs_as_printed() {
     assert_eq!(
         totals,
         [57, 57, 60, 60],
-        "expected every README (57) and docs/commands.md (60) example to run and check output"
+        "expected every docs/details.md (57) and docs/commands.md (60) example to run and check output"
     );
 }

@@ -9,7 +9,7 @@ use super::{AlleleValues, Column, Reading, Role, Sex};
 use serde::Serialize;
 use std::ops::RangeInclusive;
 
-/// What `well_read` asks for. README.md says where each limit is from.
+/// What `well_read` asks for. docs/details.md says where each limit is from.
 const LEAST_QUALITY: f64 = 20.0;
 /// On a single X or Y. Where a person has the allele, a low quality mostly doubts between one copy
 /// and two, and both say the same. Slivar takes it for every male on X.

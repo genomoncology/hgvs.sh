@@ -1,6 +1,6 @@
 # hgvs command reference
 
-Generated from the installed command grammar. See the [README](../README.md) for setup and regeneration.
+Generated from the installed command grammar. See [the details](details.md) for setup and regeneration.
 
 ## hgvs
 

@@ -1205,7 +1205,7 @@ fn text_batch_refusal_shows_sanitized_truncated_input_while_json_and_tsv_unchang
 }
 
 #[test]
-fn exit_codes_table_appears_in_help_man_and_readme_with_correct_profile_exit() {
+fn exit_codes_table_appears_in_help_man_and_details_with_correct_profile_exit() {
     let help = command().args(["--help"]).output().unwrap();
     assert!(help.status.success(), "hgvs --help failed");
     let help_text = String::from_utf8(help.stdout).unwrap();
@@ -1214,8 +1214,9 @@ fn exit_codes_table_appears_in_help_man_and_readme_with_correct_profile_exit() {
     assert!(man.status.success(), "hgvs man failed");
     let man_text = String::from_utf8(man.stdout).unwrap();
 
-    let readme =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md")).unwrap();
+    let details =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/details.md"))
+            .unwrap();
 
     assert!(
         help_text.contains("Exit codes"),
@@ -1226,8 +1227,8 @@ fn exit_codes_table_appears_in_help_man_and_readme_with_correct_profile_exit() {
         "hgvs man missing EXIT STATUS section"
     );
     assert!(
-        readme.contains("## Exit codes"),
-        "README.md missing ## Exit codes section"
+        details.contains("## Exit codes"),
+        "docs/details.md missing ## Exit codes section"
     );
     for code in ["0", "1", "2", "3", "4", "5", "130"] {
         assert!(
@@ -1236,13 +1237,13 @@ fn exit_codes_table_appears_in_help_man_and_readme_with_correct_profile_exit() {
         );
         assert!(man_text.contains(code), "hgvs man missing exit code {code}");
         assert!(
-            readme.contains(&format!("| {code} |")),
-            "README.md exit code table missing code {code}"
+            details.contains(&format!("| {code} |")),
+            "docs/details.md exit code table missing code {code}"
         );
     }
     assert!(
-        !readme.contains("unknown profile or invalid selection fails locally with exit 5"),
-        "README.md must not claim unknown --profile flag exits 5"
+        !details.contains("unknown profile or invalid selection fails locally with exit 5"),
+        "docs/details.md must not claim unknown --profile flag exits 5"
     );
 }
 
@@ -1355,7 +1356,7 @@ fn empty_piped_input_prints_same_usage_and_example_as_terminal() {
 }
 
 #[test]
-fn help_names_issues_page_and_readme_names_cargo_uninstall() {
+fn help_names_issues_page_and_the_details_name_cargo_uninstall() {
     for args in [&["--help"][..], &["parse", "--help"]] {
         let out = command().args(args).output().unwrap();
         assert!(out.status.success(), "{args:?} failed");
@@ -1366,10 +1367,11 @@ fn help_names_issues_page_and_readme_names_cargo_uninstall() {
         );
     }
 
-    let readme =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md")).unwrap();
+    let details =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/details.md"))
+            .unwrap();
     assert!(
-        readme.contains("cargo uninstall hgvs-cli"),
-        "README.md missing uninstall command"
+        details.contains("cargo uninstall hgvs-cli"),
+        "docs/details.md missing uninstall command"
     );
 }

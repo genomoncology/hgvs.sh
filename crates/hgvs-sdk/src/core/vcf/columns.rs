@@ -396,7 +396,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "well_read",
         Kind::Flag,
         &["high_quality", "hq", "confident"],
-        "The readings of the child and both parents are good, whatever else the filter asks. Only the mother isn't asked on Y, because she has none. Quality 20 and depth 6. On a single X or Y, quality 10 and, for a man called without the allele, 3 reads are enough. 20 to 80% of the reads for one of two copies, and for a single X or Y more than 75%, or more than 30% if it is new in the child. At most one read in all of those called without the allele. Slivar differs in places, and README.md says where and why.",
+        "The readings of the child and both parents are good, whatever else the filter asks. Only the mother isn't asked on Y, because she has none. Quality 20 and depth 6. On a single X or Y, quality 10 and, for a man called without the allele, 3 reads are enough. 20 to 80% of the reads for one of two copies, and for a single X or Y more than 75%, or more than 30% if it is new in the child. At most one read in all of those called without the allele. Slivar differs in places, and docs/details.md says where and why.",
         "new_in_child and well_read",
     ),
     field(

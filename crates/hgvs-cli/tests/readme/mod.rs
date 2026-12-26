@@ -541,6 +541,7 @@ fn readme_examples_compile_and_run_against_loopback() {
     let sdk_readme =
         fs::read_to_string(root.join("crates/hgvs-sdk/README.md")).expect("read SDK README");
     let root_readme = fs::read_to_string(root.join("README.md")).expect("read repo README");
+    let details = fs::read_to_string(root.join("docs/details.md")).expect("read the details");
 
     let sdk_blocks = extract_rust_blocks(&sdk_readme);
     let root_blocks = extract_rust_blocks(&root_readme);
@@ -561,6 +562,7 @@ fn readme_examples_compile_and_run_against_loopback() {
 
     let mut all_blocks = sdk_blocks;
     all_blocks.extend(root_blocks);
+    all_blocks.extend(extract_rust_blocks(&details));
 
     let (result, calls) = serve(conformance_reply, |url| {
         Ok(run_rust_blocks(&all_blocks, url))
