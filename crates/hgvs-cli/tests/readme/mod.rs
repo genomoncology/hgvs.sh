@@ -540,14 +540,15 @@ fn readme_examples_compile_and_run_against_loopback() {
     let root = repo_root();
     let sdk_readme =
         fs::read_to_string(root.join("crates/hgvs-sdk/README.md")).expect("read SDK README");
+    let sdk_details = fs::read_to_string(root.join("docs/rust.md")).expect("read docs/rust.md");
     let root_readme = fs::read_to_string(root.join("README.md")).expect("read repo README");
     let details = fs::read_to_string(root.join("docs/details.md")).expect("read the details");
 
-    let sdk_blocks = extract_rust_blocks(&sdk_readme);
+    let sdk_blocks = extract_rust_blocks(&sdk_details);
     let root_blocks = extract_rust_blocks(&root_readme);
     assert!(
         sdk_blocks.len() >= 7,
-        "expected at least 7 Rust examples in crates/hgvs-sdk/README.md, found {}",
+        "expected at least 7 Rust examples in docs/rust.md, found {}",
         sdk_blocks.len()
     );
     assert_eq!(
@@ -556,11 +557,12 @@ fn readme_examples_compile_and_run_against_loopback() {
         "repository README.md should keep exactly one short Rust example"
     );
     assert!(
-        root_readme.contains("crates/hgvs-sdk/README.md"),
-        "repository README.md must link to crates/hgvs-sdk/README.md"
+        root_readme.contains("docs/rust.md"),
+        "repository README.md must link to docs/rust.md"
     );
 
     let mut all_blocks = sdk_blocks;
+    all_blocks.extend(extract_rust_blocks(&sdk_readme));
     all_blocks.extend(root_blocks);
     all_blocks.extend(extract_rust_blocks(&details));
 

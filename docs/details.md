@@ -290,7 +290,7 @@ Only the resolved field list reaches the service. Command-line `--fields` overri
 
 Choose the file via `--config`, `HGVS_CONFIG` or `$XDG_CONFIG_HOME/hgvs/config.toml`, in that order. Discovery falls back to `~/.config/hgvs/config.toml` or `%APPDATA%\hgvs\config.toml` on Windows. Choose a profile via `--profile`, `HGVS_PROFILE` or the file default. An invalid flag value (such as an unknown `--profile`, `--transcripts` or `--fields` flag) fails locally with exit 2; an unreadable requested file or an invalid value in a configuration file or environment variable (such as `HGVS_PROFILE`) fails locally with exit 5.
 
-For Rust, `ClientOptions::resolve` uses only the supplied file and arguments, and `ClientOptions::resolve_with_env` applies the same environment and discovery rules as the CLI except `HGVS_FORMAT`, which belongs to the command alone. See the [Rust SDK README](../crates/hgvs-sdk/README.md) for settings, options, batches, errors and cancellation.
+For Rust, `ClientOptions::resolve` uses only the supplied file and arguments, and `ClientOptions::resolve_with_env` applies the same environment and discovery rules as the CLI except `HGVS_FORMAT`, which belongs to the command alone. See the [page about the Rust package](rust.md) for settings, options, batches, errors and cancellation.
 
 ## Rust SDK
 
@@ -310,7 +310,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-See the [Rust SDK README](../crates/hgvs-sdk/README.md) for installation from a checkout and examples of every operation, option builder, batch stream, error accessor, settings file and cancellation flag.
+See the [page about the Rust package](rust.md) for installation from a checkout and examples of every operation, option builder, batch stream, error accessor, settings file and cancellation flag.
 
 ## One-call annotation and ClinVar records
 
@@ -421,7 +421,7 @@ The Rust SDK exposes `ClinVar::Records` with one `ClinVarRecord` per hit and `re
 hgvs vcf --filter 'pass and depth >= 20 and gq >= 30' sample.vcf.gz
 hgvs vcf --filter 'gene = TP53 and consequence in (missense, nonsense)' sample.vcf.gz
 hgvs vcf --filter 'genotype = hom and chromosome in (17, X)' --no-lookup --tsv sample.vcf.gz
-hgvs vcf --filter 'gq >= 20 and (gnomad_max_af < 0.01 or gnomad_max_an < 2000)' sample.vcf.gz
+hgvs vcf --filter 'gq >= 20 and rare' sample.vcf.gz
 hgvs filter-fields
 ```
 
@@ -503,19 +503,20 @@ hgvs vcf --ped family.ped --filter 'x_from_mother and well_read' family.vcf.gz
 
 ### Rare variants
 
-These fields come from gnomAD's exomes. All are numbers to filter and sort by, except `gnomad` and `gnomad_max_group`.
+These fields come from gnomAD's exomes. All are numbers to filter and sort by, except `rare`, `gnomad` and `gnomad_max_group`.
 
 | Field | Meaning |
 |---|---|
+| `rare` | Short for `gnomad_max_af < 0.01 or gnomad_max_an < 2000`, and unknown where neither is true and either is missing or unknown. Leaves out Finnish, Ashkenazi Jewish and remaining people; `gnomad_left_out_af` has theirs |
 | `gnomad` | `seen`, `zero`, `not_seen` or `not_covered`, as [above](#how-common-a-variant-is) |
-| `gnomad_max_af` | The highest frequency among the groups with at least 2,000 alleles, or among the smaller ones if no group is that large. Missing, not 0, if nobody in the smaller ones has it either |
+| `gnomad_max_af` | The highest frequency among the groups with at least 2,000 alleles, or among the smaller ones if no group that large has a frequency. Then it is missing, not 0, if nobody in the smaller ones has the variant |
 | `gnomad_max_group`, `gnomad_max_an` | That group, and the alleles read in it. Missing if none of the groups has the variant |
 | `gnomad_af`, `gnomad_hom` | The frequency in everybody, and the people with two copies |
 | `gnomad_hemi` | The people with a single X or Y who have the variant there |
 | `gnomad_left_out_af` | The highest frequency among Finnish, Ashkenazi Jewish and remaining people, whom gnomAD leaves out of its highest |
 
-- **`gnomad_max_af` can differ from gnomAD's site,** which may name a group of a few people. 2,000 alleles is [ClinGen's](https://pmc.ncbi.nlm.nih.gov/articles/PMC6188666/) limit. With `or gnomad_max_an < 2000` a filter also keeps a variant whose groups are all smaller, because nobody can say that it is common.
-- **A variant that nobody has counts as 0** if enough people were read. So `gnomad_max_af < 0.01` keeps `zero` and `not_seen`.
+- **`gnomad_max_af` can differ from gnomAD's site,** which may name a group of a few people. 2,000 alleles is [ClinGen's](https://pmc.ncbi.nlm.nih.gov/articles/PMC6188666/) limit. With `or gnomad_max_an < 2000` (or `rare`), a filter also keeps a variant whose compared groups are all smaller when one of them reports a positive frequency, because nobody can say that it is common.
+- **A variant that nobody has counts as 0** if enough people were read. So `gnomad_max_af < 0.01` (and `rare`) keeps `not_seen`, and keeps `zero` when a compared group has at least 2,000 alleles with a reported frequency (otherwise `gnomad_max_af` is missing).
 - **Where gnomAD can't say, there is no number.** That is so for `not_covered`. `gnomad_max_af` is also missing for a variant that gnomAD saw only in groups that it doesn't compare, when it read hardly anyone in the others. A condition on a missing number can't be decided, so the filter leaves the variant out.
 - **The summary counts what is left out for that reason,** says why, and has the filter that shows it, such as `gq >= 20 and gnomad_max_af = missing`. In the JSON one this is `gnomad_cannot_say`. If no short filter finds only those, it says that its filter finds others too, and `filter_finds_others` is true. `--keep-unknown` shows them too.
 - **The summary says how many of the alleles looked up had each answer,** as `alleles_in_gnomad` in the JSON one. It has a line of its own for those that gnomAD never saw.
@@ -611,6 +612,6 @@ Requests and `config.toml` stay strict. A misspelled setting or field name is re
 
 Moving Python code from Biocommons `hgvs`? Read the [Biocommons migration guide](migrate-from-biocommons.md).
 
-The same operations are available from [Python](../sdk/python/README.md), [Node](../sdk/typescript/README.md) and [R](../sdk/r/README.md). See also the [offline examples](../conformance/README.md) and the [generated schemas](../schemas/). No client has shipped.
+The same operations are available from [Python](python.md), [Node](node.md) and [R](r.md). See also the [offline examples](../conformance/README.md) and the [generated schemas](../schemas/). No client has shipped.
 
 Dual-licensed under [MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE). See [THIRD-PARTY.md](../THIRD-PARTY.md) for third-party sources and licenses, [SECURITY.md](../SECURITY.md) to report a security problem, and [CONTRIBUTING.md](../CONTRIBUTING.md) to build, test and contribute.

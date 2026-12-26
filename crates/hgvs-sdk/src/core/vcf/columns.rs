@@ -68,6 +68,9 @@ pub enum Column {
     ClinVarId,
     /// gnomAD's answer.
     Gnomad,
+    /// Short for `gnomad_max_af < 0.01 or gnomad_max_an < 2000` (leaves out Finnish, Ashkenazi
+    /// Jewish and remaining people).
+    Rare,
     /// The highest frequency among gnomAD's large groups.
     GnomadMaxAf,
     /// The group with that frequency.
@@ -250,7 +253,8 @@ impl Column {
             }
             Self::ClinVarId => Some("clinvar.records.variant_id"),
             Self::Gnomad => Some("gnomad.status"),
-            Self::GnomadMaxAf
+            Self::Rare
+            | Self::GnomadMaxAf
             | Self::GnomadMaxGroup
             | Self::GnomadMaxAn
             | Self::GnomadLeftOutAf => Some("gnomad.groups"),
@@ -545,8 +549,16 @@ pub static COLUMNS: &[Field<Column>] = &[
         "gnomad",
         Kind::Choice(ANSWERS),
         &["gnomad_status"],
-        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0.",
+        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero, which comes from the compared groups and can be missing.",
         "gnomad in (zero, not_seen)",
+    ),
+    field(
+        Column::Rare,
+        "rare",
+        Kind::Flag,
+        &[],
+        "Looked up. Short for gnomad_max_af < 0.01 or gnomad_max_an < 2000, and unknown where neither is true and either is missing or unknown. Those two don't look at Finnish, Ashkenazi Jewish and remaining people; gnomad_left_out_af has theirs.",
+        "rare and pass",
     ),
     field(
         Column::GnomadMaxAf,
@@ -561,7 +573,7 @@ pub static COLUMNS: &[Field<Column>] = &[
             "maf",
             "frequency",
         ],
-        "Looked up. The highest frequency, from 0 to 1, among gnomAD's groups with at least 2,000 alleles, or among the smaller ones if no group is that large. Missing, not 0, if no group is that large and nobody in the smaller ones has the variant. It can differ from the highest group on gnomAD's site, which may be one of a few people. Finnish, Ashkenazi Jewish and remaining people don't count here, as at gnomAD: see gnomad_left_out_af.",
+        "Looked up. The highest frequency, from 0 to 1, among gnomAD's groups with at least 2,000 alleles, or among the smaller ones if no group that large has a frequency. Then it is missing, not 0, if nobody in the smaller ones has the variant. It can differ from the highest group on gnomAD's site, which may be one of a few people. Finnish, Ashkenazi Jewish and remaining people don't count here, as at gnomAD: see gnomad_left_out_af.",
         "gnomad_max_af < 0.01",
     ),
     field(

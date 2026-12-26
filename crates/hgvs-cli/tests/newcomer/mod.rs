@@ -160,12 +160,12 @@ fn an_unset_address_says_that_the_public_service_is_not_live() {
         "docs/guides/python.md",
         "docs/guides/r.md",
         "docs/guides/rust.md",
-        "crates/hgvs-sdk/README.md",
+        "docs/rust.md",
         "crates/hgvs-table-web/README.md",
         "crates/hgvs-vcf-web/README.md",
-        "sdk/python/README.md",
-        "sdk/r/README.md",
-        "sdk/typescript/README.md",
+        "docs/python.md",
+        "docs/r.md",
+        "docs/node.md",
     ] {
         let top: String = repo_file(doc)
             .lines()

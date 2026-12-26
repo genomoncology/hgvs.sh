@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 PYTHON_SDK_DIR = REPO_ROOT / "sdk/python"
 TESTS_DIR = PYTHON_SDK_DIR / "tests"
 EXAMPLES_DIR = PYTHON_SDK_DIR / "examples"
-README_PATH = PYTHON_SDK_DIR / "README.md"
+PAGES = [PYTHON_SDK_DIR / "README.md", REPO_ROOT / "docs/python.md"]
 MIGRATE_GUIDE_PATH = REPO_ROOT / "docs/migrate-from-biocommons.md"
 BIOCOMMONS_MARKER = "<!-- biocommons -->"
 
@@ -27,10 +27,12 @@ def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None =
 
 
 def extract_readme_examples(target: Path) -> Path:
-    text = README_PATH.read_text(encoding="utf-8")
-    blocks = re.findall(r"```python\n(.*?)```", text, flags=re.DOTALL)
-    if not blocks:
-        sys.exit(f"No python examples found in {README_PATH}")
+    blocks = []
+    for page in PAGES:
+        found = re.findall(r"```python\n(.*?)```", page.read_text(encoding="utf-8"), flags=re.DOTALL)
+        if not found:
+            sys.exit(f"No python examples found in {page}")
+        blocks += found
     parts = ["from __future__ import annotations\n"]
     for idx, block in enumerate(blocks):
         indented = "\n".join(f"    {line}" if line else "" for line in block.splitlines())

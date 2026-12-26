@@ -4138,6 +4138,111 @@
       ]
     }
   ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"not a variant\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "results": [
+        {
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, conflicting classifications",
+                    "text": "Conflicting classifications of pathogenicity"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, multiple submitters",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 14,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "prognostic",
+                        "clinical_significance": "poor outcome",
+                        "submissions": 1,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "therapeutic",
+                        "clinical_significance": "sensitivity/response",
+                        "submissions": 2,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 5,
+                        "text": "Tier II - Potential"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "variant_id": 13961
+              }
+            ]
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "NM_004333.6:c.1799T>A",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "BRAF",
+              "hgvs_c": "NM_004333.6:c.1799T>A",
+              "label": "mane_select",
+              "location": {
+                "number": 15,
+                "region": "exon",
+                "total": 18
+              },
+              "mane_ensembl": "ENST00000646891.2",
+              "protein": {
+                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_004333.6"
+            }
+          ],
+          "names_available": 17,
+          "status": "ok"
+        },
+        {
+          "error": {
+            "code": "unsupported_syntax",
+            "details": {},
+            "docs_url": "https://hgvs.sh/docs/errors#unsupported_syntax",
+            "message": "This isn't a name that we read. Send one such as `NM_004333.6:c.1799T>A`.",
+            "request_id": "req-example"
+          },
+          "input": "not a variant",
+          "status": "error"
+        }
+      ]
+    }
+  ],
   "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"NM_000518.5:c.20A>T\"]}": [
     200,
     {

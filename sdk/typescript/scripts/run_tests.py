@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TS_SDK_DIR = REPO_ROOT / "sdk/typescript"
 TESTS_DIR = TS_SDK_DIR / "tests"
 EXAMPLES_DIR = TS_SDK_DIR / "examples"
-README_PATH = TS_SDK_DIR / "README.md"
+PAGES = [TS_SDK_DIR / "README.md", REPO_ROOT / "docs/node.md"]
 
 
 def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
@@ -26,10 +26,12 @@ def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None =
 
 
 def extract_readme_ts_examples(target_dir: Path) -> list[Path]:
-    text = README_PATH.read_text(encoding="utf-8")
-    blocks = re.findall(r"```(?:ts|typescript|js|javascript)\n(.*?)```", text, flags=re.DOTALL)
-    if not blocks:
-        sys.exit(f"No TypeScript/JavaScript examples found in {README_PATH}")
+    blocks = []
+    for page in PAGES:
+        found = re.findall(r"```(?:ts|typescript|js|javascript)\n(.*?)```", page.read_text(encoding="utf-8"), flags=re.DOTALL)
+        if not found:
+            sys.exit(f"No TypeScript/JavaScript examples found in {page}")
+        blocks += found
     out_files: list[Path] = []
     for idx, block in enumerate(blocks):
         out = target_dir / f"readme_example_{idx}.ts"
@@ -65,15 +67,15 @@ def verify_tarball(tarball_path: Path) -> None:
 
 
 def readme_install_steps() -> str:
-    block = re.search(r"```sh\n(.*?)```", README_PATH.read_text(encoding="utf-8"), flags=re.DOTALL)
+    block = re.search(r"```sh\n(.*?)```", PAGES[1].read_text(encoding="utf-8"), flags=re.DOTALL)
     if block is None:
-        sys.exit(f"No install steps found in {README_PATH}")
-    # The README tells readers to swap this one file name for their system.
+        sys.exit(f"No install steps found in {PAGES[1]}")
+    # The page tells readers to swap this one file name for their system.
     return block.group(1).replace("libhgvs_sh_node.dylib", cdylib_name())
 
 
 def build_tarball(tmp: Path, env: dict[str, str]) -> tuple[Path, str, Path]:
-    """Follow the README's install steps in a clean copy of the repository."""
+    """Follow the install steps of docs/node.md in a clean copy of the repository."""
     checkout = tmp / "checkout"
     listed = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO_ROOT

@@ -2,7 +2,7 @@
 name = "hgvs-sh"
 description = "Blocking client for targeted variant annotation"
 readme = "README.md"
-documentation = "https://github.com/genomoncology/hgvs.sh/blob/main/crates/hgvs-sdk/README.md"
+documentation = "https://github.com/genomoncology/hgvs.sh/blob/main/docs/rust.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

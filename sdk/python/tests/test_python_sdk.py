@@ -1327,16 +1327,19 @@ def test_one_client_used_concurrently_by_several_threads() -> None:
 
 
 def test_readme_examples_run_against_loopback_server(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Proof: Run every Python example in sdk/python/README.md against the loopback server."""
-    readme_path = repo_root() / "sdk/python/README.md"
-    blocks = re.findall(r"```python\n(.*?)```", readme_path.read_text(encoding="utf-8"), flags=re.DOTALL)
-    assert blocks, "No python examples found in sdk/python/README.md"
+    """Proof: Run every Python example of the package's two pages against the loopback server."""
+    import hgvs_sh as hgvs
 
     with LoopbackServer() as server:
         monkeypatch.setenv("HGVS_URL", server.url)
-        for idx, code in enumerate(blocks):
-            namespace: dict[str, Any] = {}
-            exec(compile(code, f"sdk/python/README.md#example-{idx}", "exec"), namespace)  # noqa: S102
+        for page in ("sdk/python/README.md", "docs/python.md"):
+            text = (repo_root() / page).read_text(encoding="utf-8")
+            blocks = re.findall(r"```python\n(.*?)```", text, flags=re.DOTALL)
+            assert blocks, f"No python examples found in {page}"
+            for idx, code in enumerate(blocks):
+                hgvs.configure(url=server.url)
+                namespace: dict[str, Any] = {}
+                exec(compile(code, f"{page}#example-{idx}", "exec"), namespace)  # noqa: S102
 
 
 def test_same_settings_file_produces_identical_requests_across_cli_prompt_and_python(

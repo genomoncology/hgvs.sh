@@ -1233,13 +1233,13 @@ test("worker_threads can each load and use the package, and terminating one harm
   );
 });
 
-test("every README example executes cleanly against the loopback server", async () => {
-  const readmePath = path.join(repoRoot(), "sdk/typescript/README.md");
-  const text = fs.readFileSync(readmePath, "utf8");
-  const blocks = [...text.matchAll(/```(?:ts|typescript|js|javascript)\n([\s\S]*?)```/g)].map(
-    (m) => m[1],
-  );
-  assert.ok(blocks.length >= 3, `expected README code examples, found ${blocks.length}`);
+test("every example of the README and docs/node.md executes cleanly against the loopback server", async () => {
+  const blocks = ["sdk/typescript/README.md", "docs/node.md"].flatMap((page) => {
+    const text = fs.readFileSync(path.join(repoRoot(), page), "utf8");
+    const found = [...text.matchAll(/```(?:ts|typescript|js|javascript)\n([\s\S]*?)```/g)];
+    assert.ok(found.length >= 2, `expected code examples in ${page}, found ${found.length}`);
+    return found.map((m) => m[1]);
+  });
 
   await withServer({}, async (server) => {
     for (let i = 0; i < blocks.length; i += 1) {

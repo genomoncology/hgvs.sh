@@ -964,3 +964,870 @@ fn a_page_says_why_a_build_has_no_frequencies() {
     page.work().unwrap();
     assert_eq!(page.progress()["results"], 1);
 }
+
+/// Synthetic gnomAD replies covering every status and boundary `frequency.rs` knows,
+/// including `zero` with no large compared group, exact 0.01 / 2000 thresholds,
+/// `not_covered` with no reason, and a refused variant.
+fn boundary_vcf_and_gnomad() -> (String, Map<String, Value>) {
+    let header = "##fileformat=VCFv4.2\n##reference=GRCh38\n\
+        #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS\n";
+    let rows = [
+        "chr1\t100\tB_NOT_SEEN\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t200\tB_ZERO_LARGE\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t300\tB_ZERO_SMALL\tA\tC\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t400\tB_NOT_COVERED\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t500\tB_NO_REASON\tA\tC\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t600\tB_EXACT_COMMON\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t700\tB_JUST_UNDER_AF\tA\tC\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t800\tB_JUST_UNDER_AN\tA\tC\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t900\tB_TINY_AND_LARGE_COMMON\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t1000\tB_TINY_AND_LARGE_RARE\tA\tC\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t1100\tB_LEFT_OUT_LARGE\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t1200\tB_LEFT_OUT_SMALL\tA\tC\t50\t.\t.\tGT:GQ\t0/1:30",
+        "chr1\t1300\tB_MULTI\tA\tC,G\t50\tLowQual\t.\tGT:GQ\t1/2:30",
+        "chr1\t1400\tB_LOW_GQ\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:10",
+        "chr1\t1500\tB_SYMBOLIC\tA\t<DEL>\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+        "chr1\t1600\tB_REFUSED\tA\tN\t50\tLowQual\t.\tGT:GQ\t0/1:30",
+    ];
+    let g = |name: &str, ac: u64, an: u64, af: f64| json!({"group": name, "allele_count": ac, "allele_number": an, "frequency": af, "homozygotes": 0});
+    let seen = |af: f64, groups: Value| json!({"status": "seen", "allele_count": 10, "allele_number": 4000, "frequency": af, "homozygotes": 0, "highest": null, "groups": groups, "warnings": []});
+    let zero = |an: u64| json!({"status": "zero", "allele_count": 0, "allele_number": an, "frequency": 0.0, "homozygotes": 0, "highest": null, "groups": [g("nfe", 0, an, 0.0)], "warnings": ["AC0"]});
+    let entries = [
+        ("chr1|100|A|C", json!({"status": "not_seen"})),
+        ("chr1|200|A|C", zero(2000)),
+        ("chr1|300|A|C", zero(500)),
+        (
+            "chr1|400|A|C",
+            json!({"status": "not_covered", "reason": SHALLOW}),
+        ),
+        (
+            "chr1|500|A|C",
+            json!({"status": "not_covered", "reason": FEW_PEOPLE}),
+        ),
+        // Exact 0.01 / 2000 threshold -> NOT rare; just below AF or AN -> rare.
+        (
+            "chr1|600|A|C",
+            seen(0.01, json!([g("nfe", 20, 2000, 0.01)])),
+        ),
+        (
+            "chr1|700|A|C",
+            seen(0.00999, json!([g("nfe", 20, 2000, 0.00999)])),
+        ),
+        (
+            "chr1|800|A|C",
+            seen(0.01, json!([g("nfe", 20, 1999, 0.01)])),
+        ),
+        // Large group beats tiny high-AF group (both common and rare outcomes).
+        (
+            "chr1|900|A|C",
+            seen(
+                0.02,
+                json!([g("mid", 10, 100, 0.1), g("nfe", 40, 2000, 0.02)]),
+            ),
+        ),
+        (
+            "chr1|1000|A|C",
+            seen(
+                0.005,
+                json!([g("mid", 10, 100, 0.1), g("nfe", 10, 2000, 0.005)]),
+            ),
+        ),
+        // Left-out group (fin) with large 0 compared group -> rare; without large -> missing.
+        (
+            "chr1|1100|A|C",
+            seen(
+                0.002,
+                json!([g("fin", 50, 10000, 0.005), g("nfe", 0, 2000, 0.0)]),
+            ),
+        ),
+        (
+            "chr1|1200|A|C",
+            seen(
+                0.02,
+                json!([g("fin", 50, 10000, 0.005), g("nfe", 0, 100, 0.0)]),
+            ),
+        ),
+        // Multi-allelic row: C is rare, G is common.
+        (
+            "chr1|1300|A|C",
+            seen(0.001, json!([g("nfe", 2, 2000, 0.001)])),
+        ),
+        (
+            "chr1|1300|A|G",
+            seen(0.25, json!([g("nfe", 500, 2000, 0.25)])),
+        ),
+        ("chr1|1400|A|C", json!({"status": "not_seen"})),
+    ];
+    let map: Map<String, Value> = entries.into_iter().map(|(k, v)| (k.into(), v)).collect();
+    (format!("{header}{}\n", rows.join("\n")), map)
+}
+
+static BOUNDARIES: LazyLock<(String, Map<String, Value>)> = LazyLock::new(boundary_vcf_and_gnomad);
+
+/// Service serving custom gnomAD replies, optionally on both GRCh38 and GRCh37.
+fn custom_gnomad_service(
+    table: &'static Map<String, Value>,
+    both_builds: bool,
+) -> impl Fn(&Call) -> Reply + Send + Sync + Copy {
+    move |call: &Call| {
+        if call.path.ends_with("/info") {
+            let mut body = info();
+            if both_builds {
+                body["assemblies"][1]["sources"] = json!(["names", "clinvar", "gnomad"]);
+                body["assemblies"][1]["fields"] = json!(["names.x", "clinvar.x", "gnomad.x"]);
+                body["assemblies"][1]["releases"]["gnomad"] = json!("test");
+            }
+            return (200, body.to_string(), Vec::new());
+        }
+        let body: Value = serde_json::from_str(&call.body).unwrap();
+        let fields: Vec<_> = body["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f.as_str().unwrap())
+            .collect();
+        let assembly = body["assembly"].as_str().unwrap().to_owned();
+        let variants = body["variants"].as_array().unwrap();
+        let wants_names = fields.iter().any(|f| is_under("names", f));
+        let wants_clinvar = fields.iter().any(|f| is_under("clinvar", f));
+        let wants_gnomad = fields.iter().any(|f| is_under("gnomad", f));
+        if wants_gnomad && !both_builds && assembly != "GRCh38" {
+            let err = json!({"error": {"code": "source_unavailable", "message": "The selected source is unavailable for this input."}});
+            return (422, err.to_string(), Vec::new());
+        }
+        let mut releases = Map::new();
+        if wants_names {
+            releases.insert("names".into(), json!("test"));
+        }
+        if wants_clinvar {
+            releases.insert("clinvar".into(), json!("test"));
+        }
+        if wants_gnomad {
+            releases.insert("gnomad".into(), json!("4.1 exomes"));
+        }
+        let results: Vec<Value> = variants
+            .iter()
+            .map(|variant| {
+                let raw = variant.as_str().unwrap();
+                let key = row_of(raw);
+                if key.ends_with("|N") {
+                    return json!({"status": "error", "input": raw, "error": {"code": "reference_mismatch", "message": "Mismatch"}});
+                }
+                let mut row = json!({"status": "ok", "input": raw, "hgvs_g": "NC_000001.11:g.1A>C"});
+                if wants_names {
+                    row["names"] = json!([]);
+                    row["names_available"] = json!(0);
+                }
+                if wants_clinvar {
+                    row["clinvar"] = json!({"status": "no_match"});
+                }
+                if wants_gnomad {
+                    let mut known = table
+                        .get(key)
+                        .cloned()
+                        .unwrap_or_else(|| json!({"status": "not_covered", "reason": NOT_HELD}));
+                    known.as_object_mut().unwrap().retain(|k, _| {
+                        let path = format!("gnomad.{k}");
+                        k == "status" || fields.iter().any(|f| is_under(f, &path))
+                    });
+                    row["gnomad"] = known;
+                }
+                row
+            })
+            .collect();
+        let mut reply = json!({"assembly": assembly, "releases": releases, "results": results});
+        if wants_names {
+            reply["canonical_set"] = json!("mane");
+        }
+        (200, reply.to_string(), Vec::new())
+    }
+}
+
+/// Assert `short_args` (`rare`) and `long_args` (`gnomad_max_af < 0.01 or gnomad_max_an < 2000`)
+/// produce identical JSON rows, JSON summary, plain-text stderr notes, and web reader output.
+fn assert_rare_matches_long(
+    svc: in_a_page::Service<'_>,
+    vcf: &str,
+    short_args: &[&str],
+    long_args: &[&str],
+) {
+    assert!(
+        in_a_page::agrees(svc, vcf, short_args),
+        "web reader agrees for {short_args:?}"
+    );
+    let ask = |form: &[&str], args: &[&str]| {
+        let (out, _) = pipe(svc, vcf, &[form, args].concat());
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {stderr}");
+        (
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr,
+            out,
+        )
+    };
+    let (short_json, _, short_out) = ask(&["--json", "vcf", "-"], short_args);
+    let (long_json, _, long_out) = ask(&["--json", "vcf", "-"], long_args);
+    assert_eq!(
+        rows(&short_out),
+        rows(&long_out),
+        "rows differ for {short_args:?} vs {long_args:?}"
+    );
+    assert_eq!(
+        summary(&short_out),
+        summary(&long_out),
+        "summary differs for {short_args:?} vs {long_args:?}"
+    );
+    assert_eq!(
+        short_json, long_json,
+        "JSON stdout differs for {short_args:?} vs {long_args:?}"
+    );
+    let (_, short_notes, _) = ask(&["vcf", "-"], short_args);
+    let (_, long_notes, _) = ask(&["vcf", "-"], long_args);
+    assert_eq!(
+        short_notes, long_notes,
+        "stderr notes differ for {short_args:?} vs {long_args:?}"
+    );
+}
+
+#[test]
+fn rare_equals_the_long_line_for_every_gnomad_answer_and_expression() {
+    let (vcf, map) = (&BOUNDARIES.0, &BOUNDARIES.1);
+    let svc = custom_gnomad_service(map, true);
+    let kept_with = |args: &[&str]| {
+        let (out, _) = pipe(
+            svc,
+            vcf,
+            &[&["--tsv", "vcf", "-", "--columns", "id"], args].concat(),
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {stderr}");
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .skip(1)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    // Hand-calculated expectations for every gnomAD answer and boundary.
+    assert_eq!(
+        kept_with(&["--filter", "rare"]),
+        "B_NOT_SEEN B_ZERO_LARGE B_JUST_UNDER_AF B_JUST_UNDER_AN B_TINY_AND_LARGE_RARE B_LEFT_OUT_LARGE B_MULTI B_LOW_GQ",
+        "rare keeps not_seen, zero with large group, <0.01, <2000, left-out with large 0, and rare alt of multi"
+    );
+    assert_eq!(
+        kept_with(&["--filter", "not rare"]),
+        "B_EXACT_COMMON B_TINY_AND_LARGE_COMMON B_MULTI",
+        "not rare keeps exact 0.01/2000, large common over tiny group, and common alt of multi"
+    );
+    assert_eq!(
+        kept_with(&["--filter", "rare = missing"]),
+        "B_ZERO_SMALL B_NOT_COVERED B_NO_REASON B_LEFT_OUT_SMALL",
+        "rare = missing finds zero without large group, not_covered, and left-out without large group"
+    );
+    assert_eq!(
+        kept_with(&["--filter", "rare or pass"]),
+        "B_NOT_SEEN B_ZERO_LARGE B_NOT_COVERED B_EXACT_COMMON B_JUST_UNDER_AF B_JUST_UNDER_AN B_TINY_AND_LARGE_COMMON B_TINY_AND_LARGE_RARE B_LEFT_OUT_LARGE B_MULTI B_LOW_GQ",
+        "rare or pass keeps rare rows and PASS rows including PASS+not_covered"
+    );
+    let not_long = format!("not ({RARE})");
+    let or_pass = format!("({RARE}) or pass");
+    let in_brackets = format!("({RARE})");
+    let with_gq = format!("gq >= 20 and ({RARE})");
+    let not_both = format!("not (({RARE}) and pass)");
+    let nested = format!("pass and (({RARE}) or gnomad_af < 0.001)");
+    let pairs: &[(&[&str], &[&str])] = &[
+        (&["--filter", "rare"], &["--filter", RARE]),
+        (&["--filter", "not rare"], &["--filter", &not_long]),
+        (
+            &["--filter", "rare = missing"],
+            &["--filter", "gnomad_max_af = missing"],
+        ),
+        (
+            &["--filter", "rare != missing"],
+            &["--filter", "gnomad_max_af != missing"],
+        ),
+        (&["--filter", "rare or pass"], &["--filter", &or_pass]),
+        (&["--filter", "(rare)"], &["--filter", &in_brackets]),
+        (
+            &["--filter", "gq >= 20 and (rare)"],
+            &["--filter", &with_gq],
+        ),
+        (
+            &["--filter", "not (rare and pass)"],
+            &["--filter", &not_both],
+        ),
+        (
+            &["--filter", "pass and (rare or gnomad_af < 0.001)"],
+            &["--filter", &nested],
+        ),
+        (
+            &["--filter", "rare", "--sort", "gnomad_max_af desc, position"],
+            &["--filter", RARE, "--sort", "gnomad_max_af desc, position"],
+        ),
+        (
+            &["--filter", "not rare", "--sort", "position desc"],
+            &["--filter", &not_long, "--sort", "position desc"],
+        ),
+        (
+            &["--filter", "rare", "--keep-unknown"],
+            &["--filter", RARE, "--keep-unknown"],
+        ),
+        (
+            &["--filter", "not rare", "--keep-unknown"],
+            &["--filter", &not_long, "--keep-unknown"],
+        ),
+        (
+            &["--filter", "rare or pass", "--keep-unknown"],
+            &["--filter", &or_pass, "--keep-unknown"],
+        ),
+        (
+            &["--filter", "gq >= 20 and rare", "--keep-unknown"],
+            &["--filter", &with_gq, "--keep-unknown"],
+        ),
+    ];
+    for &(short_args, long_args) in pairs {
+        assert_rare_matches_long(&svc, vcf, short_args, long_args);
+    }
+}
+
+#[test]
+fn rare_equals_the_long_line_on_exome_fixtures_and_both_builds() {
+    let not_long = format!("not ({RARE})");
+    for fixture in [ONE_EXOME, HARDLY_READ, TINY_HIGHEST_GROUP, ONE_X_ONE_Y] {
+        for &(short_args, long_args) in &[
+            (&["--filter", "rare"][..], &["--filter", RARE][..]),
+            (&["--filter", "not rare"], &["--filter", &not_long]),
+            (
+                &["--filter", "rare = missing"],
+                &["--filter", "gnomad_max_af = missing"],
+            ),
+            (
+                &["--filter", "rare", "--keep-unknown"],
+                &["--filter", RARE, "--keep-unknown"],
+            ),
+        ] {
+            assert_rare_matches_long(&service, fixture, short_args, long_args);
+        }
+    }
+
+    // Both builds: GRCh37 WITH gnomAD matches the long line in CLI and web reader.
+    let (vcf, map) = (&BOUNDARIES.0, &BOUNDARIES.1);
+    let svc = custom_gnomad_service(map, true);
+    let vcf37 = vcf.replace("##reference=GRCh38", "##reference=GRCh37");
+    for &(short_args, long_args) in &[
+        (
+            &["--assembly", "GRCh37", "--filter", "rare"][..],
+            &["--assembly", "GRCh37", "--filter", RARE][..],
+        ),
+        (
+            &["--assembly", "GRCh37", "--filter", "rare", "--keep-unknown"],
+            &["--assembly", "GRCh37", "--filter", RARE, "--keep-unknown"],
+        ),
+    ] {
+        assert_rare_matches_long(&svc, &vcf37, short_args, long_args);
+    }
+
+    // Both builds: GRCh37 WITHOUT gnomAD refuses identically to the long line in CLI and web reader.
+    let grch37 = "##fileformat=VCFv4.2\n##reference=GRCh37\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr7\t140453136\tbraf\tA\tT\t50\tPASS\t.\n";
+    let (out_rare, _) = pipe(
+        service,
+        grch37,
+        &[
+            "--json",
+            "vcf",
+            "-",
+            "--assembly",
+            "GRCh37",
+            "--filter",
+            "rare",
+        ],
+    );
+    let (out_long, _) = pipe(
+        service,
+        grch37,
+        &[
+            "--json",
+            "vcf",
+            "-",
+            "--assembly",
+            "GRCh37",
+            "--filter",
+            RARE,
+        ],
+    );
+    assert_eq!(
+        out_rare.status.code(),
+        Some(1),
+        "GRCh37 without gnomAD exits 1"
+    );
+    assert!(
+        out_rare.stdout.is_empty(),
+        "no output on missing gnomAD build"
+    );
+    assert_eq!(
+        summary(&out_rare),
+        summary(&out_long),
+        "GRCh37 refusal matches long line"
+    );
+    let mut page =
+        in_a_page::Page::start(&service, grch37, &json!({"filter": "rare"}), None).unwrap();
+    page.read().unwrap();
+    parts(&mut page);
+    assert_eq!(page.progress()["done"], false, "GRCh37 web reader holds");
+    assert_eq!(
+        page.progress()["held"]["message"],
+        "The service has no gnomAD frequencies for GRCh37."
+    );
+}
+
+#[test]
+fn rare_works_as_a_column_like_pass_and_gnomad_max_af() {
+    // Without gnomad status column: empty cells say `not covered` or `too few read`.
+    let (out, calls) = run(HARDLY_READ, &["--columns", "id,rare"]);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "id\trare\n\
+         ROW_ELSEWHERE\tnot covered\n\
+         ROW_ZERO\ttrue\n\
+         ROW_LEFT_OUT\ttoo few read\n\
+         ROW_SHALLOW\tnot covered\n\
+         ROW_FEW\ttrue\n\
+         ROW_HARDLY_READ\tnot covered\n\
+         ROW_ON_X\tfalse\n",
+        "rare column formats true/false and names missing gnomAD cells"
+    );
+    let body: Value = serde_json::from_str(&calls[0].body).unwrap();
+    assert_eq!(
+        body["fields"],
+        json!(["gnomad.groups"]),
+        "columns rare requests only gnomad.groups"
+    );
+
+    // With gnomad status column: not_covered stays empty, too few read still says so.
+    let (out, _) = run(HARDLY_READ, &["--columns", "id,gnomad,rare"]);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "id\tgnomad\trare\n\
+         ROW_ELSEWHERE\tnot_covered\t\n\
+         ROW_ZERO\tzero\ttrue\n\
+         ROW_LEFT_OUT\tseen\ttoo few read\n\
+         ROW_SHALLOW\tnot_covered\t\n\
+         ROW_FEW\tseen\ttrue\n\
+         ROW_HARDLY_READ\tnot_covered\t\n\
+         ROW_ON_X\tseen\tfalse\n"
+    );
+
+    // Web reader live cells match pass/gnomad_max_af (empty when missing).
+    let mut page =
+        in_a_page::Page::open(&service, HARDLY_READ, &json!({"columns": ["id", "rare"]})).unwrap();
+    assert_eq!(
+        page.cells(),
+        [
+            json!(["ROW_ELSEWHERE", ""]),
+            json!(["ROW_ZERO", "true"]),
+            json!(["ROW_LEFT_OUT", ""]),
+            json!(["ROW_SHALLOW", ""]),
+            json!(["ROW_FEW", "true"]),
+            json!(["ROW_HARDLY_READ", ""]),
+            json!(["ROW_ON_X", "false"]),
+        ]
+    );
+
+    // JSON rows include gnomad automatically when --filter rare is used without --fields.
+    let (out, _) = run(ONE_EXOME, &["--filter", "rare"]);
+    assert_eq!(
+        rows(&out)[0]["alts"][0]["result"]["gnomad"]["status"],
+        "zero"
+    );
+    assert_eq!(
+        rows(&out)[0]["alts"][0]["result"]["releases"]["gnomad"],
+        "4.1 exomes"
+    );
+}
+
+#[test]
+fn rare_needs_a_lookup_and_rejects_bad_uses() {
+    for (args, expected) in [
+        (
+            &["--json", "vcf", "-", "--no-lookup", "--filter", "rare"][..],
+            "The filter asks about rare, which has to be looked up. Leave out --no-lookup.",
+        ),
+        (
+            &[
+                "--json",
+                "vcf",
+                "-",
+                "--no-lookup",
+                "--filter",
+                "rare = missing",
+            ],
+            "The filter asks about rare, which has to be looked up. Leave out --no-lookup.",
+        ),
+        (
+            &["--tsv", "vcf", "-", "--no-lookup", "--columns", "id,rare"],
+            "The table asks for rare, which has to be looked up. Leave out --no-lookup.",
+        ),
+    ] {
+        let (out, calls) = pipe(service, ONE_EXOME, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(calls.is_empty(), "{args:?} must make no network calls");
+        assert_eq!(summary(&out)["error"]["code"], "usage", "{args:?}");
+        assert_eq!(summary(&out)["error"]["message"], expected, "{args:?}");
+    }
+    let (out, calls) = pipe(
+        service,
+        ONE_EXOME,
+        &["--json", "vcf", "-", "--sort", "rare"],
+    );
+    assert_eq!(out.status.code(), Some(2), "--sort rare exits 2");
+    assert!(calls.is_empty(), "--sort rare makes no calls");
+    assert_eq!(summary(&out)["error"]["code"], "invalid_sort");
+    assert!(
+        summary(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("'rare' at character 1 has no order of its own.")
+    );
+    for bad in ["rare = true", "rare < 1"] {
+        let (out, calls) = pipe(service, ONE_EXOME, &["--json", "vcf", "-", "--filter", bad]);
+        assert_eq!(out.status.code(), Some(2), "{bad}");
+        assert!(calls.is_empty(), "{bad} makes no calls");
+        let msg = summary(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(
+            msg.contains("'rare' stands alone") && msg.contains("Write rare or not rare."),
+            "{bad}: {msg}"
+        );
+    }
+    let older = before("gnomad.groups");
+    for args in [
+        &["--json", "vcf", "-", "--filter", "rare"][..],
+        &["--json", "vcf", "-", "--filter", "rare = missing"],
+        &["--tsv", "vcf", "-", "--columns", "id,rare"],
+    ] {
+        let (out, _) = pipe(older, ONE_X_ONE_Y, args);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_ne!(out.status.code(), Some(0), "{args:?}: {err}");
+        assert!(
+            err.contains("Unknown field: gnomad.groups"),
+            "{args:?}: {err}"
+        );
+    }
+    let mut page =
+        in_a_page::Page::start(&older, ONE_X_ONE_Y, &json!({"filter": "rare"}), None).unwrap();
+    page.read().unwrap();
+    parts(&mut page);
+    assert_eq!(
+        page.progress()["held"]["message"],
+        "Unknown field: gnomad.groups"
+    );
+    let newer = |call: &Call| {
+        let (status, body, headers) = service(call);
+        (status, body.replace("\"zero\"", "\"guessed\""), headers)
+    };
+    let (out, _) = pipe(
+        newer,
+        ONE_EXOME,
+        &["--json", "vcf", "-", "--filter", "rare"],
+    );
+    let counts = summary(&out);
+    assert_eq!(counts["faults"], 1, "{counts}");
+    assert_eq!(counts["rows_unknown"], 3, "unknown status is never rare");
+}
+
+#[test]
+fn rare_appears_in_filter_fields_and_web_reader_metadata() {
+    let out = command()
+        .args(["filter-fields", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let fields: Vec<Value> = String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let rare = fields
+        .iter()
+        .find(|f| f["name"] == "rare")
+        .expect("filter-fields --json must list rare");
+    assert_eq!(rare["type"], "flag");
+    assert_eq!(rare["sorts"], false);
+    assert_eq!(rare["column"], "rare");
+    assert_eq!(rare["example"], "rare and pass");
+    let meaning = rare["meaning"].as_str().unwrap();
+    assert_eq!(
+        meaning,
+        "Looked up. Short for gnomad_max_af < 0.01 or gnomad_max_an < 2000, and unknown where \
+         neither is true and either is missing or unknown. Those two don't look at Finnish, \
+         Ashkenazi Jewish and remaining people; gnomad_left_out_af has theirs."
+    );
+    let gnomad_meaning = fields.iter().find(|f| f["name"] == "gnomad").unwrap()["meaning"]
+        .as_str()
+        .unwrap();
+    assert!(
+        gnomad_meaning.contains("except gnomad_max_af on zero"),
+        "unexpected gnomad meaning: {gnomad_meaning}"
+    );
+    let mut page =
+        in_a_page::Page::open(&service, HARDLY_READ, &json!({"filter": "rare"})).unwrap();
+    let cols = page.ask(&json!({"do": "columns"})).unwrap();
+    let web_rare = cols
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "rare")
+        .expect("web reader columns() must list rare");
+    assert_eq!(web_rare["type"], "flag");
+    assert_eq!(web_rare["sorts"], false);
+    assert_eq!(web_rare["column"], "rare");
+    assert_eq!(web_rare["looksUp"], true);
+    assert_eq!(web_rare["example"], "rare and pass");
+    let found = page
+        .wait(&json!({"do": "choices", "field": "rare"}))
+        .unwrap();
+    assert_eq!(found["missing"], 4, "choices missing count: {found}");
+    assert_eq!(
+        found["values"],
+        json!([{"value": "yes", "count": 2}, {"value": "no", "count": 1}]),
+        "choices yes/no counts: {found}"
+    );
+    let steps = page
+        .ask(&json!({"do": "read_filter", "text": "rare and not rare and rare = missing and rare != missing"}))
+        .unwrap();
+    let steps = steps.as_array().unwrap();
+    assert_eq!(steps.len(), 4);
+    for (step, expected) in
+        steps
+            .iter()
+            .zip(["rare", "not rare", "rare = missing", "not rare = missing"])
+    {
+        let written = page
+            .ask(&json!({"do": "write_condition", "condition": step["simple"]}))
+            .unwrap();
+        assert_eq!(written, expected);
+    }
+}
+
+#[test]
+fn rare_handles_spellings_files_vcf_output_and_nothing_found() {
+    let (vcf, map) = (&BOUNDARIES.0, &BOUNDARIES.1);
+    let svc = custom_gnomad_service(map, true);
+
+    // Case-insensitive spellings work in --filter and --columns.
+    let expected_ids = kept(ONE_EXOME, "rare");
+    assert_eq!(kept(ONE_EXOME, "RARE"), expected_ids, "uppercase RARE");
+    assert_eq!(kept(ONE_EXOME, "Rare"), expected_ids, "titlecase Rare");
+    assert_eq!(kept(ONE_EXOME, "NOT RARE"), kept(ONE_EXOME, "not rare"));
+    assert_eq!(
+        kept(ONE_EXOME, "RARE = MISSING"),
+        kept(ONE_EXOME, "rare = missing")
+    );
+    let (out_upper, _) = run(HARDLY_READ, &["--columns", "id,RARE"]);
+    let (out_lower, _) = run(HARDLY_READ, &["--columns", "id,rare"]);
+    assert_eq!(
+        String::from_utf8(out_upper.stdout)
+            .unwrap()
+            .replacen("RARE", "rare", 1),
+        String::from_utf8(out_lower.stdout).unwrap()
+    );
+
+    // VCF output matches the long line byte-for-byte.
+    let (vcf_rare, _) = pipe(
+        svc,
+        vcf,
+        &["vcf", "-", "--out-format", "vcf", "--filter", "rare"],
+    );
+    let (vcf_long, _) = pipe(
+        svc,
+        vcf,
+        &["vcf", "-", "--out-format", "vcf", "--filter", RARE],
+    );
+    assert_eq!(vcf_rare.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(vcf_rare.stdout).unwrap(),
+        String::from_utf8(vcf_long.stdout).unwrap()
+    );
+
+    // Reading from a file path (not only stdin pipe) works identically.
+    let path = std::env::temp_dir().join(format!("hgvs-rare-file-{}.vcf", std::process::id()));
+    std::fs::write(&path, ONE_EXOME).unwrap();
+    let (from_file, _) = hgvs_loopback::serve(service, |url| {
+        command()
+            .args(["--url", url, "--json", "vcf", path.to_str().unwrap()])
+            .args(["--filter", "rare"])
+            .output()
+    })
+    .unwrap();
+    let _ = std::fs::remove_file(&path);
+    let (from_pipe, _) = pipe(
+        service,
+        ONE_EXOME,
+        &["--json", "vcf", "-", "--filter", "rare"],
+    );
+    assert_eq!(from_file.status.code(), Some(0));
+    assert_eq!(from_file.stdout, from_pipe.stdout);
+    assert_eq!(summary(&from_file), summary(&from_pipe));
+
+    // Nothing found: only common rows (0 kept, 0 unknown) and only not_covered rows (0 kept, 1 unknown).
+    let header =
+        "##fileformat=VCFv4.2\n##reference=GRCh38\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n";
+    let only_common = format!("{header}chr1\t600\tB_EXACT_COMMON\tA\tC\t50\tPASS\t.\n");
+    let (out, _) = pipe(
+        svc,
+        &only_common,
+        &["--json", "vcf", "-", "--filter", "rare"],
+    );
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty());
+    assert_eq!(
+        (&summary(&out)["rows_kept"], &summary(&out)["rows_unknown"]),
+        (&json!(0), &json!(0))
+    );
+    let only_uncovered = format!("{header}chr1\t400\tB_NOT_COVERED\tA\tC\t50\tPASS\t.\n");
+    let (out, _) = pipe(
+        svc,
+        &only_uncovered,
+        &["--json", "vcf", "-", "--filter", "rare"],
+    );
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty());
+    assert_eq!(summary(&out)["rows_kept"], 0);
+    assert_eq!(summary(&out)["rows_unknown"], 1);
+    assert_eq!(summary(&out)["gnomad_cannot_say"]["alleles"], 1);
+}
+
+#[test]
+fn rare_treats_partial_replies_as_unknown_not_missing() {
+    let row = hgvs_sh::vcf::Row::parse("chr1\t100\t.\tA\tC\t50\tPASS\t.", 1).unwrap();
+    let f_rare = hgvs_sh::vcf::RowFilter::new(hgvs_sh::vcf::read_filter("rare").unwrap(), vec![]);
+    let f_missing =
+        hgvs_sh::vcf::RowFilter::new(hgvs_sh::vcf::read_filter("rare = missing").unwrap(), vec![]);
+    let f_long_missing = hgvs_sh::vcf::RowFilter::new(
+        hgvs_sh::vcf::read_filter("gnomad_max_af = missing").unwrap(),
+        vec![],
+    );
+    for partial in [
+        json!({"input": "chr1|100|A|C", "assembly": "GRCh38", "releases": {}, "hgvs_g": "NC_000001.11:g.100A>C"}),
+        json!({"input": "chr1|100|A|C", "assembly": "GRCh38", "releases": {"gnomad": "4.1"}, "hgvs_g": "NC_000001.11:g.100A>C", "gnomad": {"status": "seen"}}),
+        json!({"input": "chr1|100|A|C", "assembly": "GRCh38", "releases": {"gnomad": "4.1"}, "hgvs_g": "NC_000001.11:g.100A>C", "gnomad": {"status": "zero"}}),
+    ] {
+        let reply: hgvs_sh::AnnotationResult = serde_json::from_value(partial.clone()).unwrap();
+        assert_eq!(
+            f_rare.decide(&row, 0, Some(&reply)),
+            hgvs_sh::filter::Answer::Unknown,
+            "rare is Unknown on partial reply {partial}"
+        );
+        assert_eq!(
+            f_missing.decide(&row, 0, Some(&reply)),
+            hgvs_sh::filter::Answer::Unknown,
+            "rare = missing is Unknown on partial reply {partial}"
+        );
+        assert_eq!(
+            f_missing.decide(&row, 0, Some(&reply)),
+            f_long_missing.decide(&row, 0, Some(&reply)),
+            "rare = missing matches gnomad_max_af = missing on partial reply {partial}"
+        );
+    }
+}
+
+fn meaning_vcf_and_gnomad() -> (String, Map<String, Value>) {
+    let header = "##fileformat=VCFv4.2\n##reference=GRCh38\n\
+        #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS\n";
+    let rows = [
+        "chr1\t100\tM_FINNISH_COMMON\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t200\tM_ASJ_COMMON\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t300\tM_REMAINING_COMMON\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t400\tM_SMALL_HIGH\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+        "chr1\t500\tM_SMALL_NONE\tA\tC\t50\tPASS\t.\tGT:GQ\t0/1:30",
+    ];
+    let g = |name: &str, ac: u64, an: u64, af: f64| json!({"group": name, "allele_count": ac, "allele_number": an, "frequency": af, "homozygotes": 0});
+    let seen = |ac: u64, an: u64, af: f64, groups: Value| json!({"status": "seen", "allele_count": ac, "allele_number": an, "frequency": af, "homozygotes": 0, "highest": null, "groups": groups, "warnings": []});
+    let entries = [
+        // 5% in left-out Finnish (25,000 alleles) and 0.01% in compared nfe (20,000 alleles) -> rare.
+        (
+            "chr1|100|A|C",
+            seen(
+                1252,
+                45000,
+                0.0278222,
+                json!([g("fin", 1250, 25000, 0.05), g("nfe", 2, 20000, 0.0001)]),
+            ),
+        ),
+        // 4% in left-out Ashkenazi Jewish (25,000 alleles) and 0.01% in compared nfe -> rare.
+        (
+            "chr1|200|A|C",
+            seen(
+                1002,
+                45000,
+                0.0222667,
+                json!([g("asj", 1000, 25000, 0.04), g("nfe", 2, 20000, 0.0001)]),
+            ),
+        ),
+        // 3% in left-out remaining (25,000 alleles) and 0.01% in compared nfe -> rare.
+        (
+            "chr1|300|A|C",
+            seen(
+                752,
+                45000,
+                0.0167111,
+                json!([g("remaining", 750, 25000, 0.03), g("nfe", 2, 20000, 0.0001)]),
+            ),
+        ),
+        // 40% in a compared group of 1,900 alleles, with no larger compared group -> rare.
+        (
+            "chr1|400|A|C",
+            seen(760, 1900, 0.4, json!([g("afr", 760, 1900, 0.4)])),
+        ),
+        // 5% in left-out Finnish, 0 copies in a small compared group (1,900 alleles) -> unknown.
+        (
+            "chr1|500|A|C",
+            seen(
+                100,
+                3900,
+                0.025641,
+                json!([g("fin", 100, 2000, 0.05), g("nfe", 0, 1900, 0.0)]),
+            ),
+        ),
+    ];
+    let map = entries.into_iter().map(|(k, v)| (k.into(), v)).collect();
+    (format!("{header}{}\n", rows.join("\n")), map)
+}
+
+#[test]
+fn rare_meaning_covers_left_out_groups_and_small_compared_groups() {
+    static MEANING: LazyLock<(String, Map<String, Value>)> = LazyLock::new(meaning_vcf_and_gnomad);
+    let (vcf, map) = (&MEANING.0, &MEANING.1);
+    let svc = custom_gnomad_service(map, true);
+
+    assert_rare_matches_long(&svc, vcf, &["--filter", "rare"], &["--filter", RARE]);
+    let cols = "id,rare,gnomad_max_af,gnomad_max_an,gnomad_left_out_af";
+    let (out, _) = pipe(svc, vcf, &["--tsv", "vcf", "-", "--columns", cols]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "id\trare\tgnomad_max_af\tgnomad_max_an\tgnomad_left_out_af\n\
+         M_FINNISH_COMMON\ttrue\t0.0001\t20000\t0.05\n\
+         M_ASJ_COMMON\ttrue\t0.0001\t20000\t0.04\n\
+         M_REMAINING_COMMON\ttrue\t0.0001\t20000\t0.03\n\
+         M_SMALL_HIGH\ttrue\t0.4\t1900\t\n\
+         M_SMALL_NONE\ttoo few read\ttoo few read\ttoo few read\t0.05\n"
+    );
+    let ids_of = |filter: &str| {
+        let (out, _) = pipe(
+            svc,
+            vcf,
+            &["--tsv", "vcf", "-", "--columns", "id", "--filter", filter],
+        );
+        assert_eq!(out.status.code(), Some(0));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert_eq!(
+        ids_of("rare"),
+        "id\nM_FINNISH_COMMON\nM_ASJ_COMMON\nM_REMAINING_COMMON\nM_SMALL_HIGH\n"
+    );
+    assert_eq!(ids_of("rare and gnomad_left_out_af < 0.01"), "id\n");
+    assert_eq!(ids_of("rare = missing"), "id\nM_SMALL_NONE\n");
+}

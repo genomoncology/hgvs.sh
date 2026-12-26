@@ -388,7 +388,7 @@ fn filter_fields_lists_every_column() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     let (only, fields): (Vec<_>, Vec<_>) = rows.iter().partition(|row| row["type"] == "column");
-    assert_eq!((fields.len(), only.len()), (36, 31));
+    assert_eq!((fields.len(), only.len()), (37, 31));
     let renamed: Vec<_> = fields
         .iter()
         .filter(|row| row["name"] != row["column"])
@@ -414,7 +414,7 @@ fn filter_fields_lists_every_column() {
     let today: BTreeSet<_> = head.trim_end().split('\t').collect();
     assert_eq!(today.len(), 40);
     assert!(today.is_subset(&known));
-    assert_eq!(known.len(), 67);
+    assert_eq!(known.len(), 68);
     let names: Vec<_> = rows
         .iter()
         .map(|row| row["name"].as_str().unwrap())

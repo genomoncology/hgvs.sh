@@ -353,10 +353,11 @@ fn counted<'a>(args: &[&'a str]) -> Vec<&'a str> {
         "protein",
         "clinvar",
         "gnomad",
+        "rare",
     ];
     let is_read = |name: &str| {
         let mut values = args.iter().skip_while(|arg| **arg != name).skip(1);
-        let line = values.next().unwrap_or(&"");
+        let line = values.next().unwrap_or(&"").to_ascii_lowercase();
         looks_up.iter().any(|field| line.contains(field))
     };
     let mut counted = args.to_vec();

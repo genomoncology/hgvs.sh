@@ -16,6 +16,8 @@ const LEFT_OUT: &[&str] = &["asj", "fin", "remaining"];
 /// ClinGen's least number of alleles for a group whose frequency counts against a variant
 /// (pmc.ncbi.nlm.nih.gov/articles/PMC6188666).
 const LARGE: u64 = 2_000;
+/// The highest frequency that counts as rare.
+const RARE: f64 = 0.01;
 
 /// Why a variant that gnomAD lists has no highest frequency.
 const FEW_COMPARED: &str = "gnomAD read hardly anyone in the groups that it compares";
@@ -27,7 +29,7 @@ impl Column {
     pub(super) fn compares_groups(self) -> bool {
         matches!(
             self,
-            Self::GnomadMaxAf | Self::GnomadMaxGroup | Self::GnomadMaxAn
+            Self::Rare | Self::GnomadMaxAf | Self::GnomadMaxGroup | Self::GnomadMaxAn
         )
     }
 
@@ -42,6 +44,9 @@ impl Column {
 pub(super) fn frequency(reply: Option<&AnnotationResult>, column: Column) -> Option<Value<'_>> {
     if !column.is_frequency() {
         return None;
+    }
+    if column == Column::Rare {
+        return Some(rare(reply));
     }
     let Some(gnomad) = reply.and_then(|reply| reply.gnomad.as_deref()) else {
         return Some(Value::Unknown);
@@ -63,6 +68,24 @@ fn word(status: GnomadStatus) -> &'static str {
         GnomadStatus::Zero => "zero",
         GnomadStatus::NotSeen => "not_seen",
         GnomadStatus::NotCovered => "not_covered",
+    }
+}
+
+/// `gnomad_max_af < 0.01 or gnomad_max_an < 2000`, from those two fields.
+fn rare(reply: Option<&AnnotationResult>) -> Value<'static> {
+    let below = |column, limit| match frequency(reply, column) {
+        Some(Value::Number(value)) => Value::Flag(value < limit),
+        Some(Value::Missing) => Value::Missing,
+        _ => Value::Unknown,
+    };
+    match (
+        below(Column::GnomadMaxAf, RARE),
+        below(Column::GnomadMaxAn, LARGE as f64),
+    ) {
+        (Value::Flag(true), _) | (_, Value::Flag(true)) => Value::Flag(true),
+        (Value::Flag(false), Value::Flag(false)) => Value::Flag(false),
+        (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        _ => Value::Missing,
     }
 }
 

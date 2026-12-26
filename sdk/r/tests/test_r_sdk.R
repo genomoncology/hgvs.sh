@@ -1462,7 +1462,7 @@ run_test("saved_alleles_of_only_T_stay_text_when_read_as_the_docs_say", function
   path <- tempfile(fileext = ".csv")
   on.exit(unlink(path))
   write.csv(data.frame(allele_key_alt = c("T", "T")), path, row.names = FALSE)
-  for (doc in c("sdk/r/README.md", "sdk/r/man/hgvs_flatten.Rd")) {
+  for (doc in c("docs/r.md", "sdk/r/man/hgvs_flatten.Rd")) {
     text <- paste(readLines(file.path(repo_root, doc)), collapse = "\n")
     calls <- regmatches(text, gregexpr("read[.]csv[(]path[^)]*[)]", text))[[1L]]
     assert_true(length(calls) > 0L, paste(doc, "shows how to read a saved table"))

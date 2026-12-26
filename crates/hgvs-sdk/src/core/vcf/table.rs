@@ -468,6 +468,7 @@ pub fn field_text(
         Column::ClinVarStars | Column::ClinVarTumorStars => true,
         _ => {
             return match frequency(reply, column) {
+                Some(Value::Flag(flag)) => flag.to_string(),
                 Some(Value::Number(number)) => number.to_string(),
                 Some(Value::Text(text)) => text.to_owned(),
                 Some(_) => String::new(),

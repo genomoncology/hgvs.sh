@@ -17,7 +17,7 @@ import time
 REPO_ROOT = Path(__file__).resolve().parents[3]
 R_SDK_DIR = REPO_ROOT / "sdk/r"
 TESTS_DIR = R_SDK_DIR / "tests"
-README_PATH = R_SDK_DIR / "README.md"
+PAGES = [R_SDK_DIR / "README.md", REPO_ROOT / "docs/r.md"]
 
 sys.path.insert(0, str(TESTS_DIR))
 
@@ -180,12 +180,14 @@ cat(sprintf("INTERRUPTED_OK dt=%.3f\\n", dt))
 
 
 def run_readme_examples(rscript: str, install_lib: Path, env: dict[str, str], srv_url: str) -> None:
-    if not README_PATH.is_file():
-        sys.exit(f"Missing README: {README_PATH}")
-    text = README_PATH.read_text(encoding="utf-8")
-    blocks = re.findall(r"```r\n(.*?)```", text, flags=re.DOTALL)
-    if not blocks:
-        sys.exit(f"No ```r examples found in {README_PATH}")
+    blocks = []
+    for page in PAGES:
+        found = re.findall(r"```r\n(.*?)```", page.read_text(encoding="utf-8"), flags=re.DOTALL)
+        # The package under test is installed already, and check_guides.py follows the line that installs it.
+        found = [block for block in found if not block.startswith("install.packages(")]
+        if not found:
+            sys.exit(f"No ```r examples found in {page}")
+        blocks += found
     print(f"Running {len(blocks)} README example block(s)...", flush=True)
     for idx, block in enumerate(blocks):
         script = (

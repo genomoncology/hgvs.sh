@@ -330,7 +330,7 @@ const WRONG_LINES: &[(&str, &str)] = &[
     ),
     (
         "zygosity = het",
-        "Unknown field 'zygosity' at character 1. The fields are pass, filter, depth, gq, genotype, allele_fraction, caller_fraction, alt_reads, new_in_child, both_copies, x_from_mother, well_read, quality, chromosome, position, id, ref, alt, gene, consequence, transcript, protein, clinvar, clinvar_tumor, clinvar_tumor_use, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad, gnomad_max_af, gnomad_max_group, gnomad_max_an, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.",
+        "Unknown field 'zygosity' at character 1. The fields are pass, filter, depth, gq, genotype, allele_fraction, caller_fraction, alt_reads, new_in_child, both_copies, x_from_mother, well_read, quality, chromosome, position, id, ref, alt, gene, consequence, transcript, protein, clinvar, clinvar_tumor, clinvar_tumor_use, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad, rare, gnomad_max_af, gnomad_max_group, gnomad_max_an, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.",
     ),
     (
         "genotype = hte",
@@ -662,7 +662,7 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
         .map(|line| serde_json::from_str(line).unwrap())
         .filter(|row: &Value| row["type"] != "column")
         .collect();
-    assert_eq!(fields.len(), 36);
+    assert_eq!(fields.len(), 37);
     assert_eq!(
         fields[4],
         json!({"name": "genotype", "type": "choice", "values": ["het", "hom", "ref"],

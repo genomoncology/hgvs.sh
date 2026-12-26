@@ -96,7 +96,7 @@ HBB	NM_000518.5:c.20A>T	NP_000509.1:p.(Glu7Val)	Pathogenic
 TP53	NM_000546.6:c.844C>T	NP_000537.3:p.(Arg282Trp)	Pathogenic/Likely pathogenic
 ```
 
-BRAF's row is left out because laboratories disagree. ClinVar calls that "Conflicting classifications of pathogenicity", which this filter doesn't find. The last row is left out for its quality. Write `has`, not `in`: only `has` finds the joined "Pathogenic/Likely pathogenic". For tumors, use `clinvar_tumor`, and `clinvar_tumor_use` for what the tier is about, such as `resistance`.
+BRAF's row is left out because laboratories disagree. ClinVar calls that "Conflicting classifications of pathogenicity", which this filter doesn't find. The last row is left out for its quality. Write `has`, not `in`: only `has` finds the joined "Pathogenic/Likely pathogenic". For tumors, use `clinvar_tumor`, and `clinvar_tumor_use` for what the tier is about, such as `resistance`. Add `rare` (`gnomad_max_af < 0.01 or gnomad_max_an < 2000`) to keep variants under 1% in gnomAD's large compared groups; Finnish, Ashkenazi Jewish and remaining people aren't compared (`gnomad_left_out_af` has theirs), and `hgvs filter-fields` gives the exact rules.
 
 The line below the table counts the rows. `alleles_matched` says how many variants match, and `alleles_unknown` how many couldn't be judged, for example because a value was missing. The table leaves those out, and `--keep-unknown` shows them. The file's header has to name the genome build, as `##reference=GRCh38` does here, or you add `--assembly`. If the positions seem to be from the other build, the command says so.
 

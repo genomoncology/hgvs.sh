@@ -104,7 +104,7 @@ for change in hgvs.search("BRAF V600E").changes:
     print(change.hgvs_c)
 ```
 
-**More:** [a short guide](docs/guides/python.md) · [every function](sdk/python/README.md) · [moving from Biocommons `hgvs`](docs/migrate-from-biocommons.md)
+**More:** [a short guide](docs/guides/python.md) · [all the details](docs/python.md) · [moving from Biocommons `hgvs`](docs/migrate-from-biocommons.md)
 
 ### Node.js
 
@@ -124,7 +124,7 @@ const found = await hgvs.search("BRAF V600E");
 for (const change of found.changes) console.log(change.hgvsC);
 ```
 
-**More:** [a short guide](docs/guides/node.md) · [every function](sdk/typescript/README.md)
+**More:** [a short guide](docs/guides/node.md) · [all the details](docs/node.md)
 
 ### R
 
@@ -144,7 +144,7 @@ found <- hgvs_search("BRAF V600E")
 cat(found$hgvs_c, sep = "\n")
 ```
 
-**More:** [a short guide](docs/guides/r.md) · [every function](sdk/r/README.md)
+**More:** [a short guide](docs/guides/r.md) · [all the details](docs/r.md)
 
 ### Rust
 
@@ -174,7 +174,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**More:** [a short guide](docs/guides/rust.md) · [every function](crates/hgvs-sdk/README.md)
+**More:** [a short guide](docs/guides/rust.md) · [all the details](docs/rust.md)
 
 ## What you can do
 
