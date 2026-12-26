@@ -1,0 +1,121 @@
+{
+  "chr1|100|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.100A>T",
+    "names_available": 2,
+    "names": [
+      {
+        "transcript": "NM_000201.1",
+        "gene": "SGENE1",
+        "canonical": true,
+        "hgvs_c": "NM_000201.1:c.10A>T",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      },
+      {
+        "transcript": "NM_000201.2",
+        "gene": "SGENE1B",
+        "canonical": true,
+        "hgvs_c": "NM_000201.2:c.10A>T",
+        "consequence": "Missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    }
+  },
+  "chr1|200|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.200A>T",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000202.1",
+        "gene": "SGENE2",
+        "canonical": true,
+        "hgvs_c": "NM_000202.1:c.20-2A>T",
+        "consequence": "SPLICE_ACCEPTOR",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    }
+  },
+  "chr1|300|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.300A>T",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000203.1",
+        "gene": "SGENE3",
+        "canonical": true,
+        "hgvs_c": "NM_000203.1:c.30+80A>T",
+        "consequence": "Intronic",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    }
+  },
+  "chr1|400|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.400A>T",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000204.1",
+        "gene": "SGENE4",
+        "canonical": true,
+        "hgvs_c": "NM_000204.1:c.40A>T",
+        "consequence": "synonymous",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    }
+  },
+  "chr1|500|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.500A>T",
+    "names_available": 0,
+    "names": [],
+    "clinvar": {
+      "status": "no_match"
+    }
+  }
+}

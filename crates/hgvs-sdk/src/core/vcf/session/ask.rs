@@ -96,7 +96,7 @@ impl Fault {
     }
 }
 
-fn read_filter(line: &str) -> Result<Filter<Column>, Fault> {
+pub(super) fn read_filter(line: &str) -> Result<Filter<Column>, Fault> {
     super::super::read_filter(line).map_err(|error| Fault::at("invalid_filter", error))
 }
 
@@ -200,6 +200,18 @@ pub(super) struct Plans {
     ped: Option<Ped>,
     keep_unknown: bool,
     transcripts: Transcripts,
+}
+
+pub(super) fn cast_fault(header: &Header, chosen: Option<&str>, fault: CastFault) -> Fault {
+    let message = fault.message();
+    let (code, role, why) = match fault {
+        CastFault::Role { role, why, .. } => ("role_needed", Some(role), Some(why)),
+        // A name that the file doesn't have.
+        CastFault::People(why) if chosen.is_some() => return Fault::about_people("usage", why),
+        CastFault::People(why) => ("sample_needed", None, Some(why)),
+    };
+    let samples = Some(header.samples().to_vec());
+    Fault::about(code, &message, AboutPeople { samples, role, why })
 }
 
 impl Plans {
@@ -317,20 +329,21 @@ impl Plans {
         }
     }
 
+    /// Who is who in the file with this header.
+    pub(super) fn people(&self, header: &Header) -> Result<People, Fault> {
+        People::find(header, self.ped.as_ref(), &self.ask.roles).map_err(|w| {
+            let code = if w.is_conflict() {
+                "role_conflict"
+            } else {
+                "usage"
+            };
+            Fault::about_people(code, w)
+        })
+    }
+
     /// Whose values to read in the file with this header.
     pub(super) fn crew(&self, header: &Header) -> Result<Crew, Fault> {
-        let people = People::find(header, self.ped.as_ref(), &self.ask.roles);
-        let people = people.map_err(|why| {
-            let is_conflict = why.is_conflict();
-            Fault::about_people(
-                if is_conflict {
-                    "role_conflict"
-                } else {
-                    "usage"
-                },
-                why,
-            )
-        })?;
+        let people = self.people(header)?;
         let reads = Reads {
             filter: self.filter.as_ref(),
             order: self.order.as_ref(),
@@ -344,19 +357,7 @@ impl Plans {
             chosen,
             self.named.assembly.as_deref(),
         )
-        .map_err(|fault| {
-            let message = fault.message();
-            let (code, role, why) = match fault {
-                CastFault::Role { role, why, .. } => ("role_needed", Some(role), Some(why)),
-                // A name that the file doesn't have.
-                CastFault::People(why) if chosen.is_some() => {
-                    return Fault::about_people("usage", why);
-                }
-                CastFault::People(why) => ("sample_needed", None, Some(why)),
-            };
-            let samples = Some(header.samples().to_vec());
-            Fault::about(code, &message, AboutPeople { samples, role, why })
-        })?;
+        .map_err(|fault| cast_fault(header, chosen, fault))?;
         let known = people.persons().iter().map(|person| Known {
             affected: person.affected,
             in_use: cast.people().contains(person),

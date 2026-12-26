@@ -33,6 +33,7 @@ pub(super) const CONSEQUENCES: &[&str] = &[
     "intronic",
     "promoter",
     "noncoding",
+    "unknown",
 ];
 
 /// The Sequence Ontology's code and name (sequenceontology.org) for each word that the service

@@ -3,6 +3,7 @@
 mod ask;
 mod choices;
 mod counts;
+mod diagram;
 mod gunzip;
 mod hold;
 mod kept;
@@ -20,6 +21,7 @@ mod tests;
 pub use ask::{Ask, Fault, Named, Who, conditions, write};
 pub use choices::{Choices, Wish as ChoicesWish};
 pub use counts::{Count as FilterCount, Found, Wish as CountsWish};
+pub use diagram::{DiagramData, DiagramKind, DiagramResult, DiagramWho, QuestionCounts, Slice};
 pub use notes::Told;
 pub use replies::Answered;
 
@@ -28,6 +30,7 @@ use super::{AnnotatedVcf, Cast, Header, Lookup, NoteField, Outcome, Row, Source,
 use ask::{Crew, Plans};
 use choices::{Count, Wish};
 use counts::Counting;
+use diagram::Diagrams;
 use hold::Held;
 use kept::Keep;
 use notes::{Counts, Notes};
@@ -527,6 +530,8 @@ pub struct Session {
     tally: Option<Tally>,
     /// Other filters that are counted beside the question.
     counting: Option<Counting>,
+    /// Circle and chart counts beside the question, one slot per kind.
+    diagrams: Diagrams,
     /// Why the file that was being saved can't be finished.
     broke_saving: Option<Fault>,
     /// Whether that file needs lookups that nobody has fetched. The page is told, because it may
@@ -558,6 +563,7 @@ impl Session {
             count: None,
             tally: None,
             counting: None,
+            diagrams: Diagrams::default(),
             broke_saving: None,
             save_needs_lookups: false,
         })
@@ -620,6 +626,7 @@ impl Session {
         self.count = None;
         self.tally = None;
         self.counting = None;
+        self.diagrams = Diagrams::default();
         self.saving = None;
         self.broke_saving = None;
         self.view = View::default();
@@ -658,6 +665,8 @@ impl Session {
         if let Some(counting) = self.counting.take() {
             self.counting = self.counting_of(counting.wish)?;
         }
+        self.diagrams
+            .restart(&self.plans, &self.contents, self.header.as_ref())?;
         if self.saving.take().is_some() {
             let message =
                 "The data on the service changed while the file was being saved. Save it again.";
@@ -712,6 +721,12 @@ impl Session {
         // Whoever opened the file sees its first rows before anything is counted beside them.
         if let Some(counting) = &mut self.counting
             && counting.go_on(&self.contents, &self.replies, ROWS_AT_ONCE)
+        {
+            return Step::Busy;
+        }
+        if self
+            .diagrams
+            .go_on(&self.contents, &self.replies, ROWS_AT_ONCE)
         {
             return Step::Busy;
         }
@@ -849,7 +864,8 @@ impl Session {
             decided: self.is_read() && run.has_results(&self.contents),
             held: self.replies.held(lookups.waiting),
             save_needs_lookups: self.save_needs_lookups,
-            counts_to_look_up: self.counting.as_ref().map_or(0, Counting::to_look_up),
+            counts_to_look_up: self.counting.as_ref().map_or(0, Counting::to_look_up)
+                + self.diagrams.to_look_up(),
             conditions: conditions.collect(),
             related: run.related(),
             who: self.who(),
@@ -1010,6 +1026,28 @@ impl Session {
         Ok(counting.and_then(|counting| counting.told(&self.contents)))
     }
 
+    /// Count circle parts or chart bars beside the question on screen. None while still counting.
+    pub fn diagram(
+        &mut self,
+        kind: DiagramKind,
+        within: Option<String>,
+        who: Option<DiagramWho>,
+    ) -> Result<Option<DiagramResult>, Fault> {
+        if let Some(fault) = &self.broken {
+            return Err(fault.clone());
+        }
+        let ready = self.is_read();
+        self.diagrams.ask(
+            kind,
+            within,
+            who,
+            &self.plans,
+            &self.contents,
+            self.header.as_ref(),
+            ready,
+        )
+    }
+
     fn row_of(&self, (block, index): Place) -> Option<usize> {
         Some(self.contents.columns.row_of(block, index)?.row)
     }
@@ -1135,13 +1173,19 @@ impl Session {
         }
         if found.1.is_empty() {
             let run = self.run.as_mut()?;
-            found = run.decide_or_find(&mut self.asked, &self.contents, &self.replies, most);
+            let (scope, alleles, _) =
+                run.decide_or_find(&mut self.asked, &self.contents, &self.replies, most);
+            found = (scope, alleles);
         }
-        if found.1.is_empty()
-            && let Some(counting) = &mut self.counting
-            && self.scan.is_none()
-        {
-            found = counting.find_lookup(&self.contents, &self.replies, most);
+        if found.1.is_empty() && self.scan.is_none() {
+            if let Some(counting) = &mut self.counting {
+                found = counting.find_lookup(&self.contents, &self.replies, most);
+            }
+            if found.1.is_empty() {
+                found = self
+                    .diagrams
+                    .find_lookup(&self.contents, &self.replies, most);
+            }
         }
         let run = self.run.as_ref()?;
         if found.1.is_empty()
@@ -1272,6 +1316,7 @@ impl Session {
         if let Some(counting) = &mut self.counting {
             counting.settle(contents, replies, &decided);
         }
+        self.diagrams.settle(contents, replies, &decided);
     }
 
     /// Start to save the results. None while the file is read, because its later rows can have notes.

@@ -7,7 +7,7 @@
 use crate::Call;
 use std::io::{self, BufRead, BufReader, ErrorKind, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
 
@@ -135,12 +135,13 @@ pub(crate) fn run<T: Send>(
             let _finish = Finish(&finished);
             execute(&url)
         });
-        let mut open = Vec::new();
+        let mut open: Vec<Weak<TcpStream>> = Vec::new();
         loop {
             match listener.accept() {
                 Ok((stream, _)) => {
                     let stream = Arc::new(stream);
-                    open.push(Arc::clone(&stream));
+                    open.retain(|s| s.strong_count() > 0);
+                    open.push(Arc::downgrade(&stream));
                     let (url, finished, seen) = (&url, &finished, &seen);
                     scope.spawn(move || {
                         let _hang_up = HangUp(&stream);
@@ -158,7 +159,9 @@ pub(crate) fn run<T: Send>(
             }
         }
         for stream in &open {
-            drop(HangUp(stream));
+            if let Some(stream) = stream.upgrade() {
+                drop(HangUp(&stream));
+            }
         }
         caller
             .join()

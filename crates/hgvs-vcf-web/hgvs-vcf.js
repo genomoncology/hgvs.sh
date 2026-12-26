@@ -115,7 +115,7 @@ class Vcf {
   /** Settles once the reader took or refused every question so far. */
   #asking;
   /** How many calls there were of each kind that a newer one replaces. */
-  #calls = { page: 0, counts: 0 };
+  #calls = { page: 0, counts: 0, family: 0, tumor_normal: 0, shares: 0, effects: 0 };
   /** How many saves there were. The number of each names it. */
   #saves = 0;
 
@@ -137,7 +137,8 @@ class Vcf {
    */
   async #now(what, more) {
     const before = this.#asking;
-    const call = what in this.#calls && ++this.#calls[what];
+    const key = what === 'diagram' ? more.kind : what;
+    const call = key in this.#calls && ++this.#calls[key];
     const found = await this.#reader.ask(what, more);
     const current = this.#reader.current;
     while (before !== this.#asking) {
@@ -146,7 +147,7 @@ class Vcf {
       if (asking === this.#asking) break;
     }
     if (this.#reader.end) throw this.#reader.end;
-    if (this.#reader.current !== current || (call && call !== this.#calls[what])) throw replaced();
+    if (this.#reader.current !== current || (call && call !== this.#calls[key])) throw replaced();
     return found;
   }
 
@@ -184,6 +185,11 @@ class Vcf {
     const counts = await this.#now('counts', { filters, within });
     return counts.map((count) => (count.fault ? { error: new VcfError(count.fault) } : count));
   }
+
+  familyCounts({ within } = {}) { return this.#now('diagram', { kind: 'family', within }); }
+  tumorNormalCounts({ within } = {}) { return this.#now('diagram', { kind: 'tumor_normal', within }); }
+  shareBars({ within, who } = {}) { return this.#now('diagram', { kind: 'shares', within, who }); }
+  effectBars({ within, who } = {}) { return this.#now('diagram', { kind: 'effects', within, who }); }
 
   line(row) {
     return this.#reader.ask('line', { row });

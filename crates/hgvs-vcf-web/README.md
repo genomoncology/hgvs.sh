@@ -72,6 +72,20 @@ fresh.rowsNotWellRead; // rows of the results where one of the three was read ba
 
 `within` holds for each of them, so a filter that a person set for the whole file belongs there. A question that can't be asked has an `error` in its place, for example because nobody is the mother. The answer comes at once, also when a filter needs lookups. Then that filter has `{ toLookUp, soFar }` in place of the numbers: `toLookUp` says how many variants wait, and `soFar` holds the numbers without them. Don't show those as the count. Send the lookups with `nextLookup` as always, and call `counts` again whenever `Progress.countsToLookUp` changes, until every filter has its numbers.
 
+**Circles and charts.** `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars` count the circle parts and chart bars without disturbing the rows on screen, and every count—`whole`, every part, every bar, `unsettled`, `none`, `passedTumorOnly` (passed and carried only by the tumor), every question breakdown, `total`, `notCounted` and `unknown`—carries the exact filter line that lists what it counted. The circles count every variant in the file (with `none` for variants nobody carries), whatever sample is selected; when roles are present, sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the child or tumor and written with that role into every returned filter. Both `shareBars` and `effectBars` count the variants carried by the focal sample (the child or tumor, or the selected/sole sample without roles) and include `sample` and `total: { count, filter }`; when a file has both a family and a tumor, pass `{ who: "child" }` or `{ who: "tumor" }` (omitting `who` is refused with `sample_needed` / `child_or_tumor`).
+
+```js
+const circles = await vcf.familyCounts({ within: "pass" });
+circles.whole; // { count, filter } for every variant within "pass"
+circles.parts; // the seven parts, each with { id, count, filter }
+circles.unsettled; // variants whose genotypes can't be settled
+circles.none; // variants carried by nobody in the family (or neither, for tumorNormalCounts)
+const shares = await vcf.shareBars({ within: "pass" });
+shares.total; // { count, filter } carried by shares.sample within "pass" (same population as effectBars)
+```
+
+Each of the four kinds runs in its own slot, so calls for different kinds run together while a newer call of the same kind (or a new `ask`) replaces an open one with `replaced`. `effectBars` (and any call whose `within` needs lookups) returns `{ toLookUp, soFar }` until replies arrive: send them with `nextLookup` and call again whenever `Progress.countsToLookUp` changes.
+
 ## When the service is busy
 
 A variant is refused only if the service says something about that variant. If the service is busy, broken or out of reach, the variants of that batch stay in the queue. `Progress.held` says how many wait, why, and when the package tries again. It waits about twice as long each time, up to a minute, and never comes back sooner than `Retry-After` asks. The page only has to call `nextLookup` again when `onProgress` is called, or `tryNow` first if the person doesn't want to wait.

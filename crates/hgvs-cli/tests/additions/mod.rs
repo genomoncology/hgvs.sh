@@ -511,6 +511,7 @@ fn every_example_holds_only_fields_the_client_knows() {
         let read_elsewhere = [
             "additions",
             "elsewhere",
+            "files",
             "filter",
             "gene",
             "listed",

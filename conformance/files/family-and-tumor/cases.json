@@ -1,0 +1,242 @@
+{
+  "file": "variants.vcf",
+  "replies": "replies.json",
+  "assembly": "GRCh38",
+  "cases": [
+    {
+      "name": "family circles in a dual family and tumor file with no sample selected",
+      "how": "4 alleles in a 5-sample file with both ##PEDIGREE and ##tumor_sample/##normal_sample and no --sample: 2 child_only (d1, d4), 1 child_father (d2), 1 none (d3, carried only by T1/N1), 0 unsettled; new_in_child has 2 well-read variants (d1, d4).",
+      "kind": "family",
+      "within": null,
+      "expected": {
+        "whole": {"count": 4, "filter": "genotype = any"},
+        "parts": [
+          {"id": "child_only", "count": 2, "filter": "genotype = any and child.genotype in (het, hom) and father.genotype = ref and mother.genotype = ref"},
+          {"id": "child_father", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype = ref"},
+          {"id": "child_mother", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and father.genotype = ref and mother.genotype in (het, hom)"},
+          {"id": "all_three", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype in (het, hom)"},
+          {"id": "father_only", "count": 0, "filter": "genotype = any and child.genotype = ref and father.genotype in (het, hom) and mother.genotype = ref"},
+          {"id": "mother_only", "count": 0, "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype in (het, hom)"},
+          {"id": "father_mother", "count": 0, "filter": "genotype = any and child.genotype = ref and father.genotype in (het, hom) and mother.genotype in (het, hom)"}
+        ],
+        "unsettled": {"count": 0, "filter": "genotype = any and (child.genotype = missing or father.genotype = missing or mother.genotype = missing)"},
+        "none": {"count": 1, "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype = ref"},
+        "questions": [
+          {
+            "id": "new_in_child",
+            "filter": "genotype = any and new_in_child",
+            "wellReadFilter": "genotype = any and new_in_child and well_read",
+            "notWellReadFilter": "genotype = any and new_in_child and not well_read",
+            "withoutAReadingFilter": "genotype = any and new_in_child and well_read = missing",
+            "unknownFilter": "genotype = any and new_in_child = missing",
+            "count": 2,
+            "wellRead": 2,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 0,
+            "byPart": {"child_only": 2},
+            "wellReadByPart": {"child_only": 2},
+            "unknownByPart": {}
+          },
+          {
+            "id": "both_copies",
+            "filter": "genotype = any and both_copies",
+            "wellReadFilter": "genotype = any and both_copies and well_read",
+            "notWellReadFilter": "genotype = any and both_copies and not well_read",
+            "withoutAReadingFilter": "genotype = any and both_copies and well_read = missing",
+            "unknownFilter": "genotype = any and both_copies = missing",
+            "count": 0,
+            "wellRead": 0,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 0,
+            "byPart": {},
+            "wellReadByPart": {},
+            "unknownByPart": {}
+          },
+          {
+            "id": "x_from_mother",
+            "filter": "genotype = any and x_from_mother",
+            "wellReadFilter": "genotype = any and x_from_mother and well_read",
+            "notWellReadFilter": "genotype = any and x_from_mother and not well_read",
+            "withoutAReadingFilter": "genotype = any and x_from_mother and well_read = missing",
+            "unknownFilter": "genotype = any and x_from_mother = missing",
+            "count": 0,
+            "wellRead": 0,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 0,
+            "byPart": {},
+            "wellReadByPart": {},
+            "unknownByPart": {}
+          }
+        ]
+      }
+    },
+    {
+      "name": "tumor and normal circles in a dual family and tumor file with no sample selected",
+      "how": "Same 4 alleles with no --sample: 2 tumor_only (d1 PASS, d2 LowQual), 1 both (d3), 1 normal_only (d4), 0 unsettled, 0 none, and 1 passedTumorOnly (d1).",
+      "kind": "tumor_normal",
+      "within": null,
+      "expected": {
+        "whole": {"count": 4, "filter": "genotype = any"},
+        "parts": [
+          {"id": "tumor_only", "count": 2, "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype = ref"},
+          {"id": "both", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype in (het, hom)"},
+          {"id": "normal_only", "count": 1, "filter": "genotype = any and tumor.genotype = ref and normal.genotype in (het, hom)"}
+        ],
+        "unsettled": {"count": 0, "filter": "genotype = any and (tumor.genotype = missing or normal.genotype = missing)"},
+        "none": {"count": 0, "filter": "genotype = any and tumor.genotype = ref and normal.genotype = ref"},
+        "passedTumorOnly": {"count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype = ref and pass"}
+      }
+    },
+    {
+      "name": "child share of reads via who = child with father selected",
+      "how": "With who = child (ignoring sample = DAD), KID carries 3 alleles: 1 in 25-44% (d2 10/40=25%) and 2 in 45-64% (d1 20/40=50%, d4 20/40=50%).",
+      "kind": "shares",
+      "who": "child",
+      "sample": "DAD",
+      "within": null,
+      "expected": {
+        "sample": "KID",
+        "total": {"count": 3, "filter": "genotype = any and child.genotype in (het, hom)"},
+        "bars": [
+          {"id": "0%", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction < 0.005"},
+          {"id": "1-24%", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction >= 0.005 and child.allele_fraction < 0.245"},
+          {"id": "25-44%", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction >= 0.245 and child.allele_fraction < 0.445"},
+          {"id": "45-64%", "count": 2, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction >= 0.445 and child.allele_fraction < 0.645"},
+          {"id": "65-100%", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction >= 0.645"}
+        ],
+        "notCounted": {"count": 0, "filter": "genotype = any and child.genotype in (het, hom) and child.allele_fraction = missing"}
+      }
+    },
+    {
+      "name": "tumor share of reads via who = tumor with normal selected",
+      "how": "With who = tumor (ignoring sample = N1), T1 carries 3 alleles: 1 in 1-24% (d2 10/80=12.5%), 1 in 45-64% (d3 40/80=50%) and 1 in 65-100% (d1 60/80=75%).",
+      "kind": "shares",
+      "who": "tumor",
+      "sample": "N1",
+      "within": null,
+      "expected": {
+        "sample": "T1",
+        "total": {"count": 3, "filter": "genotype = any and tumor.genotype in (het, hom)"},
+        "bars": [
+          {"id": "0%", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction < 0.005"},
+          {"id": "1-24%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.005 and tumor.allele_fraction < 0.245"},
+          {"id": "25-44%", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.245 and tumor.allele_fraction < 0.445"},
+          {"id": "45-64%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.445 and tumor.allele_fraction < 0.645"},
+          {"id": "65-100%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.645"}
+        ],
+        "notCounted": {"count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction = missing"}
+      }
+    },
+    {
+      "name": "child effects via who = child with no sample selected",
+      "how": "KID carries 3 alleles: 1 missense (d1), 1 frameshift (d2), 0 notCounted, and 1 unknown (d4 refused lookup).",
+      "kind": "effects",
+      "who": "child",
+      "within": null,
+      "expected": {
+        "sample": "KID",
+        "total": {"count": 3, "filter": "genotype = any and child.genotype in (het, hom)"},
+        "bars": [
+          {"id": "missense", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = missense"},
+          {"id": "frameshift", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = frameshift"},
+          {"id": "nonsense", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = nonsense"},
+          {"id": "splice_site", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"},
+          {"id": "synonymous", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = synonymous"},
+          {"id": "other", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"}
+        ],
+        "notCounted": {"count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = missing"},
+        "unknown": {"count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = unknown"}
+      }
+    },
+    {
+      "name": "tumor effects via who = tumor with no sample selected",
+      "how": "T1 carries 3 alleles: 1 missense (d1), 1 frameshift (d2), 1 notCounted (d3 intergenic), and 0 unknown.",
+      "kind": "effects",
+      "who": "tumor",
+      "within": null,
+      "expected": {
+        "sample": "T1",
+        "total": {"count": 3, "filter": "genotype = any and tumor.genotype in (het, hom)"},
+        "bars": [
+          {"id": "missense", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = missense"},
+          {"id": "frameshift", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = frameshift"},
+          {"id": "nonsense", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = nonsense"},
+          {"id": "splice_site", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"},
+          {"id": "synonymous", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = synonymous"},
+          {"id": "other", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"}
+        ],
+        "notCounted": {"count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = missing"},
+        "unknown": {"count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = unknown"}
+      }
+    },
+    {
+      "name": "shares without who refused when family comes from PED and tumor from header",
+      "how": "Both child (PED) and tumor (header) resolve; charts must ask for who instead of letting PED silently take precedence over the header.",
+      "ped": "family.ped",
+      "kind": "shares",
+      "within": null,
+      "expectedError": {"code": "sample_needed", "why": "child_or_tumor"}
+    },
+    {
+      "name": "effects without who refused when family comes from options and tumor from header",
+      "how": "Both child (explicit roles) and tumor (header) resolve; charts must ask for who instead of letting options silently take precedence over the header.",
+      "roles": {"child": "KID", "father": "DAD", "mother": "MUM"},
+      "kind": "effects",
+      "within": null,
+      "expectedError": {"code": "sample_needed", "why": "child_or_tumor"}
+    },
+    {
+      "name": "shares without who refused when tumor comes from options and family from header",
+      "how": "Both child (header) and tumor (explicit roles) resolve; charts must ask for who instead of letting tumor options silently take precedence over header PEDIGREE.",
+      "roles": {"tumor": "T1", "normal": "N1"},
+      "kind": "shares",
+      "within": null,
+      "expectedError": {"code": "sample_needed", "why": "child_or_tumor"}
+    },
+    {
+      "name": "tumor shares with explicit who = tumor when family comes from PED and tumor from header",
+      "how": "Explicit who = tumor resolves T1 from the header even when a PED file defines the family: 1 in 1-24% (d2), 1 in 45-64% (d3), 1 in 65-100% (d1).",
+      "ped": "family.ped",
+      "kind": "shares",
+      "who": "tumor",
+      "within": null,
+      "expected": {
+        "sample": "T1",
+        "total": {"count": 3, "filter": "genotype = any and tumor.genotype in (het, hom)"},
+        "bars": [
+          {"id": "0%", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction < 0.005"},
+          {"id": "1-24%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.005 and tumor.allele_fraction < 0.245"},
+          {"id": "25-44%", "count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.245 and tumor.allele_fraction < 0.445"},
+          {"id": "45-64%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.445 and tumor.allele_fraction < 0.645"},
+          {"id": "65-100%", "count": 1, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.645"}
+        ],
+        "notCounted": {"count": 0, "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction = missing"}
+      }
+    },
+    {
+      "name": "child effects with explicit who = child when tumor comes from options and family from header",
+      "how": "Explicit who = child resolves KID from header PEDIGREE even when explicit options name tumor/normal: 1 missense (d1), 1 frameshift (d2), 0 notCounted, 1 unknown (d4).",
+      "roles": {"tumor": "T1", "normal": "N1"},
+      "kind": "effects",
+      "who": "child",
+      "within": null,
+      "expected": {
+        "sample": "KID",
+        "total": {"count": 3, "filter": "genotype = any and child.genotype in (het, hom)"},
+        "bars": [
+          {"id": "missense", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = missense"},
+          {"id": "frameshift", "count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = frameshift"},
+          {"id": "nonsense", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = nonsense"},
+          {"id": "splice_site", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"},
+          {"id": "synonymous", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = synonymous"},
+          {"id": "other", "count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"}
+        ],
+        "notCounted": {"count": 0, "filter": "genotype = any and child.genotype in (het, hom) and consequence = missing"},
+        "unknown": {"count": 1, "filter": "genotype = any and child.genotype in (het, hom) and consequence = unknown"}
+      }
+    }
+  ]
+}

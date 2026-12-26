@@ -2,10 +2,9 @@
 
 use super::ask::Fault;
 use super::replies::{Replies, Wanted};
-use super::run::{Place, Plan, Run};
+use super::run::{Place, Plan, Watch};
 use super::scan::Contents;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 /// What a page asks.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -53,57 +52,40 @@ pub enum Count {
     },
 }
 
-/// One filter that is being counted.
-#[derive(Debug)]
-struct Counted {
-    run: Run,
-    /// Rows that wait for alleles that were sent for this count.
-    asked: BTreeSet<Place>,
-}
-
 /// The filters of one call. They stay until the next call or question, so that they can take each
 /// reply when it comes.
 #[derive(Debug)]
 pub(super) struct Counting {
     pub(super) wish: Wish,
-    parts: Vec<Result<Counted, Fault>>,
+    parts: Vec<Result<Watch, Fault>>,
 }
 
 impl Counting {
     pub(super) fn new(wish: Wish, plans: Vec<Result<Plan, Fault>>) -> Self {
-        let parts = plans.into_iter().map(|plan| {
-            Ok(Counted {
-                run: Run::new(plan?),
-                asked: BTreeSet::new(),
-            })
-        });
         Self {
             wish,
-            parts: parts.collect(),
+            parts: plans
+                .into_iter()
+                .map(|plan| Ok(Watch::new(plan?)))
+                .collect(),
         }
     }
 
-    fn counted(&self) -> impl Iterator<Item = &Counted> {
+    fn counted(&self) -> impl Iterator<Item = &Watch> {
         self.parts.iter().filter_map(|part| part.as_ref().ok())
     }
 
     /// Look at some more rows. False if there are none left.
     pub(super) fn go_on(&mut self, contents: &Contents, replies: &Replies, rows: usize) -> bool {
-        let mut parts = self.parts.iter_mut().filter_map(|part| part.as_mut().ok());
-        let Some(part) = parts.find(|part| !part.run.has_seen(contents)) else {
-            return false;
-        };
-        for _ in 0..rows {
-            if part.run.advance(contents, replies).is_none() {
-                break;
-            }
-        }
-        true
+        self.parts
+            .iter_mut()
+            .filter_map(|part| part.as_mut().ok())
+            .any(|watch| watch.go_on(contents, replies, rows, |_, _| {}))
     }
 
     /// How many alleles still wait for a lookup, those for several of the filters once for each.
     pub(super) fn to_look_up(&self) -> usize {
-        self.counted().map(|part| part.run.lookups().waiting).sum()
+        self.counted().map(Watch::waiting).sum()
     }
 
     /// The next alleles to look up.
@@ -113,9 +95,8 @@ impl Counting {
         replies: &Replies,
         most: usize,
     ) -> (Option<Wanted>, Vec<String>) {
-        let parts = self.parts.iter_mut().filter_map(|part| part.as_mut().ok());
-        for Counted { run, asked } in parts {
-            let found = run.decide_or_find(asked, contents, replies, most);
+        for watch in self.parts.iter_mut().filter_map(|part| part.as_mut().ok()) {
+            let found = watch.find_lookup(contents, replies, most, |_, _| {});
             if !found.1.is_empty() {
                 return found;
             }
@@ -126,25 +107,22 @@ impl Counting {
     /// Take the replies that came. `decided` are the rows that the results on screen just got
     /// theirs for, and with a long file they may soon be gone.
     pub(super) fn settle(&mut self, contents: &Contents, replies: &Replies, decided: &[Place]) {
-        let parts = self.parts.iter_mut().filter_map(|part| part.as_mut().ok());
-        for Counted { run, asked } in parts {
-            for row in decided {
-                run.settle(contents, replies, *row);
-            }
-            asked.retain(|row| !run.settle(contents, replies, *row) && run.waits_at(*row));
+        for watch in self.parts.iter_mut().filter_map(|part| part.as_mut().ok()) {
+            watch.settle(contents, replies, decided, |_, _| {});
         }
     }
 
     /// The counts, in the order of the filters. None while there are rows to look at.
     pub(super) fn told(&self, contents: &Contents) -> Option<Vec<Count>> {
-        if !self.counted().all(|part| part.run.has_seen(contents)) {
+        if !self.counted().all(|watch| watch.run.has_seen(contents)) {
             return None;
         }
         let told = self.parts.iter().map(|part| match part {
             Err(fault) => Count::Refused {
                 fault: fault.clone(),
             },
-            Ok(Counted { run, .. }) => {
+            Ok(watch) => {
+                let run = &watch.run;
                 let rows = run.row_counts();
                 let found = Found {
                     rows: rows.kept,
@@ -154,7 +132,7 @@ impl Counting {
                     results: run.matches(),
                     unknown: run.undecided(),
                 };
-                match run.lookups().waiting {
+                match watch.waiting() {
                     0 => Count::Final(found),
                     to_look_up => Count::Waiting {
                         to_look_up,

@@ -29,7 +29,7 @@ pub fn samples(
     let Some(chosen) = chosen else {
         let is_sample =
             |column| matches!(column, TableColumn::Field(field) if field.id.is_sample());
-        let reader = if filter.is_some_and(|filter| filter.names(&Column::is_sample)) {
+        let reader = if filter.is_some_and(|filter| filter.reads(&Column::is_sample)) {
             Some("filter")
         } else if order.is_some_and(|order| order.names(&Column::is_sample)) {
             Some("sort")

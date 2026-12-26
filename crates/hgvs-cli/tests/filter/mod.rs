@@ -11,11 +11,13 @@ use std::{
 mod alleles;
 mod columns;
 mod counts;
+mod diagram;
 mod elsewhere;
 mod empty;
 mod family;
 mod frequency;
 mod generated;
+mod handwritten;
 mod in_a_page;
 mod language;
 mod laws;

@@ -180,6 +180,11 @@ const waits = {
     drop(({ queue }) => queue === 'counts');
     wait(message, 'counts', () => ask('counts', { filters, within }));
   },
+  diagram({ kind, within, who, ...message }) {
+    const queue = `diagram:${kind}`;
+    drop((waiter) => waiter.queue === queue);
+    wait({ kind, within, who, ...message }, queue, () => ask('diagram', { kind, within, who }));
+  },
   to_save(message) {
     const { format, columns, withHiddenNotes } = message;
     wait(message, 'to_save', () => ask('to_save', { format, columns, withHiddenNotes }));

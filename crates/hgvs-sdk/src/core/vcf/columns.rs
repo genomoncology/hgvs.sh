@@ -332,9 +332,9 @@ pub static COLUMNS: &[Field<Column>] = &[
         ..field(
             Column::Genotype,
             "genotype",
-            Kind::Choice(&["het", "hom", "ref"]),
+            Kind::Choice(&["het", "hom", "ref", "any"]),
             &["gt"],
-            "The sample's genotype (GT) for this allele: het if some copies have it, hom if all do, ref if none does. So ref means no copy of this allele, even when the sample carries another one. A half-called genotype such as ./1 counts as missing. hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros.",
+            "The sample's genotype (GT) for this allele: het if some copies have it, hom if all do, ref if none does, any for every state including missing. Asking for genotype = any lifts the limit to alleles the sample carries on lookups; another person's any, such as father.genotype = any, doesn't. So ref means no copy of this allele, even when the sample carries another one. A half-called genotype such as ./1 counts as missing. hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros.",
             "genotype in (het, hom)",
         )
     },
@@ -470,7 +470,7 @@ pub static COLUMNS: &[Field<Column>] = &[
             "consequence",
             Kind::Choice(CONSEQUENCES),
             &["effect", "impact", "csq", "so_terms"],
-            "Looked up. What the change does on a transcript. Its Sequence Ontology name or code, such as missense_variant or SO:0001583, works too.",
+            "Looked up. What the change does on a transcript. Its Sequence Ontology name or code, such as missense_variant or SO:0001583, works too. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown).",
             "gene = TP53 and consequence in (missense, nonsense)",
         )
     },

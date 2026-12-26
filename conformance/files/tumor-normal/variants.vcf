@@ -1,0 +1,19 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##tumor_sample=T1
+##normal_sample=N1
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	N1	T1
+chr7	100	t1	A	T	.	PASS	.	GT:DP:AD:AF	0/0:80:80,0:0.012	0/1:80:60,20:0.256
+chr7	200	t2	T	TA	.	PASS	.	GT:DP:AD:AF	0/0:20:20,0:0.044	0/1:10:10,0:0.167
+chr7	300	t3	C	T	.	PASS	.	GT:DP:AD:AF	0/0:71:62,9:0.13	0/1:98:80,18:0.19
+chr7	400	t4	G	A	.	PASS	.	GT:DP:AF	0/0:50:0.0	0/1:50:0.50
+chr7	500	t5	G	C	.	PASS	.	GT:DP:AD:AF	0/1:80:40,40:0.5	1/1:80:10,70:0.875
+chr7	600	t6	A	G	.	weak_evidence	.	GT:DP:AD:AF	0/1:80:40,40:0.5	0/0:80:80,0:0.0
+chr7	700	t7	A	C	.	PASS	.	GT:DP:AD:AF	./.:.:.:.	0/1:40:20,20:0.5
+chr7	800	t8	A	C	.	PASS	.	GT:DP:AD:AF	0/1:40:20,20:0.5	0/1:0:0,0:0.5
+chr7	900	t9	A	C,G	.	PASS	.	GT:DP:AD	0/0:40:40,0,0	0/1:40:20,20,0
+chr7	950	t10	C	G	.	weak_evidence	.	GT:DP:AD:AF	0/0:60:60,0:0.0	0/1:60:55,5:0.08

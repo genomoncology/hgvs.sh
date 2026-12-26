@@ -1,0 +1,341 @@
+{
+  "chr7|100|A|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.100A>T",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000101.1",
+        "gene": "TGENE1",
+        "canonical": true,
+        "hgvs_c": "NM_000101.1:c.10A>T",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|200|T|TA": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.200_201insA",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000102.1",
+        "gene": "TGENE2",
+        "canonical": true,
+        "hgvs_c": "NM_000102.1:c.20dup",
+        "consequence": "frameshift",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|300|C|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.300C>T",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000103.1",
+        "gene": "TGENE3",
+        "canonical": true,
+        "hgvs_c": "NM_000103.1:c.30C>T",
+        "consequence": "nonsense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|400|G|A": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.400G>A",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000104.1",
+        "gene": "TGENE4",
+        "canonical": true,
+        "hgvs_c": "NM_000104.1:c.40G>A",
+        "consequence": "synonymous",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "seen",
+      "allele_count": 250,
+      "allele_number": 5000,
+      "frequency": 0.05,
+      "homozygotes": 5,
+      "highest": {
+        "group": "nfe",
+        "allele_count": 250,
+        "allele_number": 5000,
+        "frequency": 0.05,
+        "homozygotes": 5
+      },
+      "groups": [
+        {
+          "group": "nfe",
+          "allele_count": 250,
+          "allele_number": 5000,
+          "frequency": 0.05,
+          "homozygotes": 5
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "chr7|500|G|C": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.500G>C",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000105.1",
+        "gene": "TGENE5",
+        "canonical": true,
+        "hgvs_c": "NM_000105.1:c.50G>C",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "seen",
+      "allele_count": 1000,
+      "allele_number": 5000,
+      "frequency": 0.2,
+      "homozygotes": 100,
+      "highest": {
+        "group": "nfe",
+        "allele_count": 1000,
+        "allele_number": 5000,
+        "frequency": 0.2,
+        "homozygotes": 100
+      },
+      "groups": [
+        {
+          "group": "nfe",
+          "allele_count": 1000,
+          "allele_number": 5000,
+          "frequency": 0.2,
+          "homozygotes": 100
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "chr7|600|A|G": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.600A>G",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000106.1",
+        "gene": "TGENE6",
+        "canonical": true,
+        "hgvs_c": "NM_000106.1:c.60+1A>G",
+        "consequence": "splice_donor",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|700|A|C": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.700A>C",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000107.1",
+        "gene": "TGENE7",
+        "canonical": true,
+        "hgvs_c": "NM_000107.1:c.70+4A>C",
+        "consequence": "splice_region",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|800|A|C": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.800A>C",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000108.1",
+        "gene": "TGENE8",
+        "canonical": true,
+        "hgvs_c": "NM_000108.1:c.80A>C",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|900|A|C": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.900A>C",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000109.1",
+        "gene": "TGENE9",
+        "canonical": true,
+        "hgvs_c": "NM_000109.1:c.90A>C",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|900|A|G": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.900A>G",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000109.1",
+        "gene": "TGENE9",
+        "canonical": true,
+        "hgvs_c": "NM_000109.1:c.90A>G",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  },
+  "chr7|950|C|G": {
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.950C>G",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000110.1",
+        "gene": "TGENE10",
+        "canonical": true,
+        "hgvs_c": "NM_000110.1:c.95C>G",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {
+          "region": "exon",
+          "number": 1,
+          "total": 9
+        }
+      }
+    ],
+    "clinvar": {
+      "status": "no_match"
+    },
+    "gnomad": {
+      "status": "not_seen"
+    }
+  }
+}

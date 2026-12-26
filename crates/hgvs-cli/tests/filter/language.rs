@@ -338,7 +338,7 @@ const WRONG_LINES: &[(&str, &str)] = &[
     ),
     (
         "genotype = carrier",
-        "Unknown genotype 'carrier' at character 12. Use het, hom, ref or missing.",
+        "Unknown genotype 'carrier' at character 12. Use het, hom, ref, any or missing.",
     ),
     // Upper case and underscores aren't the fault here. The rest of the word is.
     (
@@ -665,7 +665,7 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
     assert_eq!(fields.len(), 37);
     assert_eq!(
         fields[4],
-        json!({"name": "genotype", "type": "choice", "values": ["het", "hom", "ref"],
+        json!({"name": "genotype", "type": "choice", "values": ["het", "hom", "ref", "any"],
             "meaning": fields[4]["meaning"], "example": "genotype in (het, hom)", "sorts": false, "column": "genotype",
             "people": ["child", "father", "mother", "tumor", "normal"]})
     );
@@ -687,7 +687,7 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
         "\n                 One person's: child.gq, father.gq, mother.gq, tumor.gq, normal.gq.\n"
     ));
     assert!(
-        text.contains("\n                 Words: het; hom; ref\n"),
+        text.contains("\n                 Words: het; hom; ref; any\n"),
         "{text}"
     );
     assert_eq!(fields[22]["type"], "terms");
@@ -724,4 +724,251 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
             decide(example);
         }
     }
+}
+
+#[test]
+fn genotype_any_matches_every_state_and_turns_off_carried_only() {
+    // Matches het, hom, ref, half-called, nocall, and even a row without a sample column.
+    let (kept, unknown) = decide("genotype = any");
+    assert_eq!(
+        kept,
+        [
+            "first", "last", "beyond", "haploid", "mito", "half", "nocall", "rs1", ".", "nosample"
+        ]
+    );
+    assert!(unknown.is_empty(), "{unknown:?}");
+
+    let (kept, unknown) = decide("genotype != any");
+    assert!(kept.is_empty() && unknown.is_empty());
+
+    let (kept, unknown) = decide("not genotype = any");
+    assert!(kept.is_empty() && unknown.is_empty());
+
+    let (kept, unknown) = decide("genotype in (het, any)");
+    assert_eq!(kept.len(), 10);
+    assert!(unknown.is_empty());
+
+    // Role-qualified `any` works identically and turns off carried-only only when unqualified `genotype = any` is asked.
+    let vcf = concat!(
+        "##fileformat=VCFv4.2\n##reference=GRCh38\n",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tK\tF\n",
+        "chr1\t100\tk_only\tG\tA\t99\tPASS\t.\tGT:DP\t0/1:30\t0/0:30\n",
+        "chr1\t200\tf_only\tG\tA\t99\tPASS\t.\tGT:DP\t0/0:30\t0/1:30\n",
+        "chr1\t300\tmiss_f\tG\tA\t99\tPASS\t.\tGT:DP\t0/1:30\t./.:.\n",
+    );
+    serve(service, |url| {
+        let run = |line: &str| {
+            let mut cmd = command();
+            cmd.args([
+                "vcf",
+                "-",
+                "--url",
+                url,
+                "--allow-insecure-http",
+                "--quiet",
+                "--child",
+                "K",
+                "--father",
+                "F",
+                "--sample",
+                "F",
+                "--fields",
+                "clinvar",
+                "--filter",
+                line,
+            ])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+            let mut child = cmd.spawn().unwrap();
+            use std::io::Write;
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(vcf.as_bytes())
+                .unwrap();
+            let out = child.wait_with_output().unwrap();
+            assert_eq!(
+                out.status.code(),
+                Some(0),
+                "{line}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            rows(&out)
+                .into_iter()
+                .map(|r| r["id"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            run("genotype = any and clinvar = missing"),
+            ["k_only", "f_only", "miss_f"]
+        );
+        assert_eq!(
+            run("child.genotype = any and clinvar = missing"),
+            ["f_only"]
+        );
+        assert_eq!(
+            run("genotype = any and child.genotype = any and clinvar = missing"),
+            ["k_only", "f_only", "miss_f"]
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn genotype_any_needs_no_sample_in_dual_role_file() {
+    // `genotype = any` needs no sample even on a multi-sample VCF with both family and tumor roles.
+    let dual = concat!(
+        "##fileformat=VCFv4.2\n##reference=GRCh38\n",
+        "##PEDIGREE=<Child=K,Father=F,Mother=M>\n##tumor_sample=T\n##normal_sample=N\n",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tK\tF\tM\tT\tN\n",
+        "chr1\t100\ta\tG\tA\t99\tPASS\t.\tGT\t0/1\t0/0\t0/0\t0/1\t0/0\n",
+        "chr1\t200\tb\tG\tA\t99\tPASS\t.\tGT\t0/0\t0/1\t0/0\t0/0\t0/1\n",
+    );
+    for line in [
+        "genotype = any",
+        "genotype = any and child.genotype in (het, hom)",
+        "genotype = any and tumor.genotype in (het, hom)",
+    ] {
+        let (out, _) = filter(dual, &["--no-lookup", "--filter", line]);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{line}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    // `hgvs filter-fields` states that another person's `any` (such as `father.genotype = any`) does not lift carried-only.
+    let ff = command().args(["filter-fields"]).output().unwrap();
+    let ff_text = String::from_utf8(ff.stdout).unwrap();
+    assert!(
+        ff_text.contains("father.genotype = any"),
+        "filter-fields must state father.genotype = any rule"
+    );
+}
+
+fn consequence_test_reply(input: &str) -> Value {
+    let tx = |id: &str, csq: Option<&str>| {
+        let mut o = json!({
+            "gene": "G1", "transcript": id, "canonical": true,
+            "hgvs_c": format!("{id}:c.10G>A"), "catalog": "refseq", "strand": "+",
+            "location": {"region": "exon", "number": 1, "total": 1}
+        });
+        if let Some(c) = csq {
+            o["consequence"] = json!(c);
+        }
+        o
+    };
+    let err_tx = json!({
+        "gene": "G2", "transcript": "NM_9.1", "canonical": false,
+        "catalog": "refseq", "strand": "+",
+        "error": {"code": "internal_error", "message": "failed"}
+    });
+    let ok = |names: Vec<Value>| json!({"input": input, "status": "ok", "hgvs_g": "NC_000001.11:g.1G>A", "names_available": names.len(), "names": names, "clinvar": {"status": "no_match"}});
+    match input.split('|').nth(1).unwrap_or_default() {
+        "100" => ok(vec![tx("NM_1.1", Some("missense"))]),
+        "200" => ok(vec![]),
+        "500" => ok(vec![tx("NM_5.1", Some("unknown"))]),
+        "600" => ok(vec![tx("NM_6.1", Some("future_effect"))]),
+        "700" => ok(vec![tx("NM_7.1", Some("missense")), err_tx]),
+        "800" => ok(vec![tx("NM_8.1", None), err_tx]),
+        _ => {
+            json!({"input": input, "status": "error", "error": {"code": "reference_mismatch", "message": "mismatch"}})
+        }
+    }
+}
+
+#[test]
+fn consequence_unknown_matches_refused_and_skipped_distinct_from_missing() {
+    // `consequence = unknown` matches refused/skipped lookups and failed transcripts as a real match (alleles_unknown = 0),
+    // while literal "unknown" and new service texts land in the complement Other filter.
+    let fx_vcf = concat!(
+        "##fileformat=VCFv4.2\n##reference=GRCh38\n",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS\n",
+        "chr1\t100\tknown\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t200\tnone\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t300\trefused\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t400\tsym\tG\t<DEL>\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t500\tlit_unk\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t600\tfuture\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t700\tmis_err\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+        "chr1\t800\tnone_err\tG\tA\t99\tPASS\t.\tGT\t0/1\n",
+    );
+    serve(
+        |call| {
+            let body: Value = serde_json::from_str(&call.body).unwrap();
+            let results: Vec<Value> = body["variants"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| consequence_test_reply(v.as_str().unwrap()))
+                .collect();
+            (
+                200,
+                json!({"assembly": "GRCh38", "releases": {"names": "test", "clinvar": "test"}, "results": results}).to_string(),
+                Vec::new(),
+            )
+        },
+        |url| {
+            let run = |line: &str| {
+                let mut cmd = command();
+                cmd.args([
+                    "--json",
+                    "vcf",
+                    "-",
+                    "--url",
+                    url,
+                    "--allow-insecure-http",
+                    "--transcripts",
+                    "all",
+                    "--filter",
+                    line,
+                ])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped());
+                let mut child = cmd.spawn().unwrap();
+                use std::io::Write;
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(fx_vcf.as_bytes())
+                    .unwrap();
+                let out = child.wait_with_output().unwrap();
+                assert_eq!(
+                    out.status.code(),
+                    Some(0),
+                    "{line}: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                let found: Vec<String> = rows(&out)
+                    .into_iter()
+                    .map(|r| r["id"].as_str().unwrap().to_owned())
+                    .collect();
+                (found, summary(&out))
+            };
+            let (unk, unk_sum) = run("consequence = unknown");
+            assert_eq!(unk, ["refused", "sym", "mis_err", "none_err"]);
+            assert_eq!(unk_sum["alleles_unknown"], 0, "unknown is a real match");
+            assert_eq!(run("consequence = missing").0, ["none", "none_err"]);
+            assert_eq!(run("consequence = missense").0, ["known", "mis_err"]);
+            let (other, other_sum) = run(
+                "consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)",
+            );
+            assert_eq!(other, ["lit_unk", "future"]);
+            assert_eq!(other_sum["alleles_unknown"], 0, "other has no unknown");
+            Ok(())
+        },
+    )
+    .unwrap();
+    let ff = command().args(["filter-fields"]).output().unwrap();
+    let ff_text = String::from_utf8(ff.stdout).unwrap();
+    assert!(
+        ff_text.contains("alleles_unknown"),
+        "filter-fields must explain consequence = unknown vs alleles_unknown"
+    );
 }

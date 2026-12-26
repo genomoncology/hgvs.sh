@@ -1,0 +1,49 @@
+{
+  "chr1|100|G|A": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.100G>A",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000001.1",
+        "gene": "GENE1",
+        "canonical": true,
+        "hgvs_c": "NM_000001.1:c.100G>A",
+        "consequence": "missense",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {"region": "exon", "number": 1, "total": 9}
+      }
+    ],
+    "clinvar": {"status": "no_match"}
+  },
+  "chr1|200|G|A": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.200G>A",
+    "names_available": 1,
+    "names": [
+      {
+        "transcript": "NM_000002.1",
+        "gene": "GENE2",
+        "canonical": true,
+        "hgvs_c": "NM_000002.1:c.200G>A",
+        "consequence": "frameshift",
+        "catalog": "refseq",
+        "strand": "+",
+        "location": {"region": "exon", "number": 1, "total": 9}
+      }
+    ],
+    "clinvar": {"status": "no_match"}
+  },
+  "chr1|300|G|A": {
+    "status": "ok",
+    "hgvs_g": "NC_000001.11:g.300G>A",
+    "names_available": 0,
+    "names": [],
+    "clinvar": {"status": "no_match"}
+  },
+  "chr1|400|G|A": {
+    "status": "error",
+    "error": {"code": "reference_mismatch", "message": "Reference base does not match"}
+  }
+}

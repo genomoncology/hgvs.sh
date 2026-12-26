@@ -1,0 +1,281 @@
+{
+  "file": "variants.vcf",
+  "replies": "replies.json",
+  "assembly": "GRCh38",
+  "cases": [
+    {
+      "name": "tumor and normal circles from header roles",
+      "how": "11 alleles with N1 before T1: 6 tumor_only (t1, t2 with 0 alt reads, t3 with 9 stray normal reads, t4 caller AF only, t9a, t10 weak_evidence), 1 both (t5), 1 normal_only (t6), 2 unsettled (t7 normal missing, t8 tumor DP=0 AD=0,0), 1 none (t9b); 5 of the 6 tumor_only alleles pass FILTER (passedTumorOnly excludes weak_evidence t10).",
+      "kind": "tumor_normal",
+      "within": null,
+      "expected": {
+        "whole": {
+          "count": 11,
+          "filter": "genotype = any"
+        },
+        "parts": [
+          {
+            "id": "tumor_only",
+            "count": 6,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype = ref"
+          },
+          {
+            "id": "both",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype in (het, hom)"
+          },
+          {
+            "id": "normal_only",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype = ref and normal.genotype in (het, hom)"
+          }
+        ],
+        "unsettled": {
+          "count": 2,
+          "filter": "genotype = any and (tumor.genotype = missing or normal.genotype = missing)"
+        },
+        "none": {
+          "count": 1,
+          "filter": "genotype = any and tumor.genotype = ref and normal.genotype = ref"
+        },
+        "passedTumorOnly": {
+          "count": 5,
+          "filter": "genotype = any and tumor.genotype in (het, hom) and normal.genotype = ref and pass"
+        }
+      }
+    },
+    {
+      "name": "tumor and normal within pass",
+      "how": "pass drops weak_evidence t6 (normal_only) and t10 (tumor_only), leaving 9 alleles with 5 tumor_only and 5 passedTumorOnly.",
+      "kind": "tumor_normal",
+      "within": "pass",
+      "expected": {
+        "whole": {
+          "count": 9,
+          "filter": "genotype = any and (pass)"
+        },
+        "parts": [
+          {
+            "id": "tumor_only",
+            "count": 5,
+            "filter": "genotype = any and (pass) and tumor.genotype in (het, hom) and normal.genotype = ref"
+          },
+          {
+            "id": "both",
+            "count": 1,
+            "filter": "genotype = any and (pass) and tumor.genotype in (het, hom) and normal.genotype in (het, hom)"
+          },
+          {
+            "id": "normal_only",
+            "count": 0,
+            "filter": "genotype = any and (pass) and tumor.genotype = ref and normal.genotype in (het, hom)"
+          }
+        ],
+        "unsettled": {
+          "count": 2,
+          "filter": "genotype = any and (pass) and (tumor.genotype = missing or normal.genotype = missing)"
+        },
+        "none": {
+          "count": 1,
+          "filter": "genotype = any and (pass) and tumor.genotype = ref and normal.genotype = ref"
+        },
+        "passedTumorOnly": {
+          "count": 5,
+          "filter": "genotype = any and (pass) and tumor.genotype in (het, hom) and normal.genotype = ref and pass"
+        }
+      }
+    },
+    {
+      "name": "tumor and normal within rare long line",
+      "how": "gnomad_max_af < 0.01 or gnomad_max_an < 2000 drops common t4 (tumor_only) and t5 (both), leaving 9 alleles (5 tumor_only, 4 passedTumorOnly since weak_evidence t10 stays in tumor_only).",
+      "kind": "tumor_normal",
+      "within": "gnomad_max_af < 0.01 or gnomad_max_an < 2000",
+      "expected": {
+        "whole": {
+          "count": 9,
+          "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000)"
+        },
+        "parts": [
+          {
+            "id": "tumor_only",
+            "count": 5,
+            "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and tumor.genotype in (het, hom) and normal.genotype = ref"
+          },
+          {
+            "id": "both",
+            "count": 0,
+            "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and tumor.genotype in (het, hom) and normal.genotype in (het, hom)"
+          },
+          {
+            "id": "normal_only",
+            "count": 1,
+            "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and tumor.genotype = ref and normal.genotype in (het, hom)"
+          }
+        ],
+        "unsettled": {
+          "count": 2,
+          "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and (tumor.genotype = missing or normal.genotype = missing)"
+        },
+        "none": {
+          "count": 1,
+          "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and tumor.genotype = ref and normal.genotype = ref"
+        },
+        "passedTumorOnly": {
+          "count": 4,
+          "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and tumor.genotype in (het, hom) and normal.genotype = ref and pass"
+        }
+      }
+    },
+    {
+      "name": "tumor share of reads",
+      "how": "8 alleles carried by T1 (t6, t9b ref and t8 DP=0 missing GT excluded): 1 at 0% (t2 0/10 despite AF 0.167), 2 at 1-24% (t3 18/98, t10 5/60), 1 at 25-44% (t1 20/80=25%), 3 at 45-64% (t4 caller AF 0.50, t7, t9a), 1 at 65-100% (t5 70/80), 0 notCounted.",
+      "kind": "shares",
+      "within": null,
+      "expected": {
+        "sample": "T1",
+        "total": {
+          "count": 8,
+          "filter": "genotype = any and tumor.genotype in (het, hom)"
+        },
+        "bars": [
+          {
+            "id": "0%",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction < 0.005"
+          },
+          {
+            "id": "1-24%",
+            "count": 2,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.005 and tumor.allele_fraction < 0.245"
+          },
+          {
+            "id": "25-44%",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.245 and tumor.allele_fraction < 0.445"
+          },
+          {
+            "id": "45-64%",
+            "count": 3,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.445 and tumor.allele_fraction < 0.645"
+          },
+          {
+            "id": "65-100%",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction >= 0.645"
+          }
+        ],
+        "notCounted": {
+          "count": 0,
+          "filter": "genotype = any and tumor.genotype in (het, hom) and tumor.allele_fraction = missing"
+        }
+      }
+    },
+    {
+      "name": "effects of tumor variants with normal selected",
+      "how": "Even with normal sample N1 selected, effect bars count the 8 variants carried by the focal tumor T1 (t1, t5, t9a, t10 missense; t2 frameshift; t3 nonsense; t4 synonymous; t7 splice_region -> other).",
+      "kind": "effects",
+      "sample": "N1",
+      "within": null,
+      "expected": {
+        "sample": "T1",
+        "total": {
+          "count": 8,
+          "filter": "genotype = any and tumor.genotype in (het, hom)"
+        },
+        "bars": [
+          {
+            "id": "missense",
+            "count": 4,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = missense"
+          },
+          {
+            "id": "frameshift",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = frameshift"
+          },
+          {
+            "id": "nonsense",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = nonsense"
+          },
+          {
+            "id": "splice_site",
+            "count": 0,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"
+          },
+          {
+            "id": "synonymous",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = synonymous"
+          },
+          {
+            "id": "other",
+            "count": 1,
+            "filter": "genotype = any and tumor.genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"
+          }
+        ],
+        "notCounted": {
+          "count": 0,
+          "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = missing"
+        },
+        "unknown": {
+          "count": 0,
+          "filter": "genotype = any and tumor.genotype in (het, hom) and consequence = unknown"
+        }
+      }
+    },
+    {
+      "name": "effects of tumor_only variants",
+      "how": "The 6 tumor_only alleles carried by T1 (t1, t2, t3, t4, t9a, t10) are 3 missense (t1, t9a, t10), 1 frameshift (t2), 1 nonsense (t3) and 1 synonymous (t4).",
+      "kind": "effects",
+      "within": "tumor.genotype in (het, hom) and normal.genotype = ref",
+      "expected": {
+        "sample": "T1",
+        "total": {
+          "count": 6,
+          "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom)"
+        },
+        "bars": [
+          {
+            "id": "missense",
+            "count": 3,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = missense"
+          },
+          {
+            "id": "frameshift",
+            "count": 1,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = frameshift"
+          },
+          {
+            "id": "nonsense",
+            "count": 1,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = nonsense"
+          },
+          {
+            "id": "splice_site",
+            "count": 0,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"
+          },
+          {
+            "id": "synonymous",
+            "count": 1,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = synonymous"
+          },
+          {
+            "id": "other",
+            "count": 0,
+            "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"
+          }
+        ],
+        "notCounted": {
+          "count": 0,
+          "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = missing"
+        },
+        "unknown": {
+          "count": 0,
+          "filter": "genotype = any and (tumor.genotype in (het, hom) and normal.genotype = ref) and tumor.genotype in (het, hom) and consequence = unknown"
+        }
+      }
+    }
+  ]
+}

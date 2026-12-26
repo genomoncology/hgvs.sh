@@ -2,7 +2,7 @@
 
 use super::super::{
     AnnotationResult, TranscriptName,
-    filter::{Answer, Filter, MISSING, Outlook, Pairs, Value},
+    filter::{ANY, Answer, Filter, MISSING, Outlook, Pairs, Value},
 };
 use super::columns::{Allele, NO_COPY};
 use super::frequency::cannot_say;
@@ -113,10 +113,8 @@ impl RowFilter {
     /// missing. With several, only the first counts for now.
     pub fn new(filter: Filter<Column>, samples: Vec<usize>) -> Self {
         let looks_up = filter.names(&|column| column.reply_field().is_some());
-        let is_genotype = |column| column == Column::Genotype;
-        let wants_others = filter.asks_for(&is_genotype, &[NO_COPY, MISSING]);
         Self {
-            only_carried: looks_up && !samples.is_empty() && !wants_others,
+            only_carried: only_carried(&filter, looks_up, &samples),
             looks_up,
             wider: filter
                 .names(&is_classification)
@@ -153,10 +151,8 @@ impl RowFilter {
         if self.left_out_by_share {
             return self;
         }
-        let is_genotype = |named| named == Column::Genotype;
-        let wants_others = self.filter.asks_for(&is_genotype, &[NO_COPY, MISSING]);
         self.looks_up |= column.reply_field().is_some();
-        self.only_carried = self.looks_up && !self.samples.is_empty() && !wants_others;
+        self.only_carried = only_carried(&self.filter, self.looks_up, &self.samples);
         self
     }
 
@@ -176,7 +172,7 @@ impl RowFilter {
     }
 
     /// Whether only the alleles that the sample carries count. That is so for a filter that looks
-    /// something up and reads a sample, unless it asks for `genotype = ref` or `missing`.
+    /// something up and reads a sample, unless it asks for `genotype = ref`, `missing` or `any`.
     pub fn only_carried(&self) -> bool {
         self.only_carried
     }
@@ -422,4 +418,9 @@ pub(super) fn reads_transcripts(filter: &Filter<Column>) -> bool {
 
 fn is_classification(column: Column) -> bool {
     matches!(column, Column::ClinVar | Column::ClinVarTumor)
+}
+
+fn only_carried(filter: &Filter<Column>, looks_up: bool, samples: &[usize]) -> bool {
+    let is_genotype = |column| column == Column::Genotype;
+    looks_up && !samples.is_empty() && !filter.asks_for(&is_genotype, &[NO_COPY, ANY, MISSING])
 }

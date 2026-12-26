@@ -326,6 +326,52 @@ export interface Vcf {
   counts(filters: string[], options?: { within?: string }): Promise<(Count | CountSoFar | { error: VcfError })[]>;
 
   /**
+   * Who carries each variant in a family (seven circle parts), how many nobody can settle
+   * (`unsettled`), how many nobody in the family carries (`none`), and where each of the three
+   * family questions (`new_in_child`, `both_copies`, `x_from_mother`) stands by part. Together,
+   * `parts`, `unsettled` and `none` are all variants within `within`, each counted once, and every
+   * part carries the filter line that lists those exact variants.
+   *
+   * Changes nothing on screen. Uses the `ped`, `roles`, `sample` and `transcripts` of the current
+   * question and ignores its `filter`. A newer `familyCounts` call or a new `ask` makes an open one
+   * reject with `replaced`; calls for `tumorNormalCounts`, `shareBars` and `effectBars` run beside
+   * it. If `within` needs lookups, returns `{ toLookUp, soFar }` until replies arrive: send them
+   * with `nextLookup` and call again when `Progress.countsToLookUp` changes.
+   */
+  familyCounts(options?: { within?: string }): Promise<FamilyCounts | Waiting<FamilyCounts>>;
+
+  /**
+   * Who carries each variant in a tumor and its normal sample (`tumor_only`, `both`, `normal_only`),
+   * how many nobody can settle (`unsettled`), and how many neither carries (`none`). Together they
+   * are all variants within `within`, each counted once, and each carries its filter line. Same
+   * non-disturbance, waiting and replacement rules as `familyCounts`.
+   */
+  tumorNormalCounts(options?: { within?: string }): Promise<TumorNormalCounts | Waiting<TumorNormalCounts>>;
+
+  /**
+   * The share of reads (`allele_fraction`) of the focal sample's carried variants (the child or
+   * tumor, or the chosen/sole sample when the file has no roles) within `within`, in five
+   * whole-percent rounded bars (`0%`, `1-24%`, `25-44%`, `45-64%`, `65-100%`) plus `notCounted`
+   * (`allele_fraction = missing`), together with `total`, the count and exact filter line of the
+   * carried variants that both charts describe. When a file has both a family and a tumor, pass
+   * `who: "child" | "tumor"` (otherwise refused with `sample_needed` / `child_or_tumor`). No
+   * variant falls between two bars, and every bar carries its filter line. Same non-disturbance,
+   * waiting and replacement rules as `familyCounts`.
+   */
+  shareBars(options?: { within?: string; who?: "child" | "tumor" }): Promise<ShareBars | Waiting<ShareBars>>;
+
+  /**
+   * The kinds of effects (`missense`, `frameshift`, `nonsense`, `splice_site` for `splice_donor`
+   * and `splice_acceptor` only, `synonymous`, and `other` for the rest), `notCounted`
+   * (`consequence = missing`) and `unknown` (`consequence = unknown`), across the same focal
+   * sample's carried variants (`total`) as `shareBars`. When a file has both a family and a tumor,
+   * pass `who: "child" | "tumor"` (otherwise refused with `sample_needed` / `child_or_tumor`).
+   * Needs lookups: returns `{ toLookUp, soFar }` until replies arrive (`Progress.countsToLookUp`
+   * tracks them). Same non-disturbance and replacement rules as `familyCounts`.
+   */
+  effectBars(options?: { within?: string; who?: "child" | "tumor" }): Promise<EffectBars | Waiting<EffectBars>>;
+
+  /**
    * One row exactly as the file has it. It waits for the reading to come to it, as `setNote` does,
    * and no new question ends that.
    */
@@ -333,8 +379,8 @@ export interface Vcf {
 
   /**
    * The next alleles to look up, or null when there are none to send now. Those of the shown page
-   * come first, then those that the filter and the sort need, then those that `counts` needs, then
-   * those of a file being saved.
+   * come first, then those that the filter and the sort need, then those that `counts` and the
+   * circle or chart calls need, then those of a file being saved.
    * With no filter only the shown page is looked up. Nothing is asked for until the page calls
    * this, so a person can decide first, and stop at any time. No allele is handed out twice,
    * except one that the service refused with the file's genome build, which goes out once more
@@ -486,6 +532,100 @@ export interface CountSoFar {
   soFar: Count;
 }
 
+/** What is known before every lookup is there. Never show it as the count. `"soFar" in result`
+ *  tells the two apart. */
+export interface Waiting<T> {
+  /** Variants that still wait for a lookup. They count nowhere yet, so the numbers can only grow. */
+  toLookUp: number;
+  soFar: T;
+}
+
+/** One named circle part or chart bar with its count and exact filter line. */
+export interface Slice<Id extends string = string> {
+  id: Id;
+  count: number;
+  filter: string;
+}
+
+/** One unnamed bucket (`whole`, `unsettled`, `none`, `passedTumorOnly`, `total`, `notCounted` or `unknown`) with its count and exact filter line. */
+export interface Bucket {
+  count: number;
+  filter: string;
+}
+
+export type FamilyPart =
+  | "child_only"
+  | "child_father"
+  | "child_mother"
+  | "all_three"
+  | "father_only"
+  | "mother_only"
+  | "father_mother";
+
+export type TumorNormalPart = "tumor_only" | "both" | "normal_only";
+export type ShareBar = "0%" | "1-24%" | "25-44%" | "45-64%" | "65-100%";
+export type EffectBar = "missense" | "frameshift" | "nonsense" | "splice_site" | "synonymous" | "other";
+
+/** One family question (`new_in_child`, `both_copies` or `x_from_mother`) broken down by part. */
+export interface QuestionCounts {
+  id: "new_in_child" | "both_copies" | "x_from_mother";
+  filter: string;
+  wellReadFilter: string;
+  notWellReadFilter: string;
+  withoutAReadingFilter: string;
+  unknownFilter: string;
+  count: number;
+  wellRead: number;
+  notWellRead: number;
+  withoutAReading: number;
+  unknown: number;
+  byPart: Partial<Record<FamilyPart | "unsettled" | "none", number>>;
+  wellReadByPart: Partial<Record<FamilyPart | "unsettled" | "none", number>>;
+  unknownByPart: Partial<Record<FamilyPart | "unsettled" | "none", number>>;
+}
+
+/** Family circle counts. Sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the child and written as `child.…` in every returned filter. */
+export interface FamilyCounts {
+  /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
+  whole: Bucket;
+  parts: Slice<FamilyPart>[];
+  unsettled: Bucket;
+  /** Variants carried by nobody in the family (`0/0` in all three). */
+  none: Bucket;
+  questions: QuestionCounts[];
+}
+
+/** Tumor and normal circle counts. Sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the tumor and written as `tumor.…` in every returned filter. */
+export interface TumorNormalCounts {
+  /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
+  whole: Bucket;
+  parts: Slice<TumorNormalPart>[];
+  unsettled: Bucket;
+  /** Variants carried by neither tumor nor normal (`0/0` in both). */
+  none: Bucket;
+  /** Variants that passed the caller's checks (`pass`) and only the tumor carries, with their exact filter line. */
+  passedTumorOnly: Bucket;
+}
+
+/** Share-of-reads chart bars. When roles are present, sample fields without a role prefix in `within` are read on the child or tumor and written with that role in every returned filter. */
+export interface ShareBars {
+  sample?: string;
+  /** Variants carried by `sample` within `within` (the population shared with `EffectBars`), with their exact filter line. */
+  total: Bucket;
+  bars: Slice<ShareBar>[];
+  notCounted: Bucket;
+}
+
+export interface EffectBars {
+  sample?: string;
+  /** Variants carried by `sample` within `within` (the population shared with `ShareBars`), with their exact filter line. */
+  total: Bucket;
+  bars: Slice<EffectBar>[];
+  notCounted: Bucket;
+  /** Variants whose consequence could not be looked up (`consequence = unknown`), with their exact filter line. */
+  unknown: Bucket;
+}
+
 export interface LookupBatch {
   /** The body of one POST to `/annotate`, complete. Send it as it is, as often as you like. */
   readonly body: string;
@@ -535,8 +675,8 @@ export interface Progress {
   /** `nextLookup` has a batch for the file that is being saved. A long file needs its lookups a
    *  part at a time, so this comes and goes until the stream ends. */
   saveNeedsLookups?: true;
-  /** Lookups that the last `counts` still waits for. One that two of its filters need counts
-   *  twice. Absent when it is 0. */
+  /** Lookups that `counts`, `familyCounts`, `tumorNormalCounts`, `shareBars` or `effectBars` still
+   *  wait for. Absent when it is 0. */
   countsToLookUp?: number;
   /** Variants that nobody can judge, because a value is missing or there is no answer to a lookup.
    *  They never count as results, also not beside a match in the same row. They are listed only

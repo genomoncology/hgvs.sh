@@ -178,6 +178,11 @@ impl Cast {
         &self.notes
     }
 
+    /// The child and parents with sex and build, if the question has a word about them.
+    pub fn trio(&self) -> Option<Trio> {
+        self.trio
+    }
+
     /// What to count about the child and its parents, if the question has a word about them.
     pub fn family(&self) -> Option<&FamilyTally> {
         self.family.as_ref()
@@ -217,7 +222,7 @@ impl Cast {
 }
 
 /// Whose value a field without a name in front has, if a role says so.
-fn own<'a>(
+pub(super) fn own<'a>(
     people: &'a People,
     by_header: bool,
     plain: &[&'static str],
@@ -290,7 +295,7 @@ impl Reads<'_> {
 
     /// The fields without a name in front that belong to a sample, in order.
     fn plain(self) -> Vec<&'static str> {
-        let filter = self.filter.into_iter().flat_map(Filter::fields);
+        let filter = self.filter.into_iter().flat_map(Filter::read_fields);
         let order = self.order.into_iter().flat_map(SortOrder::fields);
         let columns = self.columns.into_iter().flat_map(TableColumns::iter);
         let columns = columns.filter_map(|(_, column)| match column {

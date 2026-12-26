@@ -1,0 +1,104 @@
+{
+  "file": "variants.vcf",
+  "replies": "replies.json",
+  "assembly": "GRCh38",
+  "cases": [
+    {
+      "name": "single sample share of reads across callers and edges",
+      "how": "6 alleles carried by S1 (s7 without GT and s8 0/0 excluded): 2 in 1-24% (s3 FREQ 15.15%, s4 49/201=24.38%->24%), 2 in 25-44% (s1 VarScan2 15/60=25%, s2 Strelka2 15/60=25%), 1 in 45-64% (s6 20/40=50%), 1 notCounted (s5 DP only).",
+      "kind": "shares",
+      "within": null,
+      "expected": {
+        "sample": "S1",
+        "total": {
+          "count": 6,
+          "filter": "genotype in (het, hom)"
+        },
+        "bars": [
+          {
+            "id": "0%",
+            "count": 0,
+            "filter": "genotype in (het, hom) and allele_fraction < 0.005"
+          },
+          {
+            "id": "1-24%",
+            "count": 2,
+            "filter": "genotype in (het, hom) and allele_fraction >= 0.005 and allele_fraction < 0.245"
+          },
+          {
+            "id": "25-44%",
+            "count": 2,
+            "filter": "genotype in (het, hom) and allele_fraction >= 0.245 and allele_fraction < 0.445"
+          },
+          {
+            "id": "45-64%",
+            "count": 1,
+            "filter": "genotype in (het, hom) and allele_fraction >= 0.445 and allele_fraction < 0.645"
+          },
+          {
+            "id": "65-100%",
+            "count": 0,
+            "filter": "genotype in (het, hom) and allele_fraction >= 0.645"
+          }
+        ],
+        "notCounted": {
+          "count": 1,
+          "filter": "genotype in (het, hom) and allele_fraction = missing"
+        }
+      }
+    },
+    {
+      "name": "single sample effects with mixed case, repeated transcripts, intergenic and symbolic allele",
+      "how": "Same 6 alleles carried by S1 (s7 without GT and s8 0/0 excluded): 1 missense (s1 has missense and Missense on two transcripts and counts once), 1 splice_site (s2 SPLICE_ACCEPTOR), 1 synonymous (s4), 1 other (s3 Intronic), 1 notCounted (s5 intergenic), 1 unknown (s6 <DEL> cannot be looked up).",
+      "kind": "effects",
+      "within": null,
+      "expected": {
+        "sample": "S1",
+        "total": {
+          "count": 6,
+          "filter": "genotype in (het, hom)"
+        },
+        "bars": [
+          {
+            "id": "missense",
+            "count": 1,
+            "filter": "genotype in (het, hom) and consequence = missense"
+          },
+          {
+            "id": "frameshift",
+            "count": 0,
+            "filter": "genotype in (het, hom) and consequence = frameshift"
+          },
+          {
+            "id": "nonsense",
+            "count": 0,
+            "filter": "genotype in (het, hom) and consequence = nonsense"
+          },
+          {
+            "id": "splice_site",
+            "count": 1,
+            "filter": "genotype in (het, hom) and consequence in (splice_donor, splice_acceptor)"
+          },
+          {
+            "id": "synonymous",
+            "count": 1,
+            "filter": "genotype in (het, hom) and consequence = synonymous"
+          },
+          {
+            "id": "other",
+            "count": 1,
+            "filter": "genotype in (het, hom) and consequence != missing and not consequence in (missense, frameshift, nonsense, splice_donor, splice_acceptor, synonymous, unknown)"
+          }
+        ],
+        "notCounted": {
+          "count": 1,
+          "filter": "genotype in (het, hom) and consequence = missing"
+        },
+        "unknown": {
+          "count": 1,
+          "filter": "genotype in (het, hom) and consequence = unknown"
+        }
+      }
+    }
+  ]
+}

@@ -504,19 +504,20 @@ impl Run {
         contents: &Contents,
         replies: &Replies,
         most: usize,
-    ) -> (Option<Wanted>, Vec<String>) {
+    ) -> (Option<Wanted>, Vec<String>, Vec<Place>) {
+        let mut done = Vec::new();
         loop {
             let (scope, alleles, rows) = self.to_look_up(contents, replies, most);
-            let mut settled = false;
+            let before = done.len();
             for row in rows {
                 if self.settle(contents, replies, row) {
-                    settled = true;
+                    done.push(row);
                 } else {
                     asked.insert(row);
                 }
             }
-            if !alleles.is_empty() || !settled {
-                return (scope, alleles);
+            if !alleles.is_empty() || done.len() == before {
+                return (scope, alleles, done);
             }
         }
     }
@@ -525,7 +526,86 @@ impl Run {
     pub(super) fn waits_at(&self, start: Place) -> bool {
         self.open.contains_key(&start)
     }
+}
 
+/// One background scan with the rows it has asked to look up.
+#[derive(Debug)]
+pub(super) struct Watch {
+    pub(super) run: Run,
+    asked: BTreeSet<Place>,
+}
+
+impl Watch {
+    pub(super) fn new(plan: Plan) -> Self {
+        Self {
+            run: Run::new(plan),
+            asked: BTreeSet::new(),
+        }
+    }
+
+    pub(super) fn waiting(&self) -> usize {
+        self.run.lookups().waiting
+    }
+
+    pub(super) fn go_on(
+        &mut self,
+        c: &Contents,
+        r: &Replies,
+        rows: usize,
+        mut on_row: impl FnMut(&Run, RowPlace),
+    ) -> bool {
+        if self.run.has_seen(c) {
+            return false;
+        }
+        for _ in 0..rows {
+            let Some((p, _)) = self.run.advance(c, r) else {
+                break;
+            };
+            if !self.run.waits_at((p.block, p.alleles.start)) {
+                on_row(&self.run, p);
+            }
+        }
+        true
+    }
+
+    pub(super) fn find_lookup(
+        &mut self,
+        c: &Contents,
+        r: &Replies,
+        most: usize,
+        mut on_row: impl FnMut(&Run, RowPlace),
+    ) -> (Option<Wanted>, Vec<String>) {
+        let (scope, alleles, done) = self.run.decide_or_find(&mut self.asked, c, r, most);
+        for (b, i) in done {
+            if let Some(p) = c.columns.row_of(b, i) {
+                on_row(&self.run, p);
+            }
+        }
+        (scope, alleles)
+    }
+
+    pub(super) fn settle(
+        &mut self,
+        c: &Contents,
+        r: &Replies,
+        decided: &[Place],
+        mut on_row: impl FnMut(&Run, RowPlace),
+    ) {
+        let rows: Vec<_> = decided.iter().chain(&self.asked).copied().collect();
+        for row in rows {
+            if self.run.settle(c, r, row)
+                && let Some(p) = c.columns.row_of(row.0, row.1)
+            {
+                on_row(&self.run, p);
+            }
+            if !self.run.waits_at(row) {
+                self.asked.remove(&row);
+            }
+        }
+    }
+}
+
+impl Run {
     fn waits(&self, lookup: &Lookup, replies: &Replies) -> bool {
         let Lookup::Send(allele) = lookup else {
             return false;

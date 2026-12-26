@@ -1,0 +1,126 @@
+{
+  "file": "variants.vcf",
+  "ped": "family.ped",
+  "assembly": "GRCh38",
+  "cases": [
+    {
+      "name": "girl family circles and questions on X, Y and MT",
+      "how": "9 alleles across a 4-sample file (OTHER outside the family): PAR1 X g1 is both_copies in all_three; non-PAR X g2-g5 follow diploid GirlsX so x_from_mother is 0, g3 is inherited from father, g4 is new_in_child, g5 is not both_copies; Y g6 is unsettled and no for all questions; MT g7 is new_in_child in child_father; g8 has mother DP=0 so unsettled and unknown for new_in_child; g9 is 0/0 in all three family members (carried only by OTHER) so it counts in none.",
+      "kind": "family",
+      "within": null,
+      "expected": {
+        "whole": {
+          "count": 9,
+          "filter": "genotype = any"
+        },
+        "parts": [
+          {
+            "id": "child_only",
+            "count": 1,
+            "filter": "genotype = any and child.genotype in (het, hom) and father.genotype = ref and mother.genotype = ref"
+          },
+          {
+            "id": "child_father",
+            "count": 2,
+            "filter": "genotype = any and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype = ref"
+          },
+          {
+            "id": "child_mother",
+            "count": 1,
+            "filter": "genotype = any and child.genotype in (het, hom) and father.genotype = ref and mother.genotype in (het, hom)"
+          },
+          {
+            "id": "all_three",
+            "count": 2,
+            "filter": "genotype = any and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype in (het, hom)"
+          },
+          {
+            "id": "father_only",
+            "count": 0,
+            "filter": "genotype = any and child.genotype = ref and father.genotype in (het, hom) and mother.genotype = ref"
+          },
+          {
+            "id": "mother_only",
+            "count": 0,
+            "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype in (het, hom)"
+          },
+          {
+            "id": "father_mother",
+            "count": 0,
+            "filter": "genotype = any and child.genotype = ref and father.genotype in (het, hom) and mother.genotype in (het, hom)"
+          }
+        ],
+        "unsettled": {
+          "count": 2,
+          "filter": "genotype = any and (child.genotype = missing or father.genotype = missing or mother.genotype = missing)"
+        },
+        "none": {
+          "count": 1,
+          "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
+        },
+        "questions": [
+          {
+            "id": "new_in_child",
+            "filter": "genotype = any and new_in_child",
+            "wellReadFilter": "genotype = any and new_in_child and well_read",
+            "notWellReadFilter": "genotype = any and new_in_child and not well_read",
+            "withoutAReadingFilter": "genotype = any and new_in_child and well_read = missing",
+            "unknownFilter": "genotype = any and new_in_child = missing",
+            "count": 2,
+            "wellRead": 2,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 1,
+            "byPart": {
+              "child_only": 1,
+              "child_father": 1
+            },
+            "wellReadByPart": {
+              "child_only": 1,
+              "child_father": 1
+            },
+            "unknownByPart": {
+              "unsettled": 1
+            }
+          },
+          {
+            "id": "both_copies",
+            "filter": "genotype = any and both_copies",
+            "wellReadFilter": "genotype = any and both_copies and well_read",
+            "notWellReadFilter": "genotype = any and both_copies and not well_read",
+            "withoutAReadingFilter": "genotype = any and both_copies and well_read = missing",
+            "unknownFilter": "genotype = any and both_copies = missing",
+            "count": 1,
+            "wellRead": 1,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 0,
+            "byPart": {
+              "all_three": 1
+            },
+            "wellReadByPart": {
+              "all_three": 1
+            },
+            "unknownByPart": {}
+          },
+          {
+            "id": "x_from_mother",
+            "filter": "genotype = any and x_from_mother",
+            "wellReadFilter": "genotype = any and x_from_mother and well_read",
+            "notWellReadFilter": "genotype = any and x_from_mother and not well_read",
+            "withoutAReadingFilter": "genotype = any and x_from_mother and well_read = missing",
+            "unknownFilter": "genotype = any and x_from_mother = missing",
+            "count": 0,
+            "wellRead": 0,
+            "notWellRead": 0,
+            "withoutAReading": 0,
+            "unknown": 0,
+            "byPart": {},
+            "wellReadByPart": {},
+            "unknownByPart": {}
+          }
+        ]
+      }
+    }
+  ]
+}

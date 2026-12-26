@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use vcf_core::filter::Simple;
 use vcf_core::vcf::session::{
-    Answered, Ask, ChoicesWish, CountsWish, Fault, Form, Named, Session, Step, View, Who,
-    conditions, write as write_condition,
+    Answered, Ask, ChoicesWish, CountsWish, DiagramKind, DiagramWho, Fault, Form, Named, Session,
+    Step, View, Who, conditions, write as write_condition,
 };
 use vcf_core::vcf::{ListedColumn, Source, TableColumn, listed_columns};
 
@@ -76,6 +76,13 @@ enum Call {
     State,
     Choices(ChoicesWish),
     Counts(CountsWish),
+    Diagram {
+        kind: DiagramKind,
+        #[serde(default)]
+        within: Option<String>,
+        #[serde(default)]
+        who: Option<DiagramWho>,
+    },
     ReadFilter {
         text: String,
     },
@@ -254,6 +261,9 @@ impl Calls {
             })),
             Call::Choices(wish) => write(self.rows().and_then(|s| s.choices(wish))),
             Call::Counts(wish) => write(self.session().and_then(|s| s.counts(wish))),
+            Call::Diagram { kind, within, who } => {
+                write(self.session().and_then(|s| s.diagram(kind, within, who)))
+            }
             Call::ReadFilter { text } => write(conditions(&text)),
             Call::WriteCondition { condition } => write(write_condition(&condition)),
             Call::Columns => write(Ok(columns())),

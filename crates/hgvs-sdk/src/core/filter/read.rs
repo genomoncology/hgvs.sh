@@ -5,8 +5,8 @@ use super::super::words::{excerpt, nearest_match};
 use super::owned::owned;
 use super::step::{Comparison, Simple, Step};
 use super::{
-    Field, Filter, FilterError, Kind, MAX_CHARACTERS, MAX_NESTING, MISSING, Node, Owner, Test,
-    combines, number, terms,
+    ANY, Field, Filter, FilterError, Kind, MAX_CHARACTERS, MAX_NESTING, MISSING, Node, Owner, Test,
+    UNKNOWN, combines, number, terms,
 };
 use std::ops::Bound;
 
@@ -530,7 +530,13 @@ impl<F: Copy> Reader<'_, F> {
                     });
                 }
                 spelling = known_word(plain, words);
-                Test::Text(plain.to_owned())
+                if spelling == ANY {
+                    Test::Any
+                } else if spelling == UNKNOWN {
+                    Test::Unknown
+                } else {
+                    Test::Text(plain.to_owned())
+                }
             }
             Kind::Terms(known) => {
                 let terms = self.combined(field.name, &text, known)?;

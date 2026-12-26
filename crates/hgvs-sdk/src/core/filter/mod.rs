@@ -291,6 +291,10 @@ fn parts(text: &str) -> impl Iterator<Item = &str> {
 
 /// The word that asks whether a value is missing, for any field but a flag.
 pub(crate) const MISSING: &str = "missing";
+/// The word that matches every value of a choice field that lists it, including missing.
+pub(crate) const ANY: &str = "any";
+/// The word that matches an unknown value of a choice field that lists it (e.g. a refused lookup).
+pub(crate) const UNKNOWN: &str = "unknown";
 
 /// A name that a filter line may use.
 #[derive(Debug, Serialize)]
@@ -362,6 +366,8 @@ pub enum Value<'a> {
 enum Test {
     Flag,
     Missing,
+    Any,
+    Unknown,
     Text(String),
     /// A text that combines these.
     Terms {
@@ -379,6 +385,9 @@ enum Test {
 impl Test {
     fn answer(&self, value: &Value<'_>) -> Answer {
         match (self, value) {
+            (Self::Any, _) => Answer::Yes,
+            (Self::Unknown, Value::Unknown) => Answer::Yes,
+            (Self::Unknown, _) => Answer::No,
             (_, Value::Unknown) => Answer::Unknown,
             (Self::Missing, value) => match value {
                 Value::Missing => Answer::Yes,
@@ -444,6 +453,29 @@ impl<F: Copy> Filter<F> {
     /// The fields that the line names, in order, each time that it names them.
     pub(crate) fn fields(&self) -> impl Iterator<Item = F> {
         self.named.iter().map(|(field, ..)| *field)
+    }
+
+    /// The fields whose values the line actually reads (skipping conditions that only test `any`).
+    pub(crate) fn read_fields(&self) -> Vec<F> {
+        let mut out = Vec::new();
+        self.root.read_fields(&mut out);
+        out
+    }
+
+    /// Whether the line reads the value of any field that `wanted` picks.
+    pub(crate) fn reads(&self, wanted: &impl Fn(F) -> bool) -> bool {
+        self.read_fields().into_iter().any(wanted)
+    }
+
+    /// The line with `prefix` inserted before every field that `wanted` picks.
+    pub(crate) fn qualify(&self, line: &str, prefix: &str, wanted: &impl Fn(F) -> bool) -> String {
+        let mut out = line.to_owned();
+        for &(field, start, _) in self.named.iter().rev() {
+            if wanted(field) {
+                out.insert_str(start, prefix);
+            }
+        }
+        out
     }
 
     /// Read a line that may name any of `fields`.
@@ -818,6 +850,21 @@ impl<F: Copy> Node<F> {
         }
     }
 
+    fn read_fields(&self, out: &mut Vec<F>) {
+        match self {
+            Self::All(nodes) | Self::Any(nodes) => {
+                for node in nodes {
+                    node.read_fields(out);
+                }
+            }
+            Self::Not(node) => node.read_fields(out),
+            Self::Condition(field, tests) if !tests.iter().all(|t| matches!(t, Test::Any)) => {
+                out.push(*field);
+            }
+            Self::Condition(..) => {}
+        }
+    }
+
     fn wants_value(&self, wanted: &impl Fn(F) -> bool, negated: bool) -> bool {
         match self {
             Self::All(nodes) | Self::Any(nodes) => {
@@ -825,7 +872,9 @@ impl<F: Copy> Node<F> {
             }
             Self::Not(node) => node.wants_value(wanted, !negated),
             Self::Condition(field, tests) => {
-                let has_word = tests.iter().any(|test| !matches!(test, Test::Missing));
+                let has_word = tests
+                    .iter()
+                    .any(|test| !matches!(test, Test::Missing | Test::Unknown));
                 wanted(*field) && (negated || has_word)
             }
         }
@@ -861,6 +910,8 @@ impl<F: Copy> Node<F> {
             Self::Condition(field, tests) => {
                 let named = |test: &Test| match test {
                     Test::Missing => words.contains(&MISSING),
+                    Test::Any => words.contains(&ANY),
+                    Test::Unknown => words.contains(&UNKNOWN),
                     Test::Text(text) => words.iter().any(|word| word.eq_ignore_ascii_case(text)),
                     Test::Terms { terms, .. } => words.iter().any(|word| combines(word, terms)),
                     Test::Holds(wanted, known) => {
