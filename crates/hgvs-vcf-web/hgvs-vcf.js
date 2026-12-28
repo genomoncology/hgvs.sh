@@ -29,8 +29,12 @@ const toWait = (header) => {
   return wait > 0 ? Math.min(Math.ceil(wait), 2 ** 52) : undefined;
 };
 
+// Progress belongs to one opening of one file, even when names and questions coincide.
+const sources = new WeakMap();
+
 /** A worker that answers one message at a time or several at once, each by its number. */
 class Reader {
+  fileId = crypto.getRandomValues(new Uint32Array(4)).join("-");
   #worker = new Worker(new URL('./hgvs-vcf-worker.js', import.meta.url), { type: 'module' });
   #open = new Map();
   #last = 0;
@@ -41,13 +45,16 @@ class Reader {
   constructor(onProgress) {
     this.#worker.onmessage = ({ data }) => {
       if (data.question && data.question !== this.current?.id) {
-        this.current = { id: data.question, question: this.#open.get(data.question).question };
+        const { question, source } = this.#open.get(data.question);
+        this.current = { id: data.question, question, source };
       }
       const question = this.current?.question;
+      if (data.progress) sources.set(data.progress, this.current?.source);
       if (data.progress) return onProgress?.(Object.assign(data.progress, { question }));
       if (data.stopped) return this.stop(new VcfError(data.stopped));
       const { yes, no, what } = this.#open.get(data.id);
       this.#open.delete(data.id);
+      if (data.ok && (what === 'read' || what === 'ask')) sources.set(data.ok, this.current?.source);
       if (data.fault) no(new VcfError({ ...data.fault, question }));
       else if (what === 'read' || what === 'ask' || what === 'page') yes(Object.assign(data.ok, { question }));
       else yes(data.ok);
@@ -67,7 +74,10 @@ class Reader {
   ask(what, more, question) {
     if (this.#end) return Promise.reject(this.#end);
     return new Promise((yes, no) => {
-      this.#open.set(++this.#last, { yes, no, what, question });
+      const source = question && { fileId: this.fileId, filter: question.filter ?? '', sample: question.sample,
+        sort: question.sort ?? '', keepUnknown: !!question.keepUnknown, leftOutByShare: question.leftOutByShare,
+        build: question.capabilities && { ...question.capabilities }, transcripts: question.transcripts };
+      this.#open.set(++this.#last, { yes, no, what, question, source });
       this.#worker.postMessage({ id: this.#last, do: what, ...more });
     });
   }
@@ -89,6 +99,13 @@ const ask = (what, more) => {
   return words.ask(what, more);
 };
 
+export const stepView = (view, action, progress) => ask('step_view', {
+  view, action, counts: sources.get(progress) ? {
+    ...sources.get(progress), people: progress.people, decided: progress.decided, listed: progress.listed, conditions: progress.conditions,
+  } : undefined,
+});
+export const viewerWords = () => ask('viewer_words');
+export const presentVariant = (variant) => ask('present_variant', { variant });
 export const columns = () => ask('columns');
 export const readFilter = (text) => ask('read_filter', { text });
 export const writeCondition = (condition) => ask('write_condition', { condition });
@@ -123,6 +140,7 @@ class Vcf {
     this.#reader = reader;
     this.#fixed = fixed;
     this.read = read;
+    this.fileId = reader.fileId;
     this.samples = samples;
     this.assembly = assembly;
     this.people = people;
@@ -221,19 +239,40 @@ class Vcf {
     const reader = this.#reader, save = ++this.#saves;
     const started = reader.ask('save', { save, format, columns, withHiddenNotes });
     started.catch(() => {});
-    return new ReadableStream(
+    // Cancellation of a closed stream does nothing. The destination can still fail then.
+    let state = 'writing';
+    const abort = () => {
+      state = 'aborted';
+      return reader.ask('stop_saving', { save }).then(() => {}, () => {});
+    };
+    const stream = new ReadableStream(
       {
         async pull(stream) {
           await started;
-          const { bytes, done } = await reader.ask('next_saved', { save });
-          if (bytes.length) stream.enqueue(bytes);
-          if (done) stream.close();
+          // Compression can consume a whole piece without producing any bytes.
+          for (;;) {
+            const { bytes, done } = await reader.ask('next_saved', { save });
+            // The worker can finish while its last reply is still on the way.
+            if (state === 'aborted') throw replaced();
+            if (bytes.length) stream.enqueue(bytes);
+            if (done) {
+              stream.close();
+              state = 'delivered';
+            }
+            if (bytes.length || done) return;
+          }
         },
-        // It may not have started. If the reader has ended, there's nothing to stop.
-        cancel: () => reader.ask('stop_saving', { save }).then(() => {}, () => {}),
+        cancel: abort,
       },
       { highWaterMark: 0 },
     );
+    return Object.assign(stream, {
+      confirm(target) {
+        if (state !== 'delivered') return Promise.reject(reader.end ?? replaced());
+        return reader.ask('confirm_saved', { save, target });
+      },
+      abort,
+    });
   }
 
   close() {

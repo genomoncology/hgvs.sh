@@ -117,7 +117,9 @@ pub(crate) struct WireCToPRequest<'a> {
     /// Original expression.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request three-letter amino acid names.
     pub(crate) three_letter: bool,
     /// Enclose known predictions in parentheses.
@@ -132,7 +134,9 @@ pub(crate) struct WireCToPBatchRequest<'a> {
     /// Original expressions including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request three-letter amino acid names.
     pub(crate) three_letter: bool,
     /// Enclose known predictions in parentheses.
@@ -166,6 +170,8 @@ impl CToPRequest {
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to use three-letter (`true`) or one-letter (`false`) amino acid names.
     pub fn three_letter(mut self, three_letter: bool) -> Self {
         self.three_letter = three_letter;
@@ -186,7 +192,7 @@ impl Serialize for CToPRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireCToPRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             three_letter: self.three_letter,
             predicted: self.predicted,
         }
@@ -225,6 +231,8 @@ where
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to use three-letter (`true`) or one-letter (`false`) amino acid names.
     pub fn three_letter(mut self, three_letter: bool) -> Self {
         self.three_letter = three_letter;
@@ -245,7 +253,7 @@ impl Serialize for CToPBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireCToPBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             three_letter: self.three_letter,
             predicted: self.predicted,
         }
@@ -306,6 +314,10 @@ flat_result_and_batch! {
         )]
         #[schemars(with = "NameLocation")]
         location: Option<NameLocation>,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 

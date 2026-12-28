@@ -72,13 +72,15 @@ pub(crate) fn error_envelope(
         Some(df) => err.set_name_and_value(6, "completed", df)?,
         None => err.set_name_and_value(6, "completed", NullSexp)?,
     }
-    match first_unfinished.and_then(|n| i32::try_from(n).ok()) {
-        Some(idx) => err.set_name_and_value(
-            7,
-            "first_unfinished",
-            OwnedIntegerSexp::try_from_scalar(idx)?,
-        )?,
-        None => err.set_name_and_value(7, "first_unfinished", NullSexp)?,
+    err.set_name(7, "first_unfinished")?;
+    if let Some(n) = first_unfinished {
+        match i32::try_from(n) {
+            Ok(i) => err.set_value(7, OwnedIntegerSexp::try_from_scalar(i)?)?,
+            Err(_) => err.set_value(
+                7,
+                savvy::OwnedRealSexp::try_from_scalar(crate::convert::exact_double(n as u64)?)?,
+            )?,
+        }
     }
     if more.is_empty() {
         err.set_name_and_value(8, "more", NullSexp)?;

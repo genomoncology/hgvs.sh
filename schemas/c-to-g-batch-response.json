@@ -63,6 +63,58 @@
         "alt"
       ]
     },
+    "AlsoListed": {
+      "description": "Another variant that ClinVar lists under the name that was sent.",
+      "type": "object",
+      "properties": {
+        "clinvar": {
+          "description": "Its ClinVar records.",
+          "$ref": "#/$defs/ClinVar"
+        },
+        "name": {
+          "description": "The name, as ClinVar lists it.",
+          "type": "string"
+        },
+        "protein": {
+          "description": "Its protein change today, as ClinVar writes it.",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The exact name of today, ready to send.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "variant"
+      ]
+    },
+    "AsHaplotype": {
+      "description": "A named haplotype that is one change alone, such as CYP2C19*10. ClinVar classifies the haplotype\nand not the change.",
+      "type": "object",
+      "properties": {
+        "classified_for": {
+          "description": "The kind of its classification, such as `drug_response`. What it says stands in the record.",
+          "type": "string"
+        },
+        "name": {
+          "description": "ClinVar's name for the haplotype.",
+          "type": "string"
+        },
+        "variant_id": {
+          "description": "ClinVar's Variation ID of the haplotype.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "name"
+      ]
+    },
     "CToGBatchItem": {
       "description": "One outcome inside a batch POST /map/c-to-g response.",
       "oneOf": [
@@ -70,6 +122,10 @@
           "description": "A successful lookup outcome.",
           "type": "object",
           "properties": {
+            "address": {
+              "description": "Path to the variant on the service, when supplied.",
+              "type": "string"
+            },
             "allele_key": {
               "description": "Canonical identity on this assembly.",
               "$ref": "#/$defs/AlleleKey"
@@ -81,6 +137,10 @@
             "input": {
               "description": "Original expression.",
               "type": "string"
+            },
+            "read_as": {
+              "description": "How the service read the protein beside a DNA name, when it needs an explanation.",
+              "$ref": "#/$defs/ReadAs"
             },
             "status": {
               "type": "string",
@@ -121,6 +181,397 @@
         }
       ]
     },
+    "ClinVar": {
+      "description": "A requested ClinVar result. An omitted source is represented separately.",
+      "anyOf": [
+        {
+          "description": "One or more exact matches in ascending VariationID order.",
+          "type": "object",
+          "properties": {
+            "as_haplotype": {
+              "description": "A named haplotype of this change alone, as which ClinVar has the variant too.",
+              "$ref": "#/$defs/AsHaplotype"
+            },
+            "listed_by_name": {
+              "description": "Other records that ClinVar lists under a name of the variant.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ListedByName"
+              },
+              "minItems": 1
+            },
+            "only_together": {
+              "description": "A haplotype or a genotype with others, in which ClinVar has the variant too.",
+              "$ref": "#/$defs/OnlyTogether"
+            },
+            "records": {
+              "description": "Distinct records in ascending VariationID order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClinVarRecord"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "records"
+          ]
+        },
+        {
+          "description": "A successful search with no record that classifies the variant.",
+          "type": "object",
+          "properties": {
+            "as_haplotype": {
+              "description": "ClinVar has the variant only as a named haplotype of this change alone.",
+              "$ref": "#/$defs/AsHaplotype"
+            },
+            "listed_by_name": {
+              "description": "Records that ClinVar lists under a name of the variant.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ListedByName"
+              },
+              "minItems": 1
+            },
+            "only_together": {
+              "description": "ClinVar has the variant only in a haplotype or a genotype with others.",
+              "$ref": "#/$defs/OnlyTogether"
+            },
+            "status": {
+              "description": "Explicit empty result.",
+              "$ref": "#/$defs/NoMatch"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "status"
+          ]
+        }
+      ]
+    },
+    "ClinVarClassification": {
+      "description": "One ClinVar classification entry. Always carries `kind` and `text`; `review_status` appears only when requested and present.",
+      "type": "object",
+      "properties": {
+        "assertion_type": {
+          "description": "What the tier of one submission is about in ClinVar's word, such as `therapeutic`. Only a\nsubmission has it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "clinical_significance": {
+          "description": "What that submission says there in ClinVar's words, such as `resistance`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "Classification kind as sent by the service, e.g. `germline`. Always present inside a classification.",
+          "type": "string"
+        },
+        "review_status": {
+          "description": "Review status as sent by the service. Present only when requested and available.",
+          "type": "string",
+          "minLength": 1
+        },
+        "statements": {
+          "description": "What the submissions behind a tumor tier are about. Only a `somatic` summary has it, and\nonly from a service that says so. See [`ClinVarClassification::about`].",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarStatement"
+          }
+        },
+        "text": {
+          "description": "Classification text as sent by the service, or `null` when missing. Always present inside a classification.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "ClinVarCombination": {
+      "description": "One haplotype or genotype of several changes.",
+      "type": "object",
+      "properties": {
+        "variant_id": {
+          "description": "The Variation ID of the combination.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "with": {
+          "description": "The other changes. Empty when ClinVar names none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarPartner"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "with"
+      ]
+    },
+    "ClinVarCondition": {
+      "description": "One condition that ClinVar lists for a variant, with the kinds of classification it has there.",
+      "type": "object",
+      "properties": {
+        "accession": {
+          "description": "ClinVar RCV accession.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kinds": {
+          "description": "Classification kinds that the variant has for this condition, e.g. `germline`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "names": {
+          "description": "Condition names as ClinVar writes them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "accession",
+        "kinds",
+        "names"
+      ]
+    },
+    "ClinVarPartner": {
+      "description": "Another change of a combination.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Path to the variant on the service, when supplied.",
+          "type": "string"
+        },
+        "name": {
+          "description": "ClinVar's name for it.",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The exact name to send for it. Left out when it has no exact place on this build.",
+          "type": "string"
+        },
+        "variant_id": {
+          "description": "Its Variation ID.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "name"
+      ]
+    },
+    "ClinVarRecord": {
+      "description": "One ClinVar record in ascending VariationID order. Always carries `variant_id`; each list appears only when requested.",
+      "type": "object",
+      "properties": {
+        "classifications": {
+          "description": "Classifications in service order. Present only when requested.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarClassification"
+          }
+        },
+        "conditions": {
+          "description": "Conditions in service order. Present only when `clinvar.records.conditions` is requested by name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarCondition"
+          }
+        },
+        "somatic_only": {
+          "description": "Findings from tumors filed under inherited disease.",
+          "$ref": "#/$defs/SomaticOnly"
+        },
+        "submission_count": {
+          "description": "How many submissions ClinVar has for the variant. Only a search gives it.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "submissions": {
+          "description": "Submissions in service order. Present only when `clinvar.records.submissions` is requested by name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarSubmission"
+          }
+        },
+        "variant_id": {
+          "description": "Positive ClinVar VariationID. Always present on a ClinVar record.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id"
+      ]
+    },
+    "ClinVarStatement": {
+      "description": "How many submissions give a tumor tier for the same use.",
+      "type": "object",
+      "properties": {
+        "assertion_type": {
+          "description": "What the tier is about in ClinVar's word, such as `diagnostic`, `prognostic` or\n`therapeutic`. Absent when ClinVar gives no use.",
+          "type": "string",
+          "minLength": 1
+        },
+        "clinical_significance": {
+          "description": "What it says there in ClinVar's words, such as `poor outcome` or `resistance`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "submissions": {
+          "description": "How many submissions say this.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The tier, or `null` when ClinVar gives none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "text",
+        "submissions"
+      ]
+    },
+    "ClinVarSubmission": {
+      "description": "What one submitter told ClinVar about a variant.",
+      "type": "object",
+      "properties": {
+        "classifications": {
+          "description": "The submitter's own classifications.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarClassification"
+          }
+        },
+        "conditions": {
+          "description": "Conditions of the submission, by the names that ClinVar matched to them. `null` when the\nservice can't tell them from what the submitter saw in its patients.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "origins": {
+          "description": "Origins of the alleles that the submitter saw, e.g. `somatic`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "submitter": {
+          "description": "Submitter name, or `null` when ClinVar gives none. Always present inside a submission.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "submitter",
+        "classifications",
+        "origins",
+        "conditions"
+      ]
+    },
+    "ListedByName": {
+      "description": "A record that ClinVar lists under a name of the variant, and that isn't the variant's own. Its\nclassification stays in the record, because it's about another change, or nothing shows that it's\nthis one.",
+      "type": "object",
+      "properties": {
+        "bases": {
+          "description": "How many bases ClinVar says the record changes, where it gives no exact place.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "change": {
+          "description": "The change that the record is about. It's another one, unless there is a `place`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name in ClinVar that means the variant.",
+          "type": "string"
+        },
+        "place": {
+          "description": "Why nothing says that it's another change: `none` if ClinVar gives the record no place on the\ngenome, `not_exact` if it gives no exact one, `other_build` if it gives one on the other build\nalone, `not_compared` if the service can't compare the two, and `no_change` if neither the name\nnor what the record is about changes the genome. A newer service can say more.",
+          "type": "string"
+        },
+        "variant_id": {
+          "description": "ClinVar's Variation ID of the record.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "name"
+      ]
+    },
+    "NoMatch": {
+      "description": "A completed search that returned no matching record.",
+      "oneOf": [
+        {
+          "description": "No record in the queried release.",
+          "type": "string",
+          "const": "no_match"
+        }
+      ]
+    },
+    "OnlyTogether": {
+      "description": "Where ClinVar has a change that it lists only together with others. ClinVar classifies the\ncombination and not the change.",
+      "type": "object",
+      "properties": {
+        "combinations": {
+          "description": "Each haplotype or genotype that holds the change.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinVarCombination"
+          }
+        },
+        "variant_id": {
+          "description": "ClinVar's Variation ID of the change's own record, which has no classification.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "combinations"
+      ]
+    },
     "Problem": {
       "description": "Details of a service refusal or a local failure.",
       "type": "object",
@@ -154,6 +605,108 @@
       "additionalProperties": true,
       "required": [
         "code",
+        "message"
+      ]
+    },
+    "ReadAs": {
+      "description": "How a name from a paper was read, and what in it agrees or wasn't compared.",
+      "type": "object",
+      "properties": {
+        "also_fits": {
+          "description": "Another assembly on which the same position and bases fit.",
+          "type": "string"
+        },
+        "also_listed": {
+          "description": "Other variants that ClinVar lists under the text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AlsoListed"
+          }
+        },
+        "assembly": {
+          "description": "The reference assembly it was looked up on.",
+          "type": "string"
+        },
+        "assembly_from": {
+          "description": "Where the assembly comes from: `text` when the name states it, or `request`.",
+          "type": "string"
+        },
+        "by_todays_numbers": {
+          "description": "What an older name would mean by today's numbers: another variant than this one.",
+          "type": "string"
+        },
+        "chose_default_transcript": {
+          "description": "Whether the name states no transcript, so that the gene's default one was taken.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The exact name that was looked up.",
+          "type": "string"
+        },
+        "not_compared": {
+          "description": "Parts of the text that nobody compared with the variant.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "old_name": {
+          "description": "The text as ClinVar lists it, if it's an older name of this variant.",
+          "type": "string"
+        },
+        "protein_agrees": {
+          "description": "The protein change in the text agrees. A text whose protein change disagrees is refused.",
+          "type": "boolean"
+        },
+        "protein_agrees_on": {
+          "description": "A transcript on which the protein change agrees, when the gene's default one has another\nthere. Others can give it too.",
+          "type": "string"
+        },
+        "rsid_agrees": {
+          "description": "Whether ClinVar gives the rs number in the text.",
+          "type": "boolean"
+        },
+        "said": {
+          "description": "What the service says about this reading, in sentences for people.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "assembly",
+        "assembly_from",
+        "chose_default_transcript"
+      ]
+    },
+    "SomaticOnly": {
+      "description": "Submissions filed under inherited disease with somatic as their only stated origin.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Submissions from tumors alone.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "The service's wording, including the counts.",
+          "type": "string"
+        },
+        "total": {
+          "description": "All submissions filed under inherited disease for this record.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count",
+        "total",
         "message"
       ]
     }

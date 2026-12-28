@@ -134,7 +134,7 @@ fn scan(file: &[u8], piece: usize, keep: Keep, block: usize) -> Contents {
 
 /// The rows that the core can read, by their number in the file.
 fn readable(text: &str) -> Vec<Row<'_>> {
-    let lines = text.lines().skip(2).filter(|line| !line.trim().is_empty());
+    let lines = text.lines().skip(2);
     lines
         .enumerate()
         .filter_map(|(place, line)| Row::parse(line, place + 1).ok())
@@ -150,6 +150,8 @@ fn keeps_every_value_that_a_filter_can_name() {
         let keep = Keep {
             own: sample,
             others: vec![1, 0],
+            phase: None,
+            caller: None,
         };
         let contents = scan(text.as_bytes(), 1 << 16, keep, 1_000);
         assert!(contents.columns.blocks() > 5, "there are many blocks");
@@ -244,14 +246,15 @@ fn describes_the_lines_that_it_cannot_read() {
     let text = format!("{HEADER}{good}\n\n\n{good}\nchr1\t0\t.\tA\tC\t.\t.\t.\n{good}\n\n");
     let contents = scan(text.as_bytes(), 50, Keep::default(), 1 << 16);
     let found = serde_json::to_value(&contents.unreadable).unwrap();
-    let expected = serde_json::json!({"count": 2, "first": [
+    let expected = serde_json::json!({"count": 3, "first": [
         {"line": 4, "reason": "Malformed VCF at row 2: unexpected blank line before end of file."},
-        {"line": 7, "reason": "Malformed VCF at row 3: invalid position '0'."},
+        {"line": 5, "reason": "Malformed VCF at row 3: unexpected blank line before end of file."},
+        {"line": 7, "reason": "Malformed VCF at row 5: invalid position '0'."},
     ]});
     assert_eq!(found, expected);
     assert_eq!(contents.columns.rows(), 3);
     let numbers: Vec<_> = (0..3).map(|row| contents.unreadable.number(row)).collect();
-    assert_eq!(numbers, [1, 2, 4]);
+    assert_eq!(numbers, [1, 4, 6]);
 }
 
 #[test]
@@ -307,6 +310,66 @@ fn reads_the_text_of_any_row_again() {
     }
 }
 
+/// The results are put in order in parts, and that must give the order of all at once.
+#[test]
+fn sorts_many_rows_in_parts_as_all_at_once() {
+    use super::super::SortOrder;
+    use super::ask::{Ask, Named};
+    use super::{Session, Step, View};
+
+    let mut dice = Dice(140);
+    let text = format!("{HEADER}{}", rows(&mut dice, 30_000));
+    let bytes = text.as_bytes();
+    for sort in ["depth desc", "chromosome desc, quality", "position"] {
+        let ask = serde_json::json!({"sort": sort, "sample": "one", "columns": ["position"]});
+        let ask: Ask = serde_json::from_value(ask).unwrap();
+        let mut session = Session::new(bytes.len() as u64, Named::default(), ask).unwrap();
+        let mut steps = 0;
+        loop {
+            match session.step() {
+                Step::Idle => break,
+                Step::Busy => steps += 1,
+                Step::Read { from, to, .. } => {
+                    session.feed(&bytes[from as usize..to as usize]).unwrap();
+                }
+            }
+        }
+        assert!(steps > 6, "all at once: {steps} steps");
+        let order = SortOrder::parse(sort).unwrap();
+        let rows = readable(&text);
+        let mut expected: Vec<_> = rows
+            .iter()
+            .flat_map(|row| {
+                row.alleles()
+                    .enumerate()
+                    .map(move |(at, alt)| (row, at, alt))
+            })
+            .map(|(row, at, alt)| (order.key(row, at, Some(0), None, None), row.number, alt))
+            .collect();
+        expected.sort_by(|one, other| order.compare(&one.0, &other.0));
+        assert!(expected.len() > 30_000, "{}", expected.len());
+        for from in [0, 20_000, expected.len() - 50] {
+            let view = View {
+                from,
+                count: 50,
+                noted: false,
+            };
+            while session.page(view).is_none() {
+                if let Step::Read { from, to, .. } = session.step() {
+                    session.feed(&bytes[from as usize..to as usize]).unwrap();
+                }
+            }
+            let page = session.page(view).unwrap();
+            let shown = page.entries.iter().map(|one| (one.row, one.alt.as_str()));
+            let wanted = expected[from..from + 50].iter();
+            assert!(
+                shown.eq(wanted.map(|(_, row, alt)| (*row, *alt))),
+                "{sort} from {from}"
+            );
+        }
+    }
+}
+
 #[test]
 fn toggling_left_out_by_share_never_rereads_the_file() {
     use super::ask::{Ask, Named};
@@ -352,12 +415,192 @@ fn toggling_left_out_by_share_never_rereads_the_file() {
     }
 }
 
-mod diagram_tests {
+mod question_tests {
+    #[test]
+    fn why_a_pending_sibling_does_not_hide_a_settled_allele() {
+        let text = WHY
+            .replace("G\tA\t30", "G\tA,T\t30")
+            .replace("0/1:12", "1/2:12");
+        let (_, answer) = explained(&text, "alt = A or gene = GXA", "1", None);
+        let v = &answer.variants;
+        assert_eq!(json!(v[0].answer), "listed");
+        assert!(v[0].conditions.is_empty());
+        assert_eq!(json!(v[1].answer), "waiting");
+        assert_eq!(
+            json!(v[1].conditions),
+            json!([
+                {"text":"alt = A","value":"T","why":"fails"},
+                {"text":"gene = GXA","value":"","why":"waits"}
+            ])
+        );
+        let (_, answer) = explained(WHY, "gq != missing", "1", None);
+        assert_eq!(json!(answer.variants[0].conditions[0].why), "missing");
+    }
+
+    #[test]
+    fn why_uses_one_transcript_and_counts_gene_matches_once_per_allele() {
+        let mut text = WHY.lines().take(4).collect::<Vec<_>>().join("\n");
+        let mut replies = json!({});
+        for pos in 100..112 {
+            text.push('\n');
+            text.push_str(&WHY.lines().last().unwrap().replace("100", &pos.to_string()));
+            replies[format!("chr1|{pos}|G|A")] = json!({
+                "status":"ok","hgvs_g":format!("NC_000001.11:g.{pos}G>A"),"names_available":2,
+                "names":[name_entry("GXA","NM_000001.1","missense"),name_entry("GXB","NM_000002.1","intronic")],
+                "clinvar":{"status":"no_match"}
+            });
+        }
+        let (_, answer) = explained(
+            &text,
+            "gene = GXA and consequence = intronic",
+            "gxa",
+            Some(replies),
+        );
+        assert_eq!(answer.more, 2);
+        assert_eq!(answer.variants.len(), 10);
+        for (i, v) in answer.variants.iter().enumerate() {
+            assert_eq!(v.location.row, i + 1);
+            assert_eq!(v.remaining, "gene = GXA");
+            assert_eq!(
+                json!(v.conditions),
+                json!([{"text":"consequence = intronic","value":"missense","why":"fails"}])
+            );
+        }
+    }
+
+    fn explained(
+        text: &str,
+        filter: &str,
+        asked: &str,
+        replies: Option<Value>,
+    ) -> (Session, super::super::Explanation) {
+        let ask = serde_json::from_value(json!({"filter":filter,"columns":["position"]})).unwrap();
+        let mut session = Session::new(text.len() as u64, Named::default(), ask).unwrap();
+        drive_read(&mut session, text.as_bytes());
+        if let Some(replies) = replies {
+            drive_lookups(&mut session, text.as_bytes(), &replies);
+        }
+        let mut search = super::super::Search::new(asked).unwrap();
+        loop {
+            if let Some(answer) = session.why(&mut search) {
+                return (session, answer);
+            }
+        }
+    }
+
+    const WHY: &str = concat!(
+        "##fileformat=VCFv4.2\n##reference=GRCh38\n##PEDIGREE=<ID=K,Father=F,Mother=M>\n",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tK\tF\tM\n",
+        "chr1\t100\tv1\tG\tA\t30\tPASS\t.\tGT:DP\t0/1:12\t0/0:5\t0/1:20\n",
+    );
+
+    #[test]
+    fn why_distinguishes_absence_from_missing_data() {
+        let text = format!("{WHY}unreadable\n");
+        let (_, absent) = explained(&text, "pass", "3", None);
+        assert_eq!(absent.file_rows, Some(2));
+        assert_eq!(json!(absent), json!({"asked":"3","variants":[],"near":[]}));
+        let (_, unreadable) = explained(&text, "pass", "2", None);
+        assert_eq!(unreadable.file_rows, None);
+        for (gt, absent) in [("0/0", true), ("./.", false)] {
+            let text = format!(
+                "##fileformat=VCFv4.2\n##reference=GRCh38\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\nchr1\t100\t.\tG\tA\t30\tPASS\t.\tGT\t{gt}\n"
+            );
+            let (_, found) = explained(&text, "gene = GXA", "1", None);
+            assert_eq!(found.variants[0].not_carried, absent, "{found:?}");
+        }
+    }
+
+    #[test]
+    fn why_each_condition() {
+        let (_, answer) = explained(
+            WHY,
+            "pass and (quality  > 40 or chromosome in (2, X)) and not genotype = het and gq >= 10",
+            "1:100 G>A",
+            None,
+        );
+        let v = &answer.variants[0];
+        assert_eq!(
+            json!(v.conditions),
+            json!([
+                {"text":"quality  > 40","value":"30","why":"fails"},
+                {"text":"chromosome in (2, X)","value":"1","why":"fails"},
+                {"text":"not genotype = het","value":"het","why":"fails"},
+                {"text":"gq >= 10","value":"","why":"missing"}
+            ])
+        );
+        assert_eq!(v.remaining, "pass");
+        for (filter, expected) in [
+            ("new_in_child", "no"),
+            (
+                "genotype = any and (father.genotype = het and mother.genotype = het)",
+                "ref",
+            ),
+            ("two_hits", "no"),
+        ] {
+            let replies = json!({"chr1|100|G|A":{"status":"ok","hgvs_g":"NC_000001.11:g.100G>A","names_available":1,"names":[name_entry("GXA","NM_000001.1","missense")],"clinvar":{"status":"no_match"}}});
+            let (_, answer) = explained(WHY, filter, "1", Some(replies));
+            let v = &answer.variants[0];
+            assert_eq!(v.conditions[0].value, expected, "{filter}");
+            assert_eq!(json!(v.answer), "hidden");
+        }
+        let (_, answer) = explained(WHY, "gene = GXA", "1", None);
+        assert_eq!(json!(answer.variants[0].answer), "waiting");
+        assert_eq!(json!(answer.variants[0].conditions[0].why), "waits");
+    }
+
+    #[test]
+    fn why_agrees_with_the_list_before_and_after_removal() {
+        let mut dice = Dice(153);
+        for _ in 0..2000 {
+            let text = WHY
+                .replace(
+                    "30\tPASS",
+                    &format!("{}\t{}", dice.roll(80), dice.pick(&["PASS", "Low", "."])),
+                )
+                .replace("0/1:12", &format!("0/1:{}", dice.roll(50)));
+            let mut part = || {
+                dice.pick(&[
+                    "pass",
+                    "not pass",
+                    "depth >= 20",
+                    "quality < 40",
+                    "gq = missing",
+                    "gq > 10",
+                    "chromosome != X",
+                    "not (depth < 10 or pass)",
+                ])
+            };
+            let filter = format!(
+                "{} and (({} and {}) or {}) and {}",
+                part(),
+                part(),
+                part(),
+                part(),
+                part()
+            );
+            let (session, answer) = explained(&text, &filter, "1", None);
+            let v = &answer.variants[0];
+            assert_eq!(
+                session.progress().unwrap().listed == 1,
+                v.conditions.is_empty(),
+                "{filter}"
+            );
+            let (after, _) = explained(&text, &v.remaining, "1", None);
+            assert_eq!(
+                after.progress().unwrap().listed,
+                1,
+                "{filter} -> {}",
+                v.remaining
+            );
+        }
+    }
+
     use super::super::ask::{Ask, Named};
     use super::super::counts::{Count, Wish as CountsWish};
     use super::super::diagram::{DiagramKind, DiagramWho};
     use super::super::replies::Answered;
-    use super::super::{Session, Step, View};
+    use super::super::{Choices, ChoicesWish, Fault, Session, Step, View};
     use super::Dice;
     use serde_json::{Map, Value, json};
     use std::fs;
@@ -372,6 +615,165 @@ mod diagram_tests {
                     session.feed(&bytes[from as usize..to as usize]).unwrap();
                 }
             }
+        }
+    }
+
+    fn choices(session: &mut Session, bytes: &[u8], field: &str) -> Result<Choices, Fault> {
+        let wish: ChoicesWish = serde_json::from_value(json!({"field": field})).unwrap();
+        assert!(session.choices(wish.clone())?.is_none());
+        drive_read(session, bytes);
+        Ok(session.choices(wish)?.unwrap())
+    }
+
+    #[test]
+    fn choices_need_the_same_sample_as_a_filter() {
+        let text = format!(
+            "{}1\t10\t.\tG\tA\t.\tPASS\t.\tGT\t./.\t0/1\n",
+            super::HEADER
+        );
+        let bytes = text.as_bytes();
+        let ask = serde_json::from_value(json!({"columns": ["position"]})).unwrap();
+        let mut session = Session::new(bytes.len() as u64, Named::default(), ask).unwrap();
+        drive_read(&mut session, bytes);
+        for name in [
+            "genotype",
+            "depth",
+            "gq",
+            "alt_reads",
+            "allele_fraction",
+            "caller_fraction",
+        ] {
+            let fault = choices(&mut session, bytes, name).unwrap_err();
+            let filter = format!("{name} = missing");
+            let counted = run_counts(&mut session, bytes, vec![filter], &Value::Null);
+            assert_eq!(fault.code, "sample_needed");
+            assert_eq!(json!(fault), counted[0]["fault"]);
+            assert_eq!(json!(fault)["samples"], json!(["one", "two"]));
+        }
+        for (sample, missing) in [("one", 1), ("two", 0)] {
+            let ask =
+                serde_json::from_value(json!({"sample": sample, "columns": ["position"]})).unwrap();
+            session.ask(ask).unwrap();
+            drive_read(&mut session, bytes);
+            let found = choices(&mut session, bytes, "Genotype").unwrap();
+            assert_eq!(found.missing, Some(missing));
+            if sample == "two" {
+                assert_eq!(found.values[0].value, "het");
+                assert_eq!(found.values[0].count, Some(1));
+            }
+        }
+    }
+
+    #[test]
+    fn choices_list_what_each_file_filter_finds() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/files");
+        let questions: Value =
+            serde_json::from_slice(&fs::read(dir.join("questions.json")).unwrap()).unwrap();
+        let mut fields = questions["fields"]
+            .as_object()
+            .unwrap()
+            .values()
+            .flat_map(|group| group.as_array().unwrap())
+            .map(|name| name.as_str().unwrap())
+            .collect::<Vec<_>>();
+        let mut known = super::COLUMNS
+            .iter()
+            .filter(|f| !f.id.two_hits())
+            .map(|f| f.name)
+            .collect::<Vec<_>>();
+        fields.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(fields, known);
+        for case in questions["menus"].as_array().unwrap() {
+            let file = case["folder"].as_str().unwrap();
+            let sample = case["sample"].as_str();
+            let with_ped = case["ped"] == true;
+            let folder = dir.join(file);
+            let bytes = fs::read(folder.join("variants.vcf")).unwrap();
+            let ped = with_ped.then(|| fs::read_to_string(folder.join("family.ped")).unwrap());
+            let ask: Ask = serde_json::from_value(json!({
+                "ped": ped, "sample": sample, "columns": ["id", "alt"]
+            }))
+            .unwrap();
+            let mut session =
+                Session::new(bytes.len() as u64, Named::default(), ask.clone()).unwrap();
+            for field in super::COLUMNS
+                .iter()
+                .filter(|f| f.id.reply_field().is_none())
+            {
+                session.ask(ask.clone()).unwrap();
+                drive_read(&mut session, &bytes);
+                let name = field.name;
+                let label = format!("{file} ped={with_ped} {sample:?} {name}");
+                let found = choices(&mut session, &bytes, name);
+                let family = matches!(field.id, super::Column::Family(_));
+                if let Some(code) = case["familyError"].as_str().filter(|_| family).or_else(|| {
+                    case["sampleError"]
+                        .as_str()
+                        .filter(|_| field.id.is_sample())
+                }) {
+                    assert_eq!(found.unwrap_err().code, code, "{label}");
+                    continue;
+                }
+                let found = found.unwrap();
+                if family {
+                    assert!(!found.values.is_empty(), "{label}: {found:?}");
+                }
+                assert_eq!(found.more, 0);
+                let picks = found.values.iter().map(|choice| {
+                    let filter = match choice.value.as_str() {
+                        "yes" => name.to_owned(),
+                        "no" => format!("not {name}"),
+                        value => format!("{name} = {value:?}"),
+                    };
+                    (filter, choice.count)
+                });
+                for (filter, count) in picks.chain([(format!("{name} = missing"), found.missing)]) {
+                    let mut question = ask.clone();
+                    question.filter = Some(filter.clone());
+                    session.ask(question).unwrap();
+                    drive_read(&mut session, &bytes);
+                    let page = session
+                        .page(View {
+                            count: 100,
+                            ..View::default()
+                        })
+                        .unwrap();
+                    assert_eq!(count, Some(page.entries.len()), "{label}: {filter}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn blank_rows_cannot_take_the_next_records_note() {
+        let after = "1\t20\tsecond\tG\tA,C\t.\tPASS\t.";
+        let text = format!(
+            "{}1\t10\tfirst\tG\tA\t.\tPASS\t.\r\n \r\n{after}\r\n\n",
+            super::HEADER
+        );
+        let ask: Ask = serde_json::from_value(json!({"columns": ["row", "id", "alt"]})).unwrap();
+        for bytes in [text.as_bytes().to_vec(), super::zip(&text, 17)] {
+            let mut session =
+                Session::new(bytes.len() as u64, Named::default(), ask.clone()).unwrap();
+            drive_read(&mut session, &bytes);
+            assert!(session.line(2).is_err());
+            assert!(session.set_note(2, "A", "wrong").is_err());
+            assert_eq!(session.line(3).unwrap(), Some(after));
+            session.set_note(3, "C", "confirm").unwrap();
+            let page = session
+                .page(View {
+                    count: 10,
+                    ..View::default()
+                })
+                .unwrap();
+            assert_eq!(json!(page.entries[2].lines), json!([["3", "second", "C"]]));
+            let rows: Vec<_> = page
+                .entries
+                .iter()
+                .map(|e| (e.row, e.alt.as_str(), e.note.as_str()))
+                .collect();
+            assert_eq!(rows, [(1, "A", ""), (3, "A", ""), (3, "C", "confirm")]);
         }
     }
 
@@ -1408,7 +1810,7 @@ mod diagram_tests {
     }
 
     #[test]
-    fn unqualified_sample_fields_in_within_resolve_to_focal_role() {
+    fn family_and_share_filters_use_the_selected_depth() {
         let fam_vcf = concat!(
             "##fileformat=VCFv4.2\n##reference=GRCh38\n##PEDIGREE=<ID=K,Father=F,Mother=M>\n",
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tK\tF\tM\n",
@@ -1418,9 +1820,12 @@ mod diagram_tests {
         );
         let empty = json!({});
         let bytes = fam_vcf.as_bytes();
-        let mut want_fam: Option<Value> = None;
-        let mut want_sh: Option<Value> = None;
-        for chosen in [None, Some("K"), Some("F"), Some("M")] {
+        for (chosen, role, expected) in [
+            (None, "child", 2),
+            (Some("K"), "child", 2),
+            (Some("F"), "father", 2),
+            (Some("M"), "mother", 3),
+        ] {
             let mut ask = Map::new();
             if let Some(s) = chosen {
                 ask.insert("sample".into(), json!(s));
@@ -1443,40 +1848,14 @@ mod diagram_tests {
                 Some("depth >= 10".into()),
                 &empty,
             );
+            let base = format!("genotype = any and ({role}.depth >= 10)");
+            assert_eq!(fam["whole"]["filter"], base);
+            assert_eq!(fam["parts"][0]["count"], expected, "{role}");
+            assert_eq!(sh["total"]["count"], expected, "{role}");
             assert_eq!(
-                fam["parts"][0]["count"], 2,
-                "sample={chosen:?}: child_only must use child.depth >= 10"
+                sh["total"]["filter"],
+                format!("{base} and child.genotype in (het, hom)")
             );
-            assert!(
-                fam["parts"][0]["filter"]
-                    .as_str()
-                    .unwrap()
-                    .contains("child.depth >= 10"),
-                "sample={chosen:?}: filter must emit child.depth >= 10, got {}",
-                fam["parts"][0]["filter"]
-            );
-            assert_eq!(
-                sh["total"]["count"], 2,
-                "sample={chosen:?}: shareBars total must use child.depth >= 10"
-            );
-            assert!(
-                sh["bars"][0]["filter"]
-                    .as_str()
-                    .unwrap()
-                    .contains("child.depth >= 10"),
-                "sample={chosen:?}: bar filter must emit child.depth >= 10, got {}",
-                sh["bars"][0]["filter"]
-            );
-            if let Some(w) = &want_fam {
-                assert_eq!(&fam, w, "sample={chosen:?}: familyCounts changed");
-            } else {
-                want_fam = Some(fam);
-            }
-            if let Some(w) = &want_sh {
-                assert_eq!(&sh, w, "sample={chosen:?}: shareBars changed");
-            } else {
-                want_sh = Some(sh);
-            }
         }
 
         // Single-sample file without roles keeps unqualified depth >= 10 unchanged.
@@ -1502,7 +1881,7 @@ mod diagram_tests {
     }
 
     #[test]
-    fn unqualified_sample_fields_in_tumor_within_resolve_to_tumor_role() {
+    fn tumor_parts_use_the_selected_depth() {
         let empty = json!({});
         let tum_vcf = concat!(
             "##fileformat=VCFv4.2\n##reference=GRCh38\n##tumor_sample=T1\n##normal_sample=N1\n",
@@ -1512,8 +1891,11 @@ mod diagram_tests {
             "chr7\t300\tt3\tG\tA\t99\tPASS\t.\tGT:DP:AD\t0/0:40:40,0\t0/1:4:2,2\n",
         );
         let tbytes = tum_vcf.as_bytes();
-        let mut want_tn: Option<Value> = None;
-        for chosen in [None, Some("T1"), Some("N1")] {
+        for (chosen, role) in [
+            (None, "tumor"),
+            (Some("T1"), "tumor"),
+            (Some("N1"), "normal"),
+        ] {
             let mut ask = Map::new();
             if let Some(s) = chosen {
                 ask.insert("sample".into(), json!(s));
@@ -1529,23 +1911,13 @@ mod diagram_tests {
                 Some("depth >= 10".into()),
                 &empty,
             );
+            assert_eq!(tn["parts"][0]["count"], 2, "{role}");
             assert_eq!(
-                tn["parts"][0]["count"], 2,
-                "sample={chosen:?}: tumor_only must use tumor.depth >= 10"
+                tn["parts"][0]["filter"],
+                format!(
+                    "genotype = any and ({role}.depth >= 10) and tumor.genotype in (het, hom) and normal.genotype = ref"
+                )
             );
-            assert!(
-                tn["parts"][0]["filter"]
-                    .as_str()
-                    .unwrap()
-                    .contains("tumor.depth >= 10"),
-                "sample={chosen:?}: filter must emit tumor.depth >= 10, got {}",
-                tn["parts"][0]["filter"]
-            );
-            if let Some(w) = &want_tn {
-                assert_eq!(&tn, w, "sample={chosen:?}: tumorNormalCounts changed");
-            } else {
-                want_tn = Some(tn);
-            }
         }
     }
 
@@ -1669,12 +2041,12 @@ mod diagram_tests {
         );
         assert_eq!(
             fam["whole"]["count"], 3,
-            "whole within child.depth >= 10: {fam}"
+            "whole within father.depth >= 10: {fam}"
         );
         let whole_line = fam["whole"]["filter"]
             .as_str()
             .unwrap_or_else(|| panic!("missing whole.filter: {fam}"));
-        assert!(whole_line.contains("child.depth >= 10"), "{whole_line}");
+        assert!(whole_line.contains("father.depth >= 10"), "{whole_line}");
         let open_ask: Ask = serde_json::from_value(
             json!({"ped": ped, "sample": "F", "filter": whole_line, "columns": ["position"]}),
         )
@@ -1697,7 +2069,7 @@ mod diagram_tests {
             .iter()
             .map(|e| e["lines"][0][0].as_str().unwrap())
             .collect();
-        assert_eq!(positions, ["106", "108", "109"]);
+        assert_eq!(positions, ["107", "108", "109"]);
 
         let sh = run_diagram(&mut s, bytes, DiagramKind::Shares, None, &replies);
         assert_eq!(sh["total"]["count"], 4, "shareBars total bucket: {sh}");

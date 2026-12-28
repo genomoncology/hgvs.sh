@@ -75,6 +75,11 @@ impl Counting {
         self.parts.iter().filter_map(|part| part.as_ref().ok())
     }
 
+    /// A count can be the first question that needs phase in an already open file.
+    pub(super) fn phase(&self) -> Option<usize> {
+        self.counted().find_map(|watch| watch.run.phase())
+    }
+
     /// Look at some more rows. False if there are none left.
     pub(super) fn go_on(&mut self, contents: &Contents, replies: &Replies, rows: usize) -> bool {
         self.parts
@@ -114,7 +119,7 @@ impl Counting {
 
     /// The counts, in the order of the filters. None while there are rows to look at.
     pub(super) fn told(&self, contents: &Contents) -> Option<Vec<Count>> {
-        if !self.counted().all(|watch| watch.run.has_seen(contents)) {
+        if !self.counted().all(|watch| watch.run.counted(contents)) {
             return None;
         }
         let told = self.parts.iter().map(|part| match part {

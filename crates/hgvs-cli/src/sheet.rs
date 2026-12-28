@@ -1,37 +1,27 @@
 //! `hgvs table`: give a table of variants back with our columns behind it.
 
 use super::{
-    Options, connect_with_batch_size,
-    excel::{self, Book},
-    exit_code,
-    progress::Progress,
-    report, resolve_settings, setting_exit_code, signals, stderr,
-    vcf::report_output_file_error,
+    Options, connect_with_batch_size, exit_code, progress::Progress, report, resolve_settings,
+    setting_exit_code, signals, stderr, vcf::report_output_file_error,
 };
 use clap::Args;
-use hgvs_excel::Workbook;
 use hgvs_sh::{
-    BatchItem, BatchRequest, Client, ClientOptions, ErrorEnvelope, Failure, OutputFormat,
-    SearchBatchRequest, SettingOrigin, shown_path,
-    table::{
-        Asker, Choice, Choices, Finished, Holds, LeftOut, Need, Questions, Replies, Sheet, Stage,
-        Wish,
-    },
+    Cancel, ClientOptions, ErrorEnvelope, OutputFormat, SettingOrigin, TableCommand, TableOptions,
+    shown_path,
+    table::{Asker, Choice, Holds, Plan, Questions, Wish},
 };
 use std::{
     fmt::Write as _,
-    fs,
-    io::{self, IsTerminal, Read, Write},
+    io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
     process::ExitCode,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 const NO_FORMAT: &str = "hgvs table gives back the same kind of table that it reads. Leave out --json, --tsv and --format.";
 
 #[derive(Args)]
 pub(super) struct Table {
-    /// Excel, CSV or TSV file with a variant in each row, or '-' for standard input, such as a pasted table.
+    /// Excel, CSV, TSV or JSON Lines file with a variant in each row, or '-' for standard input, such as a pasted table.
     #[arg(value_name = "FILE")]
     input: PathBuf,
     /// Gene or transcript such as BRAF or NM_004333.6, for the rows that name none. Use it only for a table about one gene.
@@ -64,6 +54,9 @@ pub(super) struct Table {
     /// Write the table to FILE instead of stdout. An Excel file comes back as one if FILE ends in .xlsx or .xlsm, and as text otherwise. The file appears when it is whole.
     #[arg(short = 'o', long = "output", value_name = "FILE")]
     output: Option<PathBuf>,
+    /// Add hgvs_address with the service's path for each variant.
+    #[arg(long)]
+    address: bool,
     /// Reference assembly (HGVS_ASSEMBLY, default GRCh38).
     #[arg(long, value_parser = ["GRCh37", "GRCh38"])]
     assembly: Option<String>,
@@ -94,109 +87,6 @@ fn say(quiet: bool, line: &str) {
     stderr::write_line(line);
 }
 
-/// Today, in UTC.
-fn today() -> String {
-    let since = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let days = i64::try_from(since.as_secs() / 86_400).unwrap_or_default();
-    let (year, month, day) = hgvs_excel::civil(days);
-    format!("{year}-{month:02}-{day:02}")
-}
-
-fn read_stdin() -> io::Result<Vec<u8>> {
-    let mut input = signals::interruptible_stdin();
-    let (mut bytes, mut part) = (Vec::new(), vec![0; 64 * 1024]);
-    loop {
-        if signals::is_interrupted() {
-            return Err(io::ErrorKind::Interrupted.into());
-        }
-        match input.read(&mut part) {
-            Ok(0) => return Ok(bytes),
-            Ok(count) => bytes.extend_from_slice(part.get(..count).unwrap_or_default()),
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
-            Err(error) => return Err(error),
-        }
-    }
-}
-
-/// Why the run ends before there is a table.
-enum Stop {
-    Service(Failure),
-    Interrupted(usize),
-}
-
-/// Sends what the table needs, until nothing is left to ask.
-struct Lookup<'a> {
-    client: &'a Client,
-    progress: Progress,
-    /// How many names of the table have an answer.
-    done: usize,
-    refused: usize,
-}
-
-impl Lookup<'_> {
-    fn stop(&self, failure: Failure) -> Stop {
-        if signals::is_interrupted() {
-            Stop::Interrupted(self.done + 1)
-        } else {
-            Stop::Service(failure)
-        }
-    }
-
-    fn run(&mut self, questions: &Questions) -> Result<Replies, Stop> {
-        let _active = signals::watch(self.client);
-        let mut replies = Replies::new(today());
-        while let Some(need) = questions.next(&replies) {
-            self.ask(need, &mut replies)?;
-        }
-        self.progress.clear();
-        Ok(replies)
-    }
-
-    fn ask(&mut self, need: Need, replies: &mut Replies) -> Result<(), Stop> {
-        let assembly = need.assembly.as_str();
-        match need.stage {
-            Stage::Service => {
-                let info = self.client.info().map_err(|failure| self.stop(failure))?;
-                replies.hear(&info);
-            }
-            Stage::Names | Stage::OtherTranscripts | Stage::OtherBuild => {
-                let request = SearchBatchRequest::new(&need.texts).assembly(assembly);
-                let items = self.client.search_batch(request);
-                for (name, item) in need.texts.iter().zip(items) {
-                    let item = item.map_err(|failure| self.stop(failure))?;
-                    if need.stage == Stage::Names {
-                        self.done += 1;
-                        self.refused += usize::from(matches!(item, BatchItem::Error { .. }));
-                        self.progress.update(self.done, self.refused);
-                    }
-                    replies.named(assembly, name.clone(), item);
-                }
-            }
-            Stage::Frequencies | Stage::Transcripts => {
-                let request = BatchRequest::new(&need.texts)
-                    .assembly(assembly)
-                    .transcripts(need.transcripts())
-                    .fields(&need.fields());
-                let items = self.client.annotate_batch(request);
-                for (place, item) in need.texts.iter().zip(items) {
-                    let item = item.map_err(|failure| self.stop(failure))?;
-                    replies.placed(need.stage, assembly, place.clone(), item);
-                }
-            }
-            Stage::Genes => {
-                for gene in &need.texts {
-                    let found = self.client.gene_transcripts(gene, assembly);
-                    let found = found.map_err(|failure| self.stop(failure))?;
-                    replies.listed(assembly, gene.clone(), found);
-                }
-            }
-        }
-        Ok(())
-    }
-}
-
 impl Table {
     pub(super) fn run(
         self,
@@ -206,7 +96,7 @@ impl Table {
         if flag_format.is_some() {
             return Ok(usage(NO_FORMAT));
         }
-        if let Some(message) = self.output_conflict() {
+        if let Some(message) = super::input::output_conflict(&self.input, self.output.as_deref()) {
             return Ok(usage(&message));
         }
         let quiet = cli.quiet;
@@ -221,24 +111,29 @@ impl Table {
                 ));
             }
         };
-        let (sheet, book) = match self.read(&resolved.assembly) {
-            Ok(read) => read,
+        let cancel = Cancel::new();
+        let stop = cancel.clone();
+        let _active = signals::on_interrupt(move || stop.cancel());
+        let options = TableOptions {
+            sheet: self.sheet.clone(),
+            wish: self.choices(resolved.assembly_origin != SettingOrigin::Default),
+            address: self.address,
+            assembly: Some(resolved.assembly.clone()),
+            cancel,
+        };
+        let mut table = match self.read(options) {
+            Ok(table) => table,
             Err(code) => return Ok(code),
         };
-        let questions = Questions::read(&sheet, &self.choices(), &resolved.assembly);
-        if let Some(refusal) = questions.refusal() {
-            return Ok(usage(&refusal.advice(Asker::Command)));
-        }
-        let book = book.as_ref();
-        if let Some(Err(message)) = book.map(|book| book.check_room(&questions)) {
-            return Ok(usage(&message));
-        }
-        say_columns(&sheet, &questions, book, quiet, self.dry_run);
-        for note in book.map(|book| book.notes(&questions)).unwrap_or_default() {
-            say(quiet && !note.is_missing, &note.text);
-        }
+        let (book, count) = match self.describe(&mut table, quiet) {
+            Ok(details) => details,
+            Err(error) if error.code() == "cancelled" => return Ok(report_table_sigint(1)),
+            Err(error) => return Ok(usage(&error.to_string())),
+        };
         if self.dry_run {
-            show_names(&questions)?;
+            if let Ok(questions) = table.questions() {
+                show_names(questions)?;
+            }
             say(quiet, "Nothing was sent.");
             return Ok(ExitCode::SUCCESS);
         }
@@ -250,58 +145,45 @@ impl Table {
             Ok(client) => client,
             Err(failure) => return Ok(report(false, exit_code(&failure), &failure.body)),
         };
-        let mut lookup = Lookup {
-            client: &client,
-            progress: Progress::for_batch(quiet, Some(questions.names().len())),
-            done: 0,
-            refused: 0,
-        };
-        let replies = match lookup.run(&questions) {
-            Ok(replies) => replies,
-            Err(Stop::Interrupted(at)) => {
-                lookup.progress.clear();
-                return Ok(report_table_sigint(at));
+        let mut progress = Progress::for_batch(quiet, Some(count));
+        let mut done = 0;
+        let answer = table.annotate_with(&client, |n, refused| {
+            done = n;
+            progress.update(n, refused);
+        });
+        progress.clear();
+        if let Err(error) = answer {
+            if error.code() == "cancelled" || signals::is_interrupted() {
+                return Ok(report_table_sigint(done + 1));
             }
-            Err(Stop::Service(mut failure)) => {
-                lookup.progress.clear();
+            if let Some(mut failure) = error.service {
                 let code = exit_code(&failure);
                 failure.body.error.message += " No table was written.";
                 return Ok(report(false, code, &failure.body));
             }
-        };
-        let filled = questions.fill(&sheet, &replies);
-        let sheet = if self.output.is_none() {
-            sheet.for_display()
-        } else {
-            sheet
-        };
-        let done = match book {
-            Some(book) => book.finish(filled, &questions, &sheet),
-            None => Ok(filled.as_text(&sheet)),
-        };
-        let done = match done {
-            Ok(done) => done,
-            Err(message) => {
-                let error = ErrorEnvelope::new("io_error", &message);
-                return Ok(report(false, 5, &error));
-            }
-        };
-        if signals::is_interrupted() {
-            return Ok(report_table_sigint(lookup.done + 1));
+            return Ok(report(
+                false,
+                4,
+                &ErrorEnvelope::new(error.code(), &error.to_string()),
+            ));
         }
-        let has_gnomad = replies.has_frequencies(&resolved.assembly);
-        self.write(
-            &done,
-            book,
-            quiet,
-            &resolved.assembly,
-            has_gnomad == Some(true),
-        )
+        self.write(&mut table, book, quiet, &resolved.assembly, done)
+    }
+
+    fn describe(
+        &self,
+        table: &mut TableCommand,
+        quiet: bool,
+    ) -> Result<(bool, usize), hgvs_sh::TableError> {
+        let plan = table.plan()?;
+        say_columns(&plan, quiet, self.dry_run);
+        book_notes(&plan, quiet);
+        Ok((!plan.sheets.is_empty(), plan.to_send.texts))
     }
 
     /// What the options say, which holds for the whole sheet.
-    fn choices(&self) -> Choices {
-        Choices::Whole(Wish {
+    fn choices(&self, configured: bool) -> Wish {
+        Wish {
             columns: Choice {
                 gene: self.gene_column.clone(),
                 transcript: self.transcript_column.clone(),
@@ -309,10 +191,12 @@ impl Table {
                 protein: self.protein_column.clone(),
                 class: self.class_column.clone(),
                 header_row: self.header_row,
+                ..Choice::default()
             },
             on: self.on.clone(),
             assembly: self.assembly.clone(),
-        })
+            configured,
+        }
     }
 
     fn client_options(&self, cli: Options) -> ClientOptions {
@@ -329,96 +213,66 @@ impl Table {
         }
     }
 
-    fn output_conflict(&self) -> Option<String> {
-        let to = self.output.as_deref()?;
-        if to.is_dir() {
-            return Some(format!(
-                "Cannot write output to '{}': path is a directory.",
-                shown_path(to)
-            ));
-        }
-        let same = self.input == to || same_file::is_same_file(&self.input, to).unwrap_or(false);
-        (self.input != Path::new("-") && same).then(|| {
-            format!(
-                "Output path '{}' (-o) must not overwrite the input file. Choose a different path.",
-                shown_path(to)
-            )
-        })
-    }
-
-    fn read(&self, build: &str) -> Result<(Sheet, Option<Book>), ExitCode> {
-        let bytes = if self.input == Path::new("-") {
-            if io::stdin().is_terminal() {
-                return Err(usage(
-                    "No table on standard input. Name a file, or pipe a table to `hgvs table -`.",
-                ));
-            }
-            read_stdin().map_err(|error| {
-                if signals::is_interrupted() {
-                    return report_table_sigint(1);
-                }
-                report(
-                    false,
-                    5,
-                    &ErrorEnvelope::new("io_error", &format!("Failed to read input: {error}")),
-                )
-            })?
-        } else {
-            fs::read(&self.input).map_err(|error| {
-                usage(&format!(
-                    "Cannot read table '{}': {error}. Check the path and permissions.",
-                    shown_path(&self.input)
-                ))
-            })?
-        };
-        let is_csv = self
-            .input
-            .extension()
-            .is_some_and(|ending| ending.eq_ignore_ascii_case("csv"));
-        let to = self.output.as_deref();
-        if Workbook::is_one(&bytes) {
-            let opened = Book::open(bytes, self.sheet.as_deref(), to, build);
-            let (book, sheet) = opened.map_err(|message| usage(&message))?;
-            return Ok((sheet, Some(book)));
-        }
-        if self.sheet.is_some() {
-            return Err(usage("Only an Excel file has sheets. Leave out --sheet."));
-        }
-        if to.is_some_and(excel::is_named_so) {
+    fn read(&self, options: TableOptions) -> Result<TableCommand, ExitCode> {
+        let stdin = self.input == Path::new("-");
+        if stdin && io::stdin().is_terminal() {
             return Err(usage(
-                "A text table can't become an Excel file. Name the output .csv or .tsv.",
+                "No table on standard input. Name a file, or pipe a table to `hgvs table -`.",
             ));
         }
-        let sheet = Sheet::read(bytes, if is_csv { b',' } else { b'\t' });
-        let mut sheet = sheet.map_err(usage)?;
-        while sheet.look(usize::MAX) {}
-        Ok((sheet, None))
+        let input = (!stdin).then_some(self.input.as_path());
+        let opened = TableCommand::open(options, input, self.output.clone());
+        opened.map_err(|error| match error.code() {
+            "cancelled" => report_table_sigint(1),
+            "io_error" if stdin => report(
+                false,
+                5,
+                &ErrorEnvelope::new("io_error", &format!("Failed to read input: {error}")),
+            ),
+            "io_error" => usage(&format!(
+                "Cannot read table '{}': {error}. Check the path and permissions.",
+                shown_path(&self.input)
+            )),
+            _ => usage(&error.to_string()),
+        })
     }
 
     fn write(
         &self,
-        done: &Finished,
-        book: Option<&Book>,
+        table: &mut TableCommand,
+        book: bool,
         quiet: bool,
         build: &str,
-        has_gnomad: bool,
+        done: usize,
     ) -> io::Result<ExitCode> {
         let to = self.output.as_deref();
-        let written = match to {
-            None => crate::terminal::sheet(&done.bytes),
-            Some(path) => super::output::file(path).and_then(|mut sink| {
-                sink.write_all(&done.bytes)?;
-                sink.commit()
-            }),
+        let finished = match table.write() {
+            Ok(finished) => finished,
+            Err(error) if error.code() == "cancelled" => return Ok(report_table_sigint(done + 1)),
+            Err(error) => {
+                if let Some(path) = to
+                    && error.code() == "io_error"
+                {
+                    return Ok(report_output_file_error(
+                        path,
+                        &io::Error::other(error),
+                        false,
+                    ));
+                }
+                return Ok(report(
+                    false,
+                    5,
+                    &ErrorEnvelope::new("io_error", &error.to_string()),
+                ));
+            }
         };
-        match (written, to) {
-            (Err(error), Some(path)) => return Ok(report_output_file_error(path, &error, false)),
-            (Err(error), None) => return Err(error),
-            (Ok(()), _) => {}
+        if to.is_none() {
+            crate::terminal::sheet(&finished.bytes)?;
         }
-        let tally = &done.tally;
+        let has_gnomad = table.has_frequencies(build);
+        let tally = &finished.tally;
         say(quiet, &tally.line());
-        let place = |number| excel::column(number, book);
+        let place = |number| TableCommand::place(number, book);
         for remark in tally.remarks(build, has_gnomad, Asker::Command, place) {
             // Wrong bases are said in any case, as for a list.
             say(quiet && !remark.is_warning, &remark.text);
@@ -432,29 +286,62 @@ impl Table {
     }
 }
 
+fn book_notes(plan: &Plan<'_>, quiet: bool) {
+    if let Some(tab) = plan.sheets.iter().find(|tab| tab.is_taken && tab.is_hidden) {
+        say(
+            quiet,
+            &format!("Sheet '{}' is hidden in the file.", tab.name),
+        );
+    }
+    for tab in plan.sheets.iter().filter(|tab| !tab.is_taken) {
+        let (name, count) = (tab.name, tab.changes.unwrap_or_default());
+        if count == 0 {
+            continue;
+        }
+        let cells = if count == 1 { "cell" } else { "cells" };
+        let quote = if name.chars().all(char::is_alphanumeric) {
+            ""
+        } else {
+            "'"
+        };
+        say(
+            false,
+            &format!(
+                "Sheet '{name}' also holds DNA changes, in {count} {cells}. Take it with --sheet {quote}{name}{quote}."
+            ),
+        );
+    }
+    match plan.hidden_rows {
+        0 => {}
+        1 => say(
+            quiet,
+            "1 row with a variant is hidden, and it was looked up too.",
+        ),
+        count => say(
+            quiet,
+            &format!("{count} rows with a variant are hidden, and they were looked up too."),
+        ),
+    }
+}
+
 /// Which columns were taken, in one line for each table.
-fn say_columns(
-    sheet: &Sheet,
-    questions: &Questions,
-    book: Option<&Book>,
-    quiet: bool,
-    is_last: bool,
-) {
-    for table in questions.tables(sheet) {
-        let mut line = book.map_or_else(String::new, |book| format!("Sheet: '{}'. ", book.name()));
+fn say_columns(plan: &Plan<'_>, quiet: bool, is_last: bool) {
+    let book = plan.sheets.iter().find(|tab| tab.is_taken);
+    for table in &plan.tables {
+        let mut line = book.map_or_else(String::new, |tab| format!("Sheet: '{}'. ", tab.name));
         let _ = write!(line, "Headings: row {}.", table.header_row);
-        for (what, heading, number) in table.columns {
-            let number = excel::column(number, book);
-            let _ = write!(line, " {}: '{heading}' ({number}).", what.name());
+        for used in &table.columns {
+            let _ = write!(
+                line,
+                " {}: '{}' ({}).",
+                used.of.name(),
+                used.column.heading,
+                used.column.column
+            );
         }
         say(quiet, &line);
-        for LeftOut {
-            heading,
-            number,
-            holds,
-        } in table.left_out
-        {
-            let number = excel::column(number, book);
+        for left in &table.left_out {
+            let (holds, heading, number) = (left.holds, left.column.heading, &left.column.column);
             let what = match holds {
                 Holds::Open => "wasn't looked up or compared.".to_owned(),
                 Holds::Dna => format!(

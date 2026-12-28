@@ -18,6 +18,7 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 import time
+import zipfile
 
 if sys.version_info < (3, 11):
     os.execvp("python3.13", ["python3.13", *sys.argv])
@@ -28,6 +29,7 @@ LICENSE_FILES = ("LICENSE-MIT", "LICENSE-APACHE")
 MAX_GLIBC = (2, 28)
 
 PLATFORMS = {
+    "windows-x86_64": {"os": "win32", "rust_target": "x86_64-pc-windows-msvc"},
     "linux-x86_64": {
         "os": "linux",
         "rust_target": "x86_64-unknown-linux-gnu",
@@ -146,6 +148,42 @@ def rust_channel() -> str:
     return tomllib.loads((REPO_ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
 
 
+def source_commit() -> str:
+    """The commit that these files are, and whether something in them was changed since."""
+    def git(*words: str) -> str:
+        return subprocess.check_output(["git", *words], cwd=REPO_ROOT, text=True).strip()
+
+    return git("rev-parse", "HEAD") + (" with changes" if git("status", "--porcelain") else "")
+
+
+def record(out: Path, step: str, files: list[Path], commit: str) -> None:
+    """Write down which files this step made, from which commit. Each step has its own list, so all fit into one folder."""
+    lines = [f"commit {commit}\n"]
+    lines += [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(out).as_posix()}\n" for path in files]
+    (out / f"built-{step}.txt").write_bytes("".join(lines).encode())
+
+
+def read_records(folder: Path) -> tuple[str, dict[str, str]]:
+    """The one commit that everything in this folder was built from, and the checksum of each file."""
+    commits: dict[str, str] = {}
+    files: dict[str, str] = {}
+    for path in sorted(folder.glob("built-*.txt")):
+        first, *rest = path.read_text(encoding="utf-8").splitlines()
+        commits[path.name] = first.removeprefix("commit ")
+        for line in rest:
+            digest, name = line.split("  ", 1)
+            if not (folder / name).is_file():
+                sys.exit(f"{name} is missing in {folder}, and {path.name} lists it")
+            if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest or files.get(name, digest) != digest:
+                sys.exit(f"{name} isn't what its checksum in {path.name} says")
+            files[name] = digest
+    if not commits:
+        sys.exit(f"{folder} has no built-*.txt, which release/build.py and release/build_packages.py write")
+    if len(set(commits.values())) != 1:
+        sys.exit("These pieces come from different commits:\n" + "\n".join(f"  {name}: {commit}" for name, commit in commits.items()))
+    return commits.popitem()[1], files
+
+
 def docker_base_cmd(docker_platform: str) -> list[str]:
     cmd = ["docker", "run", "--rm", "--platform", docker_platform]
     return cmd
@@ -226,10 +264,10 @@ def build_linux(spec: dict[str, str], staging: Path) -> tuple[Path, str]:
     return binary, f"GLIBC_{max_glibc}"
 
 
-def macos_build_env(platform_name: str, spec: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+def native_build_env(platform_name: str, spec: dict[str, str]) -> tuple[dict[str, str], list[str]]:
     """The settings of a build for this platform, and the folders that nothing built may name."""
-    if sys.platform != "darwin":
-        sys.exit(f"{platform_name} must be built on macOS")
+    if sys.platform != spec["os"]:
+        sys.exit(f"{platform_name} must be built on {spec['os']}")
     cargo_bin = str(Path.home() / ".cargo/bin")
     env = dict(os.environ)
     if cargo_bin not in env.get("PATH", "").split(os.pathsep):
@@ -256,28 +294,36 @@ def macos_build_env(platform_name: str, spec: dict[str, str]) -> tuple[dict[str,
         (home_res, "/home"), (home_raw, "/home"),
     ]
     rustflags = ["-C", "strip=symbols"]
-    cflags = [f"-mmacosx-version-min={spec['deployment_target']}"]
+    cflags = [f"-mmacosx-version-min={spec['deployment_target']}"] if sys.platform == "darwin" else []
     seen: set[str] = set()
     for src, dst in remaps:
         if src not in seen:
             seen.add(src)
             rustflags.append(f"--remap-path-prefix={src}={dst}")
-            cflags.append(f"-ffile-prefix-map={src}={dst}")
+            if sys.platform == "darwin":
+                cflags.append(f"-ffile-prefix-map={src}={dst}")
+            else:
+                rustflags.append(f"--remap-path-prefix={Path(src).as_posix()}={dst}")
 
-    env["MACOSX_DEPLOYMENT_TARGET"] = spec["deployment_target"]
+    if sys.platform == "darwin":
+        env["MACOSX_DEPLOYMENT_TARGET"] = spec["deployment_target"]
     env["CARGO_TARGET_DIR"] = str(target_dir)
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(rustflags)
     env["CFLAGS"] = " ".join(cflags)
     return env, [str(target_dir), str(cargo_home), str(rustup_home)]
 
 
-def build_macos(platform_name: str, spec: dict[str, str], staging: Path) -> tuple[Path, str]:
-    env, folders = macos_build_env(platform_name, spec)
+def build_native(platform_name: str, spec: dict[str, str], staging: Path) -> tuple[Path, str]:
+    env, folders = native_build_env(platform_name, spec)
     rust_target = spec["rust_target"]
     subprocess.run(
         ["cargo", "build", "--locked", "--release", "--target", rust_target, "-p", "hgvs-cli", "--bin", "hgvs"],
         cwd=REPO_ROOT, env=env, check=True,
     )
+    if sys.platform == "win32":
+        binary = Path(env["CARGO_TARGET_DIR"]) / rust_target / "release/hgvs.exe"
+        check_no_build_paths(binary, folders)
+        return binary, rust_target
     binary = staging / "hgvs"
     shutil.copy2(Path(env["CARGO_TARGET_DIR"]) / rust_target / "release" / "hgvs", binary)
     binary.chmod(0o755)
@@ -288,29 +334,36 @@ def build_macos(platform_name: str, spec: dict[str, str], staging: Path) -> tupl
 
 def package_release(platform_name: str, version: str, binary: Path, out_dir: Path) -> tuple[Path, str]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    archive = out_dir / f"hgvs-{version}-{platform_name}.tar.gz"
-    with tarfile.open(archive, mode="w:gz", format=tarfile.USTAR_FORMAT) as tf:
-        for arcname, src, mode in (
-            ("hgvs", binary, 0o755),
-            ("LICENSE-MIT", REPO_ROOT / "LICENSE-MIT", 0o644),
-            ("LICENSE-APACHE", REPO_ROOT / "LICENSE-APACHE", 0o644),
-        ):
-            data = src.read_bytes()
-            info = tarfile.TarInfo(name=arcname)
-            info.size = len(data)
-            info.mode = mode
-            info.uid = info.gid = info.mtime = 0
-            info.uname = info.gname = ""
-            tf.addfile(info, io.BytesIO(data))
+    if platform_name == "windows-x86_64":
+        archive = out_dir / f"hgvs-{version}-{platform_name}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
+            packed.write(binary, "hgvs.exe")
+            for lic in LICENSE_FILES:
+                packed.write(REPO_ROOT / lic, lic)
+    else:
+        archive = out_dir / f"hgvs-{version}-{platform_name}.tar.gz"
+        with tarfile.open(archive, mode="w:gz", format=tarfile.USTAR_FORMAT) as tf:
+            for arcname, src, mode in (
+                ("hgvs", binary, 0o755),
+                ("LICENSE-MIT", REPO_ROOT / "LICENSE-MIT", 0o644),
+                ("LICENSE-APACHE", REPO_ROOT / "LICENSE-APACHE", 0o644),
+            ):
+                data = src.read_bytes()
+                info = tarfile.TarInfo(name=arcname)
+                info.size = len(data)
+                info.mode = mode
+                info.uid = info.gid = info.mtime = 0
+                info.uname = info.gname = ""
+                tf.addfile(info, io.BytesIO(data))
 
     for lic in LICENSE_FILES:
         shutil.copy2(REPO_ROOT / lic, out_dir / lic)
 
     sums_lines = []
-    for path in sorted(out_dir.glob("hgvs-*.tar.gz")):
+    for path in sorted([*out_dir.glob("hgvs-*.tar.gz"), *out_dir.glob("hgvs-*.zip")]):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         sums_lines.append(f"{digest}  {path.name}\n")
-    (out_dir / "SHA256SUMS").write_text("".join(sums_lines), encoding="utf-8")
+    (out_dir / "SHA256SUMS").write_bytes("".join(sums_lines).encode())
     return archive, hashlib.sha256(archive.read_bytes()).hexdigest()
 
 
@@ -341,6 +394,9 @@ def path_with_sha256sum(base_path: str, shim_dir: Path) -> str:
 
 
 def verify_release(platform_name: str, spec: dict[str, str], version: str, out_dir: Path) -> dict[str, object]:
+    if spec["os"] == "win32":
+        from check_windows import check_install
+        return check_install(out_dir.resolve(), version)
     if spec["os"] == "linux":
         cmd = [
             *docker_base_cmd(spec["docker_platform"]),
@@ -397,15 +453,17 @@ def main() -> None:
 
     spec = PLATFORMS[args.platform]
     version = workspace_version()
+    commit = source_commit()
     with TemporaryDirectory() as staging_s:
         staging = Path(staging_s)
         t0 = time.monotonic()
         if spec["os"] == "linux":
             binary, compat = build_linux(spec, staging)
         else:
-            binary, compat = build_macos(args.platform, spec, staging)
+            binary, compat = build_native(args.platform, spec, staging)
         binary_size = binary.stat().st_size
         archive, digest = package_release(args.platform, version, binary, args.out)
+        record(args.out, f"command-{args.platform}", [archive], commit)
         build_s = time.monotonic() - t0
 
     summary: dict[str, object] = {

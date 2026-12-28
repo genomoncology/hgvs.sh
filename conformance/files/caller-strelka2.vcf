@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##source=strelka
+##source_version=2.9.10
+##INFO=<ID=SOMATIC,Number=0,Type=Flag,Description="Somatic mutation">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth for tier1">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	B	A
+1	10	.	A	C	.	PASS	SOMATIC	DP	35	44
+1	20	.	A	G	.	LowEVS	SOMATIC	DP	35	44
+1	30	.	A	T	.	PASS	.	DP	35	44

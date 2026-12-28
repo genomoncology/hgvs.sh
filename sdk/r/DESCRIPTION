@@ -13,6 +13,5 @@ Description: Vectorized R client for the hgvs.sh HTTP API built over the shared
 URL: https://hgvs.sh
 License: MIT + file LICENSE | Apache License (== 2.0)
 Depends: R (>= 4.2)
-OS_type: unix
 SystemRequirements: Cargo (rustc >= 1.95)
 Encoding: UTF-8

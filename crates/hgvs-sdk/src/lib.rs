@@ -1,12 +1,43 @@
 #![doc = include_str!("../README.md")]
 
+// The browser builds the core without the file driver's private entry points.
+macro_rules! native_only {
+    ($($item:item)*) => { $($item)* };
+}
+
 mod client;
+#[cfg(windows)]
+#[doc(hidden)]
+pub use client::{disk_path, same_file};
 mod core;
 
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub use client::file_worker;
+#[doc(hidden)]
+pub use client::rough_time;
+pub use client::vcf_stream::{AltEntry, VcfRow, VcfStream};
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub use client::{AboutTable, Asking, TableView};
 pub use client::{
     BatchQueue, Client, ClientOptions, Failure, GeneVariants, OutputFormat, ResolvedSettings,
     RetryPolicy, SettingFailure, SettingOrigin,
 };
+pub use client::{
+    BeforeSaving, Cancel, LookUps, LookingUp, PedFile, SaveAs, SaveFormat, SaveWhat, Saved,
+    SavingNow, Selection, Vcf, VcfAbout, VcfError, VcfProgress, VcfRows, VcfView, ViewRow,
+};
+#[cfg(feature = "excel")]
+pub use client::{Table, TableCommand, TableError, TableOptions};
+#[doc(hidden)]
+pub use client::{tsv, vcf_stream};
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub use core::excel;
+#[doc(hidden)]
+pub use core::grouped;
+pub use core::vcf::Roles;
 pub use core::{
     AlleleKey, AlsoListed, Annotation, AnnotationBatchItem, AnnotationBatchResponse,
     AnnotationRequest, AnnotationResult, AsHaplotype, AssemblyInfo, BatchItem, BatchRequest,
@@ -25,9 +56,9 @@ pub use core::{
     ParseResult, Prediction, Problem, ProjectedProtein, ProteinPrediction, ProteinProjectionResult,
     ReadAs, Reading, ReferenceCheck, Region, SameNumber, SearchBatchItem, SearchBatchRequest,
     SearchBatchResponse, SearchKind, SearchRequest, SearchResponse, SearchResult, ServiceInfo,
-    ServiceLimits, Shift, Strand, Success, TranscriptName, Transcripts, TranscriptsBatchRequest,
-    TranscriptsRequest, VALID_FIELDS, ValidationBatchItem, ValidationBatchRequest,
-    ValidationBatchResponse, ValidationIssue, ValidationRequest, ValidationResponse,
-    ValidationResult, WrongBases, cells, clinvar_month, excerpt, filter, limits, shown_path, table,
-    vcf, wants_path,
+    ServiceLimits, Shift, SomaticOnly, StandsOut, Strand, Success, TranscriptName, Transcripts,
+    TranscriptsBatchRequest, TranscriptsRequest, VALID_FIELDS, ValidationBatchItem,
+    ValidationBatchRequest, ValidationBatchResponse, ValidationIssue, ValidationRequest,
+    ValidationResponse, ValidationResult, WrongBases, cells, clinvar_month, excerpt, filter,
+    limits, shown_path, table, vcf, wants_path,
 };

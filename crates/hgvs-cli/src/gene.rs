@@ -430,9 +430,14 @@ fn first(row: &GeneVariant, kinds: &[&str]) -> [String; 3] {
     let said: Vec<_> = row.clinvar.classifications.iter().filter(of_kind).collect();
     let said: Vec<_> = said
         .into_iter()
-        .map(|one| match one.submissions {
-            Some(number) => format!("{}, {}", one.summary(), count(number, "submission")),
-            None => one.summary(),
+        .map(|one| {
+            row.clinvar.qualify(
+                one,
+                match one.submissions {
+                    Some(number) => format!("{}, {}", one.summary(), count(number, "submission")),
+                    None => one.summary(),
+                },
+            )
         })
         .collect();
     [
@@ -517,12 +522,13 @@ fn line(row: &GeneVariant) -> String {
         format!(
             "{}: {}{}",
             escaped(&one.kind),
-            escaped(&one.summary()),
+            escaped(&row.clinvar.qualify(one, one.summary())),
             review.unwrap_or_default()
         )
     });
     parts.push(format!("[{}]", said.collect::<Vec<_>>().join(", ")));
     parts.push(count(row.clinvar.submissions, "submission"));
+    parts.extend(row.warnings().map(|note| escaped(&note)));
     let unknown = row.unknown();
     if !unknown.is_empty() {
         parts.push(format!("more {}", json_text(unknown)));

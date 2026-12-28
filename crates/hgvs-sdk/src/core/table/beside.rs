@@ -46,9 +46,13 @@ pub(super) struct Beside {
 }
 
 /// What such a column holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
 pub enum Holds {
     /// Something that is neither looked up nor compared.
+    #[serde(rename = "not_compared")]
     Open,
     /// More DNA changes. They are compared, and not looked up.
     Dna,
@@ -56,18 +60,6 @@ pub enum Holds {
     Protein,
     /// Places in the genome. They are compared with the answer.
     Place,
-}
-
-impl Holds {
-    /// The word for it in the answers of a page.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Open => "not_compared",
-            Self::Dna => "dna",
-            Self::Protein => "protein",
-            Self::Place => "place",
-        }
-    }
 }
 
 /// A column with variants that wasn't taken for the lookup.
@@ -127,6 +119,11 @@ fn edit(change: &str) -> Option<(char, Edit)> {
 
 /// An accession without its version.
 fn base(name: &str) -> &str {
+    // Compare transcript changes on the inner accession of NC_...(NM_...).
+    let name = name
+        .strip_suffix(')')
+        .and_then(|s| s.split_once('('))
+        .map_or(name, |(_, inner)| inner);
     name.split('.').next().unwrap_or_default()
 }
 
@@ -147,7 +144,7 @@ fn other_dna(cell: &str, heading: &str, asked: &[Asked]) -> (Option<bool>, Optio
     let named: Vec<_> = named.map(parts).collect();
     let (mut fits, mut note) = (None, None);
     for one in read_changes(cell).found {
-        if !one.change.starts_with(['c', 'n']) {
+        if one.address.is_some() || !one.change.starts_with(['c', 'n']) {
             continue;
         }
         let on = one.reference.as_deref();
@@ -419,6 +416,11 @@ impl Others {
             }));
         }
         for column in of.dna.iter().chain(&of.places).copied() {
+            if sheet.has(row, column, Fact::Unlabelled)
+                && !columns::says_address(sheet.cell(header, column))
+            {
+                continue;
+            }
             let cell = sheet.cell(row, column);
             let found = read(cell);
             if found.is_unread && !of.open.contains(&column) {
@@ -460,13 +462,7 @@ impl Others {
             // As many places as changes are one for each.
             one.beside = given
                 .iter()
-                .map(|given| Given {
-                    column: given.column,
-                    places: match given.places.get(at) {
-                        Some(own) if given.places.len() == count => vec![own.clone()],
-                        _ => given.places.clone(),
-                    },
-                })
+                .map(|given| given.for_change(at, count))
                 .collect();
         }
     }
@@ -541,6 +537,16 @@ enum On {
 }
 
 impl Given {
+    fn for_change(&self, at: usize, count: usize) -> Self {
+        Self {
+            column: self.column,
+            places: match self.places.get(at) {
+                Some(own) if self.places.len() == count => vec![own.clone()],
+                _ => self.places.clone(),
+            },
+        }
+    }
+
     /// Whether one of them is a number that can be a place.
     pub(super) fn has_number(&self) -> bool {
         self.places.iter().any(Place::can_be_a_place)
@@ -715,12 +721,28 @@ impl AboutColumn {
     ) -> Vec<Remark> {
         let mut said: Vec<(&Self, Vec<String>)> = Vec::new();
         for column in columns {
+            // A general statement of comparison would also cover the rows set aside.
+            if column.is == About::Compared
+                && columns
+                    .iter()
+                    .any(|other| other.at == column.at && other.is != About::Compared)
+            {
+                continue;
+            }
             let name = if column.heading.is_empty() {
                 format!("column {}", column.number)
             } else if column.is_repeated {
                 format!("'{}' ({})", column.heading, place(column.number))
             } else {
                 format!("'{}'", column.heading)
+            };
+            let name = if columns
+                .iter()
+                .any(|other| other.at == column.at && other.builds != column.builds)
+            {
+                format!("{name} on {}", column.builds.0)
+            } else {
+                name
             };
             let is_same = |other: &Self| {
                 (&other.builds, other.is, marks.contradict(other))

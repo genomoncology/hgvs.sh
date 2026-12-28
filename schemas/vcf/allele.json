@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shown",
+  "description": "One allele of a page.",
+  "type": "object",
+  "properties": {
+    "alt": {
+      "type": "string"
+    },
+    "answers": {
+      "description": "What the filter says about each line, if they may differ.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Cell"
+        }
+      }
+    },
+    "matchedElsewhere": {
+      "description": "The transcripts that match and have no line.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Elsewhere"
+      }
+    },
+    "name": {
+      "description": "As the service names it. None if it can't be looked up.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "note": {
+      "type": "string"
+    },
+    "partners": {
+      "description": "Partners in the current two_hits question.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Partner"
+      }
+    },
+    "row": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "saved": {
+      "type": "boolean"
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "row",
+    "alt",
+    "name",
+    "saved",
+    "lines"
+  ],
+  "$defs": {
+    "Cell": {
+      "description": "A cell of a page.",
+      "anyOf": [
+        {
+          "description": "The value. Empty if the file or the service has none.",
+          "type": "string"
+        },
+        {
+          "description": "Why there is no value.",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/State"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        }
+      ]
+    },
+    "Elsewhere": {
+      "type": "object",
+      "properties": {
+        "gene": {
+          "type": "string"
+        },
+        "transcript": {
+          "description": "None if only the gene is known, because it has no canonical transcript.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "gene",
+        "transcript"
+      ]
+    },
+    "Partner": {
+      "description": "Another change in this gene on the child's other copy.",
+      "type": "object",
+      "properties": {
+        "change": {
+          "description": "The partner's chromosome, position, REF and ALT, separated by vertical bars.",
+          "type": "string"
+        },
+        "row": {
+          "description": "One-based variant row, including rows excluded by the filter.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "row",
+        "change"
+      ]
+    },
+    "State": {
+      "oneOf": [
+        {
+          "description": "It isn't looked up yet.",
+          "type": "string",
+          "const": "waiting"
+        },
+        {
+          "description": "The service has no record of the allele. The reason says where else ClinVar has it, if it does.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "The requested value could not be determined.",
+          "type": "string",
+          "const": "unknown"
+        },
+        {
+          "description": "The service refused the allele.",
+          "type": "string",
+          "const": "refused"
+        },
+        {
+          "description": "The lookup failed.",
+          "type": "string",
+          "const": "failed"
+        },
+        {
+          "description": "The allele is of a kind that can't be looked up.",
+          "type": "string",
+          "const": "skipped"
+        }
+      ]
+    }
+  }
+}

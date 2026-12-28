@@ -27,7 +27,7 @@ pub(super) fn single(name: &str, build: &str) -> &'static Value {
 pub(super) fn recorded(call: &Call) -> Reply {
     assert_eq!((&*call.method, &*call.path), ("POST", "/search"));
     let asked: Value = serde_json::from_str(&call.body).unwrap();
-    let build = asked["assembly"].as_str().unwrap();
+    let build = asked["assembly"].as_str().unwrap_or("GRCh38");
     let Some(name) = asked["variant"].as_str() else {
         let paper = &RECORDED[build]["paper"];
         let rows = paper["reply"]["results"].as_array().unwrap();
@@ -138,7 +138,7 @@ fn text_lists_every_dna_change_with_what_clinvar_says() {
     assert_eq!(
         lines("BRAF V600E", "GRCh38"),
         [
-            "BRAF V600E\tBRAF\tNM_004333.6:c.1799T>A\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753336A>T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\t45 submissions",
+            "BRAF V600E\tBRAF\tNM_004333.6:c.1799T>A\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753336A>T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\t45 submissions\tanswer: the only change of a single base, and ClinVar has a record of it",
             "BRAF V600E\tBRAF\tNM_004333.6:c.1799_1800delinsAA\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753335_140753336delinsTT\tClinVar no match",
         ]
     );
@@ -256,7 +256,11 @@ fn text_names_each_other_variant_with_the_name_once() {
         "{}",
         either[2]
     );
-    for lines in [protein, dna, either] {
+    let reason = "\tanswer: by today's numbers, the only change of a single base, and ClinVar has a record of it. ClinVar also lists R304Q as another name for F7 R342Q";
+    let shown = protein.join("\n");
+    assert_eq!(shown.matches(reason).count(), 1);
+    assert_eq!(shown.replace(reason, "").matches("also lists").count(), 1);
+    for lines in [dna, either] {
         assert_eq!(lines.join("\n").matches("also lists").count(), 1);
     }
     assert_eq!(
@@ -634,6 +638,7 @@ fn an_answer_of_an_unknown_kind_is_shown_and_never_fails() {
     let mut reply = single("BRAF V600E", "GRCh38")["reply"].clone();
     let fields = reply.as_object_mut().unwrap();
     fields.remove("changes");
+    fields.remove("answer");
     fields.insert("fusions".into(), json!([{"with": "KIAA1549"}]));
     let service = |_: &Call| (200, reply.to_string(), Vec::new());
     let out = ask(service, &["--json", "search", "BRAF V600E"], "");
@@ -938,4 +943,68 @@ fn a_tab_after_the_name_moves_no_column_of_the_plain_text() {
         assert_eq!(plain(&format!("{name}\t")), spaced);
         assert_eq!(plain(&format!("{name}\n")), spaced);
     }
+}
+
+#[test]
+fn only_the_service_marks_a_change_even_among_readings() {
+    let counted = lines("HBB E6V", "GRCh38");
+    let marked: Vec<_> = counted
+        .iter()
+        .filter(|line| line.contains("\tanswer: "))
+        .collect();
+    assert_eq!(marked.len(), 1);
+    assert!(marked[0].contains("NC_000011.10:g.5227002T>A"));
+    assert!(marked[0].ends_with("\tanswer: read as HBB E7V: the only change of a single base, and ClinVar has a record of it"));
+    for name in ["PTEN K183*", "MECP2 Arg306Cys"] {
+        assert!(!lines(name, "GRCh38").join("\n").contains("\tanswer: "));
+    }
+
+    let mut reply = single("BRAF V600E", "GRCh38")["reply"].clone();
+    let show = |body: &Value| {
+        let out = ask(
+            |_| (200, body.to_string(), Vec::new()),
+            &["search", "BRAF V600E"],
+            "",
+        );
+        assert!(out.status.success());
+        text(&out.stdout)
+    };
+    reply.as_object_mut().unwrap().remove("answer");
+    let old = show(&reply);
+    assert!(!old.contains("\tanswer: "));
+    reply["answer"] =
+        json!({"address": reply["changes"][1]["address"], "because": "other\u{1b}reason"});
+    assert_eq!(
+        show(&reply),
+        format!("{}\tanswer: other\\u{{1b}}reason\n", old.trim_end())
+    );
+}
+
+#[test]
+fn rust_exposes_the_answer_beside_changes_or_readings() {
+    let read = |reply: Value| {
+        serde_json::from_value::<hgvs_sh::SearchResponse>(reply)
+            .unwrap()
+            .result
+    };
+    let mut reply = single("BRAF V600E", "GRCh38")["reply"].clone();
+    let found = read(reply.clone());
+    let answer = found.answer.unwrap();
+    assert_eq!(answer.address, "/variant/GRCh38-7-140753336-A-T");
+    assert_eq!(
+        answer.because,
+        "the only change of a single base, and ClinVar has a record of it"
+    );
+    reply.as_object_mut().unwrap().remove("answer");
+    assert!(read(reply).answer.is_none());
+    let search = |name| read(single(name, "GRCh38")["reply"].clone());
+    assert!(search("PTEN K183*").answer.is_none());
+    let multiple = search("MECP2 Arg306Cys");
+    assert_eq!(multiple.readings.unwrap().len(), 2);
+    assert!(multiple.answer.is_none());
+    let older = search("HBB E6V");
+    assert_eq!(
+        older.answer.unwrap().address,
+        "/variant/GRCh38-11-5227002-T-A"
+    );
 }

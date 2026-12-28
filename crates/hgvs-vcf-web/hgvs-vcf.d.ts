@@ -17,7 +17,7 @@
  * build: ask the person, and open the file again with `assembly`. The code is `assembly_conflict`
  * when the header contradicts itself or `assembly`, or names another build than the two. The code
  * is `sample_needed` when the filter, the sort or a column reads a sample and the file has several:
- * open the file again with one of the error's `samples`. Only the header was read until then. The
+ * choose one of the error's `samples` and reopen, or opt into `firstSample` from the start. The
  * code is `role_needed` when the question names a person, as in `father.genotype`, and nothing says
  * who that is: open the file again with `roles` or `ped`. It is `role_conflict` when `roles`, `ped`
  * and the header don't agree, and the message shows both sides. With these two, and with every other
@@ -49,6 +49,12 @@ export interface Column {
   people?: Person["role"][];
   /** Every word that the filter knows, for a choice or for terms. */
   values?: string[];
+  /** For the two ClinVar fields: the words for a variant without a classification, each for one
+   *  reason. The filter takes them as it takes a term, with `has` too. They are about all of the
+   *  variant's records together. `missing` finds what they find, and also some variants whose
+   *  cell has a classification: one with several records of which only some have it, and one with
+   *  a tumor classification without a text beside another. */
+  without?: string[];
   meaning: string;
   /** A condition that uses it. */
   example?: string;
@@ -98,7 +104,20 @@ export interface OpenOptions extends Question {
 }
 
 /** What a person asks. Each part means what the option of `hgvs vcf` with its name means. */
+export interface Capabilities {
+  assembly: "GRCh37" | "GRCh38";
+  gnomad: boolean;
+  hemizygotes: boolean;
+  /** `clinvar_combinations` of the service's `/info`: it can tell whether ClinVar has a change in
+   *  another record. Without it a variant without a record is "None found" in a filter and in
+   *  `choices`, and nothing is called "No record". */
+  combinations?: boolean;
+  overHeader?: boolean;
+}
+
 export interface Question {
+  /** The service's answer for this build. Checks filters and sorts before any lookup. */
+  capabilities?: Capabilities;
   filter?: string;
   /** Keep instead the passed variants that `filter` leaves out because nobody counted their share.
    *  Looks up variants that a lookup could still rule out, without reading the file again. */
@@ -107,6 +126,9 @@ export interface Question {
   /** Whose values a field without a name in front has. Without it they are the child's or the
    *  tumor's, if somebody says who that is. */
   sample?: string;
+  /** Use the first sample in header order only when this question would otherwise fail with
+   *  `several_samples`. An explicit sample or a resolved child or tumor takes precedence. */
+  firstSample?: boolean;
   /** Who is who. It may leave out what the header or `ped` says. */
   roles?: Roles;
   /** The text of a PED file. */
@@ -235,6 +257,8 @@ export type PeopleFault =
  * Another filter still works, because it needs only what was kept.
  */
 export interface Vcf {
+  /** Identifies this opening of this file for stepView counts. */
+  readonly fileId: string;
   /** Null only if the header names no build and nothing has to be looked up. */
   readonly assembly: string | null;
   readonly samples: string[];
@@ -294,7 +318,7 @@ export interface Vcf {
    */
   setNote(row: number, alt: string, text: string): Promise<void>;
 
-  /** Every note there is, in the file's order. It also works when the file can't be read any more, and
+  /** Every current note and pending removal, in file order. It also works when the file can't be read any more, and
    *  then it is the only way to save them. It waits for each `setNote` before it. */
   myNotes(): Promise<MyNote[]>;
 
@@ -327,10 +351,14 @@ export interface Vcf {
 
   /**
    * Who carries each variant in a family (seven circle parts), how many nobody can settle
-   * (`unsettled`), how many nobody in the family carries (`none`), and where each of the three
-   * family questions (`new_in_child`, `both_copies`, `x_from_mother`) stands by part. Together,
-   * `parts`, `unsettled` and `none` are all variants within `within`, each counted once, and every
-   * part carries the filter line that lists those exact variants.
+   * (`unsettled`), how many nobody in the family carries (`none`), and where each family question
+   * (`new_in_child`, `both_copies`, `x_from_mother` and, when requested, `two_hits`) stands by part.
+   * Together, `parts`, `unsettled` and `none` count every variant within `within` once.
+   * In all four diagrams, a plain reading in `within` follows the selected sample. Returned
+   * filters name its role when known. Replay plain fields with the same sample. With no selection
+   * or the default child selected, each diagram reads its own subject.
+   * In all four diagrams with `two_hits`, only `whole` and `total` keep their filters because
+   * another condition would retest both partners.
    *
    * Changes nothing on screen. Uses the `ped`, `roles`, `sample` and `transcripts` of the current
    * question and ignores its `filter`. A newer `familyCounts` call or a new `ask` makes an open one
@@ -343,7 +371,7 @@ export interface Vcf {
   /**
    * Who carries each variant in a tumor and its normal sample (`tumor_only`, `both`, `normal_only`),
    * how many nobody can settle (`unsettled`), and how many neither carries (`none`). Together they
-   * are all variants within `within`, each counted once, and each carries its filter line. Same
+   * are all variants within `within`, each counted once. Same filter,
    * non-disturbance, waiting and replacement rules as `familyCounts`.
    */
   tumorNormalCounts(options?: { within?: string }): Promise<TumorNormalCounts | Waiting<TumorNormalCounts>>;
@@ -355,7 +383,7 @@ export interface Vcf {
    * (`allele_fraction = missing`), together with `total`, the count and exact filter line of the
    * carried variants that both charts describe. When a file has both a family and a tumor, pass
    * `who: "child" | "tumor"` (otherwise refused with `sample_needed` / `child_or_tumor`). No
-   * variant falls between two bars, and every bar carries its filter line. Same non-disturbance,
+   * variant falls between two bars. Same filter, non-disturbance,
    * waiting and replacement rules as `familyCounts`.
    */
   shareBars(options?: { within?: string; who?: "child" | "tumor" }): Promise<ShareBars | Waiting<ShareBars>>;
@@ -367,7 +395,7 @@ export interface Vcf {
    * sample's carried variants (`total`) as `shareBars`. When a file has both a family and a tumor,
    * pass `who: "child" | "tumor"` (otherwise refused with `sample_needed` / `child_or_tumor`).
    * Needs lookups: returns `{ toLookUp, soFar }` until replies arrive (`Progress.countsToLookUp`
-   * tracks them). Same non-disturbance and replacement rules as `familyCounts`.
+   * tracks them). Same filter, non-disturbance and replacement rules as `familyCounts`.
    */
   effectBars(options?: { within?: string; who?: "child" | "tumor" }): Promise<EffectBars | Waiting<EffectBars>>;
 
@@ -411,10 +439,10 @@ export interface Vcf {
    * A VCF has the whole row, so there a note beside a match isn't hidden. Tell the person, and offer
    * `withHiddenNotes`.
    */
-  toSave(format: "tsv" | "vcf", options?: SaveOptions): Promise<ToSave>;
+  toSave(format: "tsv" | "xlsx" | "vcf", options?: SaveOptions): Promise<ToSave>;
 
   /**
-   * What `hgvs vcf` writes for the same question, with `--tsv` or as a VCF, whatever columns the
+   * What `hgvs vcf` writes for the same question, as TSV, Excel or VCF, whatever columns the
    * page shows. A VCF keeps the file's order. It needs the reply for every result, so `nextLookup`
    * hands out what is missing while the stream is read. The stream waits for those replies, also
    * while the service is busy, and `Progress.held` says so. No cell is left empty because a reply
@@ -425,9 +453,10 @@ export interface Vcf {
    * stream fails with the code `data_changed`: start again.
    *
    * It begins once the file is read to its end, and has the notes that there are then. A new
-   * question ends it with the code `replaced`. Cancelling never fails.
+   * question or save replaces it. After the last bytes, call `confirm` only when the destination
+   * has committed the file. Otherwise call `abort`. Cancelling the stream while reading also stops it.
    */
-  save(format: "tsv" | "vcf", options?: SaveOptions): ReadableStream<Uint8Array>;
+  save(format: "tsv" | "xlsx" | "vcf", options?: SaveOptions): SaveStream;
 
   /**
    * Stop all work and free all memory. A page may call this at any moment, also while it looks
@@ -435,6 +464,27 @@ export interface Vcf {
    * call for something to show, such as `page`, rejects with `closed`.
    */
   close(): void;
+}
+
+/** The byte stream of one save, including its final decision. */
+export interface SaveStream extends ReadableStream<Uint8Array> {
+  /** Commit once after the last bytes. Returns the updated progress counts and list from myNotes().
+   *  Use 0 for the opened file. Give each other destination a stable integer from 1 to
+   *  4294967295. Reuse it on overwrite, even across formats. If unsure, omit it. Then the
+   *  reader cannot rely on earlier files, or on this file after another save.
+   *  Before the stream delivers its last bytes and closes, confirmation rejects with `replaced`.
+   *  You can retry after delivery and a successful destination close. A cancelled, stale or
+   *  repeated confirmation rejects with `replaced`, a closed file with `closed`. */
+  confirm(target?: number): Promise<{ myNotes: NoteCounts; notes: MyNote[] }>;
+  /** Stop or discard this save, even after the stream has closed. Never rejects. */
+  abort(): Promise<void>;
+}
+
+export interface NoteCounts {
+  /** Variants with a nonempty note now. */
+  variants: number;
+  /** Changes without a matching last confirmed text, including removals and overwritten copies. */
+  unsaved: number;
 }
 
 export interface ToSave {
@@ -466,12 +516,15 @@ export interface MyNote {
   position: number;
   ref: string;
   alt: string;
+  /** Empty for a pending removal. */
   note: string;
-  /** Whether the opened file, or one that was saved since, has the note as it is now. */
+  /** Whether this text agrees with the newest surviving file covering this allele, initially the opened file. */
   saved: boolean;
 }
 
 export interface Choices {
+  /** Why no counts are available for this question. */
+  omitted?: string;
   /** `file` if no condition is on another field, so that the counts are about all variants. */
   scope: "file" | "filter";
   /**
@@ -482,12 +535,15 @@ export interface Choices {
    * classifications of pathogenicity, Uncertain significance, Likely benign, Benign/Likely benign,
    * Benign, then all others by name. `clinvar_tumor`: Oncogenic, Likely oncogenic, Tier I - Strong,
    * Tier II - Potential, Tier III - Unknown, Tier IV - Benign/Likely benign, Uncertain
-   * significance, Likely benign, Benign, then all others by name. None for a number. A variant counts for each value it
+   * significance, Likely benign, Benign, then all others by name. After them come the words of
+   * `Column.without`, in their order. Without counts, "No record" or "None found" is left out,
+   * whichever the service can't give. None for a number. A variant counts for each value it
    * has, as with several transcripts. A flag such as `pass` has `yes` and `no`. A field with more
    * than 100,000 different values has no counts.
    *
    * `terms` is there for the two ClinVar fields, with and without counts: the single terms that
-   * `has` finds in this value. "Pathogenic, low penetrance" has itself and "Pathogenic". So the
+   * `has` finds in this value, or the word itself for one of `Column.without`. Empty for a text of
+   * none that the filter knows, even if it has the letters of such a word. "Pathogenic, low penetrance" has itself and "Pathogenic". So the
    * variants that `clinvar has "Pathogenic"` finds are those of every value with that term. One with
    * two records can have two of these values, and then the sum of the counts is more than it finds.
    */
@@ -495,13 +551,19 @@ export interface Choices {
   /** How many more values there are than `most`. */
   more: number;
   /**
-   * Variants without a value, which `missing` finds. For ClinVar, those without a record. Beside a
+   * Variants without a value. A filter with `missing` finds them. For the two ClinVar fields it also
+   * finds a variant with several records of which only some have a classification of this kind, and
+   * that one counts under its value and not here. `values` has the variants without one again, by
+   * the reason for it, so don't add the two. Beside a
    * condition that needs a lookup, `genotype` has no such count, and its value `ref` has none:
    * the variants that the sample doesn't carry aren't looked up unless a filter asks for them.
    */
   missing?: number;
   /** Variants whose value nobody can find out: refused, failed, or of a kind that can't be looked
-   *  up. Absent when it is 0 and with the counts. */
+   *  up. For `clinvar_tumor` also one whose record has two classifications for tumors, one of them
+   *  without a text. It counts under `missing` too, which finds it. Whether it has one of the
+   *  terms is unknown to a filter, and none of the words of `Column.without` is true of it. Absent
+   *  when it is 0 and without the counts. */
   unavailable?: number;
   /** For a number. Absent until it is known for all, or if no variant has one. */
   range?: { from: number; to: number };
@@ -540,14 +602,14 @@ export interface Waiting<T> {
   soFar: T;
 }
 
-/** One named circle part or chart bar with its count and exact filter line. */
+/** One named circle part or chart bar. The filter is empty with `two_hits`. */
 export interface Slice<Id extends string = string> {
   id: Id;
   count: number;
   filter: string;
 }
 
-/** One unnamed bucket (`whole`, `unsettled`, `none`, `passedTumorOnly`, `total`, `notCounted` or `unknown`) with its count and exact filter line. */
+/** One unnamed bucket (`whole`, `unsettled`, `none`, `passedTumorOnly`, `total`, `notCounted` or `unknown`) with its count. With `two_hits`, only `whole` and `total` keep their filters. */
 export interface Bucket {
   count: number;
   filter: string;
@@ -566,9 +628,9 @@ export type TumorNormalPart = "tumor_only" | "both" | "normal_only";
 export type ShareBar = "0%" | "1-24%" | "25-44%" | "45-64%" | "65-100%";
 export type EffectBar = "missense" | "frameshift" | "nonsense" | "splice_site" | "synonymous" | "other";
 
-/** One family question (`new_in_child`, `both_copies` or `x_from_mother`) broken down by part. */
+/** One family question by part. All question filters are empty when `within` includes `two_hits`. */
 export interface QuestionCounts {
-  id: "new_in_child" | "both_copies" | "x_from_mother";
+  id: "new_in_child" | "both_copies" | "x_from_mother" | "two_hits";
   filter: string;
   wellReadFilter: string;
   notWellReadFilter: string;
@@ -584,7 +646,7 @@ export interface QuestionCounts {
   unknownByPart: Partial<Record<FamilyPart | "unsettled" | "none", number>>;
 }
 
-/** Family circle counts. Sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the child and written as `child.…` in every returned filter. */
+/** Family circle counts. */
 export interface FamilyCounts {
   /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
   whole: Bucket;
@@ -593,9 +655,10 @@ export interface FamilyCounts {
   /** Variants carried by nobody in the family (`0/0` in all three). */
   none: Bucket;
   questions: QuestionCounts[];
+  twoHitsOmitted?: string;
 }
 
-/** Tumor and normal circle counts. Sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the tumor and written as `tumor.…` in every returned filter. */
+/** Tumor and normal circle counts. */
 export interface TumorNormalCounts {
   /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
   whole: Bucket;
@@ -603,11 +666,11 @@ export interface TumorNormalCounts {
   unsettled: Bucket;
   /** Variants carried by neither tumor nor normal (`0/0` in both). */
   none: Bucket;
-  /** Variants that passed the caller's checks (`pass`) and only the tumor carries, with their exact filter line. */
+  /** Variants that passed the caller's checks (`pass`) and only the tumor carries. */
   passedTumorOnly: Bucket;
 }
 
-/** Share-of-reads chart bars. When roles are present, sample fields without a role prefix in `within` are read on the child or tumor and written with that role in every returned filter. */
+/** Share-of-reads chart bars. */
 export interface ShareBars {
   sample?: string;
   /** Variants carried by `sample` within `within` (the population shared with `EffectBars`), with their exact filter line. */
@@ -622,7 +685,7 @@ export interface EffectBars {
   total: Bucket;
   bars: Slice<EffectBar>[];
   notCounted: Bucket;
-  /** Variants whose consequence could not be looked up (`consequence = unknown`), with their exact filter line. */
+  /** Variants whose consequence could not be looked up (`consequence = unknown`). */
   unknown: Bucket;
 }
 
@@ -720,14 +783,11 @@ export interface Progress {
   /** The command's own notes, word for word, and one if the service's data changed. They are about
    *  the rows so far until `decided`. */
   notes: string[];
-  /**
-   * The person's own notes: how many variants have one, and how many differ from what the opened file
-   * and those saved since have. A note that was changed counts until it is saved, and so does one
-   * that was removed. Ask before the person leaves with `unsaved` ones. A saved file counts when its
-   * stream has ended, and only for the notes that are in it. A note counts once its `setNote` has
-   * resolved.
-   */
-  myNotes: { variants: number; unsaved: number };
+  /** Ask before the person leaves with unsaved changes or outstanding setNote calls.
+   *  Only confirmed saves count. A VCF covers whole rows, a table just the alleles it
+   *  includes and only if it has the note column. A table replaces tabs and line breaks
+   *  with spaces, so the original text counts as unsaved until another file holds it. */
+  myNotes: NoteCounts;
   /** As `Vcf.people`, `Vcf.children`, `Vcf.unclear` and `Vcf.overruled`. */
   people: Person[];
   children: Child[];
@@ -752,6 +812,9 @@ export interface Progress {
    *  filter_finds_others?, reasons }`. So many variants meet the rest of the filter and are left out
    *  because gnomAD can't say how common they are. `filter` finds them, and others too if
    *  `filter_finds_others` is true. `reasons` has the number for each reason.
+   *
+   *  `caller_somatic` is a sentence naming the fields used for the caller's decision or explaining
+   *  why the header cannot establish one. It appears when a filter or column asks for it.
    *
    *  `share_not_counted` is there if the filter leaves out, or may leave out, variants that the
    *  caller passed with a share of its own, although the file counts no read for them, so that
@@ -795,6 +858,8 @@ export interface Page {
 }
 
 export interface Entry {
+  /** Other changes on the opposite copy, only for the two_hits filter. */
+  partners?: {row: number, change: string}[];
   /** The number of its row in the file, for `line`. */
   row: number;
   /** The alternate allele, because a row can be here twice. */
@@ -803,6 +868,8 @@ export interface Entry {
   name: string | null;
   /** The person's own note. Absent if there is none. */
   note?: string;
+  /** As in MyNote. False for a removal still to save, true if both texts are empty. */
+  saved: boolean;
   /** The lines of the command's table: one, or one for each transcript asked for. Each has a cell
    *  for every column of the header. */
   lines: Cell[][];
@@ -825,14 +892,16 @@ export interface Entry {
  * A value, empty if the file or the service has none, or why there is none:
  * `waiting`: not looked up yet. `none`: looked up, and there is no record of this change alone. If
  * ClinVar has it only together with others or as a haplotype, or lists a name of it for another
- * change, the reason says so in a few words, to show in place of "no record". `refused`: the service
+ * change, the reason says so in a few words, to show in place of "no record". Those words, the
+ * ones for a cell without a reason and the one for an empty ClinVar cell are in
+ * `ViewerWords.without`, and a filter takes them. `refused`: the service
  * refused this allele, as when its reference base is wrong. `failed`: the service answered, but
  * five times had a fault with this allele. It may work another time. `skipped`: an allele
  * of this kind can't be looked up. The last three always have a reason.
  */
 export type Cell =
   | string
-  | { state: "waiting" | "none" | "refused" | "failed" | "skipped"; reason?: string };
+  | { state: "waiting" | "none" | "unknown" | "refused" | "failed" | "skipped"; reason?: string };
 
 /**
  * The message has the same words as the command's, without its advice to update the program. One
@@ -841,9 +910,10 @@ export type Cell =
  *
  * Codes: `invalid_filter`, `invalid_sort`, `invalid_columns`, `usage`, `invalid_vcf`,
  * `assembly_needed`, `assembly_conflict`, `sample_needed`, `role_needed`, `role_conflict`,
- * `invalid_ped`, `load_failed`, `io_error`, `data_changed`, `replaced`, `closed`, `out_of_memory`,
+ * `invalid_ped`, `load_failed`, `xlsx`, `io_error`, `data_changed`, `replaced`, `closed`, `out_of_memory`,
  * and those of the service.
  *
+ * `xlsx` means the table cannot fit in one workbook. Offer TSV instead.
  * `load_failed` means that one of the package's own files didn't arrive. The next call loads them
  * again, so the page can offer to try once more.
  */
@@ -861,3 +931,135 @@ export class VcfError extends Error {
   /** With every message about who is who, or about the name of a sample: what it says, as data. */
   why?: PeopleFault;
 }
+
+/** Labels and ordered choices keyed by column, part, bar or answer. */
+export interface ViewerWords {
+  labels: Record<string, string>;
+  groups: Record<string, string[]>;
+  first: string[];
+  common: string[];
+  more: Record<string, string[]>;
+  shares: string[];
+  usual: string[];
+  all: Record<string, string[]>;
+  terms: Record<string, string[]>;
+  people: Record<string, string>;
+  leftOut: string[];
+  /** Explains the star on a frequency in a group that Rare leaves out. */
+  frequencyStar: string;
+  /** What a ClinVar cell without a classification says, in the words of the filter. `none` is for
+   *  the state `none` without a reason, or `unsure` if the service can't tell whether ClinVar has
+   *  the change in another record. `empty` is for an empty cell: a record without a classification
+   *  of this kind. `all` has every word, as `Column.without`. */
+  without: { none: string; unsure: string; empty: string; all: string[] };
+  states: Record<string, string>;
+  answers: Record<string, string>;
+  why: Record<string, string>;
+  roles: Record<Person["role"], string>;
+  home: Record<"family" | "pair", string>;
+  tab: Record<"family" | "pair", string>;
+  parts: Record<string, string>;
+  asks: Record<string, [string, string]>;
+  doubts: Record<string, string>;
+  bars: Record<"share" | "effect", { title: string; names: Record<string, string> }>;
+  notes: Record<"X" | "Y" | "MT", string>;
+  copies: Record<string, string>;
+}
+export function viewerWords(): Promise<ViewerWords>;
+
+/** Frequencies are fractions. Omit absent counts, which differ from zero. */
+export function presentVariant(variant: {
+  shares?: number[]; chromosome?: string; position?: number; assembly?: "GRCh37" | "GRCh38";
+  people?: Roles; role?: Person["role"]; genotype?: string; depth?: number; alleleFraction?: number; xFromMother?: boolean;
+  /** For the common cell, supply gnomad, gnomad_any_group_af and gnomad_any_group. */
+  gnomad?: "seen" | "zero" | "not_seen" | "not_covered";
+  anyGroupAf?: number; anyGroup?: string;
+  two?: number; one?: number; most?: number; read?: number; leftOut?: number;
+}): Promise<{
+  common: string;
+  /** Explains not_seen or zero in an opened row, even when the frequency is unknown. */
+  frequencyExplanation?: string;
+  percent: string[]; reading?: string; note?: string; copies: string; higher?: string;
+}>;
+
+type FamilyQuestion = "new_in_child" | "both_copies" | "x_from_mother";
+export type ViewPart = FamilyPart | TumorNormalPart | "unsettled" | "none"
+  | FamilyQuestion | `${FamilyQuestion}-${"badly" | "unread" | "unknown"}`;
+
+interface ViewState {
+  part?: ViewPart;
+  page: number;
+  keepUnknown: boolean;
+  onlyNotes: boolean;
+  /** Last readable text, exactly as typed. */
+  own: string;
+  draft?: { text: string; reason: string };
+  added: Simple[];
+  groups: ("All pathogenic" | "All benign")[];
+  /** Copy from Vcf.fileId to accept counts from that reader. */
+  fileId?: string;
+  share?: ShareBar | "missing";
+  effect?: EffectBar | "missing" | "unknown";
+  rare: boolean;
+  people: Roles;
+  /** Choose the tumor when both diagrams are available. */
+  pair: boolean;
+  sample?: string;
+  sort: string;
+  build?: Capabilities;
+  combinations: boolean;
+  /** Local file names for the command. */
+  file: string;
+  ped?: string;
+  openRow?: string;
+  leftOutByShare: boolean;
+}
+
+/** Keep the whole value between steps. The current state fits at cursor in trail. */
+export interface View extends ViewState {
+  trail: ViewState[];
+  cursor: number;
+}
+
+export type ViewAction =
+  | { type: "show" | "home" | "rare" | "clear" | "keep" | "notes" | "leftOut" | "back" | "forward" }
+  | { type: "type" | "unsaid"; text: string }
+  | { type: "add"; condition: Simple }
+  | { type: "replace"; index: number; condition: Simple }
+  | { type: "remove"; index: number }
+  | { type: "group"; name: "All pathogenic" | "All benign" }
+  | { type: "part"; id: ViewPart }
+  | { type: "share"; id: ShareBar | "missing" }
+  | { type: "effect"; id: EffectBar | "missing" | "unknown" }
+  | { type: "people"; people: Roles; ped?: string }
+  | { type: "pair"; pair: boolean }
+  | { type: "sample"; sample: string }
+  | { type: "build"; build: Capabilities }
+  | { type: "sort"; sort: string }
+  | { type: "row"; row: string }
+  | { type: "page"; page: number };
+
+export interface ViewChange {
+  view: View;
+  history: "push" | "replace" | "pop" | "forward";
+  /** How many entries to go back, zero unless history is pop. */
+  pop: number;
+  conditions: {
+    kind: "own" | "part" | "share" | "effect" | "rare";
+    name: string;
+    editable: boolean;
+    /** Index into Progress.conditions, after the whole part or bar. */
+    at: number;
+    /** Exact number left by the visible conditions through this one, when known. */
+    leaves?: number;
+  }[];
+  /** Absent when the service cannot answer this question on this build. */
+  filter?: string;
+  command?: string;
+  /** Why this question has no equivalent command. */
+  noCommand?: string;
+  error?: string;
+}
+
+/** Start with the fields you know. Pass the returned view to the next call. */
+export function stepView(view: Partial<View>, action: ViewAction, progress?: Progress): Promise<ViewChange>;

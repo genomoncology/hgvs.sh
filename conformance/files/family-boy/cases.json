@@ -59,6 +59,7 @@
           "count": 1,
           "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
         },
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",
@@ -186,6 +187,7 @@
           "count": 1,
           "filter": "genotype = any and (pass) and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
         },
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",
@@ -260,75 +262,76 @@
     },
     {
       "name": "family within unqualified depth >= 10 with father selected",
-      "how": "Unqualified depth >= 10 resolves to child.depth >= 10 even with DAD selected: v2 (KID DP 200, DAD DP 4) and v19 (KID DP 40, DAD DP 0) stay, while v20 and v21 (KID DP missing) drop, leaving 22 alleles.",
+      "how": "With DAD selected, depth >= 10 reads father.depth. Of 24 alleles, v2 (4 reads, child_only and not well read), v19 (0 reads, unsettled) and v21 (missing depth) drop. The father has 40 reads at v20 despite the partial genotype. That leaves 21 alleles, including 4 child_only and 3 unsettled.",
       "kind": "family",
       "sample": "DAD",
       "within": "depth >= 10",
       "expected": {
         "whole": {
-          "count": 22,
-          "filter": "genotype = any and (child.depth >= 10)"
+          "count": 21,
+          "filter": "genotype = any and (father.depth >= 10)"
         },
         "parts": [
           {
             "id": "child_only",
-            "count": 5,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype in (het, hom) and father.genotype = ref and mother.genotype = ref"
+            "count": 4,
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype in (het, hom) and father.genotype = ref and mother.genotype = ref"
           },
           {
             "id": "child_father",
             "count": 4,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype = ref"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype = ref"
           },
           {
             "id": "child_mother",
             "count": 2,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype in (het, hom) and father.genotype = ref and mother.genotype in (het, hom)"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype in (het, hom) and father.genotype = ref and mother.genotype in (het, hom)"
           },
           {
             "id": "all_three",
             "count": 4,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype in (het, hom)"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype in (het, hom) and father.genotype in (het, hom) and mother.genotype in (het, hom)"
           },
           {
             "id": "father_only",
             "count": 1,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype = ref and father.genotype in (het, hom) and mother.genotype = ref"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype = ref and father.genotype in (het, hom) and mother.genotype = ref"
           },
           {
             "id": "mother_only",
             "count": 1,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype = ref and father.genotype = ref and mother.genotype in (het, hom)"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype = ref and father.genotype = ref and mother.genotype in (het, hom)"
           },
           {
             "id": "father_mother",
             "count": 1,
-            "filter": "genotype = any and (child.depth >= 10) and child.genotype = ref and father.genotype in (het, hom) and mother.genotype in (het, hom)"
+            "filter": "genotype = any and (father.depth >= 10) and child.genotype = ref and father.genotype in (het, hom) and mother.genotype in (het, hom)"
           }
         ],
         "unsettled": {
           "count": 3,
-          "filter": "genotype = any and (child.depth >= 10) and (child.genotype = missing or father.genotype = missing or mother.genotype = missing)"
+          "filter": "genotype = any and (father.depth >= 10) and (child.genotype = missing or father.genotype = missing or mother.genotype = missing)"
         },
         "none": {
           "count": 1,
-          "filter": "genotype = any and (child.depth >= 10) and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
+          "filter": "genotype = any and (father.depth >= 10) and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
         },
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",
-            "filter": "genotype = any and (child.depth >= 10) and new_in_child",
-            "wellReadFilter": "genotype = any and (child.depth >= 10) and new_in_child and well_read",
-            "notWellReadFilter": "genotype = any and (child.depth >= 10) and new_in_child and not well_read",
-            "withoutAReadingFilter": "genotype = any and (child.depth >= 10) and new_in_child and well_read = missing",
-            "unknownFilter": "genotype = any and (child.depth >= 10) and new_in_child = missing",
-            "count": 8,
+            "filter": "genotype = any and (father.depth >= 10) and new_in_child",
+            "wellReadFilter": "genotype = any and (father.depth >= 10) and new_in_child and well_read",
+            "notWellReadFilter": "genotype = any and (father.depth >= 10) and new_in_child and not well_read",
+            "withoutAReadingFilter": "genotype = any and (father.depth >= 10) and new_in_child and well_read = missing",
+            "unknownFilter": "genotype = any and (father.depth >= 10) and new_in_child = missing",
+            "count": 7,
             "wellRead": 6,
-            "notWellRead": 2,
+            "notWellRead": 1,
             "withoutAReading": 0,
             "unknown": 1,
             "byPart": {
-              "child_only": 5,
+              "child_only": 4,
               "child_father": 2,
               "unsettled": 1
             },
@@ -343,11 +346,11 @@
           },
           {
             "id": "both_copies",
-            "filter": "genotype = any and (child.depth >= 10) and both_copies",
-            "wellReadFilter": "genotype = any and (child.depth >= 10) and both_copies and well_read",
-            "notWellReadFilter": "genotype = any and (child.depth >= 10) and both_copies and not well_read",
-            "withoutAReadingFilter": "genotype = any and (child.depth >= 10) and both_copies and well_read = missing",
-            "unknownFilter": "genotype = any and (child.depth >= 10) and both_copies = missing",
+            "filter": "genotype = any and (father.depth >= 10) and both_copies",
+            "wellReadFilter": "genotype = any and (father.depth >= 10) and both_copies and well_read",
+            "notWellReadFilter": "genotype = any and (father.depth >= 10) and both_copies and not well_read",
+            "withoutAReadingFilter": "genotype = any and (father.depth >= 10) and both_copies and well_read = missing",
+            "unknownFilter": "genotype = any and (father.depth >= 10) and both_copies = missing",
             "count": 2,
             "wellRead": 2,
             "notWellRead": 0,
@@ -365,11 +368,11 @@
           },
           {
             "id": "x_from_mother",
-            "filter": "genotype = any and (child.depth >= 10) and x_from_mother",
-            "wellReadFilter": "genotype = any and (child.depth >= 10) and x_from_mother and well_read",
-            "notWellReadFilter": "genotype = any and (child.depth >= 10) and x_from_mother and not well_read",
-            "withoutAReadingFilter": "genotype = any and (child.depth >= 10) and x_from_mother and well_read = missing",
-            "unknownFilter": "genotype = any and (child.depth >= 10) and x_from_mother = missing",
+            "filter": "genotype = any and (father.depth >= 10) and x_from_mother",
+            "wellReadFilter": "genotype = any and (father.depth >= 10) and x_from_mother and well_read",
+            "notWellReadFilter": "genotype = any and (father.depth >= 10) and x_from_mother and not well_read",
+            "withoutAReadingFilter": "genotype = any and (father.depth >= 10) and x_from_mother and well_read = missing",
+            "unknownFilter": "genotype = any and (father.depth >= 10) and x_from_mother = missing",
             "count": 1,
             "wellRead": 1,
             "notWellRead": 0,
@@ -441,6 +444,7 @@
           "count": 1,
           "filter": "genotype = any and (gnomad_max_af < 0.01 or gnomad_max_an < 2000) and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
         },
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",
@@ -576,6 +580,7 @@
           "count": 1,
           "filter": "genotype = any and (rare) and child.genotype = ref and father.genotype = ref and mother.genotype = ref"
         },
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",

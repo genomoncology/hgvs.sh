@@ -21,7 +21,7 @@ const FAILED: &str = "the service failed";
 pub const LOOKUP_OFF: &str = "lookup is off";
 
 /// What came of looking up one alternate allele.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum Outcome {
     /// The service's answer.
@@ -124,6 +124,12 @@ impl Selection {
         outlook.can_be(Answer::Yes) || (self.keep_unknown && outlook.can_be(Answer::Unknown))
     }
 
+    /// A possible partner can affect another result even when unknowns are hidden.
+    pub(crate) fn considers(&self, outlook: Outlook) -> bool {
+        self.lets_through(outlook)
+            || (self.filter.pairs.is_some() && outlook.can_be(Answer::Unknown))
+    }
+
     /// The answer for an allele, once it has its reply if it needed one, and how many of the
     /// filter's [steps](Filter::steps), from the first, hold. `screened` learns what decided.
     pub fn answer<'a>(
@@ -135,7 +141,7 @@ impl Selection {
         let outlook = screened.outlook;
         match outlook.settled() {
             Some(answer) => (answer, screened.steps),
-            None if self.lets_through(outlook) => {
+            None if self.considers(outlook) => {
                 let (answer, steps, doubts) = self.filter.decide_reply(allele, reply, true);
                 screened.doubts = doubts;
                 (answer, steps)
@@ -151,6 +157,9 @@ impl Selection {
         screened: Screened,
         outcome: Option<&Outcome>,
     ) -> &'static str {
+        if self.filter.pairs.is_some() {
+            return "a second hit in the gene could not be ruled out";
+        }
         let outlook = screened.outlook;
         if outlook.settled().is_some() || !self.lets_through(outlook) {
             return MISSING;
@@ -243,7 +252,7 @@ impl Selection {
     pub fn holds_back(&self, screened: Screened) -> Option<Lookup> {
         let reason = if screened.not_carried {
             NOT_CARRIED
-        } else if self.lets_through(screened.outlook) {
+        } else if self.considers(screened.outlook) {
             return None;
         } else if screened.outlook.can_be(Answer::Unknown) {
             UNDECIDED

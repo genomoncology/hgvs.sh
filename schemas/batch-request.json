@@ -31,7 +31,6 @@
   "additionalProperties": false,
   "required": [
     "variants",
-    "assembly",
     "transcripts",
     "fields"
   ],

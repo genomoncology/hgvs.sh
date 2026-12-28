@@ -52,7 +52,17 @@ impl Marks {
         word.is_some_and(|word| word >> (index % 64) & 1 == 1)
     }
 
-    fn count(&self) -> usize {
+    /// How many are marked before this one, in the order of the file.
+    fn before(&self, (block, index): Place) -> usize {
+        let whole = self.blocks.iter().take(block).map(|(count, _)| count);
+        let bits = self.blocks.get(block).map_or(&[][..], |(_, bits)| bits);
+        let (word, bit) = (index / 64, index % 64);
+        let part = bits.get(word).map_or(0, |word| word & ((1 << bit) - 1));
+        let words = bits.iter().take(word).chain([&part]);
+        whole.sum::<usize>() + words.map(|word| word.count_ones() as usize).sum::<usize>()
+    }
+
+    pub(super) fn count(&self) -> usize {
         self.blocks.iter().map(|(count, _)| count).sum()
     }
 
@@ -118,6 +128,7 @@ impl Plan {
     /// What the filter needs of a reply.
     pub(super) fn read(&self) -> Wanted {
         Wanted {
+            without_names: false,
             transcripts: self.question.scope().clone(),
             gnomad: self.reads_gnomad,
             hemizygotes: self.reads_gnomad && names_hemizygotes(&self.question.asked),
@@ -131,6 +142,7 @@ impl Plan {
             .into_iter()
             .any(names_hemizygotes);
         Wanted {
+            without_names: false,
             transcripts: self.question.transcripts.clone(),
             gnomad,
             hemizygotes: gnomad && hemizygotes,
@@ -147,7 +159,11 @@ impl Plan {
         if self.filter_looks_up() {
             scopes.push(self.read());
         }
-        if sorts && (scopes.is_empty() || self.question.shows_another()) {
+        let pairs = self
+            .selection
+            .as_ref()
+            .is_some_and(|s| s.filter.pairs.is_some());
+        if (sorts || pairs) && (scopes.is_empty() || self.question.shows_another()) {
             scopes.push(self.shown(&[]));
         }
         scopes
@@ -158,11 +174,44 @@ fn names_hemizygotes(fields: &[String]) -> bool {
     fields.iter().any(|field| field == HEMIZYGOTES)
 }
 
+/// An [`Entry`] in little room, because a whole genome has millions: its block, its place there and
+/// its line, or [`WHOLE`].
+type Packed = [u32; 3];
+const WHOLE: u32 = u32::MAX;
+
+fn packed(entry: Entry) -> Packed {
+    let small = |number| u32::try_from(number).unwrap_or(WHOLE);
+    let (block, index) = entry.place;
+    [small(block), small(index), entry.line.map_or(WHOLE, small)]
+}
+
+fn unpacked([block, index, line]: Packed) -> Entry {
+    Entry {
+        place: (block as usize, index as usize),
+        line: (line != WHOLE).then_some(line as usize),
+    }
+}
+
+/// How many results to put in order at once, so that a key never waits for all of them.
+const SORTED_AT_ONCE: usize = 1 << 13;
+
+/// The results while they are put in order: first in parts, and then those together.
+#[derive(Debug, Default)]
+struct Sorting {
+    /// How many of the results stand in a part.
+    taken: usize,
+    /// Each part in its order, and how many of it stand in `entries`.
+    parts: Vec<(Vec<Packed>, usize)>,
+    /// The next of each part with its key and its part, the first of all at the end.
+    heads: Vec<(SortKey, Packed, usize)>,
+    entries: Vec<Packed>,
+}
+
 /// The results in the order that was asked for.
 #[derive(Debug)]
 struct Sorted {
     /// As the command writes them. A sort can put the lines of one allele apart.
-    entries: Vec<Entry>,
+    entries: Vec<Packed>,
     /// Each allele once, where its first line is. None if no allele has several entries.
     alleles: Option<Vec<Place>>,
 }
@@ -196,11 +245,68 @@ pub(super) struct Related<'a> {
     term: Option<&'static str>,
 }
 
+/// Only present for a whole-file question. Store one index for each passing allele.
+/// The block positions are stable even when batches return in a different order.
+#[derive(Debug, Default)]
+struct PairRun {
+    hits: super::super::Hits,
+    indices: Vec<Vec<usize>>,
+    done: bool,
+}
+
+impl PairRun {
+    fn collect(
+        &mut self,
+        contents: &Contents,
+        place: &RowPlace,
+        screened: &[Screened],
+        answers: &[Answer],
+        mut shown: impl FnMut(usize) -> Option<Outcome>,
+    ) {
+        for (index, (screen, answer)) in screened.iter().zip(answers).enumerate() {
+            let i = place.alleles.start + index;
+            if *answer != Answer::No
+                && let Some(origin) = screen.origin
+                && let Some(allele) = contents.columns.allele(place.block, i)
+            {
+                let id = self.hits.add(
+                    contents.unreadable.number(place.row),
+                    origin,
+                    allele.calls(),
+                    *answer,
+                    shown(index).as_ref().and_then(Outcome::reply),
+                );
+                self.put((place.block, i), id);
+            }
+        }
+    }
+
+    fn put(&mut self, (block, place): Place, index: usize) {
+        if self.indices.len() <= block {
+            self.indices.resize_with(block + 1, Vec::new)
+        }
+        if let Some(indices) = self.indices.get_mut(block) {
+            if indices.len() <= place {
+                indices.resize(place + 1, 0)
+            }
+            if let Some(slot) = indices.get_mut(place) {
+                *slot = index + 1
+            }
+        }
+    }
+
+    fn get(&self, (block, place): Place) -> Option<usize> {
+        self.indices.get(block)?.get(place)?.checked_sub(1)
+    }
+}
+
 /// The results so far.
 #[derive(Debug)]
 pub(super) struct Run {
     pub(super) plan: Plan,
+    pairs: Option<Box<PairRun>>,
     scopes: Vec<Wanted>,
+    before_gene: Option<Wanted>,
     summary: Summary,
     /// How many alleles were looked at.
     seen: usize,
@@ -229,6 +335,7 @@ pub(super) struct Run {
     /// gene, and then they share it.
     keys: BTreeMap<Place, Rc<Keys>>,
     last_keys: Option<Rc<Keys>>,
+    sorting: Option<Sorting>,
     sorted: Option<Sorted>,
 }
 
@@ -252,6 +359,19 @@ impl Run {
         summary.count_people(plan.family.clone(), plan.shares.clone());
         Self {
             scopes: plan.scopes(),
+            before_gene: plan
+                .selection
+                .as_ref()
+                .filter(|s| s.filter.before_gene())
+                .map(|_| Wanted {
+                    without_names: true,
+                    ..plan.read()
+                }),
+            pairs: plan
+                .selection
+                .as_ref()
+                .and_then(|s| s.filter.pairs)
+                .map(|_| Box::default()),
             summary,
             plan,
             seen: 0,
@@ -267,6 +387,7 @@ impl Run {
             open: BTreeMap::new(),
             keys: BTreeMap::new(),
             last_keys: None,
+            sorting: None,
             sorted: None,
         }
     }
@@ -274,6 +395,20 @@ impl Run {
     /// Whether every row that was read has been looked at.
     pub(super) fn has_seen(&self, contents: &Contents) -> bool {
         self.next.2 >= contents.columns.rows()
+    }
+
+    pub(super) fn pairs_pending(&self) -> bool {
+        self.pairs.as_ref().is_some_and(|p| !p.done)
+    }
+
+    /// Counts may report pending lookups, but never a final count before the pair pass.
+    pub(super) fn counted(&self, contents: &Contents) -> bool {
+        self.has_seen(contents) && (!self.open.is_empty() || !self.pairs_pending())
+    }
+
+    pub(super) fn phase(&self) -> Option<usize> {
+        let filter = &self.plan.selection.as_ref()?.filter;
+        filter.pairs?.child_place(filter.sample())
     }
 
     /// Whether the row that was read last is the next to look at.
@@ -288,7 +423,9 @@ impl Run {
 
     /// Whether it is known which of the rows are in the results.
     pub(super) fn has_results(&self, contents: &Contents) -> bool {
-        self.has_seen(contents) && (self.open.is_empty() || !self.plan.filter_looks_up())
+        !self.pairs_pending()
+            && self.has_seen(contents)
+            && (self.open.is_empty() || !self.plan.filter_looks_up())
     }
 
     /// Whether nothing is missing but the order.
@@ -297,7 +434,7 @@ impl Run {
     }
 
     pub(super) fn is_sorted(&self) -> bool {
-        self.plan.order.is_none() || self.sorted.is_some()
+        !self.pairs_pending() && (self.plan.order.is_none() || self.sorted.is_some())
     }
 
     /// The counts and the notes so far.
@@ -316,7 +453,22 @@ impl Run {
         let steps = filter.flat_map(|rows| rows.filter.filter().steps());
         let texts = steps.map(|step| step.text.as_str());
         let counts = texts.zip(self.steps.iter()).enumerate();
-        counts.map(|(place, (text, count))| (text, *count, self.guessed.contains(&place)))
+        counts.map(|(place, (text, count))| {
+            if let Some(pairs) = &self.pairs
+                && self
+                    .plan
+                    .selection
+                    .as_ref()
+                    .is_some_and(|s| place >= s.filter.pair_step)
+            {
+                return if pairs.done {
+                    (text, self.matches(), false)
+                } else {
+                    (text, *count, true)
+                };
+            }
+            (text, *count, self.guessed.contains(&place))
+        })
     }
 
     /// Whether the results are narrowed by a filter.
@@ -368,6 +520,7 @@ impl Run {
         }
         let splits = |question: &Question| wants_path(&question.fields, "names");
         if splits(old) != splits(new) {
+            self.sorting = None;
             self.sorted = None;
         }
         self.plan.question = new.clone();
@@ -396,7 +549,7 @@ impl Run {
         if let (Some(selection), Some(screened)) = (&self.plan.selection, &considered.screened)
             && !screened
                 .iter()
-                .any(|allele| selection.lets_through(allele.outlook))
+                .any(|allele| selection.considers(allele.outlook))
         {
             // Nothing a lookup could say would keep the row.
             self.summary.leave_out(selection, screened);
@@ -416,19 +569,18 @@ impl Run {
             }
             return Some((place, false));
         }
-        let waits = |lookup: &&Lookup| self.waits(lookup, replies);
-        let waiting = considered.lookups.iter().filter(waits).count();
+        let waiting = self.waiting(contents, replies, &place, &considered);
         if waiting > 0 {
             self.lookups.waiting += waiting;
             self.open
                 .insert((place.block, place.alleles.start), (row, waiting));
             // If only the order needs the replies, a person can see the row meanwhile.
-            let is_kept =
-                !self.plan.filter_looks_up() && self.judge(contents, &[], &place, &considered);
+            let is_kept = !self.plan.filter_looks_up()
+                && self.judge(contents, replies, &[], &place, &considered);
             return Some((place, is_kept));
         }
         let looked_up = self.look_up(contents, replies, &place, &considered);
-        let is_kept = self.judge(contents, &looked_up, &place, &considered);
+        let is_kept = self.judge(contents, replies, &looked_up, &place, &considered);
         self.keep_keys(contents, replies, &place, &considered);
         Some((place, is_kept))
     }
@@ -442,18 +594,14 @@ impl Run {
             return false;
         };
         let considered = self.consider(contents, &place);
-        if considered
-            .lookups
-            .iter()
-            .any(|lookup| self.waits(lookup, replies))
-        {
+        if self.waiting(contents, replies, &place, &considered) > 0 {
             return false;
         }
         self.open.remove(&start);
         self.lookups.waiting -= waiting;
         let looked_up = self.look_up(contents, replies, &place, &considered);
         if self.plan.filter_looks_up() {
-            self.judge(contents, &looked_up, &place, &considered);
+            self.judge(contents, replies, &looked_up, &place, &considered);
         }
         self.keep_keys(contents, replies, &place, &considered);
         true
@@ -475,11 +623,15 @@ impl Run {
                 continue;
             };
             rows.push(*start);
-            for lookup in self.consider(contents, &place).lookups {
+            for (i, lookup) in place
+                .alleles
+                .clone()
+                .zip(self.consider(contents, &place).lookups)
+            {
                 let Lookup::Send(allele) = lookup else {
                     continue;
                 };
-                for needed in &self.scopes {
+                for needed in self.needs(contents, replies, (place.block, i), &allele) {
                     if replies.is_new(needed, &allele)
                         && *scope.get_or_insert(needed) == needed
                         && alleles.insert(allele.clone())
@@ -522,7 +674,13 @@ impl Run {
         }
     }
 
-    /// Whether the row that starts here waits for replies.
+    native_only! {
+        /// Whether the row that starts here waits for replies.
+        pub(super) fn first_pending(&self) -> Option<usize> {
+            self.open.values().next().map(|(row, _)| *row)
+        }
+    }
+
     pub(super) fn waits_at(&self, start: Place) -> bool {
         self.open.contains_key(&start)
     }
@@ -555,6 +713,17 @@ impl Watch {
         mut on_row: impl FnMut(&Run, RowPlace),
     ) -> bool {
         if self.run.has_seen(c) {
+            if self.run.finish_pairs(c) {
+                let mut last = None;
+                for (block, index) in self.run.shown.from(0) {
+                    if let Some(place) = c.columns.row_of(block, index)
+                        && last != Some(place.row)
+                    {
+                        last = Some(place.row);
+                        on_row(&self.run, place);
+                    }
+                }
+            }
             return false;
         }
         for _ in 0..rows {
@@ -606,11 +775,46 @@ impl Watch {
 }
 
 impl Run {
-    fn waits(&self, lookup: &Lookup, replies: &Replies) -> bool {
-        let Lookup::Send(allele) = lookup else {
-            return false;
-        };
-        self.scopes.iter().any(|scope| !replies.has(scope, allele))
+    fn needs(&self, contents: &Contents, replies: &Replies, at: Place, wire: &str) -> &[Wanted] {
+        if let (Some(first), Some(rows)) = (&self.before_gene, &self.plan.selection)
+            && !self
+                .scopes
+                .first()
+                .is_some_and(|full| replies.has(full, wire))
+        {
+            let passes = replies.get(first, wire).is_some_and(|outcome| {
+                contents
+                    .columns
+                    .allele(at.0, at.1)
+                    .is_some_and(|a| rows.filter.decide_allele(&&a, outcome.reply()) != Answer::No)
+            });
+            if !passes {
+                return std::slice::from_ref(first);
+            }
+        }
+        &self.scopes
+    }
+
+    fn waiting(
+        &self,
+        contents: &Contents,
+        replies: &Replies,
+        place: &RowPlace,
+        considered: &Considered,
+    ) -> usize {
+        place
+            .alleles
+            .clone()
+            .zip(&considered.lookups)
+            .filter(|(i, lookup)| {
+                let Lookup::Send(allele) = lookup else {
+                    return false;
+                };
+                self.needs(contents, replies, (place.block, *i), allele)
+                    .iter()
+                    .any(|scope| !replies.has(scope, allele))
+            })
+            .count()
     }
 
     fn consider(&self, contents: &Contents, place: &RowPlace) -> Considered {
@@ -651,14 +855,17 @@ impl Run {
     fn judge(
         &mut self,
         contents: &Contents,
+        replies: &Replies,
         looked_up: &[Outcome],
         place: &RowPlace,
         considered: &Considered,
     ) -> bool {
+        let Some(mut screened) = considered.screened.clone() else {
+            self.show(place, &[]);
+            return true;
+        };
         let mut answers = Vec::new();
-        if let (Some(selection), Some(mut screened)) =
-            (&mut self.plan.selection, considered.screened.clone())
-        {
+        if let Some(selection) = &mut self.plan.selection {
             let reply = |index| looked_up.get(index).and_then(Outcome::reply);
             let kept = |index| contents.columns.allele(place.block, index);
             let mut near_misses = Vec::new();
@@ -688,6 +895,19 @@ impl Run {
                     }
                 }
             }
+            if let Some(pairs) = &mut self.pairs
+                && answers.iter().any(|answer| *answer != Answer::No)
+            {
+                let scope = self.plan.shown(&[]);
+                pairs.collect(contents, place, &screened, &answers, |index| {
+                    let Lookup::Send(wire) = considered.lookups.get(index)? else {
+                        return None;
+                    };
+                    replies.get(&scope, wire)
+                });
+                self.update_steps(steps);
+                return false;
+            }
             let keeps = self
                 .summary
                 .keeps(selection, &screened, &answers, looked_up);
@@ -704,25 +924,38 @@ impl Run {
                 *count += 1;
                 *term = near.term;
             }
-            for (index, answer) in place.alleles.clone().zip(&answers) {
-                if *answer == Answer::Unknown {
-                    self.undecided += 1;
-                    self.unknown.set((place.block, index));
-                }
-            }
             if keeps && self.plan.family.is_some() {
                 let alleles = alleles(contents, place);
                 self.summary
                     .family_kept(selection, alleles.iter(), &answers);
             }
-            for (before, after) in steps {
-                self.count_steps(before, false);
-                self.count_steps(after, true);
-            }
+            self.mark_unknown(place, &answers);
+            self.update_steps(steps);
             if !keeps {
                 return false;
             }
         }
+        self.show(place, &answers);
+        true
+    }
+
+    fn mark_unknown(&mut self, place: &RowPlace, answers: &[Answer]) {
+        for (index, answer) in place.alleles.clone().zip(answers) {
+            if *answer == Answer::Unknown {
+                self.undecided += 1;
+                self.unknown.set((place.block, index));
+            }
+        }
+    }
+
+    fn update_steps(&mut self, steps: Vec<(usize, usize)>) {
+        for (before, after) in steps {
+            self.count_steps(before, false);
+            self.count_steps(after, true);
+        }
+    }
+
+    fn show(&mut self, place: &RowPlace, answers: &[Answer]) {
         let selection = self.plan.selection.as_ref();
         for (at, index) in place.alleles.clone().enumerate() {
             let allele = (place.block, index);
@@ -734,7 +967,6 @@ impl Run {
             }
             self.shown.set(allele);
         }
-        true
     }
 
     /// What came of each allele's lookup, counted.
@@ -754,7 +986,9 @@ impl Run {
         }
         let outcomes = considered.lookups.iter().map(|lookup| {
             let found = match (lookup, self.scopes.first()) {
-                (Lookup::Send(allele), Some(scope)) => replies.get(scope, allele),
+                (Lookup::Send(allele), Some(scope)) => replies
+                    .get(scope, allele)
+                    .or_else(|| replies.get(self.before_gene.as_ref()?, allele)),
                 _ => None,
             };
             if let Some(outcome) = &found {
@@ -797,7 +1031,9 @@ impl Run {
             let Some(allele) = contents.columns.allele(place.block, index) else {
                 continue;
             };
-            if !self.shown.has(result) {
+            if !self.shown.has(result)
+                && self.pairs.as_ref().is_none_or(|p| p.get(result).is_none())
+            {
                 continue;
             }
             let outcome = replies.get(&self.plan.shown(&[]), name);
@@ -828,16 +1064,132 @@ impl Run {
         }
     }
 
-    /// Put the results in the order that was asked for, once all are there.
+    /// Decide rows only once the last possible partner has an answer.
+    pub(super) fn finish_pairs(&mut self, contents: &Contents) -> bool {
+        let Some(pairs) = &mut self.pairs else {
+            return false;
+        };
+        if pairs.done || !self.open.is_empty() || self.next.2 < contents.columns.rows() {
+            return false;
+        }
+        let Some(selection) = &self.plan.selection else {
+            return false;
+        };
+        pairs.done = true;
+        let (mut block, mut start) = (0, 0);
+        for row in 0..contents.columns.rows() {
+            let Some(place) = contents.columns.row_from(block, start, row) else {
+                break;
+            };
+            (block, start) = (place.block, place.alleles.end);
+            if !place
+                .alleles
+                .clone()
+                .any(|i| pairs.get((block, i)).is_some())
+            {
+                continue;
+            }
+            let alleles = alleles(contents, &place);
+            let screened: Vec<_> = alleles
+                .iter()
+                .map(|a| selection.filter.screen_allele(&a))
+                .collect();
+            let mut answers = Vec::new();
+            for i in place.alleles.clone() {
+                let at = (block, i);
+                let answer = if let Some(id) = pairs.get(at) {
+                    pairs.hits.answer(id, None)
+                } else {
+                    Answer::No
+                };
+                if answer == Answer::Unknown {
+                    self.undecided += 1;
+                    self.unknown.set(at)
+                }
+                if selection.lets_through(answer.into()) {
+                    self.shown.set(at);
+                    self.unmatched += usize::from(answer == Answer::Unknown);
+                }
+                answers.push(answer);
+            }
+            if self.summary.keeps(selection, &screened, &answers, []) {
+                self.summary
+                    .family_kept(selection, alleles.iter(), &answers);
+            }
+        }
+        true
+    }
+
+    pub(super) fn partners(&self, at: Place) -> Option<Vec<super::super::Partner>> {
+        let pairs = self.pairs.as_ref()?;
+        let mut partners = Vec::new();
+        if let Some(id) = pairs.get(at) {
+            pairs.hits.answer(id, Some(&mut partners));
+        }
+        Some(partners)
+    }
+
+    /// Put some more of the results in the order that was asked for, once all are there.
     pub(super) fn sort(&mut self, contents: &Contents) {
-        if self.plan.order.is_none() {
+        let Some(order) = &self.plan.order else {
+            return;
+        };
+        let mut sorting = self.sorting.take().unwrap_or_default();
+        let splits = self.splits(&self.plan.question.fields);
+        let places = self.shown.from(sorting.taken).take(SORTED_AT_ONCE);
+        let places: Vec<_> = places.collect();
+        if !places.is_empty() {
+            sorting.taken += places.len();
+            let part = self.put_in_order(contents, order, splits, places.into_iter());
+            let part = part.into_iter().map(packed).collect();
+            sorting.parts.push((part, 0));
+            self.sorting = Some(sorting);
             return;
         }
-        let entries = self.in_order(contents, &self.plan.question.fields, &self.shown);
-        let is_split = entries.iter().any(|entry| entry.line > Some(0));
+        // The key is worked out again, because a million of them take much more room.
+        let next = |part: &mut (Vec<Packed>, usize), at: usize| {
+            let entry = *part.0.get(part.1)?;
+            part.1 += 1;
+            let Entry { place, line } = unpacked(entry);
+            let keys = self.keys_of(contents, order, splits, place);
+            let key = keys.into_iter().nth(line.unwrap_or_default())?;
+            Some((key.into_owned(), entry, at))
+        };
+        let later = |one: &(SortKey, Packed, usize), other: &(SortKey, Packed, usize)| {
+            // Equal ones stay in the file's order.
+            let order = order.compare(&one.0, &other.0);
+            order.then_with(|| one.1.cmp(&other.1)).is_gt()
+        };
+        let Sorting {
+            parts,
+            heads,
+            entries,
+            ..
+        } = &mut sorting;
+        if entries.is_empty() {
+            entries.reserve_exact(parts.iter().map(|(part, _)| part.len()).sum());
+            heads.extend(parts.iter_mut().zip(0..).filter_map(|(p, at)| next(p, at)));
+            heads.sort_by(|one, other| later(other, one).cmp(&later(one, other)));
+        }
+        for _ in 0..SORTED_AT_ONCE {
+            let Some((_, entry, at)) = heads.pop() else {
+                break;
+            };
+            entries.push(entry);
+            if let Some(head) = parts.get_mut(at).and_then(|part| next(part, at)) {
+                let place = heads.partition_point(|other| later(other, &head));
+                heads.insert(place, head);
+            }
+        }
+        if !sorting.heads.is_empty() {
+            self.sorting = Some(sorting);
+            return;
+        }
+        let entries = sorting.entries;
+        let is_split = entries.iter().any(|[.., line]| ![0, WHOLE].contains(line));
         let alleles = is_split.then(|| {
             let mut had = Marks::default();
-            let places = entries.iter().map(|entry| entry.place);
+            let places = entries.iter().map(|entry| unpacked(*entry).place);
             let first = places.filter(|place| {
                 let is_new = !had.has(*place);
                 had.set(*place);
@@ -865,35 +1217,77 @@ impl Run {
         let Some(order) = &self.plan.order else {
             return listed.entries(0, usize::MAX);
         };
-        let shows_names = self.splits(fields);
-        let mut keys: Vec<(Cow<'_, SortKey>, Entry)> = Vec::new();
-        let mut add = |place, line, key| {
-            let is_split = shows_names && self.shown.has(place);
-            let line = is_split.then_some(line);
-            keys.push((key, Entry { place, line }));
-        };
-        for place in listed.from(0) {
-            if let Some(kept) = self.keys.get(&place) {
-                let kept = if shows_names {
-                    &kept.lines
-                } else {
-                    &kept.whole
-                };
-                for (line, key) in kept.iter().enumerate() {
-                    add(place, line, Cow::Borrowed(key));
-                }
-            } else if let Some(allele) = contents.columns.allele(place.0, place.1) {
-                // Nothing is looked up for it, or the filter hides it. A hidden one can have more
-                // lines than anybody knows by now, and they stay together.
-                let own = order.line_keys(&&allele, None, shows_names);
-                for (line, key) in own.into_iter().enumerate() {
-                    add(place, line, Cow::Owned(key));
-                }
-            }
+        self.put_in_order(contents, order, self.splits(fields), listed.from(0))
+    }
+
+    fn put_in_order(
+        &self,
+        contents: &Contents,
+        order: &SortOrder,
+        splits: bool,
+        places: impl Iterator<Item = Place>,
+    ) -> Vec<Entry> {
+        let mut keys = Vec::new();
+        for place in places {
+            let is_split = splits && self.shown.has(place);
+            let lines = self.keys_of(contents, order, splits, place).into_iter();
+            keys.extend(lines.enumerate().map(|(line, key)| {
+                let line = is_split.then_some(line);
+                (key, Entry { place, line })
+            }));
         }
         // Equal ones stay in the file's order.
         keys.sort_by(|(one, _), (other, _)| -> Ordering { order.compare(one, other) });
         keys.into_iter().map(|(_, entry)| entry).collect()
+    }
+
+    /// Where the lines of an allele belong. There is only one if the output has no transcripts.
+    fn keys_of(
+        &self,
+        contents: &Contents,
+        order: &SortOrder,
+        splits: bool,
+        place: Place,
+    ) -> Vec<Cow<'_, SortKey>> {
+        if let Some(kept) = self.keys.get(&place) {
+            let kept = if splits { &kept.lines } else { &kept.whole };
+            return kept.iter().map(Cow::Borrowed).collect();
+        }
+        // Nothing is looked up for it, or the filter hides it. A hidden one can have more
+        // lines than anybody knows by now, and they stay together.
+        let allele = contents.columns.allele(place.0, place.1);
+        let own = allele.map(|allele| order.line_keys(&&allele, None, splits));
+        own.into_iter().flatten().map(Cow::Owned).collect()
+    }
+
+    /// Each selected allele needs at least one line. A sort can retain the exact
+    /// count even after the corresponding reply has left the cache.
+    pub(super) fn known_rows(
+        &self,
+        contents: &Contents,
+        replies: &Replies,
+        fields: &[String],
+        listed: &Marks,
+    ) -> usize {
+        if !wants_path(fields, "names") || (self.keys.is_empty() && !replies.has_answers()) {
+            return listed.count();
+        }
+        let shown = self.plan.shown(fields);
+        let lines = |place| {
+            if let Some(keys) = self.keys.get(&place).filter(|keys| !keys.lines.is_empty()) {
+                return keys.lines.len();
+            }
+            let Some(Lookup::Send(name)) = self.lookup(contents, place) else {
+                return 1;
+            };
+            let answer = replies.get(&shown, &name);
+            let names = answer
+                .as_ref()
+                .and_then(Outcome::reply)
+                .and_then(|r| r.names.as_ref());
+            names.map_or(1, |names| names.len().max(1))
+        };
+        listed.from(0).map(lines).fold(0, usize::saturating_add)
     }
 
     /// How many alleles match so far.
@@ -911,6 +1305,22 @@ impl Run {
         self.shown.has(place)
     }
 
+    /// How many results come before this row. None if they have another order than the file's, and
+    /// the row isn't among them.
+    pub(super) fn before(&self, row: &RowPlace) -> Option<usize> {
+        let Some(sorted) = &self.sorted else {
+            return Some(self.shown.before((row.block, row.alleles.start)));
+        };
+        let is_here = |(block, index): Place| block == row.block && row.alleles.contains(&index);
+        match &sorted.alleles {
+            Some(alleles) => alleles.iter().position(|place| is_here(*place)),
+            None => {
+                let mut entries = sorted.entries.iter();
+                entries.position(|entry| is_here(unpacked(*entry).place))
+            }
+        }
+    }
+
     /// The results in the file's order.
     pub(super) fn shown(&self) -> &Marks {
         &self.shown
@@ -922,7 +1332,7 @@ impl Run {
         let Some(sorted) = &self.sorted else {
             return found.into_iter().collect();
         };
-        let entries = sorted.entries.iter().map(|entry| entry.place);
+        let entries = sorted.entries.iter().map(|entry| unpacked(*entry).place);
         entries.filter(|place| found.remove(place)).collect()
     }
 
@@ -944,7 +1354,7 @@ impl Run {
     pub(super) fn entries(&self, from: usize, count: usize) -> Vec<Entry> {
         if let Some(sorted) = &self.sorted {
             let entries = sorted.entries.iter().skip(from).take(count);
-            return entries.copied().collect();
+            return entries.map(|entry| unpacked(*entry)).collect();
         }
         self.in_file_order(from, count)
     }

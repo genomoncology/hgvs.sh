@@ -1,5 +1,6 @@
 //! Fixed-column tab-separated output for CLI commands and the interactive prompt.
 
+pub(super) use hgvs_sh::tsv::{write_tsv_cells, write_tsv_cells_with_source};
 use hgvs_sh::{
     AnnotationResult, CToGResult, GToCResult, NormalizeResult, ParseResult, Problem,
     ProteinProjectionResult, ReferenceCheck, ServiceInfo, ValidationIssue, ValidationResult, cells,
@@ -137,42 +138,6 @@ pub(super) trait TsvRow {
         source_file: Option<&str>,
         out: &mut dyn Write,
     ) -> io::Result<()>;
-}
-
-/// Cells of our own, or that can't run as a formula already.
-pub(super) fn write_tsv_cells(cells: &[&str], out: &mut dyn Write) -> io::Result<()> {
-    write_cells(cells, None, cells::sanitize, out)
-}
-
-/// The cells of a result, where a name from a file or the service's words can stand.
-pub(super) fn write_tsv_cells_with_source(
-    cells: &[&str],
-    after_status: Option<&str>,
-    out: &mut dyn Write,
-) -> io::Result<()> {
-    write_cells(cells, after_status, cells::inert, out)
-}
-
-fn write_cells(
-    cells: &[&str],
-    after_status: Option<&str>,
-    as_cell: impl Fn(&str) -> String,
-    out: &mut dyn Write,
-) -> io::Result<()> {
-    for (idx, cell) in cells.iter().enumerate() {
-        if idx > 0 {
-            out.write_all(b"\t")?;
-        }
-        if idx == 2
-            && let Some(extra) = after_status
-        {
-            let clean_extra = cells::sanitize(extra);
-            out.write_all(clean_extra.as_bytes())?;
-            out.write_all(b"\t")?;
-        }
-        out.write_all(as_cell(cell).as_bytes())?;
-    }
-    out.write_all(b"\n")
 }
 
 pub(super) fn header_source_cell(include_source_file: bool) -> Option<&'static str> {
@@ -518,9 +483,12 @@ impl TsvRow for AnnotationResult {
         source_file: Option<&str>,
         out: &mut dyn Write,
     ) -> io::Result<()> {
-        let note = self.notes_for_table().join(" ");
-        for cells in self.table_lines(annotate_fields) {
-            let cells = with_note(cells, note.clone());
+        let notes = self.notes_for_table();
+        for (i, cells) in self.table_lines(annotate_fields).into_iter().enumerate() {
+            let name = self.names.as_ref().and_then(|rows| rows.get(i));
+            let mut said = notes.clone();
+            said.extend(name.into_iter().flat_map(|row| row.warnings()));
+            let cells = with_note(cells, said.join(" "));
             let cells: Vec<_> = cells.iter().map(String::as_str).collect();
             write_tsv_cells_with_source(&cells, source_file, out)?;
         }

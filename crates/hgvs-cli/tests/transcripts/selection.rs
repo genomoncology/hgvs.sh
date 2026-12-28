@@ -136,7 +136,7 @@ fn mixed_batch_checks_every_canonical_row_before_emitting_a_chunk() {
     assert_eq!(calls.len(), 1);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        json!({"variants":inputs,"assembly":"GRCh38"})
+        json!({"variants":inputs})
     );
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(out.stderr, b"{\"failed\":1}\n");

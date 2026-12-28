@@ -91,6 +91,7 @@ export interface ValidationResult extends Part {
   readonly matchingAssembly?: string;
   /** The name to send with that build, if you mean it. */
   readonly matchingName?: string;
+  readonly readAs?: ReadAs;
 }
 
 export interface AlleleKey extends Part {
@@ -114,6 +115,8 @@ export interface NormalizeResult extends Part {
   readonly movedBy: number;
   readonly leftBound: number;
   readonly rightBound: number;
+  readonly address?: string;
+  readonly readAs?: ReadAs;
 }
 
 export interface GToCResult extends Part {
@@ -142,6 +145,10 @@ export interface GToCResult extends Part {
   /** Coding (c.) or noncoding (n.) transcript name. */
   readonly hgvsC: string;
   readonly location?: NameLocation;
+  readonly address?: string;
+  readonly fromSpliceSite?: number;
+  readonly geneToday?: string;
+  readonly readAs?: ReadAs;
 }
 
 export interface CToGResult extends Part {
@@ -153,6 +160,8 @@ export interface CToGResult extends Part {
   /** Nuclear (g.) or mitochondrial (m.) genomic name. */
   readonly hgvsG: string;
   readonly alleleKey: AlleleKey;
+  readonly address?: string;
+  readonly readAs?: ReadAs;
 }
 
 export interface ProteinProjectionResult extends Part {
@@ -167,6 +176,7 @@ export interface ProteinProjectionResult extends Part {
   readonly soTerms: readonly string[];
   readonly codon?: number;
   readonly location?: NameLocation;
+  readonly readAs?: ReadAs;
 }
 
 export interface ProjectedProtein extends Part {
@@ -222,6 +232,8 @@ export interface TranscriptName extends Part {
   /** Sequence Ontology identifiers, when the service sends them. An empty array means no term matches. */
   readonly soTerms?: readonly string[];
   readonly location?: NameLocation;
+  readonly fromSpliceSite?: number;
+  readonly geneToday?: string;
 }
 
 export interface ClinVarClassification extends Part {
@@ -262,6 +274,13 @@ export interface ClinVarSubmission extends Part {
   readonly conditions: readonly string[] | null;
 }
 
+/** Tumor findings among submissions filed as inherited disease. */
+export interface SomaticOnly extends Part {
+  readonly count: number;
+  readonly total: number;
+  readonly message: string;
+}
+
 export interface ClinVarRecord extends Part {
   readonly variantId: number;
   readonly classifications?: readonly ClinVarClassification[];
@@ -271,6 +290,7 @@ export interface ClinVarRecord extends Part {
   readonly submissions?: readonly ClinVarSubmission[];
   /** How many submissions ClinVar has. Only a search gives it. */
   readonly submissionCount?: number;
+  readonly somaticOnly?: SomaticOnly;
 }
 
 /** Another change of a combination. */
@@ -280,6 +300,7 @@ export interface ClinVarPartner extends Part {
   readonly name: string;
   /** The exact name to send for it. Missing when it has no exact place on this build. */
   readonly variant?: string;
+  readonly address?: string;
 }
 
 /** One haplotype or genotype of several changes. */
@@ -411,6 +432,8 @@ export interface AnnotationResult extends Part {
   readonly gnomad?: Gnomad;
   /** Only for a position without its genome build that fits the other build too. Left out when you name the build. */
   readonly sameNumberOnOtherBuild?: SameNumber;
+  readonly address?: string;
+  readonly readAs?: ReadAs;
 }
 
 /** One DNA change that gives the protein change. */
@@ -429,6 +452,9 @@ export interface DnaChange extends Part {
   readonly basesInReference?: number;
   readonly clinvar?: ClinVar;
   readonly error?: Problem;
+  readonly address?: string;
+  readonly addressOnY?: string;
+  readonly fromSpliceSite?: number;
 }
 
 /** What the default transcript has where the name fits only on another one. */
@@ -504,6 +530,14 @@ export interface ReadAs extends Part {
   readonly alsoListed?: readonly AlsoListed[];
 }
 
+/** The change that stands out and why, in the service's words. */
+export interface StandsOut extends Part {
+  /** Path of the change in the list. */
+  readonly address: string;
+  /** Why the service singled it out. */
+  readonly because: string;
+}
+
 /** What a name can mean. `kind` says which of the fields to read. With `unknown`, all are in `more`. */
 export interface SearchResult extends Part {
   readonly ok: true;
@@ -533,6 +567,10 @@ export interface SearchResult extends Part {
   readonly clinvar?: ClinVar;
   /** Only for a position without its genome build that fits the other build too. Left out when you name the build. */
   readonly sameNumberOnOtherBuild?: SameNumber;
+  readonly address?: string;
+  /** The change the service singles out among `changes` or `readings`, if any. */
+  readonly answer?: StandsOut;
+  readonly geneToday?: string;
 }
 
 /** How many submissions give a tumor tier for the same use. */
@@ -559,6 +597,8 @@ export interface GeneRecord extends Part {
   readonly variantId: number;
   readonly classifications: readonly GeneClassification[];
   readonly submissions: number;
+  readonly listedByName?: readonly ListedByName[];
+  readonly somaticOnly?: SomaticOnly;
 }
 
 /** A predicted protein change. `prediction` says whether there is a name for it. */
@@ -583,6 +623,7 @@ export interface GeneVariantName extends Part {
   readonly consequence?: string;
   readonly soTerms?: readonly string[];
   readonly location?: GeneLocation;
+  readonly fromSpliceSite?: number;
 }
 
 /** One of a gene's variants, with its name on the gene's transcript and ClinVar's record. */

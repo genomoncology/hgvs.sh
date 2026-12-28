@@ -11,7 +11,7 @@ const ABSENT: &str = "NM_001304360.2:c.-20+3701G>A";
 const WRONG: &str = "NM_004333.6:c.1799A>T";
 
 fn request(input: &str, three_letter: bool, predicted: bool) -> Value {
-    json!({"variant":input,"assembly":"GRCh38","three_letter":three_letter,"predicted":predicted})
+    json!({"variant":input,"three_letter":three_letter,"predicted":predicted})
 }
 
 fn unknown() -> Value {
@@ -124,8 +124,7 @@ fn unknown_absent_and_refused() {
 #[test]
 fn mixed_batch_does_not_emit_an_inconsistent_chunk() {
     let inputs = [C, UNKNOWN, WRONG, ABSENT, C];
-    let request =
-        json!({"variants":inputs,"assembly":"GRCh38","three_letter":true,"predicted":true});
+    let request = json!({"variants":inputs,"three_letter":true,"predicted":true});
     let result: Value = serde_json::from_str(KNOWN).unwrap();
     let mut rows = [
         result.clone(),
@@ -241,7 +240,7 @@ fn sdk_preserves_synonymous_stop_frameshift_and_missing_positions() {
     assert_eq!(single.unwrap().result.protein.prediction, Prediction::Known);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
-        json!({"variants":inputs,"assembly":"GRCh38","three_letter":false,"predicted":true})
+        json!({"variants":inputs,"three_letter":false,"predicted":true})
     );
     assert_eq!(
         serde_json::to_value(outcomes.unwrap()).unwrap(),

@@ -720,3 +720,51 @@ fn a_packed_answer_that_is_too_large_or_cut_off_fails() {
     assert_eq!(error(&out)["code"], "invalid_response");
     assert_eq!(rows(&out).len(), 100);
 }
+
+#[test]
+fn warnings_stay_in_the_inherited_group_and_with_the_record_in_the_list() {
+    const NOTE: &str = "1 of 1 submission: somatic, not inherited";
+    let service = |call: &Call| {
+        let mut body = said(&call.path)["reply"].clone();
+        // Model a service returning the same mixed record in both groups.
+        let mut row = body["tumor"]["top"][1].clone();
+        if let Some(rows) = body["rows"].as_array_mut() {
+            let record = rows
+                .iter_mut()
+                .find(|r| r["clinvar"]["variant_id"] == 438766)
+                .unwrap();
+            record["clinvar"]["somatic_only"] = json!({"count":1,"total":1,"message":NOTE});
+            record["name"]["from_splice_site"] = 2.into();
+            record["clinvar"]["listed_by_name"] = json!([{"name":"c.103G>A","variant_id":123}]);
+        } else {
+            row["clinvar"]["somatic_only"] = json!({"count":1,"total":1,"message":NOTE});
+            body["inherited"]["top"][0] = row.clone();
+            body["tumor"]["top"][1] = row;
+        }
+        reply(200, &body)
+    };
+    for options in [&[][..], &["--all"], &["--all", "--tsv"]] {
+        let (out, _) = ask(service, &[&["gene", "H3-3A"][..], options].concat());
+        let output = text(&out.stdout);
+        if options.contains(&"--all") {
+            let line = output.lines().find(|line| line.contains(NOTE)).unwrap();
+            if options.contains(&"--tsv") {
+                let more: Value =
+                    serde_json::from_str(line.split('\t').next_back().unwrap()).unwrap();
+                assert!(!line.split('\t').take(26).any(|value| value.contains(NOTE)));
+                assert_eq!(more["clinvar"]["somatic_only"]["message"], NOTE);
+                assert_eq!(more["name"]["from_splice_site"], 2);
+                assert_eq!(more["clinvar"]["listed_by_name"][0]["variant_id"], 123);
+            } else {
+                assert!(line.contains("2 bases from a splice site") && line.contains("record 123"));
+            }
+        }
+        let mut lines = output.lines().filter(|line| line.contains(NOTE));
+        assert!(
+            lines
+                .next()
+                .is_some_and(|line| line.contains("c.103G>A") && line.contains("other"))
+        );
+        assert_eq!(lines.next(), None);
+    }
+}

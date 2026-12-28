@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 from pathlib import Path
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tarfile
@@ -20,6 +20,9 @@ TESTS_DIR = R_SDK_DIR / "tests"
 PAGES = [R_SDK_DIR / "README.md", REPO_ROOT / "docs/r.md"]
 
 sys.path.insert(0, str(TESTS_DIR))
+sys.path.insert(0, str(REPO_ROOT / "sdk"))
+from checks import Checks
+from check_connect import GROUP, check_connect, interrupt, kill_group
 
 
 def run(
@@ -83,7 +86,7 @@ def check_bootstrap(r_bin: str, rscript: str, tarball: Path, tmp: Path, env: dic
     for part in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/hgvs-sdk", "sdk/r"):
         (clone / part).parent.mkdir(parents=True, exist_ok=True)
         if (REPO_ROOT / part).is_dir():
-            shutil.copytree(REPO_ROOT / part, clone / part, ignore=lambda folder, _: {"rust"} if folder.endswith("sdk/r/src") else set())
+            shutil.copytree(REPO_ROOT / part, clone / part, ignore=lambda folder, _: {"rust"} if Path(folder).as_posix().endswith("sdk/r/src") else set())
         else:
             shutil.copy2(REPO_ROOT / part, clone / part)
     package = clone / "sdk/r"
@@ -153,20 +156,19 @@ cat(sprintf("INTERRUPTED_OK dt=%.3f\\n", dt))
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            start_new_session=True,
-            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+            **GROUP,
         )
         try:
             if not srv.wait_slow_started(timeout=10.0):
-                os.killpg(proc.pid, signal.SIGKILL)
+                kill_group(proc)
                 out, err = proc.communicate(timeout=5)
                 sys.exit(f"Interrupt test never reached server.\nstdout:\n{out}\nstderr:\n{err}")
             t_sig = time.monotonic()
-            os.killpg(proc.pid, signal.SIGINT)
+            interrupt(proc.pid, group=True)
             out, err = proc.communicate(timeout=10.0)
             elapsed = time.monotonic() - t_sig
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
+            kill_group(proc)
             out, err = proc.communicate(timeout=5)
             sys.exit(f"Interrupt test timed out waiting for Rscript.\nstdout:\n{out}\nstderr:\n{err}")
         finally:
@@ -204,8 +206,8 @@ def run_readme_examples(rscript: str, install_lib: Path, env: dict[str, str], sr
 def run_help_examples(rscript: str, install_lib: Path, env: dict[str, str], srv_url: str) -> None:
     """Run every \\examples{} block in sdk/r/man/*.Rd, including \\dontrun{} blocks, against loopback."""
     pages = sorted((R_SDK_DIR / "man").glob("*.Rd"))
-    if len(pages) != 5:
-        sys.exit(f"Expected 5 .Rd help pages in {R_SDK_DIR / 'man'}, found {len(pages)}")
+    if len(pages) != 7:
+        sys.exit(f"Expected 7 .Rd help pages in {R_SDK_DIR / 'man'}, found {len(pages)}")
     print(f"Running help examples from {len(pages)} .Rd file(s) (including \\dontrun)...", flush=True)
     with TemporaryDirectory(prefix="hgvs-r-rd-") as raw:
         work = Path(raw)
@@ -304,7 +306,147 @@ def test_files(folder: Path = TESTS_DIR) -> list[Path]:
     return found
 
 
+def r_literal(value):
+    """Keep nulls and array boundaries without requiring an R JSON library."""
+    if isinstance(value, list):
+        return "list(" + ",".join(map(r_literal, value)) + ")"
+    if isinstance(value, dict):
+        return "list(" + ",".join(json.dumps(k) + "=" + r_literal(v) for k, v in value.items()) + ")"
+    if value is None or isinstance(value, bool):
+        return json.dumps(value).upper()
+    return json.dumps(value)
+
+
+def file_methods():
+    """Compare the public Rust methods with the exports and actual opening arguments."""
+    sdk = REPO_ROOT / "crates/hgvs-sdk/src/client"
+    common = {"open_with_cancel": "opening already polls for interrupts",
+              "read_with_cancel": "path input, or standard input for a stream",
+              "with_cancel": "R supplies Ctrl+C"}
+    for module, handle, opener, prefix, exceptions in [
+        ("vcf", "Vcf", "hgvs_open_vcf", "hgvs_vcf_", {
+            "open_named": "command display name", "roles": "individual arguments",
+            "why": "command report explaining a filtered variant",
+            "diagram": "four named diagram calls", "diagrams": "command report"}),
+        ("vcf_stream", "VcfStream", "hgvs_stream_vcf", "hgvs_vcf_", {
+            "read": "use '-' for standard input", "source": "command metadata",
+            "header_mut": "command header edits", "cast": "command role resolution",
+            "process": "command output callbacks"}),
+        ("table", "Table", "hgvs_open_table", "hgvs_table_", {
+            "read": "table input by path", "plan_for": "client selected at open",
+            "annotate_with": "command progress callback", "page": "rows reads successive pages"}),
+    ]:
+        source = (sdk / (module + ".rs")).read_text()
+        blocks = re.findall(r"^impl " + handle + r" \{(.*?)^\}", source, re.M | re.S)
+        methods = set(re.findall(r"^    pub fn (\w+)", "".join(blocks), re.M))
+        calls = {name: opener if name == "open" else
+                 "hgvs_" + name if name.endswith(("_counts", "_bars")) and name != "note_counts"
+                 else prefix + name for name in methods - set(common | exceptions)}
+        assert set(common | exceptions) <= methods
+        yield opener, calls
+
+
+def file_questions(work):
+    folder = REPO_ROOT / "conformance/files"
+    questions = json.loads((folder / "questions.json").read_bytes())
+    diagrams = {p.parent.name: json.loads(p.read_bytes()) for p in sorted(folder.glob("*/cases.json"))}
+    (work / "questions.R").write_text(f"q <- {r_literal(questions)}\ndiagrams <- {r_literal(diagrams)}\n"
+                                     f"methods <- {r_literal(dict(file_methods()))}\n")
+
+
+def check_file_results(rscript, work, env):
+    from server import _PY_SERVER as fixtures
+    q = json.loads((fixtures.FILES / "questions.json").read_bytes())
+    case = q["tables"]
+    for ext in case["formats"]:
+        result = fixtures.saved(work / f"checked.{ext}")
+        assert [result[k] for k in case["header"]] == case["row"]
+        keys = case["added"]
+        assert set(result) == set(case["header"] + keys)
+        assert [str(result[k] if result[k] is not None else "") for k in keys[:-1]] == case["expected"]
+        assert result[keys[-1]].startswith(case["releasePrefix"])
+    path = fixtures.FILES / q["stream"]["file"]
+    code = """
+library(hgvssh, lib.loc = Sys.getenv("HGVS_INSTALL_LIB"))
+s <- hgvs_stream_vcf("-", lookup = FALSE, filter = commandArgs(TRUE)[1])
+cat(hgvs_next_batch(s)$pos, sep = "\\n")
+close(s)
+"""
+    import gzip
+    piped = subprocess.check_output([rscript, "--vanilla", "-e", code, q["stream"]["filter"]],
+                                    input=gzip.compress(path.read_bytes()), cwd=work, env=env)
+    assert list(map(int, piped.split())) == q["stream"]["positions"]
+
+
+def file_interrupts(rscript, test, work, env, server, checks):
+    from server import _PY_SERVER as fixtures
+    import threading
+    q = json.loads((fixtures.FILES / "questions.json").read_bytes())
+    table = q["tableInterrupt"]
+    stalled = threading.Event()
+    reply = fixtures.table_server()
+
+    def serve(call):
+        if call.path == table["stall"] and not stalled.is_set():
+            stalled.set()
+            time.sleep(0.15)
+        return reply(call)
+
+    server.file_handler = serve
+    proc = subprocess.Popen([rscript, "--vanilla", str(test)], env=env, cwd=work,
+                            stdout=subprocess.PIPE, text=True, **GROUP)
+    try:
+        names = []
+        for when in ("staged", "staged", "search", "saving", "reading", "names", "names", "names"):
+            event, pid = proc.stdout.readline().split()
+            if when == "names":
+                if event == "names-skip":
+                    print("R lacks memory profiling. Checking the complete plan only.")
+                    break
+                prefix, size = event.split("-")
+                assert prefix == when
+                deadline = time.monotonic() + 30
+                with (work / "allocations").open("rb") as profile:
+                    while not profile.readline().startswith(size.encode() + b" "):
+                        assert time.monotonic() < deadline, "No allocation for plan names"
+                        if profile.tell() == os.fstat(profile.fileno()).st_size:
+                            time.sleep(0.001)
+            else:
+                assert event == when
+            if when == "staged":
+                deadline = time.monotonic() + 10
+                while not list(work.glob("*.tmp")):
+                    assert time.monotonic() < deadline, "No staging file"
+                    time.sleep(0.001)
+            elif when == "search":
+                assert stalled.wait(10)
+            elif when != "names":
+                time.sleep(0.005 if when == "saving" else 0.3)
+            sent = interrupt(int(pid))
+            caught, noticed, stamp = proc.stdout.readline().split()
+            elapsed = (float(stamp) - sent) * 1000
+            unwind = (float(stamp) - float(noticed)) * 1000
+            print(f"{when} SIGINT {elapsed:.2f} ms, including {unwind:.2f} ms unwinding", flush=True)
+            limit = q["interrupt" if when == "staged" else "tableInterrupt"]["milliseconds"]
+            with checks.case(f"{when} interrupt"):
+                assert caught == "caught" and 0 <= unwind <= elapsed, (caught, elapsed, unwind)
+                if when == "names":
+                    names.append(elapsed)
+                else:
+                    assert elapsed < limit, (elapsed, limit)
+        if names:
+            # Like Python's large reply, a single slice can coincide with garbage collection.
+            assert len(names) == 3 and min(names) < table["milliseconds"], names
+        assert proc.wait(timeout=20) == 0
+    finally:
+        server.file_handler = None
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
 def main() -> None:
+    checks = Checks()
     allow_missing = "--allow-missing-tarball" in sys.argv[1:]
     skip_r_cmd_check = "--skip-r-cmd-check" in sys.argv[1:]
 
@@ -339,8 +481,8 @@ def main() -> None:
             if len(tarballs) != 1:
                 sys.exit(f"Expected 1 source tarball, found {tarballs}")
             tarball_path = tarballs[0]
-            verify_tarball_contents(tarball_path)
-            check_bootstrap(r_bin, rscript, tarball_path, tmp, base_env)
+            checks.run("contents", verify_tarball_contents, tarball_path)
+            checks.run("bootstrap", check_bootstrap, r_bin, rscript, tarball_path, tmp, base_env)
 
             # Copy ONLY the tarball into a standalone directory outside the repo and install offline.
             isolated_dir = tmp / "isolated"
@@ -374,12 +516,13 @@ def main() -> None:
             install_log = tmp / "00install.out"
             install_log.write_text(install_proc.stdout, encoding="utf-8")
             if not skip_r_cmd_check:
-                run_r_cmd_check(r_bin, isolated_tarball, install_lib, install_log, tmp, install_env)
+                checks.run("R CMD check", run_r_cmd_check, r_bin, isolated_tarball, install_lib, install_log, tmp, install_env)
         elif not allow_missing:
             sys.exit(f"Missing {build_script}")
 
         clean_dir = tmp / "workdir"
         clean_dir.mkdir()
+        file_questions(clean_dir)
         test_env = dict(base_env)
         test_env["HGVS_REPO_ROOT"] = str(REPO_ROOT)
         test_env["HGVS_TARBALL_PATH"] = str(tarball_path) if tarball_path else ""
@@ -408,28 +551,36 @@ def main() -> None:
             test_env["HGVS_TEST_URL"] = srv_a.url
             test_env["HGVS_TEST_URL_B"] = srv_b.url
             for test_file in test_files():
-                if test_file.name == "test_gc_torture.R":
-                    gc_env = dict(test_env, R_ENABLE_JIT="0")
-                    run(
-                        [rscript, "--vanilla", "--default-packages=base", str(test_file)],
-                        cwd=clean_dir,
-                        env=gc_env,
-                    )
-                else:
-                    run([rscript, "--vanilla", str(test_file)], cwd=clean_dir, env=test_env)
-            run_readme_examples(rscript, install_lib, test_env, srv_a.url)
-            run_help_examples(rscript, install_lib, test_env, srv_a.url)
+                with checks.case(test_file.name):
+                    if test_file.name == "test_file_interrupts.R":
+                        file_interrupts(rscript, test_file, clean_dir, test_env, srv_a, checks)
+                    elif test_file.name == "test_files.R":
+                        result = run([rscript, "--vanilla", str(test_file)], cwd=clean_dir, env=test_env, capture=True)
+                        assert result.stderr.count("unsaved notes") == 2, result.stderr
+                        assert "Unpublished text" not in result.stderr
+                        check_file_results(rscript, clean_dir, test_env)
+                    elif test_file.name == "test_gc_torture.R":
+                        gc_env = dict(test_env, R_ENABLE_JIT="0")
+                        run(
+                            [rscript, "--vanilla", "--default-packages=base", str(test_file)],
+                            cwd=clean_dir,
+                            env=gc_env,
+                        )
+                    else:
+                        run([rscript, "--vanilla", str(test_file)], cwd=clean_dir, env=test_env)
+                srv_a.file_handler = srv_b.file_handler = None
+            checks.run("README", run_readme_examples, rscript, install_lib, test_env, srv_a.url)
+            checks.run("help", run_help_examples, rscript, install_lib, test_env, srv_a.url)
 
-        sys.path.insert(0, str(REPO_ROOT / "sdk"))
-        from check_connect import check_connect
-        check_connect([rscript, "--vanilla", "-e", f"""
+        checks.run("connect", check_connect, [rscript, "--vanilla", "-e", f"""
 library(hgvssh, lib.loc = {install_lib.as_posix()!r})
 cli <- hgvs_client()
 cat("ready\\n")
 tryCatch(hgvs_parse("x", client = cli), interrupt = function(e) cat("interrupted\\n"))
 """], cwd=clean_dir, env=test_env)
 
-        run_interrupt_test(rscript, install_lib, test_env)
+        checks.run("interrupt", run_interrupt_test, rscript, install_lib, test_env)
+        checks.finish()
 
 
 if __name__ == "__main__":

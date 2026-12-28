@@ -47,9 +47,10 @@ impl Drop for TempDir {
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("canonical workspace root")
+        .ancestors()
+        .nth(2)
+        .expect("workspace root above crates")
+        .to_owned()
 }
 
 fn extract_rust_blocks(markdown: &str) -> Vec<String> {
@@ -422,16 +423,6 @@ fn handle_annotate(payload: &Value) -> Value {
         return envelope;
     }
     let variant = payload["variant"].as_str().unwrap_or("");
-    if variant == "chr7|140753336|A|T"
-        && assembly == "GRCh38"
-        && transcripts == "canonical"
-        && fields == ["names", "clinvar"]
-    {
-        return serde_json::from_str(include_str!(
-            "../../../../conformance/annotate/one-gene.json"
-        ))
-        .unwrap();
-    }
     let mut single = make_annotate_row(variant, transcripts, &fields);
     single["assembly"] = json!(assembly);
     if want_names {
@@ -442,18 +433,26 @@ fn handle_annotate(payload: &Value) -> Value {
 }
 
 pub(super) fn conformance_reply(call: &Call) -> (u16, String, Vec<(String, String)>) {
-    let (status, body) = if call.method == "GET" && call.path == "/info" {
-        (
-            200,
-            serde_json::from_str(include_str!("../../../../conformance/info/two-builds.json"))
-                .unwrap(),
-        )
-    } else if call.path == "/search" {
+    // Requests shared with the guides use the same service recordings.
+    static GUIDES: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../../conformance/guides.json")).unwrap()
+    });
+    let payload: Value = serde_json::from_str(&call.body).unwrap_or(Value::Null);
+    for (request, reply) in GUIDES.as_object().unwrap() {
+        let mut parts = request.splitn(3, ' ');
+        if parts.next() == Some(&call.method)
+            && parts.next() == Some(&call.path)
+            && serde_json::from_str::<Value>(parts.next().unwrap_or("null")).unwrap() == payload
+        {
+            let status = u16::try_from(reply[0].as_u64().unwrap()).unwrap();
+            return (status, reply[1].to_string(), Vec::new());
+        }
+    }
+    let (status, body) = if call.path == "/search" {
         return super::search::recorded(call);
     } else if call.path.starts_with("/gene/") {
         (200, super::gene::said(&call.path)["reply"].clone())
     } else {
-        let payload: Value = serde_json::from_str(&call.body).unwrap_or(Value::Null);
         match call.path.as_str() {
             "/parse" => handle_parse(&payload),
             "/validate" => (200, handle_validate(&payload)),

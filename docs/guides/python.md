@@ -1,18 +1,167 @@
 # Python
 
-Look up variants from Python, one at a time or as a data frame.
+Open a file locally or look up variants one at a time or as a data frame.
 
 > **`https://hgvs.sh` isn't live yet, and the packages aren't published.** Please come back later. If you have the address of a service, put it into `HGVS_URL`.
 
 ## Install
 
-You need Python 3.10 or later, on Linux or macOS.
+Python 3.10+ on Linux, macOS or Windows x64 · [Your first answer](#your-first-answer)
 
 ```sh
 pip install hgvs-sh
 ```
 
 If `pip` says that the environment is externally managed, run `python3 -m venv .venv` and `. .venv/bin/activate` first.
+
+## Count variants in a VCF
+
+Save this as `case.vcf` with tabs between fields. The second row has two alternate alleles. Counting them needs no service.
+
+```text case.vcf
+##fileformat=VCFv4.2
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+7	140753336	.	A	T	.	PASS	.
+chr1	200	.	C	A,T	12	LowQual	.
+```
+
+```python
+import gzip
+from pathlib import Path
+import hgvs_sh as hgvs
+
+Path("case.vcf.gz").write_bytes(gzip.compress(Path("case.vcf").read_bytes()))
+with hgvs.open_vcf("case.vcf.gz") as vcf:
+    print(vcf.count(), "variants")
+```
+
+```text
+3 variants
+```
+
+Opening a file sends nothing. The three openers take `client=` for your own `hgvs.Client`. Without it they use `hgvs.configure` and then the computer's settings, just like a lookup by name. They keep the choice made at open. With lookups on, a question about a gene or frequency, streaming with annotation and saving an annotated VCF send the places and changes to the service. Headers, sample names and notes stay here. Use `lookup=False` for local work.
+
+## Keep the variants that passed
+
+Use a fresh stream for each pass. Each row holds all its alternate alleles. Use `"-"` for standard input. The save sends passing variants for annotation.
+
+```python
+import gzip
+import hgvs_sh as hgvs
+
+with hgvs.stream_vcf("case.vcf.gz", lookup=False, filter="pass") as rows:
+    for row in rows:
+        print(row.chrom, row.pos, row.ref, row.alts[0].alt)
+
+hgvs.stream_vcf("case.vcf.gz", filter="pass").save("out.vcf.gz")
+with gzip.open("out.vcf.gz", "rt") as saved:
+    [line] = [row_text for row_text in saved if not row_text.startswith("#")]
+    info = line.rstrip().split("\t")[7].split(";")
+    print(next(field for field in info if field.startswith("HGVS_status=")))
+```
+
+```text
+7 140753336 A T
+HGVS_status=ok
+```
+
+Broken rows raise `InvalidVcfError`. After a `TransportError`, resume at `first_unfinished`. Ctrl+C raises `KeyboardInterrupt` and discards an unfinished save. Reopen a stream. With `open_vcf` or `open_table`, retry on the same open file. Pending notes and completed table annotations survive an interrupted save.
+
+## Ask again and save a note
+
+For repeated questions use `open_vcf`. It reads past broken rows and reports them in `vcf.unreadable`. After an outage, check `vcf.progress().held` and repeat the question to retry. Use each file on the thread that opened it. Once a process has opened a file, even if it has since closed it, a forked child cannot use or reopen a file. Use the multiprocessing start method `spawn` or `forkserver` and open the file in the new process. File handles cannot be copied.
+
+```python
+import hgvs_sh as hgvs
+
+with hgvs.open_vcf("case.vcf.gz", lookup=False) as vcf:
+    print(vcf.count(filter="pass"))
+    vcf.set_note(2, "T", "Read again")
+    vcf.save("noted.vcf.gz")
+
+with hgvs.open_vcf("noted.vcf.gz", lookup=False) as again:
+    for note in again.notes():
+        print(note.row, note.alt, note.note)
+```
+
+```text
+1
+2 T Read again
+```
+
+Notes belong to an alternate allele on a data row, counting from one. Save before leaving the block. An unsaved note raises a `ResourceWarning` on close. Run Python with `-W default` to see these warnings.
+
+For your trio and pedigree, use `with hgvs.open_vcf("family.vcf.gz", ped="family.ped") as vcf:`. Try `vcf.choices("father.genotype")`, `vcf.count(filter="new_in_child and well_read")` or `vcf.family_counts(within="rare")`. Use `share_bars` for the share of reads and `effect_bars` for effects on transcripts.
+
+With lookups on, request `gnomad_any_group_af` for the highest frequency across all gnomAD groups with at least 2,000 alleles. For a positive frequency, `gnomad_any_group` names the group. This includes the three groups that `rare` leaves out.
+
+In the trio block, find changes on opposite copies of one gene in the child by sending coordinates with `vcf.rows(filter="two_hits")`. Each entry in `row["partners"]` gives the other change and its original data row, starting at one. Then `vcf.choices("two_hits").missing` counts undecided alleles separately from no.
+
+To require both to pass, use `vcf.family_counts(within="pass and two_hits")`. Read `count` and `unknown` on the last entry in `questions`. Each pair counts as two alleles. Only `whole` and `total` keep their filters with `two_hits`. Other conditions would retest both partners. A missing gene counts as undecided. Without the filter, the family counts and choices explain what `two_hits` needs.
+
+For your tumor and normal pair, use `with hgvs.open_vcf("pair.vcf.gz", tumor="T1", normal="N1") as vcf:`. Try `vcf.tumor_normal_counts()` or count somatic calls with `vcf.count(filter="caller_somatic")`. `caller_somatic = missing` finds undecided calls.
+
+## Read selected columns
+
+Use `rows` for typed dictionaries. They have the keys you request, including names such as `father.genotype`. For a missing value you get `None` and a reason in a second column. Each matching transcript can give a separate row. To request every transcript, pass `transcripts="all"` to `open_vcf`.
+
+```python
+import hgvs_sh as hgvs
+
+with hgvs.open_vcf("case.vcf.gz", lookup=False) as vcf:
+    for row in vcf.rows(filter="pass", columns=["position", "id"], order="position desc"):
+        print(row.get("position"), row.get("id"), row.get("id_state"))
+```
+
+```text
+140753336 None missing
+```
+
+## Read a data frame
+
+Run `pip install pandas` for this example and the list below. Here you can also use Polars.
+
+```python
+import hgvs_sh as hgvs
+
+with hgvs.open_vcf("case.vcf.gz", lookup=False) as vcf:
+    frame = vcf.to_pandas(filter="pass", columns=["position", "alt", "quality"])
+    print(frame["position"].to_list(), frame["quality_state"][0])
+```
+
+```text
+[140753336] missing
+```
+
+For Polars, change `to_pandas` to `to_polars` and keep `to_list()`. See `hgvs.VCF_COLUMNS` for each column's type and meaning. Positions are integers. When a column has gaps, a second column such as `quality_state` says why. For example, a missing measurement, an unknown frequency and a refused lookup have the reasons `missing`, `unknown` and `refused`. Their values are null.
+
+## Check a table before sending anything
+
+Save this as `variants.csv`. TSV, JSON Lines and Excel work too.
+
+```text variants.csv
+Gene,cDNA
+KRAS,c.34G>A
+```
+
+```python
+import hgvs_sh as hgvs
+
+with hgvs.open_table("variants.csv") as table:
+    plan = table.plan()
+    print(plan.to_send.names)
+```
+
+```text
+['KRAS c.34G>A']
+```
+
+Review the names and possible follow-up questions in the plan. Only genes, transcripts, places and changes leave the machine. To proceed, call `table.annotate()` and then `table.save("checked.csv")` inside the block. The new columns go beside the cells you wrote.
+
+Choose a worksheet by name or number with `sheet`. If the headings are on line two, try `header_row=2`. You can give `assembly="GRCh38"` and name a column with `gene_column`, `transcript_column`, `dna_column`, `protein_column` or `class_column`. If the table has no gene or transcript, give one with `on`.
+
+Read a row differently with `table.correct(2, "KRAS c.35G>A")`. File rows count from one, including headings. Use `table.restore(2)` to return to the original reading. Check the plan again before annotating. Inspect the answers with `table.rows()`, doubts with `table.reasons()` and disagreements with ClinVar with `table.differences()`.
 
 ## Your first answer
 
@@ -37,13 +186,13 @@ oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
 
-`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), add `assembly="GRCh37"`.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs.annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly="GRCh37"`.
 
-If you have only a gene and a protein change, use `hgvs.search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
+For a protein change, try `hgvs.search("BRAF V600E")`. You get all matching DNA changes. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
 
 ## A list of variants, as a data frame
 
-Send the whole list at once, which is much faster. This example also needs `pip install pandas`. An empty cell would stop it, so take those out first with `cells.dropna()`.
+Send the list at once. Remove missing values like `None` with `cells.dropna()` first. An empty string gets its own error row.
 
 ```python
 import hgvs_sh as hgvs
@@ -76,10 +225,10 @@ print(table[["gene", "pathogenic", "problem"]])
 ```
 
 ```text
-   gene pathogenic                                problem
-0  BRAF      False                                       
-1   HBB       True                                       
-2                   You wrote G. The reference here is T.
+   gene pathogenic                                            problem
+0  BRAF      False                                                   
+1   HBB       True                                                   
+2                   You wrote G. The reference here is T. Did you ...
 ```
 
 A refused variant keeps its row. `pathogenic` is about inherited disease. Don't search the text for that word instead, because BRAF's "Conflicting classifications of pathogenicity" has it too.
@@ -134,7 +283,7 @@ else:
 ```
 
 ```text
-You wrote G. The reference here is T.
+You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.
 ```
 
 **More:** [all the details](../python.md) · [moving from Biocommons `hgvs`](../migrate-from-biocommons.md)

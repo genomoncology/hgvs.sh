@@ -351,10 +351,29 @@ const CLINVAR_VCF_FIELDS: &[(&str, ClinVarFieldFn)] = &[
 ];
 
 fn format_clinvar_vcf(clinvar: Option<&ClinVar>, field: &str, out: &mut String) {
+    if field == "clinvar.listed_by_name" {
+        if let Some(found) = clinvar {
+            percent_encode_vcf(&found.listed_in_full().join(" "), out);
+        }
+        return;
+    }
     let Some(ClinVar::Records { records, .. }) = clinvar else {
         return;
     };
-    if let Some(&(_, format_fn)) = CLINVAR_VCF_FIELDS.iter().find(|&&(path, _)| path == field) {
+    if field == "clinvar.records.somatic_only" {
+        write_slots(
+            records,
+            |record, slot| {
+                write_opt_encoded(
+                    record.somatic_only.as_ref().map(|s| s.message.as_str()),
+                    slot,
+                )
+            },
+            out,
+        );
+    } else if let Some(&(_, format_fn)) =
+        CLINVAR_VCF_FIELDS.iter().find(|&&(path, _)| path == field)
+    {
         out.push_str(&format_fn(records));
     }
 }
@@ -446,6 +465,15 @@ const NAME_VCF_FIELDS: &[(&str, NameFieldFn)] = &[
     ("names.gene", |row, out| {
         write_opt_encoded(Some(&row.gene), out)
     }),
+    ("names.gene_today", |row, out| {
+        write_opt_encoded(row.gene_today.as_deref(), out)
+    }),
+    ("names.from_splice_site", |row, out| {
+        row.from_splice_site.is_some_and(|n| {
+            let _ = write!(out, "{n}");
+            true
+        })
+    }),
     ("names.strand", |row, out| {
         row.strand.is_some_and(|s| {
             let _ = write!(out, "{s}");
@@ -521,8 +549,12 @@ fn format_names_vcf(result: &AnnotationResult, field: &str, out: &mut String) {
     let Some(&(_, write_slot)) = NAME_VCF_FIELDS.iter().find(|&&(path, _)| path == field) else {
         return;
     };
+    write_slots(names, write_slot, out);
+}
+
+fn write_slots<T>(rows: &[T], write_slot: fn(&T, &mut String) -> bool, out: &mut String) {
     let mut has_any = false;
-    for (idx, row) in names.iter().enumerate() {
+    for (idx, row) in rows.iter().enumerate() {
         if idx > 0 {
             out.push('|');
         }

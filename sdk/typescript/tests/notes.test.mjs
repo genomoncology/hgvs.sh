@@ -23,15 +23,15 @@ const withoutGnomad = ({ gnomad, ...rest }) => rest;
 
 const handler = (call) => {
   const { variant, variants, assembly } = JSON.parse(call.body);
-  const { results, ...rest } = recorded[call.path.slice(1)][assembly];
+  const { results, ...rest } = recorded[call.path.slice(1)][assembly ?? "GRCh38"];
   const reply = { ...rest, releases: withoutGnomad(rest.releases) };
   const row = (name) => withoutGnomad(results.find(({ input }) => input === name));
   const body = variants ? { ...reply, results: variants.map(row) } : { ...reply, ...row(variant) };
   return { status: 200, body };
 };
 
-const withClient = (settings, use) =>
-  withServer({ handler }, async (server) => {
+const withClient = (settings, use, respond = handler) =>
+  withServer({ handler: respond }, async (server) => {
     const { createClient } = await import("hgvs-sh");
     const client = createClient({ url: server.url, ...settings });
     try {
@@ -94,4 +94,33 @@ test("a name where the genome has other bases has a note", async () => {
       assert.deepEqual(found.names[0].note, { code: "other_bases", message: otherBases });
     }
   });
+});
+
+test("annotation keeps the service's sentences and the protein it couldn't compare", async () => {
+  const body = loadConformance("annotate/no-clinvar-match.json");
+  body.read_as = {
+    name: body.input, assembly: "GRCh38", assembly_from: "request", chose_default_transcript: false,
+    said: ["p.? wasn't compared."], not_compared: ["p.?"],
+  };
+  body.input += " (p.?)";
+  await withClient({}, async (client) => {
+    const { readAs } = await client.annotate(body.input);
+    assert.deepEqual(readAs.said, ["p.? wasn't compared."]);
+    assert.deepEqual(readAs.notCompared, ["p.?"]);
+  }, () => ({ status: 200, body }));
+});
+
+test("warnings stay with their transcript and ClinVar record", async () => {
+  const { results, ...shared } = loadConformance("warnings.json").search.GRCh37;
+  await withClient({ assembly: "GRCh37" }, async (client) => {
+    const pik = await client.search("PIK3CA p.H1047R");
+    assert.deepEqual(pik.changes[0].clinvar.records[0].somaticOnly, {
+      count: 28, total: 44, message: "28 of 44 submissions: somatic, not inherited",
+    });
+    const gba = await client.search("GBA1 p.N409S");
+    assert.equal(gba.geneToday, "GBA1");
+    assert.equal(gba.changes[0].fromSpliceSite, 2);
+    const taz = await client.search("NM_000116.5:c.590G>T");
+    assert.equal(taz.names[0].geneToday, "TAFAZZIN");
+  }, ({ body }) => ({ status: 200, body: { ...shared, ...results.find(r => r.input === JSON.parse(body).variant) } }));
 });

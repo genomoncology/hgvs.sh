@@ -23,7 +23,9 @@ pub(crate) struct WireSearchRequest<'a> {
     /// Gene and protein change, or a variant as a paper writes it.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
 }
 
 /// An ordered chunk of names sharing one assembly.
@@ -34,7 +36,9 @@ pub(crate) struct WireSearchBatchRequest<'a> {
     /// Names including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
 }
 
 /// One name to search for, such as `BRAF V600E`.
@@ -59,12 +63,7 @@ impl SearchRequest {
         self
     }
 
-    /// The same for a caller who may have named none. Then the client's own stays.
-    #[doc(hidden)]
-    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
-        self.assembly = assembly.map(str::to_owned);
-        self
-    }
+    assembly_if_named!();
 }
 
 single_request_from!(SearchRequest);
@@ -74,7 +73,7 @@ impl Serialize for SearchRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireSearchRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
         }
         .serialize(serializer)
     }
@@ -106,12 +105,7 @@ where
         self
     }
 
-    /// The same for a caller who may have named none. Then the client's own stays.
-    #[doc(hidden)]
-    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
-        self.assembly = assembly.map(str::to_owned);
-        self
-    }
+    assembly_if_named!();
 }
 
 batch_request_from!(SearchBatchRequest);
@@ -127,15 +121,35 @@ impl Serialize for SearchBatchRequest<Vec<String>> {
         let variants = trimmed(&self.variants);
         WireSearchBatchRequest {
             variants: &variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
         }
         .serialize(serializer)
     }
 }
 
+/// The change the service singles out and its reason.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct StandsOut {
+    /// Path of the change in the list, including any transcript query.
+    pub address: String,
+    /// Why this change stands out, in the service's words.
+    pub because: String,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
 /// One DNA change that gives the protein change.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DnaChange {
+    /// Distance in bases when the service reports a nearby splice site.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "u64")]
+    pub from_splice_site: Option<u64>,
     /// How many bases differ from the transcript.
     pub bases_changed: u32,
     /// Versioned transcript accession, e.g. `NM_004333.6`.
@@ -154,6 +168,22 @@ pub struct DnaChange {
     )]
     #[schemars(with = "String")]
     pub hgvs_g: Option<String>,
+    /// Path to the variant on the service, when supplied.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub address: Option<String>,
+    /// Path to the same change on Y when it lies on both X and Y.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub address_on_y: Option<String>,
     /// The same change on Y, for a gene that is on both X and Y.
     #[serde(
         default,
@@ -478,10 +508,18 @@ flat_result_and_batch! {
     row {
         /// Name as you typed it, with the spaces around it.
         input: String,
+        /// The change the service singles out among `changes` or `readings`, if any.
+        #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "StandsOut")]
+        answer: Option<Box<StandsOut>>,
         /// Gene symbol of `changes`.
         #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "String")]
         gene: Option<String>,
+        /// Today's symbol when it differs from the transcript's gene.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        gene_today: Option<String>,
         /// Whether the name fits on the gene's default transcript. Missing for a gene without one.
         #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "bool")]
@@ -514,6 +552,10 @@ flat_result_and_batch! {
         #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "String")]
         hgvs_g: Option<String>,
+        /// Path to the variant on the service, when supplied.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        address: Option<String>,
         /// Its canonical transcript placements.
         #[serde(default, deserialize_with = "optional_objects", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Vec<TranscriptName>")]
@@ -529,7 +571,7 @@ flat_result_and_batch! {
         /// ClinVar records of that variant, or an explicit no-match.
         #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "ClinVar")]
-        clinvar: Option<ClinVar>,
+        clinvar: Option<Box<ClinVar>>,
         /// Another place that the name can mean, when it's a position without its genome build that fits the other build too. Left out when the request names the build.
         #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "SameNumber")]
@@ -598,6 +640,40 @@ fn check_changes(changes: &[DnaChange]) -> bool {
         .all(|change| valid_transcript_hgvs(&change.transcript, &change.hgvs_c))
 }
 
+impl DnaChange {
+    pub(super) fn warnings(&self) -> impl Iterator<Item = String> {
+        self.clinvar
+            .iter()
+            .flat_map(ClinVar::listed_in_full)
+            .chain(self.clinvar.iter().flat_map(ClinVar::tumor_notes))
+            .chain(self.splice_site())
+    }
+
+    /// The distance the service gave for this candidate.
+    pub fn splice_site(&self) -> Option<String> {
+        self.from_splice_site.map(super::asides::splice_site)
+    }
+}
+
+impl ReadAs {
+    /// The reading followed by qualifications belonging to this particular answer.
+    pub fn notes(
+        read: Option<&Self>,
+        more: impl IntoIterator<Item = String>,
+    ) -> impl Iterator<Item = String> {
+        read.and_then(Self::sentences)
+            .into_iter()
+            .flatten()
+            .map(str::to_owned)
+            .chain(more)
+    }
+
+    /// The service's sentences, in order, without blanks or repetitions.
+    pub fn sentences(&self) -> Option<Vec<&str>> {
+        self.said.as_deref().map(super::asides::once)
+    }
+}
+
 impl SearchResult {
     /// Which kind of answer this is.
     pub fn kind(&self) -> SearchKind {
@@ -623,11 +699,14 @@ impl SearchResult {
             releases: self.releases.clone(),
             input: self.input.clone(),
             hgvs_g: self.hgvs_g.clone()?,
+            address: self.address.clone(),
             names: self.names.clone(),
             names_available: self.names_available,
             genes_without_canonical: self.genes_without_canonical.clone(),
-            clinvar: self.clinvar.clone(),
+            clinvar: self.clinvar.as_deref().cloned(),
             gnomad: None,
+            // Search gives the reading separately, before the record.
+            read_as: None,
             same_number_on_other_build: self.same_number_on_other_build.clone(),
             more: self.more.clone(),
         })
@@ -636,13 +715,7 @@ impl SearchResult {
     /// The service's sentences about how it read the name, each once and none that is empty. `None` if it
     /// sends no list, and then a caller has only the fields to go by.
     pub fn said(&self) -> Option<Vec<&str>> {
-        let mut once: Vec<&str> = Vec::new();
-        for said in self.read_as.as_ref()?.said.as_ref()? {
-            if !said.trim().is_empty() && !once.contains(&said.as_str()) {
-                once.push(said);
-            }
-        }
-        Some(once)
+        self.read_as.as_ref()?.sentences()
     }
 
     /// Check that the reply answers this name on this assembly.

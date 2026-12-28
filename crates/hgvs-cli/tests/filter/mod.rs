@@ -32,7 +32,9 @@ mod silent;
 mod sort;
 mod tumor_reads;
 mod tumor_use;
+mod two_hits;
 mod uncounted;
+mod without;
 
 /// Invented rows on real alleles. The row names say which limit each one breaks.
 const ONE_PERSON: &str = include_str!("one-person.vcf");

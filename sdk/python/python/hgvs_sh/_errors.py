@@ -85,6 +85,14 @@ def _rebuild_error(
     )
 
 
+class InvalidVcfError(HgvsError):
+    """The VCF header or a data row could not be read."""
+
+
+class UsageError(HgvsError):
+    """A file request is incompatible with the supplied settings."""
+
+
 class InvalidInputError(HgvsError):
     """Raised for invalid_input or unsupported_syntax refusals."""
 
@@ -137,6 +145,10 @@ _RATE_LIMIT_CODES = frozenset({"rate_limited", "concurrency_limited"})
 
 
 def _classify(status: int | None, code: str) -> type[HgvsError]:
+    if code == "invalid_vcf":
+        return InvalidVcfError
+    if code in {"usage", "invalid_filter", "invalid_sort", "invalid_columns", "role_needed", "sample_needed"}:
+        return UsageError
     if status in (401, 403):
         return AuthError
     if status == 429:

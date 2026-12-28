@@ -33,6 +33,7 @@ pub(crate) fn json_value_to_py(py: Python<'_>, value: Value) -> PyResult<Bound<'
         Value::Array(items) => {
             let list = PyList::empty(py);
             for item in items {
+                py.check_signals()?;
                 list.append(json_value_to_py(py, item)?)?;
             }
             Ok(list.into_any())
@@ -40,6 +41,7 @@ pub(crate) fn json_value_to_py(py: Python<'_>, value: Value) -> PyResult<Bound<'
         Value::Object(entries) => {
             let dict = PyDict::new(py);
             for (k, v) in entries {
+                py.check_signals()?;
                 dict.set_item(k, json_value_to_py(py, v)?)?;
             }
             Ok(dict.into_any())

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Summary",
+  "description": "The numbers for all rows.",
+  "type": "object",
+  "properties": {
+    "check": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "differ": {
+      "description": "Rows that ClinVar puts into another group.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "failed": {
+      "description": "Changes that the service failed on.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "noVariant": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "notRead": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "ok": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "open": {
+      "description": "Rows about which not everything was asked.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "remarks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OneRemark"
+      }
+    },
+    "rows": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "$comment": "A result from the local table reader.",
+  "required": [
+    "rows",
+    "ok",
+    "check",
+    "notRead",
+    "noVariant",
+    "differ",
+    "open",
+    "failed",
+    "remarks"
+  ],
+  "$defs": {
+    "OneRemark": {
+      "description": "A sentence about a whole table.",
+      "type": "object",
+      "properties": {
+        "isWarning": {
+          "type": "boolean"
+        },
+        "settledBy": {
+          "description": "The choice that helps, and its value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "table": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "text",
+        "isWarning"
+      ]
+    }
+  }
+}

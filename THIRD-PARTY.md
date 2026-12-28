@@ -7,7 +7,7 @@ This repository is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENS
 | What | Source | License | Where used |
 |---|---|---|---|
 | C FFI registration and unwind-safe result wrapper (`handle_result`, `R_init_hgvssh`) | `savvy` 0.11.0 by Hiroaki Yutani (<https://github.com/yutannihilation/savvy/>) | MIT (full text below) | `sdk/r/src/init.c`, `sdk/r/src/api.h`, `sdk/r/Cargo.toml` |
-| `civil_from_days` calendar conversion algorithm | Howard Hinnant (<https://howardhinnant.github.io/date_algorithms.html>) | Public domain (<https://howardhinnant.github.io/date_algorithms.html>) | `crates/hgvs-excel/src/date.rs` |
+| `civil_from_days` calendar conversion algorithm | Howard Hinnant (<https://howardhinnant.github.io/date_algorithms.html>) | Public domain (<https://howardhinnant.github.io/date_algorithms.html>) | `crates/hgvs-sdk/src/core/excel/date.rs` |
 
 ### `savvy` (MIT License)
 
@@ -71,13 +71,16 @@ Licenses below are taken from the locked crate manifests in `Cargo.lock` and `sd
 | `neon` | 1.1.2 | MIT/Apache-2.0 | <https://github.com/neon-bindings/neon> |
 | `pyo3` | 0.29.3 | MIT OR Apache-2.0 | <https://github.com/PyO3/pyo3> |
 | `quick-xml` | 0.43.0 | MIT | <https://github.com/tafia/quick-xml> |
+| `ratatui` | 0.30.2 | MIT | <https://github.com/ratatui/ratatui> |
 | `rawzip` | 0.5.3 | MIT | <https://github.com/nickbabcock/rawzip> |
+| `rustix` | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | <https://github.com/bytecodealliance/rustix> |
 | `rustyline` | 19.0.0 | MIT | <https://github.com/kkawakam/rustyline> |
 | `same-file` | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> |
 | `savvy` | 0.11.0 | MIT | <https://github.com/yutannihilation/savvy/> |
 | `schemars` | 1.2.3 | MIT | <https://github.com/GREsau/schemars> |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> |
 | `serde_json` | 1.0.157 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> |
+| `signal-hook` | 0.3.18 | Apache-2.0/MIT | <https://github.com/vorner/signal-hook> |
 | `toml` | 1.1.8+spec-1.1.0 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> |
 | `ureq` | 3.5.0 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq> |
 

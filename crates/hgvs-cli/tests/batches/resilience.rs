@@ -3,9 +3,7 @@ use hgvs_loopback::{Action, replay, scripted, serve, serve_calls};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
-    fs,
     io::{self, Write},
-    os::{fd::OwnedFd, unix::net::UnixDatagram},
     process::{Command, Output, Stdio},
     thread,
 };
@@ -52,11 +50,8 @@ fn large_deletion_row(reference: &str) -> Value {
     })
 }
 
-fn unwritable_stdout() -> io::Result<Stdio> {
-    Ok(Stdio::from(OwnedFd::from(UnixDatagram::unbound()?)))
-}
+use crate::unwritable_stdout;
 
-#[cfg(unix)]
 fn closed_pipe_stdout() -> io::Result<Stdio> {
     let (read, write) = io::pipe()?;
     drop(read);
@@ -348,6 +343,8 @@ const COMMANDS: &[(&str, &[Inv<'_>], &[Inv<'_>])] = &[
     ("filter-fields", &[], &[(&["filter-fields"], b"")]),
     ("config", &[], &[]),
     ("shell", &[], &[]),
+    // It asks no service. Its codes are tested in a real terminal.
+    ("view", &[], &[]),
     ("info", &[(&["info"], b"")], &[]),
     (
         "parse",
@@ -528,9 +525,10 @@ fn exit_codes_for_every_service_command() {
         );
     }
     let dead = scripted(&[], |url| Ok(url.to_owned())).unwrap().0;
+    // A short deadline can expire during Winsock's own connection retries.
     check_all(
         &dead,
-        &["--max-retries", "0", "--timeout", "2000"],
+        &["--max-retries", "0"],
         4,
         "no connection",
         "connect",
@@ -551,7 +549,6 @@ fn exit_codes_for_every_service_command() {
     .unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn closed_pipe_and_full_disk_for_every_large_writer() {
     let check = |url: Option<&str>, args: &[&str], stdin: &[u8]| {
@@ -614,11 +611,13 @@ fn closed_pipe_and_full_disk_for_every_large_writer() {
             "each service writer must contact server for closed pipe and full disk (is_table={is_table})"
         );
     }
+    #[cfg(unix)]
     check_full_disk_output_files();
 }
 
 #[cfg(unix)]
 fn check_full_disk_output_files() {
+    use std::fs;
     let bin = command().get_program().to_os_string();
     let dir = std::env::temp_dir().join(format!("hgvs-disk-full-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

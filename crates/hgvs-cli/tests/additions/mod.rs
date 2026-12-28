@@ -473,7 +473,7 @@ fn assert_known(example: &str, reply: &Value) {
 }
 
 fn read_as_client(example: &str, reply: &Value) -> (Value, Vec<Value>) {
-    let (folder, file) = example.split_once('/').unwrap();
+    let (folder, file) = example.split_once(['/', '\\']).unwrap();
     let batch = reply.get("results").is_some();
     match (folder, batch) {
         ("info", _) => read::<ServiceInfo>(reply),

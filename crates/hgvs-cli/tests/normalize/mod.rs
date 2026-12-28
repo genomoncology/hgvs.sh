@@ -42,7 +42,7 @@ fn directional_placements() {
         assert_eq!(calls[0].path, "/normalize");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            json!({"variant":input,"assembly":"GRCh38","shift":shift})
+            json!({"variant":input,"shift":shift})
         );
         assert_eq!(out.status.code(), Some(0));
         assert!(out.stderr.is_empty(), "unexpected diagnostic");
@@ -115,7 +115,7 @@ fn duplicate_around_refusal() {
     assert_eq!(calls[0].path, "/normalize");
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        json!({"variants":inputs,"assembly":"GRCh38","shift":"3prime"})
+        json!({"variants":inputs,"shift":"3prime"})
     );
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
@@ -249,7 +249,7 @@ fn sdk_preserves_insertions_and_signed_movement() {
     assert_eq!(calls.len(), 2);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
-        json!({"variants":[input],"assembly":"GRCh38","shift":"5prime"})
+        json!({"variants":[input],"shift":"5prime"})
     );
 }
 

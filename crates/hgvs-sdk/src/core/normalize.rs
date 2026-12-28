@@ -3,7 +3,7 @@
 use super::{
     Success,
     annotate::{MAX_SAFE_I64, MAX_SAFE_INT, MIN_SAFE_INT, valid_genomic_hgvs},
-    defaults, object,
+    defaults, object, optional,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, Serializer};
@@ -47,7 +47,9 @@ pub(crate) struct WireNormalizeRequest<'a> {
     /// Expression as entered.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Placement requested for the rendered description.
     pub(crate) shift: Shift,
 }
@@ -60,7 +62,9 @@ pub(crate) struct WireNormalizeBatchRequest<'a> {
     /// Expressions including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Placement requested for all descriptions.
     pub(crate) shift: Shift,
 }
@@ -89,6 +93,8 @@ impl NormalizeRequest {
         self
     }
 
+    assembly_if_named!();
+
     /// Set the shift direction for the rendered description.
     pub fn shift(mut self, shift: Shift) -> Self {
         self.shift = shift;
@@ -103,7 +109,7 @@ impl Serialize for NormalizeRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireNormalizeRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             shift: self.shift,
         }
         .serialize(serializer)
@@ -138,6 +144,8 @@ where
         self
     }
 
+    assembly_if_named!();
+
     /// Set the shift direction for every rendered description in this batch.
     pub fn shift(mut self, shift: Shift) -> Self {
         self.shift = shift;
@@ -152,7 +160,7 @@ impl Serialize for NormalizeBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireNormalizeBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             shift: self.shift,
         }
         .serialize(serializer)
@@ -251,6 +259,10 @@ flat_result_and_batch! {
         /// Genomic spelling (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome). With `5prime` this is a left-shifted spelling, not the HGVS name. HGVS shifts to the 3' end.
         #[schemars(length(min = 1))]
         hgvs_g: String,
+        /// Path to the variant on the service, when supplied.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        address: Option<String>,
         /// Placement of the normalized description.
         shift: Shift,
         /// Rightmost allele identity even when left placement is requested.
@@ -264,6 +276,10 @@ flat_result_and_batch! {
         left_bound: u64,
         /// Latest equivalent start position.
         right_bound: u64,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 

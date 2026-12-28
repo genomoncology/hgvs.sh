@@ -3,8 +3,9 @@
 //! Where the parts of the genome come from decides it: both parents, or only one of them on X, on
 //! Y and in the mitochondrion.
 
+pub(crate) mod hits;
+
 use super::super::filter::{Answer, Value};
-use super::columns::chromosome;
 use super::{AlleleValues, Column, Reading, Role, Sex};
 use serde::Serialize;
 use std::ops::RangeInclusive;
@@ -37,6 +38,8 @@ pub enum FamilyWord {
     BothCopies,
     /// A boy has it on X, his mother has one copy and his father has none.
     XFromMother,
+    /// Two different changes in one gene, on opposite copies.
+    TwoHits,
     /// The readings that the other three rest on are good.
     WellRead,
 }
@@ -57,7 +60,7 @@ pub enum Build {
 impl Build {
     /// Whether this place lies in one of the ends that X and Y share. None if that isn't known.
     /// See <https://www.ncbi.nlm.nih.gov/grc/human>.
-    fn shares(self, part: Part) -> Option<bool> {
+    pub(super) fn shares(self, part: Part) -> Option<bool> {
         let (ends, position) = match (part, self) {
             (Part::X(at), Self::Grch37) => {
                 ([60_001.0..=2_699_520.0, 154_931_044.0..=155_260_560.0], at)
@@ -136,6 +139,7 @@ pub struct Trio {
     pub(super) child: Option<usize>,
     pub(super) father: Option<usize>,
     pub(super) mother: Option<usize>,
+    pub(super) absent: [bool; 2],
     pub(super) sex: Option<Sex>,
     pub(super) build: Option<Build>,
 }
@@ -153,13 +157,14 @@ impl Trio {
         }
     }
 
-    fn answer<'v>(&self, word: FamilyWord, allele: &impl AlleleValues<'v>) -> Answer {
+    pub(super) fn answer<'v>(&self, word: FamilyWord, allele: &impl AlleleValues<'v>) -> Answer {
         // A star says that another variant took the place away, which is no variant of its own.
         if !allele.is_alternate() || matches!(allele.value(Column::Alt), Value::Text("*")) {
             return Answer::No;
         }
-        let ways = self.ways(allele);
+        let ways = part(allele).ways(self.build, self.sex);
         let mut answers = ways.iter().flatten().map(|way| match word {
+            FamilyWord::TwoHits => Answer::Unknown,
             FamilyWord::NewInChild => self.is_new(*way, allele),
             FamilyWord::BothCopies => self.is_on_both(*way, allele),
             FamilyWord::XFromMother => self.is_from_mother(*way, allele),
@@ -173,36 +178,10 @@ impl Trio {
         }
     }
 
-    /// Every way in which the place may be passed on. There are several if nobody says what the
-    /// child's sex or the genome build is. The ends of Y were taken from X, so they count as X's.
-    fn ways<'v>(&self, allele: &impl AlleleValues<'v>) -> [Option<Way>; 3] {
-        let of_sex = |boys, girls| match self.sex {
-            Some(Sex::Male) => [Some(boys), None],
-            Some(Sex::Female) => [Some(girls), None],
-            None => [Some(boys), Some(girls)],
-        };
-        let part = part(allele);
-        let (always, never) = self.shares(part);
-        let [first, second] = match part {
-            Part::Mitochondrion => return [Some(Way::Mitochondrion), None, None],
-            Part::Other => return [Some(Way::Both), None, None],
-            Part::X(_) | Part::Y(_) if always => [None, None],
-            Part::X(_) => of_sex(Way::BoysX, Way::GirlsX),
-            Part::Y(_) => of_sex(Way::BoysY, Way::GirlsY),
-        };
-        [first, second, (!never).then_some(Way::Both)]
-    }
-
-    /// Whether the place surely lies in an end that X and Y share, and whether it surely doesn't.
-    fn shares(&self, part: Part) -> (bool, bool) {
-        let each = match self.build {
-            Some(build) => [build.shares(part); 2],
-            None => [Build::Grch37, Build::Grch38].map(|build| build.shares(part)),
-        };
-        (each == [Some(true); 2], each == [Some(false); 2])
-    }
-
     fn read<'v>(&self, role: Role, reading: Reading, allele: &impl AlleleValues<'v>) -> Value<'v> {
+        if (role == Role::Father && self.absent[0]) || (role == Role::Mother && self.absent[1]) {
+            return Value::Missing;
+        }
         let place = match role {
             Role::Father => self.father,
             Role::Mother => self.mother,
@@ -361,9 +340,9 @@ impl Trio {
         let (mut ways, mut seen) = ([None; 3], Seen::default());
         for (index, allele) in alleles.enumerate() {
             if index == 0 {
-                ways = self.ways(&allele);
                 let part = part(&allele);
-                let (always, never) = self.shares(part);
+                ways = part.ways(self.build, self.sex);
+                let (always, never) = part.shares(self.build);
                 let by_sex = match part {
                     Part::X(_) | Part::Y(_) => !always,
                     Part::Mitochondrion | Part::Other => false,
@@ -464,27 +443,76 @@ fn from_both(
 
 /// A part of the genome that is passed on in its own way, with the place on X or Y.
 #[derive(Clone, Copy)]
-enum Part {
+pub(super) enum Part {
     X(f64),
     Y(f64),
     Mitochondrion,
     Other,
 }
 
+impl Part {
+    // Avoid claiming a copy count when any possible inheritance path has only one.
+    pub(super) fn single(self, build: Build, sex: Option<Sex>, role: Role) -> bool {
+        self.ways(Some(build), sex)
+            .into_iter()
+            .flatten()
+            .any(|way| {
+                way.is_single(role) || matches!(way, Way::Mitochondrion | Way::BoysY | Way::GirlsY)
+            })
+    }
+
+    /// Every way in which the place may be passed on. There are several if nobody says what the
+    /// child's sex or the genome build is. The ends of Y were taken from X, so they count as X's.
+    fn ways(self, build: Option<Build>, sex: Option<Sex>) -> [Option<Way>; 3] {
+        let of_sex = |boys, girls| match sex {
+            Some(Sex::Male) => [Some(boys), None],
+            Some(Sex::Female) => [Some(girls), None],
+            None => [Some(boys), Some(girls)],
+        };
+        let (always, never) = self.shares(build);
+        let [first, second] = match self {
+            Part::Mitochondrion => return [Some(Way::Mitochondrion), None, None],
+            Part::Other => return [Some(Way::Both), None, None],
+            Part::X(_) | Part::Y(_) if always => [None, None],
+            Part::X(_) => of_sex(Way::BoysX, Way::GirlsX),
+            Part::Y(_) => of_sex(Way::BoysY, Way::GirlsY),
+        };
+        [first, second, (!never).then_some(Way::Both)]
+    }
+
+    /// Whether the place surely lies in an end that X and Y share, and whether it surely doesn't.
+    fn shares(self, build: Option<Build>) -> (bool, bool) {
+        let each = match build {
+            Some(build) => [build.shares(self); 2],
+            None => [Build::Grch37, Build::Grch38].map(|build| build.shares(self)),
+        };
+        (each == [Some(true); 2], each == [Some(false); 2])
+    }
+}
+
 fn part<'v>(allele: &impl AlleleValues<'v>) -> Part {
     let Value::Text(name) = allele.value(Column::Chromosome) else {
         return Part::Other;
     };
-    // RefSeq's names have a version, and PLINK writes numbers.
-    let name = name.split_once('.').map_or(name, |(name, _)| name);
-    let position = || match allele.value(Column::Position) {
+    location(name, || match allele.value(Column::Position) {
         Value::Number(position) => position,
         _ => 0.0,
+    })
+}
+
+pub(super) fn location(name: &str, position: impl FnOnce() -> f64) -> Part {
+    // RefSeq's names have a version, and PLINK writes numbers.
+    let name = name.split_once('.').map_or(name, |(name, _)| name);
+    let name = match name.split_at_checked(3) {
+        Some((prefix, rest)) if prefix.eq_ignore_ascii_case("chr") => rest,
+        _ => name,
     };
-    match chromosome(name) {
+    match name {
         "X" | "x" | "23" | "NC_000023" => Part::X(position()),
         "Y" | "y" | "24" | "NC_000024" => Part::Y(position()),
-        "MT" | "26" | "NC_012920" | "NC_001807" => Part::Mitochondrion,
+        "M" | "m" | "MT" | "mt" | "mT" | "Mt" | "26" | "NC_012920" | "NC_001807" => {
+            Part::Mitochondrion
+        }
         _ => Part::Other,
     }
 }

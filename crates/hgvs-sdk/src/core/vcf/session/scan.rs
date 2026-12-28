@@ -10,36 +10,35 @@ use serde::Serialize;
 const DESCRIBED: usize = 1_000;
 
 /// A line that can't be read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(super) struct Unreadable {
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unreadable {
     /// Its place in the text of the file, counting from 1.
-    line: usize,
-    reason: String,
+    pub line: usize,
+    pub reason: String,
 }
 
 /// The lines that can't be read.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-pub(super) struct Unreadables {
-    count: usize,
-    first: Vec<Unreadable>,
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unreadables {
+    pub count: usize,
+    pub first: Vec<Unreadable>,
     /// How many rows could be read before some that couldn't, and how many couldn't by then.
     #[serde(skip)]
     gaps: Vec<(usize, usize)>,
 }
 
 impl Unreadables {
-    fn add(&mut self, line: usize, reason: String) {
-        self.count += 1;
-        if self.first.len() < DESCRIBED {
-            self.first.push(Unreadable { line, reason });
-        }
+    /// Reserve the row numbers of skipped lines, even after we stop describing them.
+    fn skip(&mut self, rows: usize, lines: impl ExactSizeIterator<Item = Unreadable>) {
+        self.count += lines.len();
+        self.first.extend(lines.take(DESCRIBED - self.first.len()));
+        self.reserve(rows, self.count);
     }
 
-    fn gap(&mut self, rows: usize) {
-        let before = self.gaps.last().map_or(0, |(_, count)| *count);
+    fn reserve(&mut self, rows: usize, skipped: usize) {
         match self.gaps.last_mut().filter(|(at, _)| *at == rows) {
-            Some((_, count)) => *count += 1,
-            None => self.gaps.push((rows, before + 1)),
+            Some((_, count)) => *count = skipped,
+            None => self.gaps.push((rows, skipped)),
         }
     }
 
@@ -69,10 +68,13 @@ impl Unreadables {
 /// Everything that is kept of a file.
 #[derive(Debug, Default)]
 pub(super) struct Contents {
+    pub(super) focus: Option<super::why::Focus>,
     pub(super) header: Header,
     /// The lines of the header, without their line endings.
     pub(super) header_lines: Vec<String>,
     pub(super) has_header: bool,
+    /// Last row before a focused search discards unrelated rows.
+    pub(super) file_rows: usize,
     pub(super) columns: Columns,
     pub(super) places: Places,
     pub(super) unreadable: Unreadables,
@@ -97,8 +99,6 @@ pub(super) struct Scan {
     /// Where the next line starts in the text.
     text_at: u64,
     line_number: usize,
-    /// How many rows there were, with those that can't be read.
-    rows: usize,
     /// A blank line that would be fine at the end of the file.
     blank: Option<usize>,
 }
@@ -112,7 +112,6 @@ impl Scan {
             at: 0,
             text_at: 0,
             line_number: 0,
-            rows: 0,
             blank: None,
         }
     }
@@ -191,23 +190,39 @@ impl Scan {
             self.blank.get_or_insert(self.line_number);
             return Ok(());
         }
+        let header = contents.header_lines.len();
+        let rows = contents.columns.rows();
         let unreadable = &mut contents.unreadable;
         if let Some(blank) = self.blank.take() {
-            unreadable.add(blank, blank_line(self.rows + 1));
+            let blanks = (blank..self.line_number).map(|line| Unreadable {
+                line,
+                reason: blank_line(line - header),
+            });
+            unreadable.skip(rows, blanks);
         }
-        self.rows += 1;
+        let number = self.line_number - header;
+        contents.file_rows = number;
         let row = text
-            .map_err(|fault| fault.in_row(self.rows))
-            .and_then(|text| Row::parse(text, self.rows).map(|row| (row, text)));
+            .map_err(|fault| fault.in_row(number))
+            .and_then(|text| Row::parse(text, number).map(|row| (row, text)));
         match row {
             Ok((row, text)) => {
-                contents.places.add(contents.columns.rows(), start);
+                if let Some(focus) = &mut contents.focus {
+                    if !focus.keep(&row) {
+                        return Ok(());
+                    }
+                    unreadable.reserve(rows, number - rows - 1);
+                }
+                contents.places.add(rows, start);
                 contents.columns.push(&row);
                 reader.row(contents, text);
             }
             Err(reason) => {
-                unreadable.add(self.line_number, reason);
-                unreadable.gap(contents.columns.rows());
+                let bad = Unreadable {
+                    line: self.line_number,
+                    reason,
+                };
+                unreadable.skip(rows, std::iter::once(bad));
             }
         }
         Ok(())

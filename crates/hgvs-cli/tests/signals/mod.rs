@@ -1,12 +1,18 @@
 //! Outside-in tests for clean single/double Ctrl-C (SIGINT) in commands, VCF and shell.
 
-#[cfg(unix)]
-use super::command;
-#[cfg(unix)]
+pub(crate) fn command() -> std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut child = super::command();
+        child.creation_flags(0x10); // CREATE_NEW_CONSOLE isolates Ctrl+C from the runner.
+        child
+    }
+    #[cfg(not(windows))]
+    super::command()
+}
 use hgvs_loopback::{Action, Call, serve_actions, serve_calls, serve_matching};
-#[cfg(unix)]
 use serde_json::{Value, json};
-#[cfg(unix)]
 use std::{
     fs::{self, File},
     io::{self, BufRead, BufReader, Write},
@@ -20,13 +26,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(unix)]
 const G1: &str = "NC_000001.11:g.942934A>T";
-#[cfg(unix)]
 const G2: &str = "NC_000007.14:g.140753336A>T";
-#[cfg(unix)]
 const G3: &str = "NC_000001.11:g.942935C>G";
-#[cfg(unix)]
 const G4: &str = "NC_000001.11:g.942936T>A";
 
 #[cfg(unix)]
@@ -139,13 +141,10 @@ print(json.dumps({
 }))
 "#;
 
-#[cfg(unix)]
 static NEXT_TEMP: AtomicUsize = AtomicUsize::new(0);
 
-#[cfg(unix)]
 struct TempDir(PathBuf);
 
-#[cfg(unix)]
 impl TempDir {
     fn new(label: &str) -> io::Result<Self> {
         let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
@@ -162,15 +161,25 @@ impl TempDir {
     }
 }
 
-#[cfg(unix)]
 impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn send_sigint(pid: u32) -> io::Result<()> {
+    let sent = Command::new("python")
+        .args(["-c", "import sys; sys.path.insert(0,sys.argv[1]); from check_connect import interrupt; interrupt(int(sys.argv[2]))"])
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../../sdk"))
+        .arg(pid.to_string())
+        .status()?;
+    assert!(sent.success(), "Could not send Ctrl+C");
+    Ok(())
+}
+
 #[cfg(unix)]
-fn send_sigint(pid: u32) -> io::Result<()> {
+pub(crate) fn send_sigint(pid: u32) -> io::Result<()> {
     let _ = Command::new("kill")
         .args(["-INT", &pid.to_string()])
         .status()?;
@@ -179,7 +188,6 @@ fn send_sigint(pid: u32) -> io::Result<()> {
 
 /// Looks again and again until `ready` returns something. The limit only ends a hung test.
 /// Every wait in these tests is for something seen rather than a fixed pause.
-#[cfg(unix)]
 fn wait_until<T>(
     limit: Duration,
     what: &str,
@@ -203,7 +211,6 @@ fn wait_until<T>(
     }
 }
 
-#[cfg(unix)]
 fn wait_exit(child: &mut Child, limit: Duration) -> io::Result<ExitStatus> {
     let status = wait_until(limit, "the command to stop", || child.try_wait());
     if status.is_err() {
@@ -238,7 +245,6 @@ impl HeldConfig {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_stalled_second_chunk_stdout_file() {
     let dir = TempDir::new("file").unwrap();
@@ -329,7 +335,6 @@ fn sigint_stalled_second_chunk_stdout_file() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_stalled_second_chunk_stdout_pipe() {
     let chunk1 = json!({"results": [super::parse_ok_row(G1), super::parse_ok_row(G2)]}).to_string();
@@ -418,7 +423,6 @@ fn sigint_stalled_second_chunk_stdout_pipe() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_vcf_output_file_leaves_no_file_behind() {
     let dir = TempDir::new("vcf-out").unwrap();
@@ -524,7 +528,6 @@ fn sigint_vcf_output_file_leaves_no_file_behind() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn double_sigint_stops_at_once() {
     // More than a pipe holds, so the command is stuck writing until someone reads.
@@ -553,6 +556,9 @@ fn double_sigint_stops_at_once() {
                 Duration::from_secs(15),
                 "a second Ctrl-C to stop the command",
                 || {
+                    if let Some(status) = child.try_wait()? {
+                        return Ok(Some(status));
+                    }
                     send_sigint(child.id())?;
                     child.try_wait()
                 },
@@ -573,7 +579,6 @@ fn double_sigint_stops_at_once() {
 /// The rows that were asked for, in order. A row from a pipe waits at most 0.25 seconds for others
 /// to fill its request (rule 10 of `how-does-a-batch-keep-several-requests-going.md`). So how the
 /// rows are shared out, and whether the last one has gone out yet, depends on the machine's speed.
-#[cfg(unix)]
 fn asked_for<'a>(calls: &[Call], rows: &[&'a str]) -> Vec<&'a str> {
     let of_call = |call: &'_ Call| {
         let asked = rows.iter().filter(|row| call.body.contains(**row));
@@ -584,7 +589,6 @@ fn asked_for<'a>(calls: &[Call], rows: &[&'a str]) -> Vec<&'a str> {
 
 /// Ctrl-C comes when rows 1 and 2 are written. Row 3 may then be held, or on its way.
 /// With `row_3_is_asked` it comes only once the service has row 3, so a later request is a new one.
-#[cfg(unix)]
 fn check_asked(calls: &[Call], rows: &[&str; 3], row_3_is_asked: bool) {
     let asked = asked_for(calls, rows);
     let may_be_held = !row_3_is_asked && asked == rows[..2];
@@ -595,13 +599,11 @@ fn check_asked(calls: &[Call], rows: &[&str; 3], row_3_is_asked: bool) {
 }
 
 /// Waits until the service has been asked for row 3. The limit only ends a hung test.
-#[cfg(unix)]
 fn wait_for_row_3(asked: &mpsc::Receiver<()>) -> io::Result<()> {
     let seen = asked.recv_timeout(Duration::from_secs(15));
     seen.map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "row 3 was never asked for"))
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_waiting_on_stdin_parse_exits_within_five_seconds() {
     for row_3_is_asked in [false, true] {
@@ -609,7 +611,6 @@ fn sigint_waiting_on_stdin_parse_exits_within_five_seconds() {
     }
 }
 
-#[cfg(unix)]
 fn sigint_waiting_on_stdin_parse(row_3_is_asked: bool) {
     let chunk1 = json!({"results": [super::parse_ok_row(G1), super::parse_ok_row(G2)]}).to_string();
     let (tx, rx) = mpsc::channel();
@@ -688,30 +689,23 @@ fn sigint_waiting_on_stdin_parse(row_3_is_asked: bool) {
     );
 }
 
-#[cfg(unix)]
 const VCF_STDIN_HEADER: &str = concat!(
     "##fileformat=VCFv4.2\n",
     "##reference=GRCh38\n",
     "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n",
 );
-#[cfg(unix)]
 const VCF_ROW1: &str = "chr1\t942934\t.\tG\tT\t.\tPASS\t.\n";
-#[cfg(unix)]
 const VCF_ROW2: &str = "chr7\t140753336\t.\tA\tT\t.\tPASS\t.\n";
-#[cfg(unix)]
 const VCF_ROW3: &str = "chr1\t942935\t.\tC\tG\t.\tPASS\t.\n";
 
 /// The rows above as the service is asked for them.
-#[cfg(unix)]
 const VCF_ASKED: [&str; 3] = ["chr1|942934|G|T", "chr7|140753336|A|T", "chr1|942935|C|G"];
 
-#[cfg(unix)]
 fn vcf_two_row_chunk() -> String {
     vcf_answer(&VCF_ASKED.join(" "))
 }
 
 /// The answer for those of rows 1 and 2 that the request has.
-#[cfg(unix)]
 fn vcf_answer(request: &str) -> String {
     let mut answer = json!({
         "assembly": "GRCh38",
@@ -742,7 +736,6 @@ fn vcf_answer(request: &str) -> String {
 }
 
 /// Answers rows 1 and 2, and leaves the request with row 3 open.
-#[cfg(unix)]
 fn hold_row_3(request: &str, asked: &mpsc::Sender<()>) -> Action {
     if request.contains(VCF_ASKED[2]) {
         let _ = asked.send(());
@@ -754,7 +747,6 @@ fn hold_row_3(request: &str, asked: &mpsc::Sender<()>) -> Action {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_waiting_on_stdin_vcf_output_file() {
     for row_3_is_asked in [false, true] {
@@ -762,7 +754,6 @@ fn sigint_waiting_on_stdin_vcf_output_file() {
     }
 }
 
-#[cfg(unix)]
 fn sigint_waiting_on_stdin_vcf_file(row_3_is_asked: bool) {
     let dir = TempDir::new("vcf-stdin").unwrap();
     let out_dir = dir.path().join("out");
@@ -852,7 +843,6 @@ fn sigint_waiting_on_stdin_vcf_file(row_3_is_asked: bool) {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_before_a_sorted_vcf_is_read_writes_nothing() {
     let ((status, stdout, stderr), calls) = serve_actions(
@@ -901,7 +891,6 @@ fn sigint_before_a_sorted_vcf_is_read_writes_nothing() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_waiting_on_stdin_vcf_stdout() {
     for row_3_is_asked in [false, true] {
@@ -909,7 +898,6 @@ fn sigint_waiting_on_stdin_vcf_stdout() {
     }
 }
 
-#[cfg(unix)]
 fn sigint_waiting_on_stdin_vcf(row_3_is_asked: bool) {
     let (tx, rx) = mpsc::channel();
     let ((status, lines, rest, stderr), calls) = serve_matching(
@@ -1164,7 +1152,6 @@ fn shell_ctrl_c_during_stalled_lookup_returns_to_prompt_and_keeps_settings() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_in_the_middle_of_a_genes_variants_says_how_many_came() {
     for (format, far) in [
@@ -1222,7 +1209,6 @@ fn sigint_in_the_middle_of_a_genes_variants_says_how_many_came() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn sigint_during_table_says_no_table_was_written() {
     let dir = TempDir::new("table-sigint").unwrap();
@@ -1272,8 +1258,12 @@ fn sigint_during_table_says_no_table_was_written() {
         );
     }
     assert!(!out_tsv.exists(), "interrupted table -o must leave no file");
+}
 
-    // 2. Ctrl-C while waiting for a table on stdin.
+#[cfg(unix)]
+#[test]
+fn sigint_before_a_table_arrives_on_stdin() {
+    let dir = TempDir::new("table-stdin").unwrap();
     let config = HeldConfig::new(dir.path(), "table-stdin").unwrap();
     let ((status, stdout, stderr), calls) = serve_actions(
         vec![],

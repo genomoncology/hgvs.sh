@@ -45,7 +45,7 @@ fn is_check(args: &[&str], change: &str, heading: &str, beside: &str) -> String 
 }
 
 /// Each way to write the place of V600E, and the build that it names.
-const WAYS: [&str; 44] = [
+const WAYS: [&str; 43] = [
     "NC_000007.14:g.140753336A>T",
     "NC_000007.14:140753335:A:T",
     "NC_000007.14:140753335:1:T",
@@ -60,7 +60,6 @@ const WAYS: [&str; 44] = [
     "chr7:140753336",
     "chr7:140,753,336 T>A",
     "chr7:140753336-140753336",
-    "7-140753336-A-T",
     "7:140753336:A:T",
     "chr7_140753336_A_T",
     "chr7|140753336|A|T",
@@ -94,6 +93,23 @@ const WAYS: [&str; 44] = [
 
 #[test]
 fn a_place_is_compared_however_it_is_written() {
+    // Without a build, the same text could be an identifier under a general heading.
+    is_ok(&[], G12S, "Place", "7-140753336-A-T");
+    let mixed = "Transcript\tcDNA\tNotes\nNM_004985.5\tc.34G>A\t7-140753336-A-T\nNM_004985.5\tc.34G>A\tchr7:g.140753336A>T\n";
+    let (rows, _) = table(&[], mixed);
+    assert_eq!(rows[0], ["ok", ""]);
+    assert_eq!(
+        rows[1],
+        [
+            "check",
+            "'chr7:g.140753336A>T' is on chromosome 7, and this answer is on chromosome 12."
+        ]
+    );
+    is_ok(&[], V600E, "Variant ID", "7-140753336-A-T");
+    assert_eq!(
+        is_check(&[], G12S, "Variant ID", "7-140753336-A-T"),
+        "'7-140753336-A-T' is on chromosome 7, and this answer is on chromosome 12."
+    );
     for place in WAYS {
         is_ok(&[], V600E, "Place", place);
         let note = is_check(&[], G12S, "Place", place);
@@ -523,7 +539,7 @@ fn findings(said: &str) -> Vec<&str> {
 /// A patient's second finding isn't a contradiction.
 #[test]
 fn a_column_with_other_findings_is_said_once() {
-    let head = "Transcript\tcDNA\tProtein\tcDNA 2\tProtein 2\tPlace 2\n";
+    let head = "Transcript\tcDNA\tProtein\tcDNA 2\tProtein 2\tVariant 2\n";
     let second = [
         "NM_004985.5\tc.34G>A\tp.Gly12Ser\tc.1799T>A\tp.Val600Glu\tchr7:g.140753336A>T\n",
         "NM_004333.6\tc.1799T>A\tp.Val600Glu\tc.34G>A\tp.Gly12Ser\t12-25245351-C-T\n",
@@ -536,7 +552,7 @@ fn a_column_with_other_findings_is_said_once() {
         assert_eq!(
             findings(&said),
             [
-                "Most changes in 'cDNA 2', 'Protein 2' and 'Place 2' aren't the ones that were looked up. They count as other findings, and no row is to check for them."
+                "Most changes in 'cDNA 2', 'Protein 2' and 'Variant 2' aren't the ones that were looked up. They count as other findings, and no row is to check for them."
             ]
         );
     }
@@ -915,9 +931,11 @@ fn a_wrong_place_beside_a_name_with_its_protein_change_is_to_check() {
         ],
         vec!["NM_000492.4", "c.1624G>T(p.Gly542*)", "chr7-117587778-G-T"],
     ];
-    let heads = ["Transcript", "HGVS", "cpra"];
+    let heads = ["Transcript", "HGVS", "gnomAD ID"];
     assert_eq!(table(&[], &sheet(&heads, &rows)).0, vec![["ok", ""]; 3]);
     rows[2][2] = "chr7-140753336-A-T";
+    let unnamed = ["Transcript", "HGVS", "cpra"];
+    assert_eq!(table(&[], &sheet(&unnamed, &rows)).0, vec![["ok", ""]; 3]);
     let (found, _) = table(&[], &sheet(&heads, &rows));
     assert_eq!(found[..2], vec![["ok", ""]; 2]);
     assert_eq!(found[2][0], "check", "{found:?}");

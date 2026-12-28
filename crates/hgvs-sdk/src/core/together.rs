@@ -4,7 +4,14 @@
 //! change's classification.
 
 use super::{
-    ClinVar, SearchResult, annotate::MAX_SAFE_INT, objects, optional, table::typed_protein,
+    ClinVar, SearchResult,
+    annotate::MAX_SAFE_INT,
+    objects, optional,
+    table::typed_protein,
+    vcf::present::{
+        HAPLOTYPE, LISTED, LISTED_FOR_ANOTHER, LISTED_NOT_COMPARED, LISTED_NOT_EXACT,
+        LISTED_ON_OTHER_BUILD, LISTED_WITHOUT_PLACE, TOGETHER,
+    },
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -63,6 +70,14 @@ pub struct ClinVarPartner {
     )]
     #[schemars(with = "String")]
     pub variant: Option<String>,
+    /// Path to the variant on the service, when supplied.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub address: Option<String>,
     /// Fields that this version doesn't know.
     #[serde(flatten)]
     pub more: Map<String, Value>,
@@ -185,17 +200,26 @@ impl ClinVar {
     /// What to say in a few words in place of "no record", if ClinVar has the change, or only a name
     /// of it, in another record than its own.
     pub fn elsewhere(&self) -> Option<Cow<'static, str>> {
+        let word = self.elsewhere_word()?;
+        Some(match self.beside().1 {
+            Some(found) if word == HAPLOTYPE => format!("{word} {}", found.name).into(),
+            _ => word.into(),
+        })
+    }
+
+    /// The same without the name of a haplotype, so that a filter can ask for it.
+    pub(super) fn elsewhere_word(&self) -> Option<&'static str> {
         match self {
             Self::Empty {
                 only_together: Some(_),
                 ..
-            } => Some("Only together with others".into()),
+            } => Some(TOGETHER),
             Self::Empty {
-                as_haplotype: Some(found),
+                as_haplotype: Some(_),
                 ..
-            } => Some(format!("As the haplotype {}", found.name).into()),
+            } => Some(HAPLOTYPE),
             Self::Empty { listed_by_name, .. } => {
-                listed_by_name.first().map(|one| one.in_short().into())
+                listed_by_name.first().map(ListedByName::in_short)
             }
             Self::Records { .. } => None,
         }
@@ -230,8 +254,13 @@ impl ClinVar {
     /// For which other changes ClinVar lists a name of the variant, a sentence for each record, with
     /// its number and its address. Say it before the variant's own classification.
     pub fn listed_in_full(&self) -> Vec<String> {
-        let found = self.listed_by_name();
-        let mut said: Vec<_> = found.iter().take(SHOWN).map(ListedByName::said).collect();
+        ListedByName::sentences(self.listed_by_name())
+    }
+}
+
+impl ListedByName {
+    pub(super) fn sentences(found: &[Self]) -> Vec<String> {
+        let mut said: Vec<_> = found.iter().take(SHOWN).map(Self::said).collect();
         let more = found.len() - said.len();
         if more > 0 {
             let records = if more == 1 { "record" } else { "records" };
@@ -241,9 +270,7 @@ impl ClinVar {
         }
         said
     }
-}
 
-impl ListedByName {
     /// Whether ClinVar gives the record another change for sure.
     pub fn is_another_change(&self) -> bool {
         self.place.is_none() && self.change.is_some()
@@ -255,12 +282,12 @@ impl ListedByName {
 
     fn in_short(&self) -> &'static str {
         match self.place.as_deref() {
-            None => "Name listed for another change",
-            Some("none") => "Listed without a place",
-            Some("not_exact") => "Listed without an exact place",
-            Some("other_build") => "Name listed on the other build",
-            Some("not_compared") => "Name listed, not compared",
-            Some(_) => "Name listed",
+            None => LISTED_FOR_ANOTHER,
+            Some("none") => LISTED_WITHOUT_PLACE,
+            Some("not_exact") => LISTED_NOT_EXACT,
+            Some("other_build") => LISTED_ON_OTHER_BUILD,
+            Some("not_compared") => LISTED_NOT_COMPARED,
+            Some(_) => LISTED,
         }
     }
 
@@ -305,7 +332,7 @@ impl ListedByName {
 }
 
 /// `1,234` for 1234.
-fn grouped(number: u64) -> String {
+pub fn grouped(number: u64) -> String {
     let digits = number.to_string();
     let mut said = String::new();
     for (at, digit) in digits.char_indices() {

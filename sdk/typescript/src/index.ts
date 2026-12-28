@@ -1,3 +1,6 @@
+export * from "./file_types.js";
+export * from "./files.js";
+
 export {
   annotate,
   annotateStream,
@@ -24,6 +27,8 @@ export {
   ConfigError,
   HgvsError,
   InvalidInputError,
+  InvalidVcfError,
+  UsageError,
   LimitError,
   NotFoundError,
   RateLimitError,
@@ -103,6 +108,8 @@ export type {
   ServiceInfo,
   ServiceLimits,
   Shift,
+  SomaticOnly,
+  StandsOut,
   Strand,
   TranscriptName,
   TranscriptsMode,

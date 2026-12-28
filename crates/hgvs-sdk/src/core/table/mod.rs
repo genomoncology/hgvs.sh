@@ -18,10 +18,21 @@ mod hidden;
 mod lookup;
 mod note;
 mod place;
+#[doc(hidden)]
+pub use place::{Address, address};
 mod questions;
 mod reading;
 mod remarks;
 mod same_protein;
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub mod session;
+#[cfg(feature = "excel")]
+pub use session::{
+    Correction, Saved,
+    plan::Plan,
+    results::{Difference, OneReason, OneRow, Rows, Summary, Which},
+};
 mod sheet;
 mod sheets;
 mod verdict;

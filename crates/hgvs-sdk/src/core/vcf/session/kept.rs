@@ -18,7 +18,7 @@ use std::ops::Range;
 /// The alleles of a block, unless its last row has more.
 const BLOCK: usize = 1 << 16;
 /// A block remembers how many rows start before every allele of this many.
-const COUNTED: usize = 1 << 8;
+const COUNTED: usize = 1 << 5;
 /// The bits of a number that isn't there. No number that the reader accepts has them.
 const MISSING: u64 = u64::MAX;
 /// REF can't be the last.
@@ -34,13 +34,17 @@ pub(super) struct Keep {
     pub(super) own: Option<usize>,
     /// Those that a question names, such as the father's.
     pub(super) others: Vec<usize>,
+    pub(super) phase: Option<usize>,
+    pub(super) caller: Option<super::super::Caller>,
 }
 
 impl Keep {
     /// Whether a question about the `wanted` samples can be answered from these.
     pub(super) fn has(&self, wanted: &Self) -> bool {
         let has = |place: &usize| self.own == Some(*place) || self.others.contains(place);
-        self.own == wanted.own && wanted.others.iter().all(has)
+        self.own == wanted.own
+            && wanted.others.iter().all(has)
+            && (wanted.phase.is_none() || self.phase == wanted.phase)
     }
 }
 
@@ -139,9 +143,11 @@ impl Texts {
 #[derive(Debug, Default)]
 struct Block {
     len: usize,
+    phase: Vec<super::super::Calls>,
+    somatic: Vec<Option<bool>>,
     /// How many rows of the file come before this block.
     rows_before: usize,
-    /// How many of its rows start before each 256th allele, so that finding an allele's row takes
+    /// How many of its rows start before each 32nd allele, so that finding an allele's row takes
     /// the same time everywhere in the block.
     rows_until: Vec<u32>,
     chrom: Numbers,
@@ -272,6 +278,11 @@ impl Columns {
 
     /// Keep a row.
     pub(super) fn push(&mut self, row: &Row<'_>) {
+        self.start_block();
+        self.add(row);
+    }
+
+    fn start_block(&mut self) {
         if self
             .blocks
             .last()
@@ -287,6 +298,9 @@ impl Columns {
                 ..Block::default()
             });
         }
+    }
+
+    fn add(&mut self, row: &Row<'_>) {
         let rows_here = self
             .blocks
             .last()
@@ -315,6 +329,14 @@ impl Columns {
         let own = row.with_sample(self.keep.own);
         for (place, (allele, alt)) in own.zip(row.alleles()).enumerate() {
             let number = |column| bits(&allele.value(column));
+            if let Some(caller) = self.keep.caller {
+                block.somatic.push(caller.somatic(row, place + 1));
+            }
+            if let Some(people) = self.keep.phase {
+                block
+                    .phase
+                    .push(super::super::Calls::read(row, place + 1, people));
+            }
             let genotype = self.genotypes.call(&allele);
             let carried = match allele.is_carried() {
                 Answer::No => 0,
@@ -440,6 +462,14 @@ pub(super) struct Kept<'a> {
 }
 
 impl Kept<'_> {
+    pub(super) fn calls(&self) -> super::super::Calls {
+        self.block
+            .phase
+            .get(self.index)
+            .copied()
+            .unwrap_or_default()
+    }
+
     /// The row as if this were its only allele, with what the columns hold.
     pub(super) fn row(&self) -> Row<'_> {
         Row {
@@ -505,6 +535,13 @@ impl<'a> AlleleValues<'a> for &'a Kept<'_> {
             Column::Quality => number(&self.block.quality),
             Column::AlleleFraction => number(&self.block.fraction),
             Column::CallerFraction => number(&self.block.caller_fraction),
+            Column::Somatic(_) | Column::CallerSomatic => self
+                .block
+                .somatic
+                .get(self.index)
+                .copied()
+                .flatten()
+                .map_or(Value::Missing, Value::Flag),
             Column::AltReads => number(&self.block.alt_reads),
             Column::Genotype => self.genotype(self.block.state.get(self.index) >> 3),
             Column::At(_, sample, reading) if self.columns.keep.own == Some(sample) => {

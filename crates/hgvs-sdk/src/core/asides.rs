@@ -1,7 +1,6 @@
-//! What the service adds to an answer in a sentence of its own: that a number is another place on the
-//! other genome build, and that a transcript has other bases than the genome.
+//! Sentences about a reading, a transcript or a ClinVar record.
 
-use super::{AnnotationResult, ClinVar, SearchResult, optional};
+use super::{AnnotationResult, ClinVar, ReadAs, SearchResult, TranscriptName, optional};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -53,7 +52,82 @@ pub struct NameNote {
     pub more: Map<String, Value>,
 }
 
+/// Submissions filed under inherited disease with somatic as their only stated origin.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SomaticOnly {
+    /// Submissions from tumors alone.
+    pub count: u32,
+    /// All submissions filed under inherited disease for this record.
+    pub total: u32,
+    /// The service's wording, including the counts.
+    pub message: String,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+pub(super) fn splice_site(bases: u64) -> String {
+    let unit = if bases == 1 { "base" } else { "bases" };
+    format!("{bases} {unit} from a splice site, so it may affect splicing")
+}
+
+pub(super) fn renamed(gene: &str, today: &str) -> String {
+    format!("{gene} is {today} today.")
+}
+
+impl TranscriptName {
+    /// Qualifications that belong to this transcript alone.
+    pub fn warnings(&self) -> impl Iterator<Item = String> {
+        self.gene_today
+            .iter()
+            .map(|today| renamed(&self.gene, today))
+            .chain(self.from_splice_site.map(splice_site))
+    }
+}
+
+impl ClinVar {
+    fn tumor_warnings(&self) -> impl Iterator<Item = (std::num::NonZeroU64, &str)> {
+        let records = match self {
+            Self::Records { records, .. } => records.as_slice(),
+            Self::Empty { .. } => &[],
+        };
+        records
+            .iter()
+            .filter_map(|r| Some((r.variant_id, r.somatic_only.as_ref()?.message.as_str())))
+    }
+
+    /// Identify the record even when a single table cell holds several classifications.
+    pub(super) fn tumor_notes(&self) -> impl Iterator<Item = String> {
+        self.tumor_warnings()
+            .map(|(id, message)| format!("ClinVar {id}: {message}"))
+    }
+}
+
+/// Keep the first occurrence of each nonempty sentence, in service order.
+pub(super) fn once(sentences: &[String]) -> Vec<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    sentences
+        .iter()
+        .map(String::as_str)
+        .filter(|s| !s.trim().is_empty() && seen.insert(*s))
+        .collect()
+}
+
 impl AnnotationResult {
+    /// Warnings about one allele, shared by all its transcript lines.
+    pub(crate) fn allele_warnings(&self) -> String {
+        let tumors = self.clinvar.iter().flat_map(ClinVar::tumor_warnings);
+        let mut notes: Vec<_> = tumors.map(|(_, text)| text.to_owned()).collect();
+        notes.extend(self.clinvar.iter().flat_map(ClinVar::listed_in_full));
+        notes.extend(
+            self.names
+                .iter()
+                .flatten()
+                .flat_map(TranscriptName::warnings),
+        );
+        once(&notes).join(" ")
+    }
+
     /// The sentences that the service adds to this answer, each once. If one is true of several
     /// transcripts, it names the first, and the others stand behind it.
     pub fn notes(&self) -> Vec<String> {
@@ -76,20 +150,24 @@ impl AnnotationResult {
         });
         let number = self.same_number_on_other_build.iter();
         let number = number.map(|there| there.message.clone());
-        number.chain(said).collect()
+        ReadAs::notes(self.read_as.as_deref(), number.chain(said)).collect()
     }
 
     /// The same for a table. What ClinVar lists under a name of the change stands here too, because the
     /// change's own record can fill the cells for ClinVar.
     pub fn notes_for_table(&self) -> Vec<String> {
         let listed = self.clinvar.iter().flat_map(ClinVar::listed_in_full);
-        listed.chain(self.notes()).collect()
+        listed
+            .chain(self.notes())
+            .chain(self.clinvar.iter().flat_map(ClinVar::tumor_notes))
+            .collect()
     }
 
     /// Make this the answer to a row of a file, which was sent in other words. A file's header names
     /// its build, and its output says nothing in sentences.
     pub fn answer_row(&mut self, row: &str) {
         row.clone_into(&mut self.input);
+        self.read_as = None;
         self.same_number_on_other_build = None;
         for name in self.names.iter_mut().flatten() {
             name.note = None;

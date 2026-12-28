@@ -61,6 +61,8 @@ const fn only(name: &'static str, source: Source, meaning: &'static str) -> Only
     }
 }
 
+pub(super) const WARNINGS: &str = "warnings";
+
 /// The columns beside the fields in [`COLUMNS`].
 pub static ONLY_COLUMNS: &[OnlyColumn] = &[
     only(
@@ -210,6 +212,11 @@ pub static ONLY_COLUMNS: &[OnlyColumn] = &[
         "Why the lookup failed, as a code.",
     ),
     only(
+        WARNINGS,
+        Source::AnyReply,
+        "The service's warnings about this allele, once each. Empty after a lookup with no warnings.",
+    ),
+    only(
         "error_message",
         Source::AnyReply,
         "The same in words, or why there was no lookup.",
@@ -219,6 +226,10 @@ pub static ONLY_COLUMNS: &[OnlyColumn] = &[
 impl TableColumn {
     /// Every column: the filter's fields first.
     pub fn all() -> impl Iterator<Item = Self> {
+        Self::listed().filter(|c| !matches!(c, Self::Field(field) if field.id.two_hits()))
+    }
+
+    fn listed() -> impl Iterator<Item = Self> {
         let fields = COLUMNS.iter().map(Self::Field);
         fields.chain(ONLY_COLUMNS.iter().map(Self::Only))
     }
@@ -237,6 +248,32 @@ impl TableColumn {
             Self::Field(field) | Self::Of(field, _) => field.name,
             Self::Only(column) => column.name,
         }
+    }
+
+    /// Numeric filters also accept identifiers. Keep those as text on export.
+    pub(super) fn numeric(self) -> bool {
+        match self {
+            Self::Field(field) | Self::Of(field, _) => {
+                matches!(field.kind, super::super::filter::Kind::Number)
+                    && field.id != Column::ClinVarId
+            }
+            Self::Only(column) => matches!(
+                column.name,
+                "row" | "location.number" | "location.total" | "names_available"
+            ),
+        }
+    }
+
+    /// The usual annotation table also has counts without a corresponding filter field.
+    pub(super) fn usual_number(header: &str) -> bool {
+        matches!(
+            header,
+            "gnomad.allele_count"
+                | "gnomad.allele_number"
+                | "gnomad.frequency"
+                | "gnomad.homozygotes"
+                | "gnomad.hemizygotes"
+        )
     }
 
     /// Where the value comes from.
@@ -291,22 +328,28 @@ pub enum ListedColumn {
     },
 }
 
-/// Every column with what a person has to know to use it.
+/// Every filter field and column with what a person has to know to use it.
 pub fn listed_columns() -> impl Iterator<Item = ListedColumn> {
-    TableColumn::all().map(|column| match column {
-        TableColumn::Field(field) | TableColumn::Of(field, _) => ListedColumn::Field {
-            field,
-            sorts: field.id.sorts(),
-            column: column.header(),
-        },
-        TableColumn::Only(only) => ListedColumn::Only {
-            name: only.name,
-            r#type: "column",
-            meaning: only.meaning,
-            sorts: false,
-            column: only.name,
-        },
-    })
+    TableColumn::listed().map(ListedColumn::from)
+}
+
+impl From<TableColumn> for ListedColumn {
+    fn from(column: TableColumn) -> Self {
+        match column {
+            TableColumn::Field(field) | TableColumn::Of(field, _) => ListedColumn::Field {
+                field,
+                sorts: field.id.sorts(),
+                column: column.header(),
+            },
+            TableColumn::Only(only) => ListedColumn::Only {
+                name: only.name,
+                r#type: "column",
+                meaning: only.meaning,
+                sorts: false,
+                column: only.name,
+            },
+        }
+    }
 }
 
 /// The columns that a person chose, in order.
@@ -316,6 +359,13 @@ pub struct TableColumns {
 }
 
 impl TableColumns {
+    /// The first column that reads a service reply, as typed.
+    pub fn lookup_field(&self) -> Option<&str> {
+        self.iter()
+            .find(|(_, column)| column.source() != Source::File)
+            .map(|(typed, _)| typed)
+    }
+
     /// Read a list such as `gene,protein,quality`.
     pub fn parse(line: &str) -> Result<Self, FilterError> {
         if line.trim().is_empty() {
@@ -371,7 +421,9 @@ impl TableColumns {
         for (_, column) in &mut self.chosen {
             match column {
                 TableColumn::Of(_, id) => *id = new(*id),
-                TableColumn::Field(field) if matches!(field.id, Column::Family(_)) => {
+                TableColumn::Field(field)
+                    if matches!(field.id, Column::Family(_) | Column::CallerSomatic) =>
+                {
                     *column = TableColumn::Of(field, new(field.id));
                 }
                 _ => {}
@@ -394,6 +446,14 @@ impl TableColumns {
                 && !fields.contains(&field)
             {
                 fields.push(field);
+            }
+        }
+        // These established fields bring the warnings on newer services too.
+        if self.iter().any(|(_, column)| column.name() == WARNINGS) {
+            for field in ["names.consequence", "clinvar.records.classifications.text"] {
+                if !fields.contains(&field) {
+                    fields.push(field);
+                }
             }
         }
         if fields.is_empty() && sources().any(|source| source == Source::AnyReply) {

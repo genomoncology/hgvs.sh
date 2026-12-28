@@ -1,6 +1,6 @@
 //! A saved selection stays local. Only its resolved fields go on the wire.
 
-use super::{command, single};
+use super::command;
 use hgvs_loopback::replay;
 use serde_json::{Value, json};
 
@@ -77,7 +77,7 @@ fn cli_resolves_selection_before_sending_one_request() {
         assert_eq!(calls.len(), 1, "arguments {args:?} and variables {vars:?}");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            single()
+            json!({"variant":"test","transcripts":"canonical","fields":["clinvar.records.variant_id"]})
         );
         assert!(output.status.success(), "selection failed");
         assert!(output.stderr.is_empty(), "unexpected diagnostic");
@@ -120,7 +120,7 @@ fn protein_profile_alone_selects_only_names_protein() {
     assert_eq!(calls.len(), 1);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        json!({"variant":"test","assembly":"GRCh38","transcripts":"canonical","fields":["names.protein.hgvs_p"]})
+        json!({"variant":"test","transcripts":"canonical","fields":["names.protein.hgvs_p"]})
     );
     assert_eq!(
         serde_json::from_slice::<Value>(&output.stdout).unwrap(),
@@ -244,7 +244,7 @@ fn mixed_batch_uses_the_selected_profile() {
     assert_eq!(calls.len(), 1);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        json!({"variants":["test","bad"],"assembly":"GRCh38","transcripts":"canonical","fields":["clinvar.records.variant_id"]})
+        json!({"variants":["test","bad"],"transcripts":"canonical","fields":["clinvar.records.variant_id"]})
     );
     assert!(output.status.success(), "mixed batch failed");
     let rows = serde_json::Deserializer::from_slice(&output.stdout)

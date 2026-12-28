@@ -7,15 +7,24 @@ use super::Column;
 /// The answers that gnomAD gives.
 pub(super) const ANSWERS: &[&str] = &["seen", "zero", "not_seen", "not_covered"];
 
-/// The groups that `gnomad_max_af` compares. They are gnomAD's own choice for its highest group.
-pub(super) const COMPARED: &[&str] = &["afr", "amr", "eas", "mid", "nfe", "sas"];
-
-/// The groups that gnomAD leaves out of its highest one.
-const LEFT_OUT: &[&str] = &["asj", "fin", "remaining"];
+/// The six groups used by `gnomad_max_af`, followed by the three gnomAD leaves out.
+pub(super) const GROUPS: &[&str] = &[
+    "afr",
+    "amr",
+    "eas",
+    "mid",
+    "nfe",
+    "sas",
+    "asj",
+    "fin",
+    "remaining",
+];
+pub(super) const COMPARED: &[&str] = GROUPS.split_at(6).0;
+pub(super) const LEFT_OUT: &[&str] = GROUPS.split_at(6).1;
 
 /// ClinGen's least number of alleles for a group whose frequency counts against a variant
 /// (pmc.ncbi.nlm.nih.gov/articles/PMC6188666).
-const LARGE: u64 = 2_000;
+pub(super) const LARGE: u64 = 2_000;
 /// The highest frequency that counts as rare.
 const RARE: f64 = 0.01;
 
@@ -51,11 +60,16 @@ pub(super) fn frequency(reply: Option<&AnnotationResult>, column: Column) -> Opt
     let Some(gnomad) = reply.and_then(|reply| reply.gnomad.as_deref()) else {
         return Some(Value::Unknown);
     };
-    let names_group = matches!(column, Column::GnomadMaxGroup | Column::GnomadMaxAn);
+    let names_group = matches!(
+        column,
+        Column::GnomadMaxGroup | Column::GnomadMaxAn | Column::GnomadAnyGroup
+    );
     Some(match gnomad.status {
         _ if column == Column::Gnomad => Value::Text(word(gnomad.status)),
         // Nobody has it, and the groups say whether enough people were read to know.
-        GnomadStatus::Zero if column == Column::GnomadMaxAf => counted(gnomad, column),
+        GnomadStatus::Zero if matches!(column, Column::GnomadMaxAf | Column::GnomadAnyGroupAf) => {
+            counted(gnomad, column)
+        }
         GnomadStatus::Zero | GnomadStatus::NotSeen if !names_group => Value::Number(0.0),
         GnomadStatus::Seen => counted(gnomad, column),
         _ => Value::Missing,
@@ -106,12 +120,16 @@ fn counted(gnomad: &Gnomad, column: Column) -> Value<'_> {
     }
     // Among small groups a copy says something, and no copy says nothing.
     let in_small = || highest(groups, COMPARED, 0).filter(|(share, _)| *share > 0.0);
-    let found = highest(groups, COMPARED, LARGE).or_else(in_small);
+    let found = match column {
+        Column::GnomadAnyGroupAf | Column::GnomadAnyGroup => highest(groups, GROUPS, LARGE),
+        _ => highest(groups, COMPARED, LARGE).or_else(in_small),
+    };
     let owner = found.filter(|(share, _)| *share > 0.0);
     match column {
-        Column::GnomadMaxGroup => owner.map_or(Value::Missing, |(_, group)| {
-            Value::Text(group.group.as_str())
-        }),
+        Column::GnomadMaxGroup | Column::GnomadAnyGroup => owner
+            .map_or(Value::Missing, |(_, group)| {
+                Value::Text(group.group.as_str())
+            }),
         Column::GnomadMaxAn => count(owner.map(|(_, group)| group.allele_number)),
         _ => share(found.map(|(share, _)| share)),
     }
@@ -129,7 +147,7 @@ pub(super) fn cannot_say(reply: &AnnotationResult, compares: bool) -> Option<&st
 }
 
 /// The highest frequency among these groups with at least `least` alleles, and the group that has
-/// it. Of two alike, the one with more alleles.
+/// it. Break ties in favor of compared groups, then more alleles.
 fn highest<'r>(
     groups: &'r [GnomadGroup],
     names: &[&str],
@@ -140,7 +158,9 @@ fn highest<'r>(
         .filter(|group| names.contains(&group.group.as_str()) && group.allele_number >= least);
     let shares = large.filter_map(|group| Some((group.frequency?, group)));
     shares.max_by(|(one, first), (other, second)| {
-        let order = one.total_cmp(other);
-        order.then(first.allele_number.cmp(&second.allele_number))
+        let compared = |g: &GnomadGroup| COMPARED.contains(&g.group.as_str());
+        one.total_cmp(other)
+            .then_with(|| compared(first).cmp(&compared(second)))
+            .then(first.allele_number.cmp(&second.allele_number))
     })
 }

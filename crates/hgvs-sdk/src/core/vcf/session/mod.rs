@@ -14,33 +14,40 @@ mod replies;
 mod run;
 mod scan;
 mod text;
+pub mod view;
+mod why;
+pub use why::{Condition as Unmet, Explanation, Location, Reason, Search, Variant, Verdict};
 
 #[cfg(test)]
 mod tests;
 
-pub use ask::{Ask, Fault, Named, Who, conditions, write};
-pub use choices::{Choices, Wish as ChoicesWish};
+pub use ask::{Ask, Capabilities, Fault, Named, Who, conditions, write};
+pub use choices::{Choice, Choices, Range as ChoiceRange, Wish as ChoicesWish};
 pub use counts::{Count as FilterCount, Found, Wish as CountsWish};
 pub use diagram::{DiagramData, DiagramKind, DiagramResult, DiagramWho, QuestionCounts, Slice};
-pub use notes::Told;
+pub use hold::Held;
+pub use notes::{Confirmed, Counts, Note, Told};
 pub use replies::Answered;
+pub use scan::{Unreadable, Unreadables};
 
-use super::super::filter::Answer;
+use super::super::{BatchRequest, cells, filter::Answer, xlsx};
 use super::{AnnotatedVcf, Cast, Header, Lookup, NoteField, Outcome, Row, Source, Summary, Table};
 use ask::{Crew, Plans};
 use choices::{Count, Wish};
 use counts::Counting;
 use diagram::Diagrams;
-use hold::Held;
-use kept::Keep;
-use notes::{Counts, Notes};
+use kept::{Keep, RowPlace};
+use notes::Notes;
 use replies::{Received, Replies, Wanted};
 use run::{Entry, Marks as Alleles, Place, Plan, Related, Run};
-use scan::{Contents, Reader, Scan, Unreadables};
+use scan::{Contents, Reader, Scan};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ops::Range;
 use text::Passage;
+
+const NEED_GENES: &str =
+    "two_hits needs gene names from the service, so ask for the two_hits filter first.";
 
 /// The bytes of the file to ask for at first, so that the first rows show soon, and later.
 const FIRST_PIECE: u64 = 1 << 17;
@@ -50,7 +57,9 @@ const TEXT_ROOM: usize = 16 << 20;
 /// How many of the first results keep their text while the file is read.
 const FIRST_RESULTS: usize = 200;
 /// How many rows to look at before anything else may happen.
-const ROWS_AT_ONCE: usize = 1 << 15;
+const ROWS_AT_ONCE: usize = 1 << 13;
+/// The same for the diagrams while somebody presses keys. Each row of them takes longer.
+const ROWS_BESIDE_KEYS: usize = 1 << 10;
 /// How many results to write at once.
 const SAVED_AT_ONCE: usize = 1_000;
 /// The most results in one part of a saved file, when each part may read the file from its start.
@@ -200,18 +209,28 @@ impl Output {
 /// How to save the results.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Form {
+    #[serde(skip)]
+    offline: bool,
     format: Format,
     /// The columns of a table. None are the command's usual ones, whatever the page shows.
     columns: Option<Vec<String>>,
     /// Also the variants that the filter hides and that have a note.
     #[serde(default, rename = "withHiddenNotes")]
     with_hidden_notes: bool,
+    /// Of the results, only the variants that have a note.
+    #[serde(skip)]
+    only_notes: bool,
+    /// A variant that the filter hides has no note in the file, also if its row is there for
+    /// another one. What goes along is told by name.
+    #[serde(skip)]
+    is_exact: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Format {
+pub(crate) enum Format {
     Tsv,
+    Xlsx,
     Vcf,
 }
 
@@ -219,6 +238,8 @@ enum Format {
 #[derive(Debug)]
 struct Tally {
     form: Form,
+    /// Count known transcript lines when reporting the size of a workbook.
+    workbook_fields: Option<Vec<String>>,
     /// What to ask for. None if nothing is looked up.
     scopes: Vec<Wanted>,
     /// What the file has, once that is known.
@@ -230,7 +251,38 @@ struct Tally {
     waiting: usize,
     refused: usize,
     failed: usize,
+    /// What the file has though the table hasn't, by name, and how many more there are.
+    along: (Vec<String>, usize),
     is_done: bool,
+}
+
+/// So many variants are named.
+const NAMED: usize = 3;
+
+native_only! {
+    impl Form {
+        /// A VCF with annotations only when a client was attached.
+        pub(crate) fn native(offline: bool, format: Format) -> Self {
+            Self {
+                offline,
+                format,
+                columns: None,
+                with_hidden_notes: false,
+                only_notes: false,
+                is_exact: false,
+            }
+        }
+
+        /// Which of the variants with a note it has.
+        pub(crate) fn with_notes(self, only_notes: bool, with_hidden_notes: bool) -> Self {
+            Self {
+                only_notes,
+                with_hidden_notes,
+                is_exact: true,
+                ..self
+            }
+        }
+    }
 }
 
 impl Tally {
@@ -239,6 +291,7 @@ impl Tally {
         ToSave {
             to_look_up: self.waiting,
             hidden_notes,
+            along: self.along.clone(),
             refused: has_all.then_some(self.refused),
             failed: has_all.then_some(self.failed),
         }
@@ -249,9 +302,13 @@ impl Tally {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToSave {
-    to_look_up: usize,
+    pub(crate) to_look_up: usize,
     /// How many variants with a note the file won't have, because the filter hides them.
     hidden_notes: usize,
+    /// What the file has though the table hasn't, by name, and how many more there are. A page
+    /// doesn't ask for it.
+    #[serde(skip)]
+    pub along: (Vec<String>, usize),
     /// How many the service refused, once every reply is there.
     #[serde(skip_serializing_if = "Option::is_none")]
     refused: Option<usize>,
@@ -263,10 +320,13 @@ pub struct ToSave {
 #[derive(Debug)]
 struct Saving {
     is_vcf: bool,
+    book: Option<xlsx::Book>,
     output: Output,
     /// Whether somebody chose the columns.
     has_columns: bool,
     with_hidden_notes: bool,
+    only_notes: bool,
+    is_exact: bool,
     /// The notes as they were when somebody saved.
     notes: BTreeMap<Place, String>,
     /// What the file has: the results, and the hidden variants with a note if those were asked
@@ -296,12 +356,19 @@ struct Saving {
 }
 
 impl Saving {
-    fn new(form: &Form, output: Output, notes: &Notes) -> Self {
-        Self {
+    fn new(form: &Form, output: Output, notes: &Notes) -> Result<Self, Fault> {
+        let book = (form.format == Format::Xlsx)
+            .then(xlsx::Book::new)
+            .transpose()
+            .map_err(book_error)?;
+        Ok(Self {
+            book,
             is_vcf: form.format == Format::Vcf,
             output,
             has_columns: form.columns.is_some(),
             with_hidden_notes: form.with_hidden_notes,
+            only_notes: form.only_notes,
+            is_exact: form.is_exact,
             notes: notes.texts(),
             listed: None,
             sorted: None,
@@ -316,7 +383,7 @@ impl Saving {
             texts: Texts::default(),
             ready: String::new(),
             is_done: false,
-        }
+        })
     }
 
     /// Go on with the next part once this one is written.
@@ -357,28 +424,28 @@ impl Saving {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress<'a> {
-    bytes_read: u64,
-    bytes_total: u64,
+    pub(crate) bytes_read: u64,
+    pub(crate) bytes_total: u64,
     /// Whether the file is read, every allele is decided, and the results have their order.
-    done: bool,
-    variants: usize,
+    pub(crate) done: bool,
+    pub(crate) variants: usize,
     /// Those that match.
-    results: usize,
+    pub(crate) results: usize,
     /// Those that a page can show: the ones that match, and the unknown ones if they were asked
     /// for.
     listed: usize,
-    unknown: usize,
-    to_look_up: usize,
-    looked_up: usize,
-    failed: usize,
+    pub(crate) unknown: usize,
+    pub(crate) to_look_up: usize,
+    pub(crate) looked_up: usize,
+    pub(crate) failed: usize,
     /// Whether the count of results is the last one.
     decided: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    held: Option<Held>,
+    pub(crate) held: Option<Held>,
     #[serde(skip_serializing_if = "is_false")]
     save_needs_lookups: bool,
     #[serde(skip_serializing_if = "is_zero")]
-    counts_to_look_up: usize,
+    pub(crate) counts_to_look_up: usize,
     conditions: Vec<Condition<'a>>,
     related: Vec<Related<'a>>,
     #[serde(flatten)]
@@ -406,9 +473,9 @@ fn is_false(value: &bool) -> bool {
 }
 
 /// A cell of a page.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
-enum Cell {
+pub enum Cell {
     /// The value. Empty if the file or the service has none.
     Text(String),
     /// Why there is no value.
@@ -419,13 +486,15 @@ enum Cell {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-enum State {
+pub enum State {
     /// It isn't looked up yet.
     Waiting,
     /// The service has no record of the allele. The reason says where else ClinVar has it, if it does.
     None,
+    /// The requested value could not be determined.
+    Unknown,
     /// The service refused the allele.
     Refused,
     /// The lookup failed.
@@ -435,28 +504,32 @@ enum State {
 }
 
 /// One allele of a page.
-#[derive(Debug, Serialize)]
-struct Shown {
-    row: usize,
-    alt: String,
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+pub struct Shown {
+    /// Partners in the current two_hits question.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partners: Option<Vec<super::Partner>>,
+    pub row: usize,
+    pub alt: String,
     /// As the service names it. None if it can't be looked up.
-    name: Option<String>,
+    pub name: Option<String>,
     #[serde(skip_serializing_if = "str::is_empty")]
-    note: String,
-    lines: Vec<Vec<Cell>>,
+    pub note: String,
+    pub saved: bool,
+    pub lines: Vec<Vec<Cell>>,
     /// What the filter says about each line, if they may differ.
     #[serde(skip_serializing_if = "Option::is_none")]
-    answers: Option<Vec<&'static str>>,
+    pub answers: Option<Vec<&'static str>>,
     /// The transcripts that match and have no line.
     #[serde(rename = "matchedElsewhere", skip_serializing_if = "Vec::is_empty")]
-    elsewhere: Vec<Elsewhere>,
+    pub elsewhere: Vec<Elsewhere>,
 }
 
-#[derive(Debug, Serialize)]
-struct Elsewhere {
-    gene: String,
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+pub struct Elsewhere {
+    pub gene: String,
     /// None if only the gene is known, because it has no canonical transcript.
-    transcript: Option<String>,
+    pub transcript: Option<String>,
 }
 
 /// What the filter says about the transcripts of one result.
@@ -469,34 +542,40 @@ struct Marks {
 /// Which part of the results a page shows.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 pub struct View {
-    from: usize,
-    count: usize,
+    pub from: usize,
+    pub count: usize,
     /// Only those that have a note.
     #[serde(default)]
-    noted: bool,
+    pub noted: bool,
 }
 
 /// A page of results.
 #[derive(Debug, Serialize)]
 pub struct Page<'a> {
     header: &'a [String],
-    entries: Vec<Shown>,
-    total: usize,
+    pub(crate) entries: Vec<Shown>,
+    pub(crate) total: usize,
+}
+
+fn book_error(e: std::io::Error) -> Fault {
+    Fault::new("xlsx", &e.to_string())
 }
 
 /// A part of the file to save.
 #[derive(Debug, Serialize)]
 pub struct Saved {
-    text: String,
-    done: bool,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<Vec<u8>>,
+    pub done: bool,
 }
 
 /// Alleles for the page to send.
 #[derive(Debug, Serialize)]
 pub struct ToSend {
-    id: u32,
-    alleles: usize,
-    body: String,
+    pub id: u32,
+    pub alleles: usize,
+    pub body: String,
 }
 
 #[derive(Debug)]
@@ -515,8 +594,14 @@ pub struct Session {
     texts: Texts,
     /// The page that was asked for last.
     view: View,
-    notes: Notes,
+    pub(crate) notes: Notes,
+    /// The results that have a note, if a viewer shows only those.
+    noted: Option<Vec<Place>>,
     saving: Option<Saving>,
+    /// The caller numbers its streams so a late stop or confirmation cannot affect another.
+    save_id: Option<u64>,
+    /// Only the notes actually covered by the finished stream, until the caller confirms it.
+    pending: Option<notes::Written>,
     /// Rows that wait for alleles that were sent.
     asked: BTreeSet<Place>,
     /// It asked for the bytes from here on.
@@ -532,11 +617,70 @@ pub struct Session {
     counting: Option<Counting>,
     /// Circle and chart counts beside the question, one slot per kind.
     diagrams: Diagrams,
+    /// Whether the diagrams are counted while the file is still read.
+    counts_along: bool,
     /// Why the file that was being saved can't be finished.
     broke_saving: Option<Fault>,
     /// Whether that file needs lookups that nobody has fetched. The page is told, because it may
     /// have heard before that there are none.
     save_needs_lookups: bool,
+}
+
+native_only! {
+    impl Session {
+        /// Keep the file index and edits, but no answers or outstanding requests.
+        pub(crate) fn forget_answers(&mut self) {
+            self.replies = Replies::default();
+            self.run = None;
+            self.output = None;
+            self.asked.clear();
+            self.finish_question();
+        }
+
+        pub(crate) fn pairs_pending(&self) -> bool {
+            self.run.as_ref().is_some_and(Run::pairs_pending) || self.diagrams.pairs_pending()
+        }
+
+        /// First unresolved data row of the current question or save.
+        pub(crate) fn first_pending(&self) -> Option<usize> {
+            let run = self.run.as_ref()?;
+            let choices = self
+                .count
+                .as_ref()
+                .and_then(|c| c.watch.run.first_pending());
+            let page = self.viewed(run).0.into_iter().find_map(|place| {
+                let output = self.output.as_ref()?;
+                (output.looks_up && self.outcome(run, output, place).is_none())
+                    .then(|| self.row_of(place))
+                    .flatten()
+            });
+            let saving = self
+                .saving
+                .as_ref()
+                .and_then(|s| self.row_of(s.rest().first()?.place));
+            run.first_pending()
+                .into_iter()
+                .chain(choices)
+                .chain(self.diagrams.first_pending())
+                .chain(saving)
+                .chain(page)
+                .min()
+                .map(|row| self.contents.unreadable.number(row))
+        }
+
+        /// The first requested row of a reread, or the next row in a scan.
+        pub(crate) fn next_row(&self) -> usize {
+            let passage = match self.asker {
+                Some((Asker::Saving, _)) => self.saving.as_ref().and_then(|s| s.texts.passage.as_ref()),
+                Some((Asker::View, _)) => self.texts.passage.as_ref(),
+                _ => None,
+            };
+            if let Some(row) = passage.and_then(|p| p.wanted.front()) {
+                return self.contents.unreadable.number(*row);
+            }
+            self.contents.columns.rows() + self.contents.unreadable.count + 1
+        }
+    }
 }
 
 impl Session {
@@ -555,7 +699,10 @@ impl Session {
             texts: Texts::default(),
             view: View::default(),
             notes: Notes::default(),
+            noted: None,
             saving: None,
+            save_id: None,
+            pending: None,
             asked: BTreeSet::new(),
             asker: None,
             broken: None,
@@ -564,6 +711,7 @@ impl Session {
             tally: None,
             counting: None,
             diagrams: Diagrams::default(),
+            counts_along: false,
             broke_saving: None,
             save_needs_lookups: false,
         })
@@ -579,7 +727,7 @@ impl Session {
         self.crew.who()
     }
 
-    fn known_header(&self) -> Option<&Header> {
+    pub(crate) fn known_header(&self) -> Option<&Header> {
         let is_read = self.contents.has_header;
         let read = is_read.then_some(&self.contents.header);
         read.or(self.header.as_ref())
@@ -596,9 +744,15 @@ impl Session {
 
     /// Ask something else. The kept columns answer it, unless it is about somebody else.
     pub fn ask(&mut self, ask: Ask) -> Result<(), Fault> {
-        let plans = Plans::new(self.plans.named.clone(), ask)?;
+        self.ask_on(self.plans.named.clone(), ask)
+    }
+
+    /// Change the file's build before looking anything up.
+    pub(crate) fn ask_on(&mut self, named: Named, ask: Ask) -> Result<(), Fault> {
+        let mut plans = Plans::new(named, ask)?;
         let is_gone = self.gone().is_some();
-        if let Some((plan, crew)) = self.plan(&plans)? {
+        if let Some(header) = self.known_header() {
+            let (plan, crew) = plans.resolve(header)?;
             self.output = Some(output(&plans, &plan, &crew.cast));
             let had_failures = self.replies.forget_failures();
             // Before the header is read again, whose values to keep is still open.
@@ -623,20 +777,31 @@ impl Session {
             self.read_again();
         }
         self.plans = plans;
+        self.finish_question();
+        Ok(())
+    }
+
+    fn finish_question(&mut self) {
         self.count = None;
         self.tally = None;
         self.counting = None;
         self.diagrams = Diagrams::default();
         self.saving = None;
+        self.save_id = None;
+        self.pending = None;
         self.broke_saving = None;
         self.view = View::default();
         self.texts.passage = None;
-        Ok(())
+        self.save_needs_lookups = false;
     }
 
     /// Read the file from its start, for the values of somebody else.
     fn read_again(&mut self) {
         let before = std::mem::take(&mut self.contents);
+        self.contents.focus = before.focus.map(|mut focus| {
+            focus.near.clear();
+            focus
+        });
         if before.has_header {
             self.header = Some(before.header);
         }
@@ -660,7 +825,9 @@ impl Session {
     fn start_again(&mut self) -> Result<(), Fault> {
         self.run = self.plan(&self.plans)?.map(|(plan, _)| Run::new(plan));
         self.asked.clear();
-        self.count = None;
+        if let Some(count) = self.count.take().filter(|c| c.wish.complete) {
+            self.choices(count.wish)?;
+        }
         self.tally = None;
         if let Some(counting) = self.counting.take() {
             self.counting = self.counting_of(counting.wish)?;
@@ -692,6 +859,7 @@ impl Session {
         }
         if let Some(count) = &mut self.count
             && !count.is_done(&self.contents)
+            && (self.scan.is_none() || count.watch.run.phase().is_none())
         {
             count.go_on(&self.contents, &self.replies, ROWS_AT_ONCE);
             return Step::Busy;
@@ -706,10 +874,21 @@ impl Session {
         if let Some((at, piece)) = saving.and_then(|saving| saving.texts.wants()) {
             return self.read(Asker::Saving, at, piece);
         }
+        // Two hits are known only at the end of the file.
+        if self.counts_along
+            && self.scan.is_some()
+            && !self.diagrams.pairs_pending()
+            && self.count_diagrams()
+        {
+            return Step::Busy;
+        }
         if let Some(scan) = &self.scan {
             let at = scan.at();
             let piece = at.clamp(FIRST_PIECE, PIECE);
             return self.read(Asker::Scan, at, piece);
+        }
+        if let Some(run) = &mut self.run {
+            run.finish_pairs(&self.contents);
         }
         if let Some(run) = &mut self.run
             && !run.is_sorted()
@@ -724,14 +903,21 @@ impl Session {
         {
             return Step::Busy;
         }
-        if self
-            .diagrams
-            .go_on(&self.contents, &self.replies, ROWS_AT_ONCE)
-        {
+        if self.count_diagrams() {
             return Step::Busy;
         }
         self.look_what_to_save_needs();
         Step::Idle
+    }
+
+    /// Count some more rows for the diagrams. False if there are none left.
+    fn count_diagrams(&mut self) -> bool {
+        let rows = if self.counts_along {
+            ROWS_BESIDE_KEYS
+        } else {
+            ROWS_AT_ONCE
+        };
+        self.diagrams.go_on(&self.contents, &self.replies, rows)
     }
 
     /// Note whether the saved file needs lookups. After a batch, that is so until none is left.
@@ -799,7 +985,12 @@ impl Session {
             return Ok(());
         };
         let mut watcher = Watcher {
-            plans: &self.plans,
+            plans: &mut self.plans,
+            count_phase: self
+                .counting
+                .as_ref()
+                .and_then(Counting::phase)
+                .or_else(|| self.diagrams.phase()),
             replies: &self.replies,
             run: &mut self.run,
             output: &mut self.output,
@@ -815,6 +1006,10 @@ impl Session {
             self.scan = Some(scan);
         } else {
             self.reads_again = false;
+            if self.notes.place(&self.contents) {
+                self.find_noted();
+                self.tally = None;
+            }
         }
         Ok(())
     }
@@ -876,6 +1071,16 @@ impl Session {
         })
     }
 
+    /// Lines skipped while reading this file.
+    pub fn unreadable(&self) -> &Unreadables {
+        &self.contents.unreadable
+    }
+
+    /// Counts of current notes and changes since the last successful write.
+    pub fn note_counts(&self) -> Counts {
+        self.notes.counts()
+    }
+
     /// Whether the file was read to its end.
     pub fn is_read(&self) -> bool {
         self.scan.is_none() && self.broken.is_none()
@@ -908,15 +1113,31 @@ impl Session {
     fn viewed(&self, run: &Run) -> (Vec<Place>, usize) {
         let View { from, count, noted } = self.view;
         if !noted {
-            return (run.alleles(from, count), run.listed());
+            let all = self.noted.as_ref().map(Vec::len);
+            let shown = self.on_screen(run, from, count);
+            return (shown, all.unwrap_or(run.listed()));
         }
         let all = run.among(self.notes.places());
         let shown = all.iter().skip(from).take(count).copied();
         (shown.collect(), all.len())
     }
 
+    /// The results from one on, or those of them with a note if a viewer shows only those.
+    fn on_screen(&self, run: &Run, from: usize, count: usize) -> Vec<Place> {
+        match &self.noted {
+            Some(all) => all.iter().skip(from).take(count).copied().collect(),
+            None => run.alleles(from, count),
+        }
+    }
+
     /// The part of the results that a page shows. None if its text must be read first.
     pub fn page(&mut self, view: View) -> Option<Page<'_>> {
+        self.page_for(view, false)
+    }
+
+    // Text pages render the status alongside a blank frequency. Only frames
+    // need its cause in the frequency cell itself.
+    pub(crate) fn page_for(&mut self, view: View, frame: bool) -> Option<Page<'_>> {
         self.view = view;
         if self.reads_again {
             return None;
@@ -930,7 +1151,7 @@ impl Session {
         let (run, output) = (self.run.as_ref()?, self.output.as_ref()?);
         let shown = places
             .into_iter()
-            .filter_map(|place| self.shown(run, output, place));
+            .filter_map(|place| self.shown(run, output, place, frame));
         Some(Page {
             header: output.table.header(),
             entries: shown.collect(),
@@ -938,7 +1159,7 @@ impl Session {
         })
     }
 
-    fn shown(&self, run: &Run, output: &Output, place: Place) -> Option<Shown> {
+    fn shown(&self, run: &Run, output: &Output, place: Place, frame: bool) -> Option<Shown> {
         let allele = self.contents.columns.allele(place.0, place.1)?;
         let outcome = output
             .looks_up
@@ -955,23 +1176,41 @@ impl Session {
             Answer::No => "no",
             Answer::Unknown => "unknown",
         };
-        let note = self.notes.get(place);
+        let (note, saved) = self.notes.get(place);
         let lines = self.lines(output, &self.texts, place, own, outcome.as_ref(), note)?;
-        let cells = |line: Vec<String>| {
+        let cells = |(index, line): (usize, Vec<String>)| {
+            let refusal = outcome
+                .as_ref()
+                .and_then(Outcome::reply)
+                .and_then(|r| Table::refusal(r, index));
             let cells = line.into_iter().zip(output.table.sources());
             cells
-                .map(|(text, source)| cell(text, *source, outcome.as_ref()))
+                .map(|(text, source)| {
+                    if frame
+                        && text.is_empty()
+                        && let Some((prefix, _)) = refusal
+                        && matches!(source, Source::Reply(field) if field.starts_with(prefix))
+                    {
+                        return Cell::Without {
+                            state: State::Refused,
+                            reason: None,
+                        };
+                    }
+                    cell(text, *source, outcome.as_ref(), frame)
+                })
                 .collect()
         };
         Some(Shown {
+            partners: run.partners(place),
             row: self.contents.unreadable.number(self.row_of(place)?),
             alt: allele.alt.to_owned(),
             name: match run.wire(&self.contents, &allele) {
                 Lookup::Send(name) => Some(name),
                 Lookup::Skip(_) => None,
             },
-            note: self.notes.get(place).to_owned(),
-            lines: lines.into_iter().map(cells).collect(),
+            note: note.to_owned(),
+            saved,
+            lines: lines.into_iter().enumerate().map(cells).collect(),
             answers: (!own.is_empty()).then(|| own.iter().map(word).collect()),
             elsewhere: marks.elsewhere,
         })
@@ -979,20 +1218,41 @@ impl Session {
 
     /// What the header of a column offers. None if it is still being counted.
     pub fn choices(&mut self, wish: Wish) -> Result<Option<Choices>, Fault> {
-        let field = wish.field()?;
+        let (field, id) = wish.field()?;
+        if id.two_hits() {
+            // Only a completed whole-file question can supply yes, no and unknown.
+            // A narrower filter may have removed a partner.
+            let run = self
+                .run
+                .as_ref()
+                .filter(|run| {
+                    run.plan.selection.as_ref().is_some_and(|s| {
+                        s.filter.pairs.is_some() && !s.filter.filter().names(&|_| true)
+                    })
+                })
+                .or_else(|| self.diagrams.whole_file_pairs())
+                .filter(|run| self.is_read() && run.has_results(&self.contents));
+            return Ok(Some(wish.pair_choices(run)));
+        }
         if self.run.is_none() || self.reads_again {
             return Ok(None);
         }
         let is_whole = self.is_read();
         let is_same = |count: &Count| count.wish == wish;
-        let is_ready = |count: &mut Count| is_same(count) && count.is_done(&self.contents);
+        let is_ready = |count: &mut Count| {
+            is_same(count)
+                && count.is_done(&self.contents)
+                && (is_whole || count.watch.run.phase().is_none())
+        };
         if let Some(count) = self.count.take_if(is_ready) {
             return Ok(Some(count.choices(is_whole)));
         }
         if !self.count.as_ref().is_some_and(is_same) {
             let cast = &self.crew.cast;
-            let plan = self.plans.beside(&self.contents.header, cast, field.id)?;
-            self.count = Some(Count::new(wish, field, plan));
+            let (plan, column) = self
+                .plans
+                .beside(&self.contents.header, cast, id, &wish.field)?;
+            self.count = Some(Count::new(wish, field, column, plan));
         }
         Ok(None)
     }
@@ -1021,6 +1281,12 @@ impl Session {
         }
         if !self.counting.as_ref().is_some_and(|one| one.wish == wish) {
             self.counting = self.counting_of(wish)?;
+            if let Some(phase) = self.counting.as_ref().and_then(Counting::phase)
+                && self.contents.has_header
+                && self.contents.columns.keeps().phase != Some(phase)
+            {
+                self.read_again();
+            }
         }
         let counting = self.counting.as_ref().filter(|_| self.is_read());
         Ok(counting.and_then(|counting| counting.told(&self.contents)))
@@ -1037,7 +1303,7 @@ impl Session {
             return Err(fault.clone());
         }
         let ready = self.is_read();
-        self.diagrams.ask(
+        let result = self.diagrams.ask(
             kind,
             within,
             who,
@@ -1045,7 +1311,15 @@ impl Session {
             &self.contents,
             self.header.as_ref(),
             ready,
-        )
+        )?;
+        if let Some(phase) = self.diagrams.phase()
+            && self.contents.has_header
+            && self.contents.columns.keeps().phase != Some(phase)
+        {
+            self.read_again();
+            return Ok(None);
+        }
+        Ok(result)
     }
 
     fn row_of(&self, (block, index): Place) -> Option<usize> {
@@ -1141,9 +1415,105 @@ impl Session {
         Ok(self.texts.known.get(&row).map(String::as_str))
     }
 
+    /// Have the text of the results from one on read, and of those around them, so that the next
+    /// page is there. It is asked for in whole pages, because a new wish starts the reading anew.
+    pub fn look(&mut self, from: usize, count: usize) {
+        let page = from / count.max(1);
+        self.find_noted();
+        self.view = View {
+            from: page.saturating_sub(1).saturating_mul(count),
+            count: count.saturating_mul(4),
+            noted: false,
+        };
+        let Some(run) = self.run.as_ref().filter(|_| !self.reads_again) else {
+            return;
+        };
+        let places = self.viewed(run).0;
+        let rows = places.iter().filter_map(|place| self.row_of(*place));
+        self.texts.have(&self.contents, &rows.collect());
+    }
+
+    /// See which results have a note, if only those are shown.
+    fn find_noted(&mut self) {
+        if let (Some(noted), Some(run)) = (&mut self.noted, &self.run) {
+            *noted = run.among(self.notes.places());
+        }
+    }
+
+    /// The rows of the results from one on, which of its alleles each is, and the note on that, as
+    /// far as their text is there: see [`look`](Self::look).
+    pub fn rows_of(&self, from: usize, count: usize) -> Vec<(Row<'_>, usize, &str)> {
+        let run = self.run.iter();
+        let places = run.flat_map(|run| self.on_screen(run, from, count));
+        let row = |place: Place| {
+            let found = self.contents.columns.row_of(place.0, place.1)?;
+            let number = self.contents.unreadable.number(found.row);
+            let row = Row::parse(self.texts.known.get(&found.row)?, number).ok()?;
+            let note = self.notes.get(place).0;
+            Some((row, place.1 - found.alleles.start, note))
+        };
+        places.map_while(row).collect()
+    }
+
+    /// How many results come before the row with this number. None if the reading hasn't come to it.
+    pub fn results_before(&self, number: usize) -> Result<Option<usize>, Fault> {
+        if !self.knows_row(number) {
+            return Ok(None);
+        }
+        let refusal = format!("Row {number} can't be read, or the file has no such row.");
+        let row = self.find(number, &refusal)?;
+        let place = self.contents.columns.row_at(row);
+        let Some(place) = place.filter(|_| self.run.is_some()) else {
+            return Ok(None);
+        };
+        let hidden = || format!("Row {number} isn't among those that are shown.");
+        let before = self.line_before(&place);
+        before
+            .map(Some)
+            .ok_or_else(|| Fault::new("usage", &hidden()))
+    }
+
+    fn line_before(&self, place: &RowPlace) -> Option<usize> {
+        let is_it = |one: &Place| one.0 == place.block && place.alleles.contains(&one.1);
+        match &self.noted {
+            Some(all) => all.iter().position(is_it),
+            None => self.run.as_ref()?.before(place),
+        }
+    }
+
+    /// The filter with brackets that show how it was read, if it mixes `and` and `or` without them.
+    pub fn filter_reading(&self) -> Option<&str> {
+        let selection = self.run.as_ref()?.plan.selection.as_ref()?;
+        selection.filter.filter().reading()
+    }
+
+    /// What the header says about a name in FILTER.
+    pub fn filter_meaning(&self, name: &str) -> Option<String> {
+        let lines = self.contents.header_lines.iter();
+        lines
+            .filter_map(|line| line.strip_prefix("##FILTER=<")?.strip_suffix('>'))
+            .map(super::meta_fields)
+            .find(|fields| fields.contains(&("ID", name)))
+            .and_then(|fields| fields.into_iter().find(|(key, _)| *key == "Description"))
+            .map(|(_, text)| text.replace("\\\"", "\"").replace("\\\\", "\\"))
+    }
+
     /// The next alleles to send: first those of the page that is shown, then those that the
     /// filter and the sort need, then those of the file that is being saved.
     pub fn next_lookup(&mut self, most: Option<usize>, now: u64) -> Option<ToSend> {
+        let (id, request) = self.next_batch(most, now)?;
+        Some(ToSend {
+            id,
+            alleles: request.variants.len(),
+            body: serde_json::to_string(&request).unwrap_or_default(),
+        })
+    }
+
+    pub(crate) fn next_batch(
+        &mut self,
+        most: Option<usize>,
+        now: u64,
+    ) -> Option<(u32, BatchRequest)> {
         self.replies.try_again(Some(now));
         if self.replies.is_stopped() {
             return None;
@@ -1161,24 +1531,22 @@ impl Session {
         self.replies.try_again(now);
     }
 
-    fn find_lookup(&mut self, most: Option<usize>) -> Option<ToSend> {
+    fn find_lookup(&mut self, most: Option<usize>) -> Option<(u32, BatchRequest)> {
+        if let Some(found) = self.find_on_page(most) {
+            return Some(found);
+        }
         let most = self.replies.size(most);
-        let run = self.run.as_ref()?;
-        let mut found = (None, Vec::new());
-        if let Some(output) = &self.output
-            && output.looks_up
-        {
-            let places = self.viewed(run).0;
-            found = self.new_alleles(run, &output.scopes(run), &places, most);
-        }
-        if found.1.is_empty() {
-            let run = self.run.as_mut()?;
-            let (scope, alleles, _) =
-                run.decide_or_find(&mut self.asked, &self.contents, &self.replies, most);
-            found = (scope, alleles);
-        }
+        let run = self.run.as_mut()?;
+        let (scope, alleles, _) =
+            run.decide_or_find(&mut self.asked, &self.contents, &self.replies, most);
+        let mut found = (scope, alleles);
         if found.1.is_empty() && self.scan.is_none() {
-            if let Some(counting) = &mut self.counting {
+            if let Some(count) = self.count.as_mut().filter(|c| c.wish.complete) {
+                found = count.find_lookup(&self.contents, &self.replies, most);
+            }
+            if found.1.is_empty()
+                && let Some(counting) = &mut self.counting
+            {
                 found = counting.find_lookup(&self.contents, &self.replies, most);
             }
             if found.1.is_empty() {
@@ -1194,20 +1562,28 @@ impl Session {
             found = self.new_for_saving(run, &mut saving, most);
             self.saving = Some(saving);
         }
+        self.send(found)
+    }
+
+    /// The next alleles of the page that is shown.
+    fn find_on_page(&mut self, most: Option<usize>) -> Option<(u32, BatchRequest)> {
+        let run = self.run.as_ref()?;
+        let output = self.output.as_ref().filter(|output| output.looks_up)?;
+        let places = self.viewed(run).0;
+        let most = self.replies.size(most);
+        let found = self.new_alleles(run, &output.scopes(run), &places, most);
+        self.send(found)
+    }
+
+    fn send(&mut self, found: (Option<Wanted>, Vec<String>)) -> Option<(u32, BatchRequest)> {
         let (Some(scope), alleles) = found else {
             return None;
         };
-        let assembly = run.plan.assembly.as_deref()?;
+        let assembly = self.run.as_ref()?.plan.assembly.as_deref()?;
         if alleles.is_empty() {
             return None;
         }
-        let count = alleles.len();
-        let (id, body) = self.replies.send(assembly, scope, alleles);
-        Some(ToSend {
-            id,
-            alleles: count,
-            body,
-        })
+        Some(self.replies.send(assembly, scope, alleles))
     }
 
     /// The alleles of these results that nobody has asked about, for the first of these scopes that
@@ -1291,11 +1667,177 @@ impl Session {
         let assembly = run.and_then(|run| run.plan.assembly.clone());
         let assembly = assembly.unwrap_or_default();
         let received = self.replies.receive(id, &assembly, answered, now);
+        self.settle_reply(received).map(|_| ())
+    }
+
+    native_only! {
+        /// A native queue checks each reply against what was sent.
+        pub(crate) fn receive_items(
+            &mut self,
+            items: Vec<super::super::BatchItem<super::super::AnnotationResult>>,
+            now: u64,
+        ) -> Result<bool, Fault> {
+            let mut items = items.into_iter();
+            let mut changed = false;
+            while items.len() > 0 {
+                let received = self.replies.receive_next(&mut items, now)
+                    .ok_or_else(|| Fault::new("invalid_response", "Unexpected extra lookup result."))?;
+                changed |= self.settle_reply(received)?;
+            }
+            Ok(changed)
+        }
+
+        pub(crate) fn lose_pending(&mut self, message: &str, now: u64) {
+            self.replies.lose_pending(message, now);
+        }
+
+        /// The same for one batch, because the replies to a viewer overtake each other. Says
+        /// whether the service has other data now.
+        pub(crate) fn receive_batch(
+            &mut self,
+            id: u32,
+            items: Vec<super::super::BatchItem<super::super::AnnotationResult>>,
+        ) -> Result<bool, Fault> {
+            let received = self.replies.receive_items(id, items);
+            self.settle_reply(received)
+        }
+
+        /// What a viewer asks for next: the rows on its screen, then what the filter and the sort
+        /// need if that may start, and then the rows around those on the screen. What got no answer
+        /// is asked for again only after [`try_again`](Self::try_again).
+        pub(crate) fn next_for_screen(
+            &mut self,
+            screen: Range<usize>,
+            may_start: bool,
+            most: usize,
+        ) -> Option<(u32, BatchRequest)> {
+            if self.replies.is_stopped() {
+                return None;
+            }
+            let rows = View {
+                from: screen.start,
+                count: screen.len(),
+                noted: false,
+            };
+            let around = std::mem::replace(&mut self.view, rows);
+            let found = if may_start {
+                self.find_lookup(Some(most))
+            } else {
+                self.find_on_page(Some(most))
+            };
+            self.view = around;
+            let found = found.or_else(|| self.find_on_page(Some(most)));
+            if found.is_none() {
+                self.replies.rest();
+            }
+            found
+        }
+
+        /// Count the diagrams from the first rows on.
+        pub(crate) fn count_along(&mut self) {
+            self.counts_along = true;
+        }
+
+        /// What a diagram counted up to now. Ask with [`diagram`](Self::diagram) first.
+        pub(crate) fn diagram_so_far(&self, kind: DiagramKind) -> Option<&DiagramData> {
+            self.diagrams.so_far(kind)
+        }
+
+        /// Whether a diagram hasn't seen every row that was read.
+        pub(crate) fn is_counting_diagrams(&self) -> bool {
+            self.diagrams.is_behind(&self.contents)
+        }
+
+        /// Nobody looks at this diagram any more, so it needs nothing.
+        pub(crate) fn forget_diagram(&mut self, kind: DiagramKind) {
+            self.diagrams.forget(kind);
+        }
+
+        /// How many variants the question or a diagram beside it still waits for. Most often they
+        /// are the same ones.
+        pub(crate) fn to_look_up(&self) -> usize {
+            self.rows_to_look_up().max(self.diagrams.most_to_look_up())
+        }
+
+        /// How many variants the question waits for.
+        pub(crate) fn rows_to_look_up(&self) -> usize {
+            self.run.as_ref().map_or(0, |run| run.lookups().waiting)
+        }
+
+        /// Whether some lookups got no answer and aren't being tried again.
+        pub(crate) fn is_silent(&self) -> bool {
+            self.replies.held(0).is_some_and(|held| held.again.is_some())
+        }
+
+        /// Whether the service gave no answer at all, so that nothing more is sent.
+        pub(crate) fn is_stopped(&self) -> bool {
+            self.replies.is_stopped()
+        }
+
+        /// One line of the results with its lookup, if its text is there.
+        pub(crate) fn shown_at(&self, line: usize) -> Option<Shown> {
+            let (run, output) = (self.run.as_ref()?, self.output.as_ref()?);
+            let place = self.on_screen(run, line, 1).pop()?;
+            self.shown(run, output, place, false)
+        }
+
+        /// List only the results that have a note, or all again.
+        pub(crate) fn list_only_notes(&mut self, is_on: bool) {
+            self.noted = is_on.then(Vec::new);
+            self.find_noted();
+        }
+
+        /// How many results have a note. None if all are listed.
+        pub(crate) fn noted(&self) -> Option<usize> {
+            self.noted.as_ref().map(Vec::len)
+        }
+
+        /// How many variants such a file has.
+        pub(crate) fn count_in(&self, form: &Form) -> usize {
+            let which = (form.only_notes, form.with_hidden_notes);
+            let run = self.run.as_ref();
+            run.map_or(0, |run| self.listed(run, which, self.notes.places()).count())
+        }
+
+        /// How many variants with a note the filter hides.
+        pub(crate) fn hidden_noted(&self) -> usize {
+            let Some(run) = &self.run else { return 0 };
+            self.notes.places().filter(|place| !run.has(*place)).count()
+        }
+
+        /// Replies came, so a file will have something else.
+        pub(crate) fn forget_size(&mut self) {
+            self.tally = None;
+        }
+
+        /// The line of the table that this alternate has, if it is in it.
+        pub(crate) fn line_of(&self, number: usize, alt: &str) -> Option<usize> {
+            let (block, index) = self.allele_of(number, alt).ok()?;
+            let alleles = index..index + 1;
+            let is_there = self.run.as_ref()?.has((block, index));
+            is_there.then(|| self.line_before(&RowPlace { block, alleles, row: number }))?
+        }
+
+        /// How many variants of the file that is saved are written, and how many it will have.
+        pub(crate) fn saved_so_far(&self) -> Option<(usize, usize)> {
+            let saving = self.saving.as_ref()?;
+            let all = saving.listed.as_ref()?.count();
+            let done = saving.next - saving.part.len() + saving.written;
+            Some((done.min(all), all))
+        }
+
+        /// The names of the cells in [`Shown::lines`].
+        pub(crate) fn shown_header(&self) -> &[String] {
+            self.output.as_ref().map_or(&[], |output| output.table.header())
+        }
+    }
+
+    fn settle_reply(&mut self, received: Received) -> Result<bool, Fault> {
         if received == Received::Changed {
             self.start_again()?;
         }
         self.settle();
-        Ok(())
+        Ok(received != Received::Kept)
     }
 
     /// No reply came to a batch.
@@ -1316,17 +1858,30 @@ impl Session {
         if let Some(counting) = &mut self.counting {
             counting.settle(contents, replies, &decided);
         }
+        if let Some(count) = self.count.as_mut().filter(|c| c.wish.complete) {
+            count.settle(contents, replies, &decided);
+        }
         self.diagrams.settle(contents, replies, &decided);
     }
 
     /// Start to save the results. None while the file is read, because its later rows can have notes.
-    pub fn save(&mut self, form: Form) -> Result<Option<bool>, Fault> {
+    /// Give each attempt a fresh number, also when saving to the same destination.
+    pub fn save(&mut self, id: u64, form: Form) -> Result<Option<bool>, Fault> {
         let output = self.output_of(form.clone())?;
         if self.scan.is_some() {
             return Ok(None);
         }
+        if form.format == Format::Xlsx
+            && let Some(run) = &self.run
+        {
+            let which = (form.only_notes, form.with_hidden_notes);
+            let listed = self.listed(run, which, self.notes.places());
+            self.check_sheet(&output.fields, &listed)?;
+        }
         self.broke_saving = None;
-        self.saving = Some(Saving::new(&form, output, &self.notes));
+        self.save_id = Some(id);
+        self.pending = None;
+        self.saving = Some(Saving::new(&form, output, &self.notes)?);
         Ok(Some(true))
     }
 
@@ -1336,7 +1891,12 @@ impl Session {
             let message = "Columns are for a table. A VCF has every part of the reply.";
             return Err(Fault::new("usage", message));
         }
-        let plans = self.plans.with_columns(form.columns)?;
+        let columns = if form.offline {
+            Some(vec!["position".into()])
+        } else {
+            form.columns
+        };
+        let plans = self.plans.with_columns(columns)?;
         let Some((plan, crew)) = self.plan(&plans)? else {
             return Err(Fault::new("usage", "The file isn't open yet."));
         };
@@ -1349,7 +1909,22 @@ impl Session {
         {
             return Err(Fault::new("usage", OTHER_ROWS));
         }
-        Ok(output(&plans, &plan, &crew.cast))
+        let mut saved = output(&plans, &plan, &crew.cast);
+        if form.offline {
+            // The single file column above suppressed all requests. Save the usual local table.
+            let filter = plan.selection.as_ref().map(|rows| rows.filter.filter());
+            let sample = crew.cast.samples().first().copied();
+            saved.table = Table::new(None, None, filter, plan.order.as_ref(), sample);
+        }
+        Ok(saved)
+    }
+
+    fn check_sheet(&self, fields: &[String], listed: &Alleles) -> Result<(), Fault> {
+        if let Some(run) = &self.run {
+            let count = run.known_rows(&self.contents, &self.replies, fields, listed);
+            xlsx::check_rows(count).map_err(book_error)?;
+        }
+        Ok(())
     }
 
     /// How many lookups a saved file still needs. None if they are still being counted.
@@ -1361,7 +1936,13 @@ impl Session {
             Some(tally) if tally.form == form => {
                 let told = tally.is_done.then(|| tally.told(self.hidden_notes(tally)));
                 if told.is_some() {
-                    self.tally = None;
+                    let sheet = self
+                        .tally
+                        .take()
+                        .and_then(|t| t.workbook_fields.zip(t.listed));
+                    if let Some((fields, listed)) = sheet {
+                        self.check_sheet(&fields, &listed)?;
+                    }
                 }
                 return Ok(told);
             }
@@ -1376,10 +1957,11 @@ impl Session {
         };
         let scopes = match form.format {
             _ if !output.looks_up => Vec::new(),
-            Format::Tsv => output.scopes(run),
+            Format::Tsv | Format::Xlsx => output.scopes(run),
             Format::Vcf => vec![run.plan.shown(&output.fields)],
         };
         self.tally = Some(Tally {
+            workbook_fields: (form.format == Format::Xlsx).then_some(output.fields),
             form,
             scopes,
             listed: None,
@@ -1388,6 +1970,7 @@ impl Session {
             waiting: 0,
             refused: 0,
             failed: 0,
+            along: Default::default(),
             is_done: false,
         });
         Ok(None)
@@ -1400,11 +1983,13 @@ impl Session {
         let Some(mut tally) = self.tally.take_if(|tally| is_ready && !tally.is_done) else {
             return false;
         };
-        let with_hidden = tally.form.with_hidden_notes;
+        let which = (tally.form.only_notes, tally.form.with_hidden_notes);
         let listed = tally
             .listed
-            .get_or_insert_with(|| self.listed(run, with_hidden, self.notes.places()));
-        let entries = if tally.scopes.is_empty() {
+            .get_or_insert_with(|| self.listed(run, which, self.notes.places()));
+        // Nothing goes along if the table has every row.
+        let has_all = run.plan.selection.is_none() && !tally.form.only_notes;
+        let entries = if tally.scopes.is_empty() && (has_all || !tally.form.is_exact) {
             Vec::new()
         } else {
             listed.entries(tally.next, ROWS_AT_ONCE)
@@ -1420,6 +2005,16 @@ impl Session {
                 }
             }
             for place in self.needed(is_vcf, entry.place) {
+                if tally.form.is_exact && !(listed.has(place) && run.has(place)) {
+                    if tally.along.0.len() < NAMED {
+                        tally.along.0.extend(self.name_of(place, listed.has(place)));
+                    } else {
+                        tally.along.1 += 1;
+                    }
+                }
+                if tally.scopes.is_empty() {
+                    continue;
+                }
                 let Some(Lookup::Send(name)) = run.lookup(&self.contents, place) else {
                     continue;
                 };
@@ -1442,8 +2037,26 @@ impl Session {
     }
 
     /// Nobody wants the saved file any more.
-    pub fn stop_saving(&mut self) {
-        self.saving = None;
+    pub fn stop_saving(&mut self, id: u64) {
+        if self.save_id == Some(id) {
+            self.saving = None;
+            self.save_id = None;
+            self.pending = None;
+        }
+    }
+
+    /// The caller has committed this file after receiving the final bytes.
+    /// Use zero for the opened file and a stable positive number for each other
+    /// destination. None means this write could have replaced any previous file.
+    pub fn confirm_saved(&mut self, id: u64, target: Option<u32>) -> Result<Confirmed<'_>, Fault> {
+        let Some(saved) = self.pending.take_if(|_| self.save_id == Some(id)) else {
+            return Err(Fault::new(
+                "replaced",
+                "This save is not awaiting confirmation.",
+            ));
+        };
+        self.save_id = None;
+        Ok(self.notes.hold(target, saved))
     }
 
     /// How many results belong in the next part of a saved file.
@@ -1456,13 +2069,25 @@ impl Session {
         most.clamp(SAVED_AT_ONCE, LARGEST_PART)
     }
 
+    /// A native writer can drain a complete piece before reading any more input.
+    pub(crate) fn has_saved_chunk(&self) -> bool {
+        self.saving
+            .as_ref()
+            .is_some_and(|s| s.is_done || s.ready.len() >= READY)
+    }
+
     /// The next piece of the saved file. None if something must be read or looked up first.
-    pub fn next_saved(&mut self) -> Result<Option<Saved>, Fault> {
+    pub fn next_saved(&mut self, id: u64) -> Result<Option<Saved>, Fault> {
+        if self.save_id != Some(id) || self.pending.is_some() {
+            return Err(Fault::new(
+                "replaced",
+                "Something else was asked meanwhile.",
+            ));
+        }
         if let Some(fault) = self.broke_saving.as_ref().or(self.broken.as_ref()) {
             return Err(fault.clone());
         }
-        let is_short = |saving: &Saving| saving.ready.len() < READY && !saving.is_done;
-        while self.saving.as_ref().is_some_and(is_short) {
+        while self.saving.is_some() && !self.has_saved_chunk() {
             if !self.write_on() {
                 return Ok(None);
             }
@@ -1470,23 +2095,65 @@ impl Session {
         let Some(mut saving) = self.saving.take() else {
             return Ok(None);
         };
+        let mut text = std::mem::take(&mut saving.ready);
+        let bytes = if let Some(mut book) = saving.book.take() {
+            // The filter and more replies may have settled since save was requested.
+            if book.is_empty()
+                && let Some(listed) = &saving.listed
+            {
+                self.check_sheet(&saving.output.fields, listed)?;
+            }
+            book.write(&text, &saving.output.table.numeric)
+                .map_err(book_error)?;
+            text.clear();
+            Some(if saving.is_done {
+                book.finish().map_err(book_error)?
+            } else {
+                let chunk = std::mem::take(book.ready());
+                saving.book = Some(book);
+                chunk
+            })
+        } else {
+            None
+        };
         let saved = Saved {
-            text: std::mem::take(&mut saving.ready),
+            text,
+            bytes,
             done: saving.is_done,
         };
-        if saved.done && (saving.is_vcf || saving.output.table.has_notes()) {
-            let mut notes = std::mem::take(&mut self.notes);
-            notes.hold(&saving.notes, |place| self.is_in(&saving, place));
-            self.notes = notes;
+        if saved.done {
+            let mut notes = std::mem::take(&mut saving.notes);
+            let has_notes = saving.is_vcf || saving.output.table.has_notes();
+            notes.retain(|place, _| has_notes && self.is_in(&saving, *place));
+            if !saving.is_vcf {
+                for text in notes.values_mut() {
+                    *text = cells::unquoted(text);
+                }
+            }
+            self.pending = Some(notes::Written {
+                notes,
+                is_table: !saving.is_vcf,
+            });
+        } else {
+            self.saving = Some(saving);
         }
-        self.saving = (!saved.done).then_some(saving);
         Ok(Some(saved))
     }
 
-    /// The results, and with them the hidden ones among these places if they are wanted.
-    fn listed(&self, run: &Run, with_hidden: bool, noted: impl Iterator<Item = Place>) -> Alleles {
-        let mut listed = run.shown().clone();
-        for place in noted.filter(|_| with_hidden) {
+    /// The results, or only those among these places. With them the hidden ones among these places
+    /// if they are wanted.
+    fn listed(
+        &self,
+        run: &Run,
+        (only_noted, with_hidden): (bool, bool),
+        noted: impl Iterator<Item = Place>,
+    ) -> Alleles {
+        let mut listed = if only_noted {
+            Alleles::default()
+        } else {
+            run.shown().clone()
+        };
+        for place in noted.filter(|place| with_hidden || only_noted && run.has(*place)) {
             listed.set(place);
         }
         listed
@@ -1511,7 +2178,22 @@ impl Session {
 
     fn is_in(&self, saving: &Saving, place: Place) -> bool {
         let listed = saving.listed.as_ref();
-        listed.is_some_and(|listed| self.has_place(listed, saving.is_vcf, place))
+        let has_rows = saving.is_vcf && !saving.is_exact;
+        listed.is_some_and(|listed| self.has_place(listed, has_rows, place))
+    }
+
+    /// A variant in a few signs, for a sentence.
+    fn name_of(&self, place: Place, has_note: bool) -> Option<String> {
+        let allele = self.contents.columns.allele(place.0, place.1)?;
+        let short = |bases: &str| match bases.char_indices().nth(12) {
+            Some((end, _)) => format!("{}…", bases.get(..end).unwrap_or_default()),
+            None => bases.to_owned(),
+        };
+        let (row, alt) = (allele.row(), short(allele.alt));
+        let has_note = has_note && !self.notes.get(place).0.is_empty();
+        let note = if has_note { " with your note" } else { "" };
+        let bases = short(row.ref_allele);
+        Some(format!("{}:{} {bases}>{alt}{note}", row.chrom, row.pos))
     }
 
     /// The INFO column of a row, if a note in it was written, changed or removed.
@@ -1530,7 +2212,9 @@ impl Session {
         }
         let was = field.read(row.info, alleles.len());
         let now = alleles.clone().map(|index| {
-            let note = saving.notes.get(&(block, index));
+            let place = (block, index);
+            let note = saving.notes.get(&place);
+            let note = note.filter(|_| !saving.is_exact || self.is_in(saving, place));
             note.map_or("", String::as_str)
         });
         let new: Vec<_> = was
@@ -1544,6 +2228,24 @@ impl Session {
 
     /// Write a note on a variant, or remove it with an empty text.
     pub fn set_note(&mut self, number: usize, alt: &str, text: &str) -> Result<(), Fault> {
+        let place = self.allele_of(number, alt)?;
+        self.write_note(place, text);
+        Ok(())
+    }
+
+    fn write_note(&mut self, place: Place, text: &str) {
+        let line = self
+            .row_of(place)
+            .and_then(|row| self.texts.known.get(&row));
+        let line = line.map_or("", String::as_str);
+        self.notes
+            .set(&self.contents, place, text, notes::mark(line));
+        self.find_noted();
+        // What a saved file will have is counted again.
+        self.tally = None;
+    }
+
+    fn allele_of(&self, number: usize, alt: &str) -> Result<Place, Fault> {
         let refusal = format!("Row {number} has no alternate allele {alt}.");
         let row = self.find(number, &refusal)?;
         let columns = &self.contents.columns;
@@ -1554,13 +2256,7 @@ impl Session {
                 allele.is_some_and(|allele| allele.alt == alt)
             })
         });
-        let Some(place) = place else {
-            return Err(Fault::new("usage", &refusal));
-        };
-        self.notes.set(&self.contents, place, text);
-        // What a saved file will have is counted again.
-        self.tally = None;
-        Ok(())
+        place.ok_or_else(|| Fault::new("usage", &refusal))
     }
 
     /// Every note, also when the file can't be read any more.
@@ -1600,11 +2296,16 @@ impl Session {
     /// See to it that a saved file has a part to write.
     fn prepare(&self, run: &Run, saving: &mut Saving) {
         if saving.listed.is_none() {
-            let noted = saving.notes.keys().copied();
-            let listed = self.listed(run, saving.with_hidden_notes, noted);
+            let noted = saving
+                .notes
+                .iter()
+                .filter_map(|(&place, text)| (!text.is_empty()).then_some(place));
+            let which = (saving.only_notes, saving.with_hidden_notes);
+            let listed = self.listed(run, which, noted);
             let fields = &saving.output.fields;
             if !saving.is_vcf
                 && (saving.with_hidden_notes
+                    || saving.only_notes
                     || run.splits(fields) != run.splits(&run.plan.question.fields))
             {
                 saving.sorted = Some(run.in_order(&self.contents, fields, &listed));
@@ -1621,9 +2322,11 @@ impl Session {
             return false;
         }
         if !had_header {
-            let mut places = saving.notes.keys();
-            let has_notes =
-                self.notes.field.is_declared() || places.any(|place| self.is_in(saving, *place));
+            // A VCF can record a removal by dropping the field. A table needs its note column.
+            let has_notes = self.notes.field.is_declared()
+                || saving.notes.iter().any(|(&place, text)| {
+                    (!saving.is_vcf || !text.is_empty()) && self.is_in(saving, place)
+                });
             if saving.is_vcf {
                 let mut lines = self.contents.header_lines.clone();
                 if has_notes && !self.notes.field.is_declared() {
@@ -1706,7 +2409,7 @@ impl Session {
     fn write_row(
         &self,
         run: &Run,
-        saving: &Saving,
+        saving: &mut Saving,
         (block, start): Place,
         text: &mut String,
     ) -> Option<()> {
@@ -1719,7 +2422,7 @@ impl Session {
             row.info = info;
         }
         let (mut answers, mut outcomes) = (Vec::new(), Vec::new());
-        for index in place.alleles {
+        for index in place.alleles.clone() {
             answers.extend(run.answer((block, index)));
             outcomes.push(match self.outcome(run, output, (block, index)) {
                 Some(outcome) => outcome,
@@ -1730,13 +2433,24 @@ impl Session {
         let answers = run.plan.selection.is_some().then_some(answers.as_slice());
         let outcomes: Vec<_> = outcomes.iter().collect();
         output.annotated.line(&row, answers, &outcomes, text);
+        // Unchanged fields already came from NoteField::read. For a rewritten
+        // field, take the text from the INFO values we just wrote.
+        if info.is_some() {
+            let written = self.notes.field.read(row.info, place.alleles.len());
+            for (index, value) in place.alleles.zip(written) {
+                if let Some(note) = saving.notes.get_mut(&(block, index)) {
+                    *note = value;
+                }
+            }
+        }
         Some(())
     }
 }
 
 /// Follows the first read of a file.
 struct Watcher<'a> {
-    plans: &'a Plans,
+    count_phase: Option<usize>,
+    plans: &'a mut Plans,
     replies: &'a Replies,
     run: &'a mut Option<Run>,
     output: &'a mut Option<Output>,
@@ -1748,11 +2462,11 @@ struct Watcher<'a> {
 
 impl Watcher<'_> {
     fn start(&mut self, header: &Header) -> Result<Keep, Fault> {
-        let crew = self.plans.crew(header)?;
-        let plan = self.plans.plan(header, &crew.cast)?;
+        let (plan, crew) = self.plans.resolve(header)?;
         *self.output = Some(output(self.plans, &plan, &crew.cast));
         *self.run = Some(Run::new(plan));
-        let keep = crew.keep();
+        let mut keep = crew.keep();
+        keep.phase = keep.phase.or(self.count_phase);
         *self.crew = crew;
         Ok(keep)
     }
@@ -1805,7 +2519,7 @@ fn add_line(text: &mut String, cells: &[String]) {
     text.push('\n');
 }
 
-fn cell(text: String, source: Source, outcome: Option<&Outcome>) -> Cell {
+fn cell(text: String, source: Source, outcome: Option<&Outcome>, frame: bool) -> Cell {
     if source == Source::File || !text.is_empty() {
         return Cell::Text(text);
     }
@@ -1820,6 +2534,19 @@ fn cell(text: String, source: Source, outcome: Option<&Outcome>) -> Cell {
             (state, Some(error.message.clone()))
         }
         Some(Outcome::NotLookedUp { reason }) => (State::Skipped, Some((*reason).to_owned())),
+        Some(Outcome::Ok { result })
+            if frame
+                && matches!(source, Source::Reply(key) if key.starts_with("gnomad."))
+                && result
+                    .gnomad
+                    .as_ref()
+                    .is_none_or(|g| g.status == crate::GnomadStatus::NotCovered) =>
+        {
+            (
+                State::Unknown,
+                result.gnomad.as_ref().and_then(|g| g.reason.clone()),
+            )
+        }
         Some(Outcome::Ok { result }) if Table::has_no_record(source, result) => {
             (State::None, Table::elsewhere(source, result))
         }

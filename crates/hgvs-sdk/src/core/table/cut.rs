@@ -14,6 +14,8 @@ use std::ops::Range;
 pub(super) struct Found {
     /// The accession in front of it, or in front of an earlier one in the cell.
     pub(super) reference: Option<String>,
+    /// A whole printed row, already complete without a gene or transcript.
+    pub(super) address: Option<super::place::Address>,
     /// The word in front of it, which is a gene, a person or anything else.
     pub(super) before: Option<String>,
     /// Written anew by the grammar, or as it stands in the cell if there is a problem.
@@ -28,9 +30,14 @@ pub(super) struct Found {
 /// The most signs of a cell that a note repeats.
 const SHOWN: usize = 40;
 
+/// A text for a note with all of its signs.
+pub(super) fn whole(text: &str) -> String {
+    hidden::marked(&one_space(text))
+}
+
 /// A text of the table for a note.
 pub(super) fn shown(text: &str) -> String {
-    let text = hidden::marked(&one_space(text));
+    let text = whole(text);
     match text.char_indices().nth(SHOWN) {
         Some((end, _)) => format!("{}\u{2026}", text.get(..end).unwrap_or_default()),
         None => text,
@@ -623,8 +630,32 @@ pub(super) fn changes(cell: &str) -> Vec<Found> {
     read_changes(cell).found
 }
 
+/// Keep the chromosome when a transcript follows it in parentheses.
+fn reference_before(text: &str) -> Option<String> {
+    let mut names = accessions(text);
+    let last = names.pop()?;
+    if let Some(outer) = names.last()
+        && outer.starts_with("NC_")
+        && text.ends_with(&format!("{outer}({last}):"))
+    {
+        return Some(format!("{outer}({last})"));
+    }
+    Some(last)
+}
+
 /// The same, with what else the cell holds.
 pub(super) fn read_changes(cell: &str) -> Read<Found> {
+    if let Some(address) = super::address(cell) {
+        return Read {
+            found: vec![Found {
+                address: Some(address),
+                change: cell.trim().to_owned(),
+                has_bases: true,
+                ..Found::default()
+            }],
+            unread: None,
+        };
+    }
     let signs = visible(cell);
     let text = Text(&signs);
     let mut found: Vec<Found> = Vec::new();
@@ -640,9 +671,7 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
         }
         let kind = text.part(at, at + 1).to_ascii_lowercase();
         let before = text.part(last, at);
-        if let Some(new) = accessions(&before).pop() {
-            reference = Some(new);
-        }
+        reference = reference_before(&before).or(reference);
         let before = last_word(&before);
         let (parts, end, hanging) = match text.alleles(start).filter(|(parts, _)| !parts.is_empty())
         {
@@ -665,6 +694,7 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
             }
             let dna = grammar::dna(kind.chars().next().unwrap_or_default(), &part);
             found.push(Found {
+                address: None,
                 reference: reference.clone(),
                 before: before.clone(),
                 problem: problem(&kind, &part, hanging.as_deref(), dna.is_some()),

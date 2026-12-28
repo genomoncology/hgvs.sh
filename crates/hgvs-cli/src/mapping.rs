@@ -33,13 +33,10 @@ impl Mapping {
         plan: InputPlan,
         client: &Client,
         output: Output,
-        assembly: &str,
         transcript: Option<&str>,
     ) -> io::Result<ExitCode> {
         let no_normalize = self.no_normalize;
-        let single_assembly = assembly.to_owned();
         let single_transcript = transcript.map(str::to_owned);
-        let batch_assembly = assembly.to_owned();
         let batch_transcript = transcript.map(str::to_owned);
         run_inputs(
             client,
@@ -47,7 +44,7 @@ impl Mapping {
             output,
             "g-to-c",
             move |worker, variant| {
-                let mut req = GToCRequest::new(variant).assembly(&single_assembly);
+                let mut req = GToCRequest::new(variant);
                 if no_normalize {
                     req = req.normalize(false);
                 }
@@ -58,7 +55,7 @@ impl Mapping {
             },
             |answer| &answer.result,
             move |worker, chunk| {
-                let mut req = GToCBatchRequest::new(chunk).assembly(&batch_assembly);
+                let mut req = GToCBatchRequest::new(chunk);
                 if no_normalize {
                     req = req.normalize(false);
                 }
@@ -75,19 +72,16 @@ impl Mapping {
         plan: InputPlan,
         client: &Client,
         output: Output,
-        assembly: &str,
         in_par: Option<ParChromosome>,
     ) -> io::Result<ExitCode> {
         let no_normalize = self.no_normalize;
-        let single_assembly = assembly.to_owned();
-        let batch_assembly = assembly.to_owned();
         run_inputs(
             client,
             plan,
             output,
             "c-to-g",
             move |worker, variant| {
-                let mut req = CToGRequest::new(variant).assembly(&single_assembly);
+                let mut req = CToGRequest::new(variant);
                 if no_normalize {
                     req = req.normalize(false);
                 }
@@ -98,7 +92,7 @@ impl Mapping {
             },
             |answer| &answer.result,
             move |worker, chunk| {
-                let mut req = CToGBatchRequest::new(chunk).assembly(&batch_assembly);
+                let mut req = CToGBatchRequest::new(chunk);
                 if no_normalize {
                     req = req.normalize(false);
                 }
@@ -112,12 +106,20 @@ impl Mapping {
 }
 
 impl Row for GToCResult {
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        super::notes_for(&self.input, self.read_as.as_deref(), self.name().warnings())
+    }
+
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
         super::table::write_tsv_cells(&[&self.hgvs_c], out)
     }
 }
 
 impl Row for CToGResult {
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        super::notes_for(&self.input, self.read_as.as_deref(), [])
+    }
+
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
         super::table::write_tsv_cells(&[&self.hgvs_g], out)
     }
@@ -144,19 +146,16 @@ impl Protein {
         plan: InputPlan,
         client: &Client,
         output: Output,
-        assembly: &str,
     ) -> io::Result<ExitCode> {
         let one_letter = self.one_letter;
         let no_predicted = self.no_predicted;
-        let single_assembly = assembly.to_owned();
-        let batch_assembly = assembly.to_owned();
         run_inputs(
             client,
             plan,
             output,
             "c-to-p",
             move |worker, variant| {
-                let mut req = CToPRequest::new(variant).assembly(&single_assembly);
+                let mut req = CToPRequest::new(variant);
                 if one_letter {
                     req = req.three_letter(false);
                 }
@@ -167,7 +166,7 @@ impl Protein {
             },
             |answer| &answer.result,
             move |worker, chunk| {
-                let mut req = CToPBatchRequest::new(chunk).assembly(&batch_assembly);
+                let mut req = CToPBatchRequest::new(chunk);
                 if one_letter {
                     req = req.three_letter(false);
                 }
@@ -181,6 +180,10 @@ impl Protein {
 }
 
 impl Row for ProteinProjectionResult {
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        super::notes_for(&self.input, self.read_as.as_deref(), [])
+    }
+
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
         match &self.protein.hgvs_p {
             Some(description) => writeln!(out, "{description}"),

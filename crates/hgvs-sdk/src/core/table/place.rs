@@ -80,19 +80,8 @@ impl Edit {
     /// From bases before and after, as a VCF has them, without those that stay: `ATCT` and `A` is a
     /// deletion of `TCT` one base further on.
     fn of_bases(start: i64, before: &str, after: &str) -> Self {
-        let (mut old, mut new) = (before.as_bytes(), after.as_bytes());
-        while let ([a @ .., x], [b @ .., y]) = (old, new)
-            && x == y
-        {
-            (old, new) = (a, b);
-        }
-        let mut start = start;
-        while let ([x, a @ ..], [y, b @ ..]) = (old, new)
-            && x == y
-        {
-            (old, new) = (a, b);
-            start += 1;
-        }
+        let (offset, old, new) = super::super::vcf::changed_bases(before, after);
+        let start = start.saturating_add(i64::try_from(offset).unwrap_or(i64::MAX));
         let text = |bases: &[u8]| String::from_utf8_lossy(bases).into_owned();
         let size = i64::try_from(old.len()).unwrap_or(i64::MAX);
         let last = start.saturating_add(size - 1);
@@ -244,6 +233,117 @@ pub(super) struct Read {
     pub(super) places: Vec<Place>,
     /// Whether it names one that can't be read.
     pub(super) is_unread: bool,
+}
+
+/// A complete printed row. The service checks its position and alleles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Address {
+    pub(crate) build: Option<&'static str>,
+}
+
+const DASHES: [char; 8] = ['-', '‐', '‑', '‒', '–', '—', '―', '−'];
+
+// RefSeq versions in chromosome order 1 through 22, X, Y.
+// NC_012920.1 is shared and cannot identify a build.
+const CHROMOSOME_VERSIONS: [(&str, &str); 24] = [
+    ("10", "11"),
+    ("11", "12"),
+    ("11", "12"),
+    ("11", "12"),
+    ("9", "10"),
+    ("11", "12"),
+    ("13", "14"),
+    ("10", "11"),
+    ("11", "12"),
+    ("10", "11"),
+    ("9", "10"),
+    ("11", "12"),
+    ("10", "11"),
+    ("8", "9"),
+    ("9", "10"),
+    ("9", "10"),
+    ("10", "11"),
+    ("9", "10"),
+    ("9", "10"),
+    ("10", "11"),
+    ("8", "9"),
+    ("10", "11"),
+    ("10", "11"),
+    ("9", "10"),
+];
+
+impl Address {
+    /// The build belongs to the request even if the service will refuse the rest of the row.
+    pub(crate) fn label(text: &str) -> Option<&'static str> {
+        if let Some(build) = Self::printed(text) {
+            return Some(build);
+        }
+        Self::reference(text.split_once(':')?.0)
+    }
+
+    pub(super) fn reference(reference: &str) -> Option<&'static str> {
+        // A gene can precede the chromosome and a transcript can stand in parentheses.
+        let name = reference
+            .split_whitespace()
+            .next_back()?
+            .split('(')
+            .next()?;
+        let (number, version) = name.strip_prefix("NC_0000")?.split_once('.')?;
+        if number.len() != 2 || !number.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let (old, new) = *CHROMOSOME_VERSIONS.get(number.parse::<usize>().ok()?.checked_sub(1)?)?;
+        if version == old {
+            Some("GRCh37")
+        } else if version == new {
+            Some(super::super::defaults::ASSEMBLY)
+        } else {
+            None
+        }
+    }
+
+    fn printed(text: &str) -> Option<&'static str> {
+        let (label, _) = text.trim_start().split_once(DASHES)?;
+        match label.to_ascii_lowercase().as_str() {
+            "grch37" | "hg19" | "b37" | "ncbi37" => Some("GRCh37"),
+            "grch38" | "hg38" | "b38" | "ncbi38" => Some(super::super::defaults::ASSEMBLY),
+            _ => None,
+        }
+    }
+}
+
+/// Recognize a whole cell without rewriting it. Without a label the spelling has to
+/// distinguish a row from dates, ranges and names.
+pub fn address(text: &str) -> Option<Address> {
+    if text.is_ascii() && !text.contains('-') {
+        return None;
+    }
+    let build = Address::printed(text);
+    let mut parts = text.trim().split(DASHES);
+    let first = parts.next()?;
+    if build.is_some() {
+        // Require four whole fields, leaving their contents to the service.
+        let field = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_graphic());
+        return ((0..4).all(|_| parts.next().is_some_and(field)) && parts.next().is_none())
+            .then_some(Address { build });
+    }
+    let pos = parts.next()?;
+    let (before, after) = (parts.next()?, parts.next()?);
+    let chrom = first.to_ascii_uppercase();
+    let chrom = chrom.strip_prefix("CHR").unwrap_or(&chrom);
+    let bases = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b"ACGTN".contains(&b.to_ascii_uppercase()))
+    };
+    (parts.next().is_none()
+        && super::grammar::is_accession(&format!("chr{chrom}"))
+        && !pos.is_empty()
+        && pos.bytes().all(|b| b.is_ascii_digit())
+        && bases(before)
+        && bases(after))
+    .then_some(Address { build })
 }
 
 /// The number at the start of a text, also with commas in it, and what follows.

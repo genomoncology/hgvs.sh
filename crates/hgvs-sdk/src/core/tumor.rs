@@ -2,7 +2,7 @@
 //! or two tiers as one.
 
 use super::ClinVarClassification;
-use super::annotate::{Nullable, nullable_string};
+use super::annotate::{Nullable, classification_text};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -29,7 +29,7 @@ const NO_TEXT: &str = "No description";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClinVarStatement {
     /// The tier, or `null` when ClinVar gives none.
-    #[serde(deserialize_with = "nullable_string")]
+    #[serde(deserialize_with = "classification_text")]
     #[schemars(with = "Nullable<String>")]
     pub text: Option<String>,
     /// What the tier is about in ClinVar's word, such as `diagnostic`, `prognostic` or
@@ -72,7 +72,7 @@ fn known_use(kind: &str, says: Option<&str>) -> Option<&'static str> {
 }
 
 /// A use in plain English. A word of ClinVar's that we don't know stays as it is.
-fn plain_use<'a>(kind: Option<&'a str>, says: Option<&'a str>) -> Option<Cow<'a, str>> {
+pub(super) fn plain_use<'a>(kind: Option<&'a str>, says: Option<&'a str>) -> Option<Cow<'a, str>> {
     let kind = kind?;
     if let Some(word) = known_use(kind, says) {
         return Some(word.into());

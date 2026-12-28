@@ -10,6 +10,10 @@ The identifiers, record and release names are invented for offline tests. The cl
 hgvs --url "${TEST_URL:?Set TEST_URL to the loopback test server}" --json annotate 'NM_999999999.1:c.4G>A' --assembly GRCh38 --transcripts canonical --fields names,clinvar
 ```
 
+## Variant addresses
+
+The search, notes, elsewhere, listed, gene and guide examples keep their recorded annotations and release information. We updated the address fields separately from live replies for the same input or genomic name on the same build, matching the genomic change. The service can return a path for X and a second path for Y. Earlier services can omit both. The invented first lookup still has neither.
+
 ## Shared reply rules
 
 Without an explicit transcript list, canonical rows come first. With a list, the service returns each requested accession once in request order. Unplaced and non-overlapping rows keep `catalog`, `strand`, `label` and `mane_ensembl` when requested and available.
@@ -41,6 +45,10 @@ No transcript is ever chosen because it came first.
 - `changes`: every DNA change that gives a protein change, with `gene`. `fits_canonical` is false when the name fits only on another transcript, and `canonical_has` then says what the default one has there. `older_count` lists names that a paper with an older count may mean, each with ClinVar's records of it. `also_listed` holds other variants that ClinVar lists under the name, each with the exact name to send and its ClinVar records. A change without a single place on the genome has an `error` in place of `hgvs_g` and `clinvar`.
 - `readings`: an `X` can mean a stop or any change. Each reading says what it `means`, and has its own `variant`, `gene` and `changes`, and `also_listed` if ClinVar lists that meaning for another variant. One reading alone, which means `another_count`, is a name whose number isn't today's: `variant` is today's name, `left_out` how many amino acids the older count leaves out, and `clinvar_lists` the name as ClinVar lists it.
 - `read_as`: one variant, with the fields of an annotation. `read_as` says which name and build it was read on, whether that is the default transcript, what else in the text agrees, and what wasn't compared. Its `old_name` is the text as ClinVar lists it, if it's an older name of this variant, and `by_todays_numbers` is what it would mean today. Its `said` holds sentences for people about this reading. A client that shows text prints those, each once, in place of its own. Its `also_listed` holds other variants with that name.
+
+For a protein name, the service can also send `answer` beside `changes` or `readings`. Its `address` matches the change that stands out and `because` says why. The list stays complete. Older services omit this field.
+
+On December 27, 2026 we recorded PTEN K183* and MECP2 Arg306Cys on both builds and refreshed only `answer` in the earlier searches here and in the guides, matching each address to a recorded change. The other fields keep their original recordings.
 
 A refusal can name the other genome build in `details`: `matching_assembly`, and `matching_name` with the name to send there. Either the written bases fit there, perhaps by chance, or only that build has the bases of the transcript.
 
@@ -86,7 +94,7 @@ Each line of [filter/classifications.tsv](filter/classifications.tsv) has a filt
 
 ## The guides' answers
 
-[guides.json](guides.json) has a real service's answer to each request of the [guides](../docs/guides).
+[guides.json](guides.json) holds the replies to the [guides](../docs/guides) recorded on December 28, 2026. The command reference tests use the same replies.
 
 ## Replies from a newer service
 
@@ -167,10 +175,12 @@ Real examples are responses recorded from a service on GRCh38 on December 23–2
 | [parse/genomic.json](parse/genomic.json) | Real | Rule 1, HGVS genomic syntax. Parsing accepts a mismatched reference base. |
 | [parse/mixed-batch.json](parse/mixed-batch.json) | Real | Rule 1, HGVS genomic syntax and an incomplete substitution. |
 | [parse/protein.json](parse/protein.json) | Real | Rule 1, HGVS protein syntax with the site in the edit and the expanded spelling. |
-| [search/replies.json](search/replies.json) | Real | What one service answered to 48 names on both builds, one at a time, and to a list of ten as in a paper. The releases of the data stand at the top. |
+| [search/replies.json](search/replies.json) | Real | What one service answered to 50 names on both builds, one at a time, and to a list of ten as in a paper. The releases of the data stand at the top. |
 | [gene/replies.json](gene/replies.json) | Real | What one service answered about seven genes, with every page of their variants: a small gene, one of two pages with variants on both X and Y, both builds, one that the service calls by another name, two without variants, and an unknown name. |
 | [transcripts/mixed-batch.json](transcripts/mixed-batch.json) | Real | Rule 1, the *CFAP74* overlap below and a reference mismatch. |
 | [transcripts/overlap.json](transcripts/overlap.json) | Real | Rule 1, RefSeq *CFAP74* in intron 1 of 38. MANE Select NM_001304360.2 (ENST00000682832.2) precedes NM_001304360.1. |
 | [transport/cases.json](transport/cases.json) | Invented | Shared wire-level failure, redirect, size limit, and gzip cases run by Rust, Python, TypeScript, and R. |
 | [validate/mismatch.json](validate/mismatch.json) | Real | Rule 1, GRCh38 NC_000001.11 has G at 942934 where the input states A. |
 | [validate/mixed-batch.json](validate/mixed-batch.json) | Real | Rule 1, NC_000001.11 at 942934 and a deletion over the service limit. |
+
+[Warnings](warnings.json) records GRCh37 batches from the service for the four transcript names, five VCF alleles including two at the same position, and three searches by protein. Each batch used the inputs shown in its rows and the default fields.

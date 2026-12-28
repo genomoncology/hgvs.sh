@@ -2,6 +2,7 @@
 
 mod convert;
 mod errors;
+mod files;
 
 use convert::{
     annotation_result_to_py, batch_list_to_py, c_to_g_result_to_py, c_to_p_result_to_py,
@@ -336,7 +337,6 @@ impl NativeClient {
     }
 
     fn parse_transcripts(
-        &self,
         py: Python<'_>,
         value: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Transcripts> {
@@ -362,9 +362,8 @@ impl NativeClient {
                 "transcripts must be 'canonical', 'all', or a sequence of accession strings.",
             ));
         };
-        self.settings
-            .check_transcripts(parsed)
-            .map_err(|err| failure_to_py_err(py, err, None, None))
+        parsed.check().map_err(|message| config_err(py, message))?;
+        Ok(parsed)
     }
 }
 
@@ -463,9 +462,10 @@ impl NativeClient {
         assembly: Option<&str>,
         check_ref: bool,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let request = ValidationRequest::new(variant)
-            .assembly(assembly)
+            .assembly_if_named(assembly.as_deref())
             .check_ref(check_ref);
         let answer = self.run_single(py, move |client| client.validate(request))?;
         single_to_py(py, answer.result, validation_result_to_py)
@@ -478,14 +478,15 @@ impl NativeClient {
         assembly: Option<&str>,
         check_ref: bool,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         self.run_batch(
             py,
             move |client| {
                 collect_batch(
                     client.validate_batch(
                         ValidationBatchRequest::new(variants)
-                            .assembly(assembly)
+                            .assembly_if_named(assembly.as_deref())
                             .check_ref(check_ref),
                     ),
                 )
@@ -501,10 +502,11 @@ impl NativeClient {
         assembly: Option<&str>,
         shift: &str,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let shift: Shift = parse_enum(py, shift, "Invalid shift. Choose 3prime or 5prime.")?;
         let request = NormalizeRequest::new(variant)
-            .assembly(assembly)
+            .assembly_if_named(assembly.as_deref())
             .shift(shift);
         let answer = self.run_single(py, move |client| client.normalize(request))?;
         single_to_py(py, answer.result, normalize_result_to_py)
@@ -517,7 +519,8 @@ impl NativeClient {
         assembly: Option<&str>,
         shift: &str,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let shift: Shift = parse_enum(py, shift, "Invalid shift. Choose 3prime or 5prime.")?;
         self.run_batch(
             py,
@@ -525,7 +528,7 @@ impl NativeClient {
                 collect_batch(
                     client.normalize_batch(
                         NormalizeBatchRequest::new(variants)
-                            .assembly(assembly)
+                            .assembly_if_named(assembly.as_deref())
                             .shift(shift),
                     ),
                 )
@@ -599,8 +602,9 @@ impl NativeClient {
         variant: String,
         assembly: Option<&str>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
-        let request = TranscriptsRequest::new(variant).assembly(assembly);
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
+        let request = TranscriptsRequest::new(variant).assembly_if_named(assembly.as_deref());
         let answer = self.run_single(py, move |client| client.transcripts(request))?;
         single_to_py(py, answer.result, annotation_result_to_py)
     }
@@ -611,15 +615,14 @@ impl NativeClient {
         variants: Vec<String>,
         assembly: Option<&str>,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         self.run_batch(
             py,
             move |client| {
-                collect_batch(
-                    client.transcripts_batch(
-                        TranscriptsBatchRequest::new(variants).assembly(assembly),
-                    ),
-                )
+                collect_batch(client.transcripts_batch(
+                    TranscriptsBatchRequest::new(variants).assembly_if_named(assembly.as_deref()),
+                ))
             },
             annotation_result_to_py,
         )
@@ -633,9 +636,10 @@ impl NativeClient {
         assembly: Option<&str>,
         normalize: bool,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let mut request = GToCRequest::new(variant)
-            .assembly(assembly)
+            .assembly_if_named(assembly.as_deref())
             .normalize(normalize);
         if let Some(transcript) = transcript {
             request = request.transcript(transcript);
@@ -652,12 +656,13 @@ impl NativeClient {
         assembly: Option<&str>,
         normalize: bool,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         self.run_batch(
             py,
             move |client| {
                 let mut request = GToCBatchRequest::new(variants)
-                    .assembly(assembly)
+                    .assembly_if_named(assembly.as_deref())
                     .normalize(normalize);
                 if let Some(transcript) = transcript {
                     request = request.transcript(transcript);
@@ -676,13 +681,14 @@ impl NativeClient {
         in_par: Option<&str>,
         normalize: bool,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let in_par: Option<ParChromosome> = match in_par {
             Some(raw) => Some(parse_enum(py, raw, "Invalid in_par. Choose X or Y.")?),
             None => None,
         };
         let mut request = CToGRequest::new(variant)
-            .assembly(assembly)
+            .assembly_if_named(assembly.as_deref())
             .normalize(normalize);
         if let Some(par) = in_par {
             request = request.in_par(par);
@@ -699,7 +705,8 @@ impl NativeClient {
         in_par: Option<&str>,
         normalize: bool,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let in_par: Option<ParChromosome> = match in_par {
             Some(raw) => Some(parse_enum(py, raw, "Invalid in_par. Choose X or Y.")?),
             None => None,
@@ -708,7 +715,7 @@ impl NativeClient {
             py,
             move |client| {
                 let mut request = CToGBatchRequest::new(variants)
-                    .assembly(assembly)
+                    .assembly_if_named(assembly.as_deref())
                     .normalize(normalize);
                 if let Some(par) = in_par {
                     request = request.in_par(par);
@@ -727,9 +734,10 @@ impl NativeClient {
         three_letter: bool,
         predicted: bool,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         let request = CToPRequest::new(variant)
-            .assembly(assembly)
+            .assembly_if_named(assembly.as_deref())
             .three_letter(three_letter)
             .predicted(predicted);
         let answer = self.run_single(py, move |client| client.c_to_p(request))?;
@@ -744,14 +752,15 @@ impl NativeClient {
         three_letter: bool,
         predicted: bool,
     ) -> PyResult<Bound<'py, PyList>> {
-        let assembly = self.assembly(py, assembly)?.to_owned();
+        self.assembly(py, assembly)?;
+        let assembly = assembly.map(str::to_owned);
         self.run_batch(
             py,
             move |client| {
                 collect_batch(
                     client.c_to_p_batch(
                         CToPBatchRequest::new(variants)
-                            .assembly(assembly)
+                            .assembly_if_named(assembly.as_deref())
                             .three_letter(three_letter)
                             .predicted(predicted),
                     ),
@@ -770,7 +779,7 @@ impl NativeClient {
         fields: Option<Vec<String>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         self.assembly(py, assembly)?;
-        let transcripts = self.parse_transcripts(py, transcripts)?;
+        let transcripts = Self::parse_transcripts(py, transcripts)?;
         let fields = self
             .settings
             .select(fields)
@@ -793,7 +802,7 @@ impl NativeClient {
     ) -> PyResult<Bound<'py, PyList>> {
         self.assembly(py, assembly)?;
         let assembly = assembly.map(str::to_owned);
-        let transcripts = self.parse_transcripts(py, transcripts)?;
+        let transcripts = Self::parse_transcripts(py, transcripts)?;
         let fields = self
             .settings
             .select(fields)
@@ -832,6 +841,9 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(classification_summary, module)?)?;
     module.add_function(wrap_pyfunction!(clinvar_elsewhere, module)?)?;
     module.add_class::<NativeClient>()?;
+    module.add_class::<files::NativeVcf>()?;
+    module.add_class::<files::NativeTable>()?;
+    module.add_class::<files::NativeStream>()?;
     module.add_class::<NativeGeneVariants>()?;
     Ok(())
 }

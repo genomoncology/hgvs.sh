@@ -32,13 +32,13 @@ If one transitional module must call both packages, import `hgvs_sh` without an 
 ## What will differ
 
 - **No objects to connect.** Delete `uta.connect()`, `Parser()`, `AssemblyMapper(...)`, `Normalizer(...)`, and `Validator(...)`, along with `UTA_DB_URL` and `HGVS_SEQREPO_DIR`. Call module functions (`hgvs.g_to_c(...)`) or reuse one `hgvs.Client(...)`.
-- **Plain strings in and typed results out.** Pass HGVS strings directly. Every function returns a frozen dataclass (with `.to_dict()`), not a `SequenceVariant` object.
-- **A refused variant in a list is an item, not an exception.** Passing a list or other iterable returns a `list` in the same order. Each entry is either a typed result (`item.ok is True`) or an `hgvs.ItemError` (`item.ok is False`). VS Code's type checker follows `isinstance(item, hgvs.ItemError)` and `item.ok is True`, but not a plain `if item.ok:`. Single-string calls still raise an `hgvs.HgvsError` subclass.
+- **Pass HGVS strings directly.** Individual variant results are read-only objects with `.to_dict()`.
+- **A refused variant keeps its place.** Batch calls return a list in input order. Each entry is either a typed result (`item.ok is True`) or an `hgvs.ItemError` (`item.ok is False`). VS Code's type checker follows `isinstance(item, hgvs.ItemError)` and `item.ok is True`, but not a plain `if item.ok:`. Single-string calls still raise an `hgvs.HgvsError` subclass.
 - **`validate` returns a result.** Bad syntax or a reference mismatch returns `ValidationResult(valid=False, ...)` instead of raising an exception. Config, network, and unavailable-assembly failures still raise `HgvsError`.
-- **Transcripts come from a pinned release, so old versions may be missing.** Read `.releases["names"]` for the active RefSeq release. Older transcript versions from UTA can raise `NotFoundError`. The `.canonical` property of a transcript record is `None` when it has no default transcript or more than one.
-- **Read `protein.prediction` to distinguish `known`, `unknown`, and `absent`.** Biocommons `hgvs` 1.5.1 returns `p.?` for splice-site, other intronic, and 5'/3' UTR variants. Here only a splice site's first two bases and an insertion or duplication exactly between an exon and its intron give `p.?`, with `protein.prediction == "unknown"`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) knows no better name for a protein that nobody can predict. Other intronic and UTR variants have `protein.prediction == "absent"` and `protein.hgvs_p is None`. Check `result.consequence` and `result.so_terms` to find splice variants. For a start-codon variant such as `c.1A>G`, `protein.prediction` is `unknown` and `protein.hgvs_p` ends in `p.(Met1?)`, as [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) writes it. Biocommons gives `p.Met1?` by default. A `known` prediction includes the protein change, even for a synonymous substitution. For insertions and duplications inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
+- **Old transcripts may be missing.** Read `.releases["names"]` for the date the transcript set was built. Older transcript versions from UTA can raise `NotFoundError`. The `.canonical` property of a transcript record is `None` when it has no default transcript or more than one.
+- **Read `protein.prediction` to distinguish `known`, `unknown`, and `absent`.** Biocommons `hgvs` 1.5.1 returns `p.?` for splice-site, other intronic, and 5'/3' UTR variants. Among these, changes to the first two splice bases and insertions or duplications at exon boundaries can give [`p.?`](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) with `protein.prediction == "unknown"`. Ambiguous bases inside an exon can give `p.?` too. Other intronic and UTR variants have `protein.prediction == "absent"` and `protein.hgvs_p is None`. Check `result.consequence` and `result.so_terms` to find splice variants. For a start-codon variant such as `c.1A>G`, `protein.prediction` is `unknown` and `protein.hgvs_p` ends in `p.(Met1?)`, as [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) writes it. Biocommons gives `p.Met1?` by default. A `known` prediction includes the protein change, even for a synonymous substitution. For insertions and duplications inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
 - **No implicit `X` for pseudoautosomal genes.** Biocommons `AssemblyMapper` defaults `in_par_assume="X"`. `hgvs-sh` leaves `in_par=None` and requires an explicit `in_par="X"` or `in_par="Y"` when a transcript maps to both X and Y.
-- **Every call goes to the service, so it needs a network and its limits apply.** Importing `hgvs_sh` makes no requests, but every function call (including `parse`) sends an HTTP request to `HGVS_URL` (default `https://hgvs.sh`, which isn't live yet). Call `hgvs.info()` to read the service limits (`max_batch_size`, `max_hgvs_len`, `max_indel_span`, `max_literal_insert_len`, `max_body_bytes`).
+- **Even parsing one name needs the service.** Empty batches, configuration and local file work can run offline. Call `hgvs.info()` to read the service limits (`max_batch_size`, `max_hgvs_len`, `max_indel_span`, `max_literal_insert_len`, `max_body_bytes`).
 
 ## Complete small program: before and after
 
@@ -110,11 +110,7 @@ with hgvs.Client(url=url, assembly="GRCh38") as client:
 
 ### 1. Connection and configuration
 
-Delete `uta.connect()`, `AssemblyMapper(...)`, `UTA_DB_URL`, and `HGVS_SEQREPO_DIR`.
-Configure defaults once with `hgvs.configure(...)`, or pass settings to an isolated `hgvs.Client(...)` context manager to reuse connections.
-Every module function (`info`, `parse`, `validate`, `normalize`, `transcripts`, `g_to_c`, `c_to_g`, `c_to_p`, `annotate`, `annotate_iter`) exists on `hgvs.Client` with the same name and arguments.
-There is no `prevalidation_level` parameter: the service validates inputs on every mapping call.
-Set `HGVS_URL` to point at a dedicated service.
+Delete `uta.connect()`, `AssemblyMapper(...)`, `UTA_DB_URL` and `HGVS_SEQREPO_DIR`. Set `HGVS_URL` to your service. Configure defaults with `hgvs.configure(...)` or use `hgvs.Client(...)` to reuse connections. The client offers the same `info`, `parse`, `validate`, `normalize`, `transcripts`, `g_to_c`, `c_to_g`, `c_to_p`, `annotate` and `annotate_iter` calls. The service validates each mapping, so there is no `prevalidation_level` option.
 
 **Before:**
 
@@ -218,7 +214,7 @@ mane_select = [row.transcript for row in res.names if row.label == "mane_select"
 assert transcript_ids == ["NM_001304360.2", "NM_001304360.1"]
 assert mane_select == ["NM_001304360.2"]
 assert res.canonical is not None and res.canonical.transcript == "NM_001304360.2"
-assert bool(res.releases["names"])  # Catalog release label (changes as data updates)
+assert bool(res.releases["names"])  # Transcript set build date
 ```
 
 ### 4. Genomic to transcript (`g_to_c`, `g_to_n`, `g_to_t`)
@@ -457,11 +453,7 @@ assert syntax_only.reference_ok is None
 
 ### 9. Replacing loops with batch calls and streaming
 
-Every `hgvs-sh` function accepts either one string or an iterable of strings.
-Passing an empty list returns `[]` and makes no HTTP request.
-Larger iterables are split into requests automatically, up to the service's own limit. Set `batch_size` to choose the size yourself.
-Use `client.c_to_p(variants)` when you need `c_to_p` options (`three_letter`, `predicted`) or fields (`consequence`, `codon`, `location`).
-Use `client.annotate(variants, ...)` or `client.annotate_iter(variants, ...)` when you want transcript names, protein predictions, and ClinVar records in one request (by default `transcripts="canonical"` and `fields=["names", "clinvar"]`, accepting genomic HGVS, VCF rows, or transcript HGVS).
+`parse`, `validate`, `normalize`, `transcripts`, `g_to_c`, `c_to_g`, `c_to_p` and `annotate` accept one string or an iterable of strings. An iterable gives a list. An empty list returns `[]` without a request. Larger batches split at the service limit or your `batch_size`. Use `client.c_to_p(variants)` for protein options and `client.annotate(variants)` for transcript names, proteins and ClinVar. To read results one by one, `client.annotate_iter(variants)` returns an iterator. `gene` takes one gene name.
 
 **Before:**
 
@@ -593,8 +585,8 @@ Checked against all exceptions in `hgvs.exceptions` (`hgvs` 1.5.1):
 
 Run these checks against a sample of your real variants before switching production traffic:
 
-1. **Transcript versions.** Compare your old UTA transcript list against `hgvs.transcripts(...)`. Record any older RefSeq versions that now raise `NotFoundError` under the service's pinned `.releases["names"]`.
-2. **Protein predictions.** Audit any code that checks for `p.?` to find splice-site, intronic, or UTR variants. Biocommons 1.5.1 returns `p.?` for them. Here only the first two bases of a splice site and an insertion or duplication exactly between an exon and its intron do, and the others give `protein.prediction == "absent"` and `protein.hgvs_p is None` (use `consequence` / `so_terms` instead). Check start-codon callers that expect `p.Met1?` (`protein.prediction == "unknown"` and `p.(Met1?)` here, or `p.Met1?` with `predicted=False`), verify `three_letter` and `predicted` parentheses, and inspect insertions and duplications inside an exon, close to its edge, where the service names a protein.
+1. **Transcript versions.** Compare your old UTA transcript list against `hgvs.transcripts(...)`. Record any older RefSeq versions that now raise `NotFoundError` and the transcript build date in `.releases["names"]`.
+2. **Protein predictions.** Audit any code that checks for `p.?` to find splice-site, intronic, or UTR variants. Biocommons 1.5.1 returns `p.?` for them. Use `consequence` and `so_terms` instead. Splice sites, insertions or duplications at exon boundaries and ambiguous coding bases can all give `p.?`. Other intronic and UTR changes give `protein.prediction == "absent"` and `protein.hgvs_p is None`. Check start-codon callers that expect `p.Met1?` (`protein.prediction == "unknown"` and `p.(Met1?)` here, or `p.Met1?` with `predicted=False`), verify `three_letter` and `predicted` parentheses, and inspect insertions and duplications inside an exon, close to its edge, where the service names a protein.
 3. **PAR genes on X and Y.** Find every call that relied on Biocommons's default `in_par_assume="X"` and pass `in_par="X"` or `in_par="Y"` explicitly.
 4. **Normalization direction and scope.** Confirm whether downstream matching expects `shift="3prime"`, `shift="5prime"`, or `allele_key`, and verify all `normalize` inputs are genomic (`g.` or `m.`) HGVS or VCF rows.
 5. **Service limits.** Call `hgvs.info().limits` and check `max_batch_size`, `max_indel_span`, `max_literal_insert_len`, and `max_body_bytes` against your largest inputs.
@@ -607,6 +599,6 @@ Run these checks against a sample of your real variants before switching product
 3. Replace `import hgvs.*` with `import hgvs_sh as hgvs` (do not mix both in one file while both packages are installed).
 4. Delete `Parser()`, `AssemblyMapper(...)`, `Normalizer(...)`, and `Validator(...)`; pass plain HGVS strings to module functions or a shared `hgvs.Client(...)`.
 5. Replace per-variant loops and `try/except HGVSError` blocks with batch list calls (`hgvs.g_to_c(variants)`, `hgvs.c_to_p(variants)`, `hgvs.annotate(variants, ...)`), checking `item.ok` for `ItemError` items.
-6. Update `c_to_p` callers for `protein.prediction` (`"known"`, `"unknown"`, `"absent"`), `three_letter`, and `predicted`. Replace any `p.?` checks that detect splice-site, intronic, or UTR variants with `consequence` / `so_terms` checks (apart from a splice site's first two bases and an insertion exactly at an exon's edge, they return `protein.prediction == "absent"` and `protein.hgvs_p is None` here), and check start-codon callers expecting `p.Met1?` (`unknown` / `p.(Met1?)` here).
+6. Update `c_to_p` callers for `protein.prediction` (`"known"`, `"unknown"`, `"absent"`), `three_letter`, and `predicted`. Use `consequence` and `so_terms` for splice-site, intronic and UTR variants. Ambiguous coding bases can also give `p.?`. Check for absent predictions and check start-codon callers expecting `p.Met1?` (`unknown` / `p.(Met1?)` here).
 7. Add explicit `in_par="X"` or `in_par="Y"` on `c_to_g` calls for PAR genes.
 8. Run your test suite on each reference build you use and review every check in [What to check on your own variants](#what-to-check-on-your-own-variants).

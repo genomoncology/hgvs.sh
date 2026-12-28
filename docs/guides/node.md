@@ -1,20 +1,103 @@
 # Node.js
 
-Look up variants from JavaScript or TypeScript, one at a time or as a list.
+Open a VCF or table and look up variants from JavaScript or TypeScript.
 
 > **`https://hgvs.sh` isn't live yet, and the packages aren't published.** Please come back later. If you have the address of a service, put it into `HGVS_URL`.
 
 ## Install
 
-You need Node.js 22 or later, on Linux or macOS.
+Node.js 22+ on Linux, macOS or Windows x64 · [Look up a name](#look-up-a-name)
 
 ```sh
 npm install hgvs-sh
 ```
 
-It is an ES module with its own TypeScript types. Use `import` in a file whose name ends in `.mjs`, or set `"type": "module"` in your `package.json`.
+It is an ES module with its own TypeScript types. Use `import` in a `.mjs` file or set `"type": "module"` in your `package.json`.
 
-## Your first answer
+## Count and filter a VCF
+
+Save this as `case.vcf` with tabs between fields. The second row has two alternate alleles.
+
+```text case.vcf
+##fileformat=VCFv4.2
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	100	.	G	A	.	PASS	.
+chr1	200	.	C	A,T	12	LowQual	.
+```
+
+Opening a file sends nothing. With lookups on, a question about a gene or frequency, a stream with annotation or an annotated save sends the coordinates and changes to the configured service. Headers, samples, paths and notes stay here. Use `lookup: false` to keep every operation offline.
+
+```js
+import * as hgvs from "hgvs-sh";
+
+const vcf = await hgvs.openVcf("case.vcf", { lookup: false });
+try {
+  console.log(await vcf.count(), "variants");
+  const rows = await vcf.rows({ filter: "pass", columns: ["position", "alt", "quality"] });
+  for (const row of rows) console.log(row.position, row.alt, row.quality ?? row.quality_state);
+  await vcf.setNote(1, "A", "Review");
+  await vcf.save("noted.vcf.gz");
+} finally {
+  await vcf.close();
+}
+```
+
+```text
+3 variants
+100 A missing
+```
+
+Closing a VCF with unsaved notes gives a warning, which a forcibly terminated worker may lose. A missing measurement is `null`. Its companion field explains the gap. A zero measurement stays zero. To go through a large file once, read the stream. Each row keeps all its alternate alleles. A break closes the stream. Only one loop can read it.
+
+```js
+import * as hgvs from "hgvs-sh";
+
+for await (const row of hgvs.streamVcf("noted.vcf.gz", { lookup: false })) {
+  console.log(row.pos, row.alts.map(a => a.alt).join(","));
+}
+```
+
+```text
+100 A
+200 A,T
+```
+
+With lookups on, request `gnomad_any_group_af` for the highest frequency across all gnomAD groups with at least 2,000 alleles. For a positive frequency, `gnomad_any_group` names the group. This includes the three groups that `rare` leaves out.
+
+For your trio and pedigree, start with `const vcf = await hgvs.openVcf("family.vcf.gz", { ped: "family.ped" })`. To find changes on opposite copies of one gene in the child, send coordinates with `await vcf.rows({ filter: "two_hits" })`. Each entry in `row.partners` gives the other change and its original data row, starting at one. Then `(await vcf.choices("two_hits")).missing` counts undecided alleles separately from no.
+
+To require both to pass, use `await vcf.familyCounts({ within: "pass and two_hits" })`. Read `count` and `unknown` on the last entry in `questions`. Each pair counts as two alleles. Only `whole` and `total` keep their filters with `two_hits`. Other conditions would retest both partners. A missing gene counts as undecided. Without the filter, the family counts and choices explain what `two_hits` needs.
+
+For your tumor and normal pair, start with `const vcf = await hgvs.openVcf("pair.vcf.gz", { roles: { tumor: "T1", normal: "N1" } })`. Count somatic calls with `await vcf.count({ filter: "caller_somatic" })`. `caller_somatic = missing` finds undecided calls.
+
+## Preview a table
+
+Save this as `variants.csv`. Only `annotate()` sends questions. Check the plan first.
+
+```text variants.csv
+Gene,cDNA
+KRAS,c.34G>A
+```
+
+```js
+import * as hgvs from "hgvs-sh";
+
+const table = await hgvs.openTable("variants.csv", { lookup: false });
+try {
+  console.log((await table.plan()).toSend.names?.join(", "));
+} finally {
+  await table.close();
+}
+```
+
+```text
+KRAS c.34G>A
+```
+
+To get today's names, open the table with lookups on. After checking the plan, run `await table.annotate()` and then `await table.save("checked.csv")` before closing it.
+
+## Look up a name
 
 ```js
 import * as hgvs from "hgvs-sh";
@@ -37,13 +120,13 @@ oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
 
-`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), pass `{ assembly: "GRCh37" }`.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `await hgvs.annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), pass `{ assembly: "GRCh37" }`.
 
-If you have only a gene and a protein change, use `hgvs.search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
+For a protein change, try `await hgvs.search("BRAF V600E")`. You get all matching DNA changes. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `undefined`.
 
 ## A list of variants
 
-Send the whole list at once, which is much faster. An empty cell would stop it, so take those out first with `cells.filter((cell) => cell != null)`.
+Remove missing values like `null` first. An empty string gets its own error row. Use `cells.filter((cell) => cell != null)`.
 
 ```js
 import * as hgvs from "hgvs-sh";
@@ -58,7 +141,7 @@ for (const item of await hgvs.annotate(variants)) {
 ```text
 NM_004333.6:c.1799T>A - BRAF NP_004324.2:p.(Val600Glu)
 chr11|5227002|T|A - HBB NP_000509.1:p.(Glu7Val)
-NM_004333.6:c.1799G>A - You wrote G. The reference here is T.
+NM_004333.6:c.1799G>A - You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.
 ```
 
 A refused variant has `ok: false` and keeps its place. A typo can be another real variant, so show people the gene and the protein.
@@ -109,6 +192,7 @@ import * as hgvs from "hgvs-sh";
 
 try {
   const [item] = await hgvs.annotate(["NM_004333.6:c.1799G>A"]);
+  if (!item) throw new Error("Missing reply");
   console.log(item.ok ? item.names : item.error.message);
 } catch (error) {
   if (!(error instanceof hgvs.HgvsError)) throw error;
@@ -117,7 +201,7 @@ try {
 ```
 
 ```text
-You wrote G. The reference here is T.
+You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.
 ```
 
 **More:** [all the details](../node.md)

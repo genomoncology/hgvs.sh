@@ -14,7 +14,7 @@
       },
       "rows": [
         {
-          "address": "/variant/NC_000001.11:g.226064332A%3EG",
+          "address": "/variant/GRCh38-1-226064332-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -46,7 +46,7 @@
           "position": 226064332
         },
         {
-          "address": "/variant/NC_000001.11:g.226064371C%3EG",
+          "address": "/variant/GRCh38-1-226064371-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -82,7 +82,7 @@
           "position": 226064371
         },
         {
-          "address": "/variant/NC_000001.11:g.226064376C%3EG",
+          "address": "/variant/GRCh38-1-226064376-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -118,7 +118,7 @@
           "position": 226064376
         },
         {
-          "address": "/variant/NC_000001.11:g.226064403A%3EG",
+          "address": "/variant/GRCh38-1-226064403-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -154,7 +154,7 @@
           "position": 226064403
         },
         {
-          "address": "/variant/NC_000001.11:g.226064410A%3EC",
+          "address": "/variant/GRCh38-1-226064410-A-C",
           "clinvar": {
             "classifications": [
               {
@@ -190,7 +190,7 @@
           "position": 226064410
         },
         {
-          "address": "/variant/NC_000001.11:g.226064419C%3ET",
+          "address": "/variant/GRCh38-1-226064419-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -226,7 +226,7 @@
           "position": 226064419
         },
         {
-          "address": "/variant/NC_000001.11:g.226064429T%3EC",
+          "address": "/variant/GRCh38-1-226064429-T-C",
           "clinvar": {
             "classifications": [
               {
@@ -262,7 +262,7 @@
           "position": 226064429
         },
         {
-          "address": "/variant/NC_000001.11:g.226064434A%3ET",
+          "address": "/variant/GRCh38-1-226064434-A-T",
           "clinvar": {
             "classifications": [
               {
@@ -312,7 +312,7 @@
           "position": 226064434
         },
         {
-          "address": "/variant/NC_000001.11:g.226064438T%3EG",
+          "address": "/variant/GRCh38-1-226064438-T-G",
           "clinvar": {
             "classifications": [
               {
@@ -348,7 +348,7 @@
           "position": 226064438
         },
         {
-          "address": "/variant/NC_000001.11:g.226064439G%3EA",
+          "address": "/variant/GRCh38-1-226064439-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -384,7 +384,7 @@
           "position": 226064439
         },
         {
-          "address": "/variant/NC_000001.11:g.226064443C%3ET",
+          "address": "/variant/GRCh38-1-226064443-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -420,7 +420,7 @@
           "position": 226064443
         },
         {
-          "address": "/variant/NC_000001.11:g.226064454G%3EA",
+          "address": "/variant/GRCh38-1-226064454-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -444,6 +444,11 @@
                 "text": "Tier I - Strong"
               }
             ],
+            "somatic_only": {
+              "count": 1,
+              "message": "1 of 1 submission: somatic, not inherited",
+              "total": 1
+            },
             "submissions": 2,
             "variant_id": 438766
           },
@@ -470,7 +475,7 @@
           "position": 226064454
         },
         {
-          "address": "/variant/NC_000001.11:g.226064454G%3ET",
+          "address": "/variant/GRCh38-1-226064454-G-T",
           "clinvar": {
             "classifications": [
               {
@@ -514,7 +519,7 @@
           "position": 226064454
         },
         {
-          "address": "/variant/NC_000001.11:g.226064454_226064455delinsTT",
+          "address": "/variant/GRCh38-1-226064454-GG-TT",
           "clinvar": {
             "classifications": [
               {
@@ -558,7 +563,7 @@
           "position": 226064454
         },
         {
-          "address": "/variant/NC_000001.11:g.226064458T%3EC",
+          "address": "/variant/GRCh38-1-226064458-T-C",
           "clinvar": {
             "classifications": [
               {
@@ -594,7 +599,7 @@
           "position": 226064458
         },
         {
-          "address": "/variant/NC_000001.11:g.226064472C%3ET",
+          "address": "/variant/GRCh38-1-226064472-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -630,7 +635,7 @@
           "position": 226064472
         },
         {
-          "address": "/variant/NC_000001.11:g.226064485A%3ET",
+          "address": "/variant/GRCh38-1-226064485-A-T",
           "clinvar": {
             "classifications": [
               {
@@ -648,6 +653,7 @@
           "name": {
             "canonical": true,
             "consequence": "splice_region",
+            "from_splice_site": 6,
             "hgvs_c": "NM_002107.7:c.128+6A>T",
             "location": {
               "number": 2,
@@ -662,7 +668,7 @@
           "position": 226064485
         },
         {
-          "address": "/variant/NC_000001.11:g.226064490dup",
+          "address": "/variant/GRCh38-1-226064484-T-TA",
           "clinvar": {
             "classifications": [
               {
@@ -694,7 +700,7 @@
           "position": 226064490
         },
         {
-          "address": "/variant/NC_000001.11:g.226065658C%3ET",
+          "address": "/variant/GRCh38-1-226065658-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -712,6 +718,7 @@
           "name": {
             "canonical": true,
             "consequence": "missense",
+            "from_splice_site": 3,
             "hgvs_c": "NM_002107.7:c.131C>T",
             "location": {
               "number": 3,
@@ -731,7 +738,7 @@
           "position": 226065658
         },
         {
-          "address": "/variant/NC_000001.11:g.226065661G%3EA",
+          "address": "/variant/GRCh38-1-226065661-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -767,7 +774,7 @@
           "position": 226065661
         },
         {
-          "address": "/variant/NC_000001.11:g.226065664C%3EA",
+          "address": "/variant/GRCh38-1-226065664-C-A",
           "clinvar": {
             "classifications": [
               {
@@ -803,7 +810,7 @@
           "position": 226065664
         },
         {
-          "address": "/variant/NC_000001.11:g.226065664C%3ET",
+          "address": "/variant/GRCh38-1-226065664-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -839,7 +846,7 @@
           "position": 226065664
         },
         {
-          "address": "/variant/NC_000001.11:g.226065669_226065670delinsAT",
+          "address": "/variant/GRCh38-1-226065669-GC-AT",
           "clinvar": {
             "classifications": [
               {
@@ -875,7 +882,7 @@
           "position": 226065669
         },
         {
-          "address": "/variant/NC_000001.11:g.226065670C%3ET",
+          "address": "/variant/GRCh38-1-226065670-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -911,7 +918,7 @@
           "position": 226065670
         },
         {
-          "address": "/variant/NC_000001.11:g.226065675C%3ET",
+          "address": "/variant/GRCh38-1-226065675-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -947,7 +954,7 @@
           "position": 226065675
         },
         {
-          "address": "/variant/NC_000001.11:g.226065676G%3EA",
+          "address": "/variant/GRCh38-1-226065676-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -983,7 +990,7 @@
           "position": 226065676
         },
         {
-          "address": "/variant/NC_000001.11:g.226065683T%3EA",
+          "address": "/variant/GRCh38-1-226065683-T-A",
           "clinvar": {
             "classifications": [
               {
@@ -1019,7 +1026,7 @@
           "position": 226065683
         },
         {
-          "address": "/variant/NC_000001.11:g.226065693C%3EA",
+          "address": "/variant/GRCh38-1-226065693-C-A",
           "clinvar": {
             "classifications": [
               {
@@ -1055,7 +1062,7 @@
           "position": 226065693
         },
         {
-          "address": "/variant/NC_000001.11:g.226065712T%3EG",
+          "address": "/variant/GRCh38-1-226065712-T-G",
           "clinvar": {
             "classifications": [
               {
@@ -1091,7 +1098,7 @@
           "position": 226065712
         },
         {
-          "address": "/variant/NC_000001.11:g.226065744C%3EG",
+          "address": "/variant/GRCh38-1-226065744-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -1127,7 +1134,7 @@
           "position": 226065744
         },
         {
-          "address": "/variant/NC_000001.11:g.226065760A%3EG",
+          "address": "/variant/GRCh38-1-226065760-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -1163,7 +1170,7 @@
           "position": 226065760
         },
         {
-          "address": "/variant/NC_000001.11:g.226065766A%3EC",
+          "address": "/variant/GRCh38-1-226065766-A-C",
           "clinvar": {
             "classifications": [
               {
@@ -1199,7 +1206,7 @@
           "position": 226065766
         },
         {
-          "address": "/variant/NC_000001.11:g.226065771G%3EA",
+          "address": "/variant/GRCh38-1-226065771-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -1235,7 +1242,7 @@
           "position": 226065771
         },
         {
-          "address": "/variant/NC_000001.11:g.226065771G%3EC",
+          "address": "/variant/GRCh38-1-226065771-G-C",
           "clinvar": {
             "classifications": [
               {
@@ -1271,7 +1278,7 @@
           "position": 226065771
         },
         {
-          "address": "/variant/NC_000001.11:g.226065772A%3EG",
+          "address": "/variant/GRCh38-1-226065772-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -1307,7 +1314,7 @@
           "position": 226065772
         },
         {
-          "address": "/variant/NC_000001.11:g.226065775T%3EG",
+          "address": "/variant/GRCh38-1-226065775-T-G",
           "clinvar": {
             "classifications": [
               {
@@ -1343,7 +1350,7 @@
           "position": 226065775
         },
         {
-          "address": "/variant/NC_000001.11:g.226065777C%3EG",
+          "address": "/variant/GRCh38-1-226065777-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -1379,7 +1386,7 @@
           "position": 226065777
         },
         {
-          "address": "/variant/NC_000001.11:g.226065782C%3EA",
+          "address": "/variant/GRCh38-1-226065782-C-A",
           "clinvar": {
             "classifications": [
               {
@@ -1415,7 +1422,7 @@
           "position": 226065782
         },
         {
-          "address": "/variant/NC_000001.11:g.226065789G%3EA",
+          "address": "/variant/GRCh38-1-226065789-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -1451,7 +1458,7 @@
           "position": 226065789
         },
         {
-          "address": "/variant/NC_000001.11:g.226065798G%3EC",
+          "address": "/variant/GRCh38-1-226065798-G-C",
           "clinvar": {
             "classifications": [
               {
@@ -1487,7 +1494,7 @@
           "position": 226065798
         },
         {
-          "address": "/variant/NC_000001.11:g.226065810G%3EA",
+          "address": "/variant/GRCh38-1-226065810-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -1523,7 +1530,7 @@
           "position": 226065810
         },
         {
-          "address": "/variant/NC_000001.11:g.226071348C%3ET",
+          "address": "/variant/GRCh38-1-226071348-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -1541,6 +1548,7 @@
           "name": {
             "canonical": true,
             "consequence": "splice_region",
+            "from_splice_site": 3,
             "hgvs_c": "NM_002107.7:c.283-3C>T",
             "location": {
               "number": 3,
@@ -1555,7 +1563,7 @@
           "position": 226071348
         },
         {
-          "address": "/variant/NC_000001.11:g.226071375G%3ET",
+          "address": "/variant/GRCh38-1-226071375-G-T",
           "clinvar": {
             "classifications": [
               {
@@ -1591,7 +1599,7 @@
           "position": 226071375
         },
         {
-          "address": "/variant/NC_000001.11:g.226071376G%3EA",
+          "address": "/variant/GRCh38-1-226071376-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -1627,7 +1635,7 @@
           "position": 226071376
         },
         {
-          "address": "/variant/NC_000001.11:g.226071390A%3EG",
+          "address": "/variant/GRCh38-1-226071390-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -1663,7 +1671,7 @@
           "position": 226071390
         },
         {
-          "address": "/variant/NC_000001.11:g.226071394A%3EG",
+          "address": "/variant/GRCh38-1-226071394-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -1699,7 +1707,7 @@
           "position": 226071394
         },
         {
-          "address": "/variant/NC_000001.11:g.226071394A%3ET",
+          "address": "/variant/GRCh38-1-226071394-A-T",
           "clinvar": {
             "classifications": [
               {
@@ -1735,7 +1743,7 @@
           "position": 226071394
         },
         {
-          "address": "/variant/NC_000001.11:g.226071403C%3ET",
+          "address": "/variant/GRCh38-1-226071403-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -1771,7 +1779,7 @@
           "position": 226071403
         },
         {
-          "address": "/variant/NC_000001.11:g.226071405A%3EG",
+          "address": "/variant/GRCh38-1-226071405-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -1807,7 +1815,7 @@
           "position": 226071405
         },
         {
-          "address": "/variant/NC_000001.11:g.226071407C%3EG",
+          "address": "/variant/GRCh38-1-226071407-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -1843,7 +1851,7 @@
           "position": 226071407
         },
         {
-          "address": "/variant/NC_000001.11:g.226071412C%3EG",
+          "address": "/variant/GRCh38-1-226071412-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -1879,7 +1887,7 @@
           "position": 226071412
         },
         {
-          "address": "/variant/NC_000001.11:g.226071417C%3ET",
+          "address": "/variant/GRCh38-1-226071417-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -1915,7 +1923,7 @@
           "position": 226071417
         },
         {
-          "address": "/variant/NC_000001.11:g.226071430T%3EC",
+          "address": "/variant/GRCh38-1-226071430-T-C",
           "clinvar": {
             "classifications": [
               {
@@ -1951,7 +1959,7 @@
           "position": 226071430
         },
         {
-          "address": "/variant/NC_000001.11:g.226071431G%3EA",
+          "address": "/variant/GRCh38-1-226071431-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -1987,7 +1995,7 @@
           "position": 226071431
         },
         {
-          "address": "/variant/NC_000001.11:g.226071433C%3EG",
+          "address": "/variant/GRCh38-1-226071433-C-G",
           "clinvar": {
             "classifications": [
               {
@@ -2023,7 +2031,7 @@
           "position": 226071433
         },
         {
-          "address": "/variant/NC_000001.11:g.226071433C%3ET",
+          "address": "/variant/GRCh38-1-226071433-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -2059,7 +2067,7 @@
           "position": 226071433
         },
         {
-          "address": "/variant/NC_000001.11:g.226071445A%3EG",
+          "address": "/variant/GRCh38-1-226071445-A-G",
           "clinvar": {
             "classifications": [
               {
@@ -2095,7 +2103,7 @@
           "position": 226071445
         },
         {
-          "address": "/variant/NC_000001.11:g.226071448del",
+          "address": "/variant/GRCh38-1-226071447-CT-C",
           "clinvar": {
             "classifications": [
               {
@@ -2131,7 +2139,7 @@
           "position": 226071448
         },
         {
-          "address": "/variant/NC_000001.11:g.226071453C%3ET",
+          "address": "/variant/GRCh38-1-226071453-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -2167,7 +2175,7 @@
           "position": 226071453
         },
         {
-          "address": "/variant/NC_000001.11:g.226071454G%3EA",
+          "address": "/variant/GRCh38-1-226071454-G-A",
           "clinvar": {
             "classifications": [
               {
@@ -2203,7 +2211,7 @@
           "position": 226071454
         },
         {
-          "address": "/variant/NC_000001.11:g.226071456C%3ET",
+          "address": "/variant/GRCh38-1-226071456-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -2239,7 +2247,7 @@
           "position": 226071456
         },
         {
-          "address": "/variant/NC_000001.11:g.226071471C%3ET",
+          "address": "/variant/GRCh38-1-226071471-C-T",
           "clinvar": {
             "classifications": [
               {
@@ -2284,6 +2292,15 @@
     {
       "all": "/gene/H3-3A/variants/1?assembly=GRCh38",
       "assembly": "GRCh38",
+      "by_classification": {
+        "benign": 6,
+        "clinical_impact": 4,
+        "conflicting": 3,
+        "oncogenicity": 1,
+        "other": 5,
+        "pathogenic": 20,
+        "uncertain": 28
+      },
       "canonical_set": "mane",
       "earlier_names": [
         "H3F3",
@@ -2339,7 +2356,7 @@
         ],
         "top": [
           {
-            "address": "/variant/NC_000001.11:g.226071431G%3EA",
+            "address": "/variant/GRCh38-1-226071431-G-A",
             "clinvar": {
               "classifications": [
                 {
@@ -2375,7 +2392,7 @@
             "position": 226071431
           },
           {
-            "address": "/variant/NC_000001.11:g.226064403A%3EG",
+            "address": "/variant/GRCh38-1-226064403-A-G",
             "clinvar": {
               "classifications": [
                 {
@@ -2411,7 +2428,7 @@
             "position": 226064403
           },
           {
-            "address": "/variant/NC_000001.11:g.226071394A%3ET",
+            "address": "/variant/GRCh38-1-226071394-A-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2447,7 +2464,7 @@
             "position": 226071394
           },
           {
-            "address": "/variant/NC_000001.11:g.226071403C%3ET",
+            "address": "/variant/GRCh38-1-226071403-C-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2483,7 +2500,7 @@
             "position": 226071403
           },
           {
-            "address": "/variant/NC_000001.11:g.226071430T%3EC",
+            "address": "/variant/GRCh38-1-226071430-T-C",
             "clinvar": {
               "classifications": [
                 {
@@ -2519,7 +2536,7 @@
             "position": 226071430
           },
           {
-            "address": "/variant/NC_000001.11:g.226071445A%3EG",
+            "address": "/variant/GRCh38-1-226071445-A-G",
             "clinvar": {
               "classifications": [
                 {
@@ -2555,7 +2572,7 @@
             "position": 226071445
           },
           {
-            "address": "/variant/NC_000001.11:g.226065664C%3ET",
+            "address": "/variant/GRCh38-1-226065664-C-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2591,7 +2608,7 @@
             "position": 226065664
           },
           {
-            "address": "/variant/NC_000001.11:g.226064419C%3ET",
+            "address": "/variant/GRCh38-1-226064419-C-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2627,7 +2644,7 @@
             "position": 226064419
           },
           {
-            "address": "/variant/NC_000001.11:g.226071433C%3EG",
+            "address": "/variant/GRCh38-1-226071433-C-G",
             "clinvar": {
               "classifications": [
                 {
@@ -2663,7 +2680,7 @@
             "position": 226071433
           },
           {
-            "address": "/variant/NC_000001.11:g.226064472C%3ET",
+            "address": "/variant/GRCh38-1-226064472-C-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2784,7 +2801,7 @@
         ],
         "top": [
           {
-            "address": "/variant/NC_000001.11:g.226064434A%3ET",
+            "address": "/variant/GRCh38-1-226064434-A-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2834,7 +2851,7 @@
             "position": 226064434
           },
           {
-            "address": "/variant/NC_000001.11:g.226064454G%3EA",
+            "address": "/variant/GRCh38-1-226064454-G-A",
             "clinvar": {
               "classifications": [
                 {
@@ -2858,6 +2875,11 @@
                   "text": "Tier I - Strong"
                 }
               ],
+              "somatic_only": {
+                "count": 1,
+                "message": "1 of 1 submission: somatic, not inherited",
+                "total": 1
+              },
               "submissions": 2,
               "variant_id": 438766
             },
@@ -2884,7 +2906,7 @@
             "position": 226064454
           },
           {
-            "address": "/variant/NC_000001.11:g.226064454G%3ET",
+            "address": "/variant/GRCh38-1-226064454-G-T",
             "clinvar": {
               "classifications": [
                 {
@@ -2928,7 +2950,7 @@
             "position": 226064454
           },
           {
-            "address": "/variant/NC_000001.11:g.226064454_226064455delinsTT",
+            "address": "/variant/GRCh38-1-226064454-GG-TT",
             "clinvar": {
               "classifications": [
                 {
@@ -2977,16 +2999,20 @@
       "without_classification": 0,
       "without_gene": [
         {
+          "reason": "limit_exceeded",
+          "variants": 45
+        },
+        {
           "reason": "no_change",
           "variants": 1
         },
         {
           "reason": "no_exact_place",
-          "variants": 7329
+          "variants": 7154
         },
         {
           "reason": "no_gene",
-          "variants": 462
+          "variants": 586
         },
         {
           "reason": "no_single_change",
@@ -2998,7 +3024,7 @@
         },
         {
           "reason": "unsupported_syntax",
-          "variants": 1
+          "variants": 2
         }
       ]
     }
@@ -3029,6 +3055,8 @@
             "names.location.region",
             "names.location.number",
             "names.location.total",
+            "names.gene_today",
+            "names.from_splice_site",
             "clinvar.records",
             "clinvar.records.variant_id",
             "clinvar.records.classifications",
@@ -3037,8 +3065,11 @@
             "clinvar.records.classifications.review_status",
             "clinvar.records.conditions",
             "clinvar.records.submissions",
+            "clinvar.records.somatic_only",
+            "clinvar.listed_by_name",
             "gnomad.status",
             "gnomad.reason",
+            "gnomad.counted_on",
             "gnomad.allele_count",
             "gnomad.allele_number",
             "gnomad.frequency",
@@ -3054,12 +3085,18 @@
             "gnomad": "4.1 exomes",
             "names": "2026-12-23"
           },
+          "sequences": "2021-01-29",
           "sources": [
             "names",
             "clinvar",
             "gnomad"
           ],
-          "transcript_ranking": true
+          "transcript_ranking": true,
+          "transcript_sources": {
+            "alignments": "uta_20210129b",
+            "genes": "ncbi_20210129",
+            "mane": "1.1"
+          }
         },
         {
           "catalogs": [
@@ -3083,6 +3120,8 @@
             "names.location.region",
             "names.location.number",
             "names.location.total",
+            "names.gene_today",
+            "names.from_splice_site",
             "clinvar.records",
             "clinvar.records.variant_id",
             "clinvar.records.classifications",
@@ -3090,135 +3129,180 @@
             "clinvar.records.classifications.text",
             "clinvar.records.classifications.review_status",
             "clinvar.records.conditions",
-            "clinvar.records.submissions"
+            "clinvar.records.submissions",
+            "clinvar.records.somatic_only",
+            "clinvar.listed_by_name"
           ],
           "name": "GRCh37",
           "releases": {
             "clinvar": "2026_May",
             "names": "2026-12-23"
           },
+          "sequences": "2021-01-29",
           "sources": [
             "names",
             "clinvar"
           ],
-          "transcript_ranking": true
+          "transcript_ranking": true,
+          "transcript_sources": {
+            "alignments": "uta_20210129b",
+            "genes": "ncbi_20210129",
+            "mane": "1.1"
+          }
         }
       ],
       "clinvar_combinations": true,
       "gene_lists": {
         "GRCh37": {
-          "listed": 4431022,
+          "listed": 4431721,
           "not_listed": [
             {
+              "reason": "conflicting_places",
+              "variants": 4
+            },
+            {
+              "reason": "invalid_input",
+              "variants": 6
+            },
+            {
               "reason": "limit_exceeded",
-              "variants": 76
+              "variants": 1137
             },
             {
               "reason": "no_change",
-              "variants": 710
+              "variants": 712
             },
             {
               "reason": "no_exact_place",
-              "variants": 89886
+              "variants": 87983
             },
             {
               "reason": "no_gene",
-              "variants": 444
+              "variants": 565
             },
             {
               "reason": "no_single_change",
-              "variants": 1565
+              "variants": 1557
             },
             {
               "reason": "only_in_another_record",
               "variants": 727
+            },
+            {
+              "reason": "reference_mismatch",
+              "variants": 3
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 17
+            }
+          ],
+          "records": 4524432,
+          "without_gene": [
+            {
+              "reason": "limit_exceeded",
+              "variants": 57
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 7127
+            },
+            {
+              "reason": "no_gene",
+              "variants": 565
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1537
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 4
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 12
+            }
+          ]
+        },
+        "GRCh38": {
+          "listed": 4431249,
+          "not_listed": [
+            {
+              "reason": "conflicting_places",
+              "variants": 1
+            },
+            {
+              "reason": "invalid_input",
+              "variants": 2
+            },
+            {
+              "reason": "limit_exceeded",
+              "variants": 935
+            },
+            {
+              "reason": "no_change",
+              "variants": 1064
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 88298
+            },
+            {
+              "reason": "no_gene",
+              "variants": 586
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1557
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 727
+            },
+            {
+              "reason": "reference_mismatch",
+              "variants": 1
+            },
+            {
+              "reason": "unsupported_syntax",
+              "variants": 12
+            }
+          ],
+          "records": 4524432,
+          "without_gene": [
+            {
+              "reason": "limit_exceeded",
+              "variants": 45
+            },
+            {
+              "reason": "no_change",
+              "variants": 1
+            },
+            {
+              "reason": "no_exact_place",
+              "variants": 7154
+            },
+            {
+              "reason": "no_gene",
+              "variants": 586
+            },
+            {
+              "reason": "no_single_change",
+              "variants": 1537
+            },
+            {
+              "reason": "only_in_another_record",
+              "variants": 4
             },
             {
               "reason": "unsupported_syntax",
               "variants": 2
             }
-          ],
-          "records": 4524432,
-          "without_gene": [
-            {
-              "reason": "no_exact_place",
-              "variants": 7323
-            },
-            {
-              "reason": "no_gene",
-              "variants": 444
-            },
-            {
-              "reason": "no_single_change",
-              "variants": 1537
-            },
-            {
-              "reason": "only_in_another_record",
-              "variants": 4
-            }
-          ]
-        },
-        "GRCh38": {
-          "listed": 4430630,
-          "not_listed": [
-            {
-              "reason": "limit_exceeded",
-              "variants": 75
-            },
-            {
-              "reason": "no_change",
-              "variants": 1063
-            },
-            {
-              "reason": "no_exact_place",
-              "variants": 89907
-            },
-            {
-              "reason": "no_gene",
-              "variants": 462
-            },
-            {
-              "reason": "no_single_change",
-              "variants": 1565
-            },
-            {
-              "reason": "only_in_another_record",
-              "variants": 727
-            },
-            {
-              "reason": "unsupported_syntax",
-              "variants": 3
-            }
-          ],
-          "records": 4524432,
-          "without_gene": [
-            {
-              "reason": "no_change",
-              "variants": 1
-            },
-            {
-              "reason": "no_exact_place",
-              "variants": 7329
-            },
-            {
-              "reason": "no_gene",
-              "variants": 462
-            },
-            {
-              "reason": "no_single_change",
-              "variants": 1537
-            },
-            {
-              "reason": "only_in_another_record",
-              "variants": 4
-            },
-            {
-              "reason": "unsupported_syntax",
-              "variants": 1
-            }
           ]
         }
       },
+      "hgvs_version": "21.1.5",
       "limits": {
         "max_batch_size": 500,
         "max_body_bytes": 524288,
@@ -3239,9 +3323,724 @@
       "version": "0.1.0"
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variants\": [\"NC_000007.14:g.140753336A>T\", \"NC_000011.10:g.5227002T>A\"]}": [
     200,
     {
+      "assembly": "GRCh38",
+      "releases": {
+        "gnomad": "4.1 exomes"
+      },
+      "results": [
+        {
+          "address": "/variant/GRCh38-7-140753336-A-T",
+          "gnomad": {
+            "allele_count": 2,
+            "allele_number": 1460618,
+            "frequency": 1.36928e-06,
+            "groups": [
+              {
+                "allele_count": 0,
+                "allele_number": 33426,
+                "frequency": 0.0,
+                "group": "afr",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 44684,
+                "frequency": 0.0,
+                "group": "amr",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 26098,
+                "frequency": 0.0,
+                "group": "asj",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 39610,
+                "frequency": 0.0,
+                "group": "eas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 53382,
+                "frequency": 0.0,
+                "group": "fin",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 5746,
+                "frequency": 0.0,
+                "group": "mid",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 1,
+                "allele_number": 1111098,
+                "frequency": 9.00011e-07,
+                "group": "nfe",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 1,
+                "allele_number": 86244,
+                "frequency": 1.1595e-05,
+                "group": "sas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 60330,
+                "frequency": 0.0,
+                "group": "remaining",
+                "homozygotes": 0
+              }
+            ],
+            "highest": {
+              "allele_count": 1,
+              "allele_number": 86244,
+              "frequency": 1.1595e-05,
+              "group": "sas",
+              "homozygotes": 0
+            },
+            "homozygotes": 0,
+            "status": "seen",
+            "warnings": []
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "NC_000007.14:g.140753336A>T",
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-11-5227002-T-A",
+          "gnomad": {
+            "allele_count": 2335,
+            "allele_number": 1458356,
+            "frequency": 0.00160112,
+            "groups": [
+              {
+                "allele_count": 1897,
+                "allele_number": 33354,
+                "frequency": 0.0568747,
+                "group": "afr",
+                "homozygotes": 27
+              },
+              {
+                "allele_count": 109,
+                "allele_number": 44718,
+                "frequency": 0.0024375,
+                "group": "amr",
+                "homozygotes": 1
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 26114,
+                "frequency": 0.0,
+                "group": "asj",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 39668,
+                "frequency": 0.0,
+                "group": "eas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 0,
+                "allele_number": 53408,
+                "frequency": 0.0,
+                "group": "fin",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 23,
+                "allele_number": 5758,
+                "frequency": 0.00399444,
+                "group": "mid",
+                "homozygotes": 1
+              },
+              {
+                "allele_count": 35,
+                "allele_number": 1108842,
+                "frequency": 3.15645e-05,
+                "group": "nfe",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 70,
+                "allele_number": 86214,
+                "frequency": 0.000811933,
+                "group": "sas",
+                "homozygotes": 0
+              },
+              {
+                "allele_count": 201,
+                "allele_number": 60280,
+                "frequency": 0.00333444,
+                "group": "remaining",
+                "homozygotes": 2
+              }
+            ],
+            "highest": {
+              "allele_count": 1897,
+              "allele_number": 33354,
+              "frequency": 0.0568747,
+              "group": "afr",
+              "homozygotes": 27
+            },
+            "homozygotes": 31,
+            "status": "seen",
+            "warnings": []
+          },
+          "hgvs_g": "NC_000011.10:g.5227002T>A",
+          "input": "NC_000011.10:g.5227002T>A",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr7|140753336|A|T|GRCh38\", \"chr11|5227002|T|A|GRCh38\", \"chr17|7673776|G|A|GRCh38\", \"chr17|7674220|C|T|GRCh38\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "results": [
+        {
+          "address": "/variant/GRCh38-7-140753336-A-T",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, conflicting classifications",
+                    "text": "Conflicting classifications of pathogenicity"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, multiple submitters",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 14,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "prognostic",
+                        "clinical_significance": "poor outcome",
+                        "submissions": 1,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "therapeutic",
+                        "clinical_significance": "sensitivity/response",
+                        "submissions": 2,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 5,
+                        "text": "Tier II - Potential"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
+                "variant_id": 13961
+              }
+            ]
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "chr7|140753336|A|T|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "BRAF",
+              "hgvs_c": "NM_004333.6:c.1799T>A",
+              "label": "mane_select",
+              "location": {
+                "number": 15,
+                "region": "exon",
+                "total": 18
+              },
+              "mane_ensembl": "ENST00000646891.2",
+              "protein": {
+                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_004333.6"
+            }
+          ],
+          "names_available": 17,
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-11-5227002-T-A",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, multiple submitters, no conflicts",
+                    "text": "Pathogenic"
+                  }
+                ],
+                "variant_id": 15333
+              }
+            ]
+          },
+          "hgvs_g": "NC_000011.10:g.5227002T>A",
+          "input": "chr11|5227002|T|A|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "HBB",
+              "hgvs_c": "NM_000518.5:c.20A>T",
+              "label": "mane_select",
+              "location": {
+                "number": 1,
+                "region": "exon",
+                "total": 3
+              },
+              "mane_ensembl": "ENST00000335295.4",
+              "protein": {
+                "hgvs_p": "NP_000509.1:p.(Glu7Val)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_000518.5"
+            }
+          ],
+          "names_available": 2,
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-17-7673776-G-A",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, multiple submitters, no conflicts",
+                    "text": "Pathogenic/Likely pathogenic"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, single submitter",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 7,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 2,
+                        "text": "Tier II - Potential"
+                      },
+                      {
+                        "assertion_type": "prognostic",
+                        "clinical_significance": "better outcome",
+                        "submissions": 1,
+                        "text": "Tier II - Potential"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 3,
+                  "message": "3 of 39 submissions: somatic, not inherited",
+                  "total": 39
+                },
+                "variant_id": 12364
+              }
+            ]
+          },
+          "hgvs_g": "NC_000017.11:g.7673776G>A",
+          "input": "chr17|7673776|G|A|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "TP53",
+              "hgvs_c": "NM_000546.6:c.844C>T",
+              "label": "mane_select",
+              "location": {
+                "number": 8,
+                "region": "exon",
+                "total": 11
+              },
+              "mane_ensembl": "ENST00000269305.9",
+              "protein": {
+                "hgvs_p": "NP_000537.3:p.(Arg282Trp)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_000546.6"
+            }
+          ],
+          "names_available": 30,
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-17-7674220-C-T",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "reviewed by expert panel",
+                    "text": "Pathogenic"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, single submitter",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 6,
+                        "text": "Tier I - Strong"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 8,
+                  "message": "8 of 49 submissions: somatic, not inherited",
+                  "total": 49
+                },
+                "variant_id": 12356
+              }
+            ]
+          },
+          "hgvs_g": "NC_000017.11:g.7674220C>T",
+          "input": "chr17|7674220|C|T|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "TP53",
+              "hgvs_c": "NM_000546.6:c.743G>A",
+              "label": "mane_select",
+              "location": {
+                "number": 7,
+                "region": "exon",
+                "total": 11
+              },
+              "mane_ensembl": "ENST00000269305.9",
+              "protein": {
+                "hgvs_p": "NP_000537.3:p.(Arg248Gln)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_000546.6"
+            }
+          ],
+          "names_available": 30,
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr7|140753336|A|T|GRCh38\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "results": [
+        {
+          "address": "/variant/GRCh38-7-140753336-A-T",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "review_status": "criteria provided, conflicting classifications",
+                    "text": "Conflicting classifications of pathogenicity"
+                  },
+                  {
+                    "kind": "somatic",
+                    "review_status": "criteria provided, multiple submitters",
+                    "statements": [
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 14,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "prognostic",
+                        "clinical_significance": "poor outcome",
+                        "submissions": 1,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "therapeutic",
+                        "clinical_significance": "sensitivity/response",
+                        "submissions": 2,
+                        "text": "Tier I - Strong"
+                      },
+                      {
+                        "assertion_type": "diagnostic",
+                        "clinical_significance": "supports diagnosis",
+                        "submissions": 5,
+                        "text": "Tier II - Potential"
+                      }
+                    ],
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "review_status": "criteria provided, single submitter",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
+                "variant_id": 13961
+              }
+            ]
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "chr7|140753336|A|T|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "BRAF",
+              "hgvs_c": "NM_004333.6:c.1799T>A",
+              "label": "mane_select",
+              "location": {
+                "number": 15,
+                "region": "exon",
+                "total": 18
+              },
+              "mane_ensembl": "ENST00000646891.2",
+              "protein": {
+                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "-",
+              "transcript": "NM_004333.6"
+            }
+          ],
+          "names_available": 17,
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names.gene\", \"names.hgvs_c\", \"names.protein.hgvs_p\", \"clinvar.records.classifications.text\"], \"transcripts\": \"canonical\", \"variants\": [\"chr7|140753336|A|T|GRCh38\", \"chr11|5227002|T|A|GRCh38\", \"chr17|7673776|G|A|GRCh38\"]}": [
+    200,
+    {
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "results": [
+        {
+          "address": "/variant/GRCh38-7-140753336-A-T",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Conflicting classifications of pathogenicity"
+                  },
+                  {
+                    "kind": "somatic",
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
+                "variant_id": 13961
+              }
+            ]
+          },
+          "hgvs_g": "NC_000007.14:g.140753336A>T",
+          "input": "chr7|140753336|A|T|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "gene": "BRAF",
+              "hgvs_c": "NM_004333.6:c.1799T>A",
+              "protein": {
+                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+                "prediction": "known"
+              },
+              "transcript": "NM_004333.6"
+            }
+          ],
+          "names_available": 17,
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-11-5227002-T-A",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic"
+                  }
+                ],
+                "variant_id": 15333
+              }
+            ]
+          },
+          "hgvs_g": "NC_000011.10:g.5227002T>A",
+          "input": "chr11|5227002|T|A|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "gene": "HBB",
+              "hgvs_c": "NM_000518.5:c.20A>T",
+              "protein": {
+                "hgvs_p": "NP_000509.1:p.(Glu7Val)",
+                "prediction": "known"
+              },
+              "transcript": "NM_000518.5"
+            }
+          ],
+          "names_available": 2,
+          "status": "ok"
+        },
+        {
+          "address": "/variant/GRCh38-17-7673776-G-A",
+          "clinvar": {
+            "records": [
+              {
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic/Likely pathogenic"
+                  },
+                  {
+                    "kind": "somatic",
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "kind": "oncogenicity",
+                    "text": "Oncogenic"
+                  }
+                ],
+                "somatic_only": {
+                  "count": 3,
+                  "message": "3 of 39 submissions: somatic, not inherited",
+                  "total": 39
+                },
+                "variant_id": 12364
+              }
+            ]
+          },
+          "hgvs_g": "NC_000017.11:g.7673776G>A",
+          "input": "chr17|7673776|G|A|GRCh38",
+          "names": [
+            {
+              "canonical": true,
+              "gene": "TP53",
+              "hgvs_c": "NM_000546.6:c.844C>T",
+              "protein": {
+                "hgvs_p": "NP_000537.3:p.(Arg282Trp)",
+                "prediction": "known"
+              },
+              "transcript": "NM_000546.6"
+            }
+          ],
+          "names_available": 30,
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "POST /annotate {\"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+    200,
+    {
+      "address": "/variant/GRCh38-7-140753336-A-T",
       "assembly": "GRCh38",
       "gnomad": {
         "allele_count": 2,
@@ -3331,206 +4130,36 @@
       "status": "ok"
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"gnomad\"], \"transcripts\": \"canonical\", \"variants\": [\"NC_000007.14:g.140753336A>T\", \"NC_000011.10:g.5227002T>A\"]}": [
-    200,
-    {
-      "assembly": "GRCh38",
-      "releases": {
-        "gnomad": "4.1 exomes"
-      },
-      "results": [
-        {
-          "gnomad": {
-            "allele_count": 2,
-            "allele_number": 1460618,
-            "frequency": 1.36928e-06,
-            "groups": [
-              {
-                "allele_count": 0,
-                "allele_number": 33426,
-                "frequency": 0.0,
-                "group": "afr",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 44684,
-                "frequency": 0.0,
-                "group": "amr",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 26098,
-                "frequency": 0.0,
-                "group": "asj",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 39610,
-                "frequency": 0.0,
-                "group": "eas",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 53382,
-                "frequency": 0.0,
-                "group": "fin",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 5746,
-                "frequency": 0.0,
-                "group": "mid",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 1,
-                "allele_number": 1111098,
-                "frequency": 9.00011e-07,
-                "group": "nfe",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 1,
-                "allele_number": 86244,
-                "frequency": 1.1595e-05,
-                "group": "sas",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 60330,
-                "frequency": 0.0,
-                "group": "remaining",
-                "homozygotes": 0
-              }
-            ],
-            "highest": {
-              "allele_count": 1,
-              "allele_number": 86244,
-              "frequency": 1.1595e-05,
-              "group": "sas",
-              "homozygotes": 0
-            },
-            "homozygotes": 0,
-            "status": "seen",
-            "warnings": []
-          },
-          "hgvs_g": "NC_000007.14:g.140753336A>T",
-          "input": "NC_000007.14:g.140753336A>T",
-          "status": "ok"
-        },
-        {
-          "gnomad": {
-            "allele_count": 2335,
-            "allele_number": 1458356,
-            "frequency": 0.00160112,
-            "groups": [
-              {
-                "allele_count": 1897,
-                "allele_number": 33354,
-                "frequency": 0.0568747,
-                "group": "afr",
-                "homozygotes": 27
-              },
-              {
-                "allele_count": 109,
-                "allele_number": 44718,
-                "frequency": 0.0024375,
-                "group": "amr",
-                "homozygotes": 1
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 26114,
-                "frequency": 0.0,
-                "group": "asj",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 39668,
-                "frequency": 0.0,
-                "group": "eas",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 0,
-                "allele_number": 53408,
-                "frequency": 0.0,
-                "group": "fin",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 23,
-                "allele_number": 5758,
-                "frequency": 0.00399444,
-                "group": "mid",
-                "homozygotes": 1
-              },
-              {
-                "allele_count": 35,
-                "allele_number": 1108842,
-                "frequency": 3.15645e-05,
-                "group": "nfe",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 70,
-                "allele_number": 86214,
-                "frequency": 0.000811933,
-                "group": "sas",
-                "homozygotes": 0
-              },
-              {
-                "allele_count": 201,
-                "allele_number": 60280,
-                "frequency": 0.00333444,
-                "group": "remaining",
-                "homozygotes": 2
-              }
-            ],
-            "highest": {
-              "allele_count": 1897,
-              "allele_number": 33354,
-              "frequency": 0.0568747,
-              "group": "afr",
-              "homozygotes": 27
-            },
-            "homozygotes": 31,
-            "status": "seen",
-            "warnings": []
-          },
-          "hgvs_g": "NC_000011.10:g.5227002T>A",
-          "input": "NC_000011.10:g.5227002T>A",
-          "status": "ok"
-        }
-      ]
-    }
-  ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799G>A\"}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799G>A\"}": [
     422,
     {
       "error": {
         "code": "reference_mismatch",
         "details": {
           "expected_ref": "G",
+          "here": {
+            "edit": "T>A",
+            "matching_assembly": "GRCh38",
+            "matching_name": "NM_004333.6:c.1799T>A",
+            "meaning": "BRAF V600E, c.1799T>A",
+            "near": {
+              "address": "/gene/BRAF/variants/13#v2664272",
+              "label": "See BRAF near c.1799"
+            }
+          },
           "observed_ref": "T"
         },
         "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
-        "message": "You wrote G. The reference here is T.",
+        "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
         "request_id": "req-example"
       },
       "status": "error"
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
     200,
     {
+      "address": "/variant/GRCh38-7-140753336-A-T",
       "assembly": "GRCh38",
       "canonical_set": "mane",
       "clinvar": {
@@ -3579,6 +4208,11 @@
                 "text": "Oncogenic"
               }
             ],
+            "somatic_only": {
+              "count": 15,
+              "message": "15 of 21 submissions: somatic, not inherited",
+              "total": 21
+            },
             "variant_id": 13961
           }
         ]
@@ -3618,7 +4252,103 @@
       "status": "ok"
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799G>A\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"chr7|140753336|A|T\"}": [
+    200,
+    {
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "clinvar": {
+        "records": [
+          {
+            "classifications": [
+              {
+                "kind": "germline",
+                "review_status": "criteria provided, conflicting classifications",
+                "text": "Conflicting classifications of pathogenicity"
+              },
+              {
+                "kind": "somatic",
+                "review_status": "criteria provided, multiple submitters",
+                "statements": [
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 14,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "prognostic",
+                    "clinical_significance": "poor outcome",
+                    "submissions": 1,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "therapeutic",
+                    "clinical_significance": "sensitivity/response",
+                    "submissions": 2,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 5,
+                    "text": "Tier II - Potential"
+                  }
+                ],
+                "text": "Tier I - Strong"
+              },
+              {
+                "kind": "oncogenicity",
+                "review_status": "criteria provided, single submitter",
+                "text": "Oncogenic"
+              }
+            ],
+            "somatic_only": {
+              "count": 15,
+              "message": "15 of 21 submissions: somatic, not inherited",
+              "total": 21
+            },
+            "variant_id": 13961
+          }
+        ]
+      },
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "input": "chr7|140753336|A|T",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "BRAF",
+          "hgvs_c": "NM_004333.6:c.1799T>A",
+          "label": "mane_select",
+          "location": {
+            "number": 15,
+            "region": "exon",
+            "total": 18
+          },
+          "mane_ensembl": "ENST00000646891.2",
+          "protein": {
+            "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_004333.6"
+        }
+      ],
+      "names_available": 17,
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "2026-12-23"
+      },
+      "status": "ok"
+    }
+  ],
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799G>A\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -3633,10 +4363,20 @@
             "code": "reference_mismatch",
             "details": {
               "expected_ref": "G",
+              "here": {
+                "edit": "T>A",
+                "matching_assembly": "GRCh38",
+                "matching_name": "NM_004333.6:c.1799T>A",
+                "meaning": "BRAF V600E, c.1799T>A",
+                "near": {
+                  "address": "/gene/BRAF/variants/13#v2664272",
+                  "label": "See BRAF near c.1799"
+                }
+              },
               "observed_ref": "T"
             },
             "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
-            "message": "You wrote G. The reference here is T.",
+            "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
             "request_id": "req-example"
           },
           "input": "NM_004333.6:c.1799G>A",
@@ -3645,7 +4385,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"NM_000518.5:c.20A>T\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"NM_000518.5:c.20A>T\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -3656,6 +4396,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "clinvar": {
             "records": [
               {
@@ -3702,6 +4443,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "variant_id": 13961
               }
             ]
@@ -3737,6 +4483,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -3782,6 +4529,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -3829,7 +4577,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"NM_004333.6:c.1799G>A\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"NM_004333.6:c.1799G>A\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -3840,6 +4588,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "clinvar": {
             "records": [
               {
@@ -3886,6 +4635,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "variant_id": 13961
               }
             ]
@@ -3921,6 +4675,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -3970,10 +4725,20 @@
             "code": "reference_mismatch",
             "details": {
               "expected_ref": "G",
+              "here": {
+                "edit": "T>A",
+                "matching_assembly": "GRCh38",
+                "matching_name": "NM_004333.6:c.1799T>A",
+                "meaning": "BRAF V600E, c.1799T>A",
+                "near": {
+                  "address": "/gene/BRAF/variants/13#v2664272",
+                  "label": "See BRAF near c.1799"
+                }
+              },
               "observed_ref": "T"
             },
             "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
-            "message": "You wrote G. The reference here is T.",
+            "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
             "request_id": "req-example"
           },
           "input": "NM_004333.6:c.1799G>A",
@@ -3982,7 +4747,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"chr11|5248232|T|A\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"chr11|5227002|T|A\", \"chr11|5248232|T|A\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -3993,6 +4758,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "clinvar": {
             "records": [
               {
@@ -4039,6 +4805,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "variant_id": 13961
               }
             ]
@@ -4074,6 +4845,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -4119,6 +4891,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5248232-T-A",
           "clinvar": {
             "status": "no_match"
           },
@@ -4138,7 +4911,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"not a variant\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"NM_004333.6:c.1799T>A\", \"not a variant\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -4149,6 +4922,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "clinvar": {
             "records": [
               {
@@ -4195,6 +4969,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "variant_id": 13961
               }
             ]
@@ -4243,7 +5022,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"NM_000518.5:c.20A>T\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"NM_000518.5:c.20A>T\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -4254,6 +5033,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -4299,6 +5079,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-117639961-C-T",
           "clinvar": {
             "records": [
               {
@@ -4343,6 +5124,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-140753334-T-A",
           "clinvar": {
             "status": "no_match"
           },
@@ -4377,6 +5159,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -4424,7 +5207,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"NM_004333.6:c.1799G>A\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"NM_004333.6:c.1799G>A\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -4435,6 +5218,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -4480,6 +5264,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-117639961-C-T",
           "clinvar": {
             "records": [
               {
@@ -4524,6 +5309,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-140753334-T-A",
           "clinvar": {
             "status": "no_match"
           },
@@ -4562,10 +5348,20 @@
             "code": "reference_mismatch",
             "details": {
               "expected_ref": "G",
+              "here": {
+                "edit": "T>A",
+                "matching_assembly": "GRCh38",
+                "matching_name": "NM_004333.6:c.1799T>A",
+                "meaning": "BRAF V600E, c.1799T>A",
+                "near": {
+                  "address": "/gene/BRAF/variants/13#v2664272",
+                  "label": "See BRAF near c.1799"
+                }
+              },
               "observed_ref": "T"
             },
             "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
-            "message": "You wrote G. The reference here is T.",
+            "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
             "request_id": "req-example"
           },
           "input": "NM_004333.6:c.1799G>A",
@@ -4574,7 +5370,7 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"chr11|5248232|T|A\"]}": [
+  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr11|5227002|T|A\", \"NM_000492.4:c.3718-2477C>T\", \"NM_004333.6:c.1801A>T\", \"chr11|5248232|T|A\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -4585,6 +5381,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {
@@ -4630,6 +5427,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-117639961-C-T",
           "clinvar": {
             "records": [
               {
@@ -4674,6 +5472,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-7-140753334-T-A",
           "clinvar": {
             "status": "no_match"
           },
@@ -4708,6 +5507,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5248232-T-A",
           "clinvar": {
             "status": "no_match"
           },
@@ -4727,286 +5527,10 @@
       ]
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variants\": [\"chr7|140753336|A|T|GRCh38\", \"chr11|5227002|T|A|GRCh38\", \"chr17|7673776|G|A|GRCh38\", \"chr17|7674220|C|T|GRCh38\"]}": [
+  "POST /annotate {\"fields\": [\"names\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
     200,
     {
-      "assembly": "GRCh38",
-      "canonical_set": "mane",
-      "releases": {
-        "clinvar": "2026_May",
-        "names": "2026-12-23"
-      },
-      "results": [
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "review_status": "criteria provided, conflicting classifications",
-                    "text": "Conflicting classifications of pathogenicity"
-                  },
-                  {
-                    "kind": "somatic",
-                    "review_status": "criteria provided, multiple submitters",
-                    "statements": [
-                      {
-                        "assertion_type": "diagnostic",
-                        "clinical_significance": "supports diagnosis",
-                        "submissions": 14,
-                        "text": "Tier I - Strong"
-                      },
-                      {
-                        "assertion_type": "prognostic",
-                        "clinical_significance": "poor outcome",
-                        "submissions": 1,
-                        "text": "Tier I - Strong"
-                      },
-                      {
-                        "assertion_type": "therapeutic",
-                        "clinical_significance": "sensitivity/response",
-                        "submissions": 2,
-                        "text": "Tier I - Strong"
-                      },
-                      {
-                        "assertion_type": "diagnostic",
-                        "clinical_significance": "supports diagnosis",
-                        "submissions": 5,
-                        "text": "Tier II - Potential"
-                      }
-                    ],
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "kind": "oncogenicity",
-                    "review_status": "criteria provided, single submitter",
-                    "text": "Oncogenic"
-                  }
-                ],
-                "variant_id": 13961
-              }
-            ]
-          },
-          "hgvs_g": "NC_000007.14:g.140753336A>T",
-          "input": "chr7|140753336|A|T|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "catalog": "refseq",
-              "consequence": "missense",
-              "gene": "BRAF",
-              "hgvs_c": "NM_004333.6:c.1799T>A",
-              "label": "mane_select",
-              "location": {
-                "number": 15,
-                "region": "exon",
-                "total": 18
-              },
-              "mane_ensembl": "ENST00000646891.2",
-              "protein": {
-                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
-                "prediction": "known"
-              },
-              "so_terms": [
-                "SO:0001583"
-              ],
-              "strand": "-",
-              "transcript": "NM_004333.6"
-            }
-          ],
-          "names_available": 17,
-          "status": "ok"
-        },
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "review_status": "criteria provided, multiple submitters, no conflicts",
-                    "text": "Pathogenic"
-                  }
-                ],
-                "variant_id": 15333
-              }
-            ]
-          },
-          "hgvs_g": "NC_000011.10:g.5227002T>A",
-          "input": "chr11|5227002|T|A|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "catalog": "refseq",
-              "consequence": "missense",
-              "gene": "HBB",
-              "hgvs_c": "NM_000518.5:c.20A>T",
-              "label": "mane_select",
-              "location": {
-                "number": 1,
-                "region": "exon",
-                "total": 3
-              },
-              "mane_ensembl": "ENST00000335295.4",
-              "protein": {
-                "hgvs_p": "NP_000509.1:p.(Glu7Val)",
-                "prediction": "known"
-              },
-              "so_terms": [
-                "SO:0001583"
-              ],
-              "strand": "-",
-              "transcript": "NM_000518.5"
-            }
-          ],
-          "names_available": 2,
-          "status": "ok"
-        },
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "review_status": "criteria provided, multiple submitters, no conflicts",
-                    "text": "Pathogenic/Likely pathogenic"
-                  },
-                  {
-                    "kind": "somatic",
-                    "review_status": "criteria provided, single submitter",
-                    "statements": [
-                      {
-                        "assertion_type": "diagnostic",
-                        "clinical_significance": "supports diagnosis",
-                        "submissions": 7,
-                        "text": "Tier I - Strong"
-                      },
-                      {
-                        "assertion_type": "diagnostic",
-                        "clinical_significance": "supports diagnosis",
-                        "submissions": 2,
-                        "text": "Tier II - Potential"
-                      },
-                      {
-                        "assertion_type": "prognostic",
-                        "clinical_significance": "better outcome",
-                        "submissions": 1,
-                        "text": "Tier II - Potential"
-                      }
-                    ],
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "kind": "oncogenicity",
-                    "review_status": "criteria provided, single submitter",
-                    "text": "Oncogenic"
-                  }
-                ],
-                "variant_id": 12364
-              }
-            ]
-          },
-          "hgvs_g": "NC_000017.11:g.7673776G>A",
-          "input": "chr17|7673776|G|A|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "catalog": "refseq",
-              "consequence": "missense",
-              "gene": "TP53",
-              "hgvs_c": "NM_000546.6:c.844C>T",
-              "label": "mane_select",
-              "location": {
-                "number": 8,
-                "region": "exon",
-                "total": 11
-              },
-              "mane_ensembl": "ENST00000269305.9",
-              "protein": {
-                "hgvs_p": "NP_000537.3:p.(Arg282Trp)",
-                "prediction": "known"
-              },
-              "so_terms": [
-                "SO:0001583"
-              ],
-              "strand": "-",
-              "transcript": "NM_000546.6"
-            }
-          ],
-          "names_available": 30,
-          "status": "ok"
-        },
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "review_status": "reviewed by expert panel",
-                    "text": "Pathogenic"
-                  },
-                  {
-                    "kind": "somatic",
-                    "review_status": "criteria provided, single submitter",
-                    "statements": [
-                      {
-                        "assertion_type": "diagnostic",
-                        "clinical_significance": "supports diagnosis",
-                        "submissions": 6,
-                        "text": "Tier I - Strong"
-                      }
-                    ],
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "kind": "oncogenicity",
-                    "review_status": "criteria provided, single submitter",
-                    "text": "Oncogenic"
-                  }
-                ],
-                "variant_id": 12356
-              }
-            ]
-          },
-          "hgvs_g": "NC_000017.11:g.7674220C>T",
-          "input": "chr17|7674220|C|T|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "catalog": "refseq",
-              "consequence": "missense",
-              "gene": "TP53",
-              "hgvs_c": "NM_000546.6:c.743G>A",
-              "label": "mane_select",
-              "location": {
-                "number": 7,
-                "region": "exon",
-                "total": 11
-              },
-              "mane_ensembl": "ENST00000269305.9",
-              "protein": {
-                "hgvs_p": "NP_000537.3:p.(Arg248Gln)",
-                "prediction": "known"
-              },
-              "so_terms": [
-                "SO:0001583"
-              ],
-              "strand": "-",
-              "transcript": "NM_000546.6"
-            }
-          ],
-          "names_available": 30,
-          "status": "ok"
-        }
-      ]
-    }
-  ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
-    200,
-    {
+      "address": "/variant/GRCh38-7-140753336-A-T",
       "assembly": "GRCh38",
       "canonical_set": "mane",
       "hgvs_g": "NC_000007.14:g.140753336A>T",
@@ -5043,135 +5567,18 @@
       "status": "ok"
     }
   ],
-  "POST /annotate {\"assembly\": \"GRCh38\", \"fields\": [\"names.gene\", \"names.hgvs_c\", \"names.protein.hgvs_p\", \"clinvar.records.classifications.text\"], \"transcripts\": \"canonical\", \"variants\": [\"chr7|140753336|A|T|GRCh38\", \"chr11|5227002|T|A|GRCh38\", \"chr17|7673776|G|A|GRCh38\"]}": [
+  "POST /search {\"variant\": \"BRAF V600E\"}": [
     200,
     {
-      "assembly": "GRCh38",
-      "canonical_set": "mane",
-      "releases": {
-        "clinvar": "2026_May",
-        "names": "2026-12-23"
+      "answer": {
+        "address": "/variant/GRCh38-7-140753336-A-T",
+        "because": "the only change of a single base, and ClinVar has a record of it"
       },
-      "results": [
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "text": "Conflicting classifications of pathogenicity"
-                  },
-                  {
-                    "kind": "somatic",
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "kind": "oncogenicity",
-                    "text": "Oncogenic"
-                  }
-                ],
-                "variant_id": 13961
-              }
-            ]
-          },
-          "hgvs_g": "NC_000007.14:g.140753336A>T",
-          "input": "chr7|140753336|A|T|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "gene": "BRAF",
-              "hgvs_c": "NM_004333.6:c.1799T>A",
-              "protein": {
-                "hgvs_p": "NP_004324.2:p.(Val600Glu)",
-                "prediction": "known"
-              },
-              "transcript": "NM_004333.6"
-            }
-          ],
-          "names_available": 17,
-          "status": "ok"
-        },
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "text": "Pathogenic"
-                  }
-                ],
-                "variant_id": 15333
-              }
-            ]
-          },
-          "hgvs_g": "NC_000011.10:g.5227002T>A",
-          "input": "chr11|5227002|T|A|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "gene": "HBB",
-              "hgvs_c": "NM_000518.5:c.20A>T",
-              "protein": {
-                "hgvs_p": "NP_000509.1:p.(Glu7Val)",
-                "prediction": "known"
-              },
-              "transcript": "NM_000518.5"
-            }
-          ],
-          "names_available": 2,
-          "status": "ok"
-        },
-        {
-          "clinvar": {
-            "records": [
-              {
-                "classifications": [
-                  {
-                    "kind": "germline",
-                    "text": "Pathogenic/Likely pathogenic"
-                  },
-                  {
-                    "kind": "somatic",
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "kind": "oncogenicity",
-                    "text": "Oncogenic"
-                  }
-                ],
-                "variant_id": 12364
-              }
-            ]
-          },
-          "hgvs_g": "NC_000017.11:g.7673776G>A",
-          "input": "chr17|7673776|G|A|GRCh38",
-          "names": [
-            {
-              "canonical": true,
-              "gene": "TP53",
-              "hgvs_c": "NM_000546.6:c.844C>T",
-              "protein": {
-                "hgvs_p": "NP_000537.3:p.(Arg282Trp)",
-                "prediction": "known"
-              },
-              "transcript": "NM_000546.6"
-            }
-          ],
-          "names_available": 30,
-          "status": "ok"
-        }
-      ]
-    }
-  ],
-  "POST /search {\"assembly\": \"GRCh38\", \"variant\": \"BRAF V600E\"}": [
-    200,
-    {
       "assembly": "GRCh38",
       "canonical_set": "mane",
       "changes": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "bases_changed": 1,
           "canonical": true,
           "clinvar": {
@@ -5220,6 +5627,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "submission_count": 45,
                 "variant_id": 13961
               }
@@ -5231,6 +5643,7 @@
           "transcript": "NM_004333.6"
         },
         {
+          "address": "/variant/GRCh38-7-140753335-CA-TT",
           "bases_changed": 2,
           "canonical": true,
           "clinvar": {
@@ -5252,7 +5665,7 @@
       "status": "ok"
     }
   ],
-  "POST /search {\"assembly\": \"GRCh38\", \"variants\": [\"BRAF c.1799T>A\", \"HBB c.20A>T\"]}": [
+  "POST /search {\"variants\": [\"BRAF c.1799T>A\", \"HBB c.20A>T\"]}": [
     200,
     {
       "assembly": "GRCh38",
@@ -5263,6 +5676,7 @@
       },
       "results": [
         {
+          "address": "/variant/GRCh38-7-140753336-A-T",
           "clinvar": {
             "records": [
               {
@@ -5309,6 +5723,11 @@
                     "text": "Oncogenic"
                   }
                 ],
+                "somatic_only": {
+                  "count": 15,
+                  "message": "15 of 21 submissions: somatic, not inherited",
+                  "total": 21
+                },
                 "variant_id": 13961
               }
             ]
@@ -5350,6 +5769,7 @@
           "status": "ok"
         },
         {
+          "address": "/variant/GRCh38-11-5227002-T-A",
           "clinvar": {
             "records": [
               {

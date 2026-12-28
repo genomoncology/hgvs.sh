@@ -311,7 +311,7 @@ fn refusal(args: &[&str]) -> Value {
 
 #[test]
 fn a_wrong_sort_is_refused_before_the_file_is_opened() {
-    let list = "The fields to sort by are depth, gq, allele_fraction, caller_fraction, alt_reads, quality, chromosome, position, gene, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad_max_af, gnomad_max_an, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.";
+    let list = "The fields to sort by are depth, gq, allele_fraction, caller_fraction, alt_reads, quality, chromosome, position, gene, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad_max_af, gnomad_max_an, gnomad_any_group_af, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.";
     for (sort, message) in [
         (
             "",
@@ -494,7 +494,7 @@ fn filter_fields_says_which_fields_sort() {
         .collect();
     assert_eq!(
         sorts.join(" "),
-        "depth gq allele_fraction caller_fraction alt_reads quality chromosome position gene clinvar_stars clinvar_tumor_stars clinvar_id gnomad_max_af gnomad_max_an gnomad_af gnomad_hom gnomad_hemi gnomad_left_out_af"
+        "depth gq allele_fraction caller_fraction alt_reads quality chromosome position gene clinvar_stars clinvar_tumor_stars clinvar_id gnomad_max_af gnomad_max_an gnomad_any_group_af gnomad_af gnomad_hom gnomad_hemi gnomad_left_out_af"
     );
     assert!(rows.iter().all(|row| row["sorts"].is_boolean()));
     let table = run(&["--tsv", "filter-fields"]);
@@ -502,7 +502,7 @@ fn filter_fields_says_which_fields_sort() {
         .lines()
         .filter(|line| line.split('\t').nth(5) == Some("yes"))
         .count();
-    assert!(table.starts_with("name\ttype\tvalues\tmeaning\texample\tsorts\tcolumn\n"));
+    assert!(table.starts_with("name\ttype\tvalues\tmeaning\texample\tsorts\tcolumn\twithout\n"));
     assert_eq!(yes, sorts.len());
     let text = run(&["filter-fields"]);
     assert_eq!(text.matches("Works with --sort too.").count(), sorts.len());

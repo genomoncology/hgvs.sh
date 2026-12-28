@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saved",
+  "description": "What a finished file is.",
+  "type": "object",
+  "properties": {
+    "ending": {
+      "description": "How its name ends. A text keeps the ending that it had.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "length": {
+      "description": "How many bytes it has.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "open": {
+      "description": "Rows about which not everything was asked. The file says so.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "rowsIn": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "rowsOut": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "summary": {
+      "description": "The numbers in one line.",
+      "type": "string"
+    }
+  },
+  "$comment": "A result from the local table reader.",
+  "required": [
+    "length",
+    "rowsIn",
+    "rowsOut",
+    "open",
+    "summary"
+  ]
+}

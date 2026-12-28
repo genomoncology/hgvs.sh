@@ -28,7 +28,7 @@ impl Questions {
         let own = own.clone();
         let mut asked = self.read_text(sheet, at, text);
         if let Some(table) = self.table_of(at) {
-            table.reader(sheet).note_others(at, &mut asked);
+            table.reader(sheet).finish_row(at, &mut asked);
         }
         let shares_class = asked.len() != 1 || own.len() != 1;
         for one in &mut asked {
@@ -63,6 +63,13 @@ impl Questions {
     /// The text that a person wrote for a row, counted from 0.
     pub fn correction(&self, row: usize) -> Option<&str> {
         self.corrected.get(&row).map(|(text, _)| text.as_str())
+    }
+
+    /// Whether a person wrote a text for this row, counted from 1, and it counts.
+    #[cfg(feature = "excel")]
+    pub(super) fn is_corrected(&self, row: usize) -> bool {
+        row.checked_sub(1)
+            .is_some_and(|at| self.corrected.contains_key(&at))
     }
 
     fn read_text(&self, sheet: &Sheet, row: usize, text: &str) -> Vec<Asked> {

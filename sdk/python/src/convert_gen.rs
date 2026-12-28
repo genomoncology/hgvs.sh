@@ -54,6 +54,7 @@ record!(validation_result_to_py, ValidationResult, py, module, v,
     v.observed_ref,
     v.matching_assembly,
     v.matching_name,
+    v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(allele_key_to_py, AlleleKey, py, module, v,
@@ -73,6 +74,8 @@ record!(normalize_result_to_py, NormalizeResult, py, module, v,
     v.moved_by,
     v.left_bound,
     v.right_bound,
+    v.address,
+    v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(g_to_c_result_to_py, GToCResult, py, module, v,
@@ -92,6 +95,10 @@ record!(g_to_c_result_to_py, GToCResult, py, module, v,
     "mane_ensembl" => v.mane_ensembl,
     "chosen_version" => v.chosen_version,
     "location" => v.location.map(|x| name_location_to_py(py, module, x)).transpose()?,
+    "address" => v.address,
+    "from_splice_site" => v.from_splice_site,
+    "gene_today" => v.gene_today,
+    "read_as" => v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(c_to_g_result_to_py, CToGResult, py, module, v,
@@ -100,6 +107,8 @@ record!(c_to_g_result_to_py, CToGResult, py, module, v,
     string_map_to_py(py, v.releases)?,
     v.hgvs_g,
     allele_key_to_py(py, module, v.allele_key)?,
+    v.address,
+    v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(projected_protein_to_py, ProjectedProtein, py, module, v,
@@ -117,6 +126,7 @@ record!(c_to_p_result_to_py, ProteinProjectionResult, py, module, v,
     v.so_terms,
     v.codon.map(|x| x.get()),
     v.location.map(|x| name_location_to_py(py, module, x)).transpose()?,
+    v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(protein_prediction_to_py, ProteinPrediction, py, module, v,
@@ -153,6 +163,8 @@ record!(transcript_name_to_py, TranscriptName, py, module, v,
     "consequence" => v.consequence,
     "so_terms" => v.so_terms,
     "note" => v.note.map(|x| name_note_to_py(py, module, x)).transpose()?,
+    "from_splice_site" => v.from_splice_site,
+    "gene_today" => v.gene_today,
 );
 
 record!(clin_var_statement_to_py, ClinVarStatement, py, module, v,
@@ -184,18 +196,26 @@ record!(clin_var_submission_to_py, ClinVarSubmission, py, module, v,
     v.conditions,
 );
 
+record!(somatic_only_to_py, SomaticOnly, py, module, v,
+    v.count,
+    v.total,
+    v.message,
+);
+
 record!(clin_var_record_to_py, ClinVarRecord, py, module, v,
     v.variant_id.get(),
     v.classifications.map(|x| list_to_py(py, module, x, clin_var_classification_to_py)).transpose()?,
     v.conditions.map(|x| list_to_py(py, module, x, clin_var_condition_to_py)).transpose()?,
     v.submissions.map(|x| list_to_py(py, module, x, clin_var_submission_to_py)).transpose()?,
     v.submission_count,
+    v.somatic_only.map(|x| somatic_only_to_py(py, module, x)).transpose()?,
 );
 
 record!(clin_var_partner_to_py, ClinVarPartner, py, module, v,
     v.variant_id.get(),
     v.name,
     v.variant,
+    v.address,
 );
 
 record!(clin_var_combination_to_py, ClinVarCombination, py, module, v,
@@ -264,6 +284,9 @@ record!(annotation_result_to_py, AnnotationResult, py, module, v,
     v.clinvar.map(|x| clin_var_to_py(py, module, x)).transpose()?,
     v.gnomad.map(|x| gnomad_to_py(py, module, *x)).transpose()?,
     v.same_number_on_other_build.map(|x| same_number_to_py(py, module, *x)).transpose()?,
+    v.address,
+    ;
+    "read_as" => v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
 );
 
 record!(dna_change_to_py, DnaChange, py, module, v,
@@ -277,6 +300,10 @@ record!(dna_change_to_py, DnaChange, py, module, v,
     v.bases_in_reference,
     v.clinvar.map(|x| clin_var_to_py(py, module, x)).transpose()?,
     v.error.map(|x| problem_to_py(py, module, x)).transpose()?,
+    v.address,
+    v.address_on_y,
+    ;
+    "from_splice_site" => v.from_splice_site,
 );
 
 record!(canonical_has_to_py, CanonicalHas, py, module, v,
@@ -327,6 +354,11 @@ record!(read_as_to_py, ReadAs, py, module, v,
     "said" => v.said,
 );
 
+record!(stands_out_to_py, StandsOut, py, module, v,
+    v.address,
+    v.because,
+);
+
 record!(search_result_to_py, SearchResult, py, module, v,
     v.assembly,
     string_map_to_py(py, v.releases)?,
@@ -344,7 +376,10 @@ record!(search_result_to_py, SearchResult, py, module, v,
     "names" => v.names.map(|x| list_to_py(py, module, x, transcript_name_to_py)).transpose()?,
     "names_available" => v.names_available,
     "genes_without_canonical" => v.genes_without_canonical,
-    "clinvar" => v.clinvar.map(|x| clin_var_to_py(py, module, x)).transpose()?,
+    "clinvar" => v.clinvar.map(|x| clin_var_to_py(py, module, *x)).transpose()?,
     "also_listed" => v.also_listed.map(|x| list_to_py(py, module, x, also_listed_to_py)).transpose()?,
     "same_number_on_other_build" => v.same_number_on_other_build.map(|x| same_number_to_py(py, module, *x)).transpose()?,
+    "address" => v.address,
+    "gene_today" => v.gene_today,
+    "answer" => v.answer.map(|x| stands_out_to_py(py, module, *x)).transpose()?,
 );

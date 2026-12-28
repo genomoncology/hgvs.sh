@@ -15,7 +15,6 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
-hgvs-excel = { path = "../hgvs-excel" }
 serde.workspace = true
 serde_json.workspace = true
 table_core = { package = "hgvs-core-check", path = "../hgvs-core-check" }

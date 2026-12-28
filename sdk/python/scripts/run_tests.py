@@ -169,15 +169,19 @@ if __name__ == "__main__":
     run([venv_python, str(runner)], cwd=clean_dir, env=test_env)
 
 
+def executable(venv: Path, tool: str) -> str:
+    return str(venv / ("Scripts/" + tool + ".exe" if os.name == "nt" else "bin/" + tool))
+
+
 def find_or_install_maturin(tmp: Path, env: dict[str, str]) -> str:
     existing = shutil.which("maturin", path=env.get("PATH"))
     if existing:
         return existing
     build_venv = tmp / "maturin-venv"
     run(["uv", "venv", "--python", "3.13", str(build_venv)], env=env)
-    maturin_python = str(build_venv / "bin/python")
+    maturin_python = executable(build_venv, "python")
     run(["uv", "pip", "install", "--python", maturin_python, "maturin"], env=env)
-    return str(build_venv / "bin/maturin")
+    return executable(build_venv, "maturin")
 
 
 HELPERS = {"server.py", "conftest.py"}
@@ -239,8 +243,8 @@ def main() -> None:
 
         venv_dir = tmp / "clean-venv"
         run(["uv", "venv", "--python", "3.13", str(venv_dir)], env=base_env)
-        venv_python = str(venv_dir / "bin/python")
-        install_args = ["uv", "pip", "install", "--python", venv_python, "pytest", "mypy", "pyright"]
+        venv_python = executable(venv_dir, "python")
+        install_args = ["uv", "pip", "install", "--python", venv_python, "pytest", "mypy", "pyright", "polars", "pandas"]
         if wheel_path is not None:
             install_args.append(str(wheel_path))
         run(install_args, env=base_env)
@@ -252,7 +256,7 @@ def main() -> None:
         test_env["HGVS_REPO_ROOT"] = str(REPO_ROOT)
         test_env["HGVS_WHEEL_PATH"] = str(wheel_path) if wheel_path else ""
         if not test_env.get("HGVS_TEST_BINARY"):
-            cli_binary = Path(base_env["CARGO_TARGET_DIR"]) / "debug/hgvs"
+            cli_binary = Path(base_env["CARGO_TARGET_DIR"]) / "debug" / ("hgvs.exe" if os.name == "nt" else "hgvs")
             if not cli_binary.is_file():
                 run(["cargo", "build", "--locked", "-p", "hgvs-cli", "--bin", "hgvs"], cwd=REPO_ROOT, env=base_env)
             test_env["HGVS_TEST_BINARY"] = str(cli_binary)
@@ -272,8 +276,10 @@ def main() -> None:
         test_env.pop("HGVS_TIMEOUT_MS", None)
 
         sys.path.insert(0, str(REPO_ROOT / "sdk"))
-        from check_connect import check_connect
-        check_connect([venv_python, "-c", """
+        from checks import Checks
+        from check_connect import check_connect, CONSOLE
+        checks = Checks()
+        checks.run("connect", check_connect, [venv_python, "-c", """
 import hgvs_sh, signal
 signal.signal(signal.SIGINT, signal.default_int_handler)
 with hgvs_sh.Client() as client:
@@ -284,20 +290,23 @@ with hgvs_sh.Client() as client:
         print("interrupted")
 """], cwd=clean_dir, env=test_env)
 
-        run([venv_python, "-m", "pytest", "-v", *(str(p) for p in test_files())], cwd=clean_dir, env=test_env)
+        # Only this test process and its sender may receive the large-table Ctrl+C.
+        checks.run("pytest", subprocess.run, [venv_python, "-m", "pytest", "-v", *(str(p) for p in test_files())],
+                       cwd=clean_dir, env=test_env, check=True, stdout=sys.stdout, stderr=sys.stderr, **CONSOLE)
 
         migrate_check_file, migrate_blocks = extract_migrate_guide_examples(clean_dir)
-        run_migrate_guide_examples(venv_python, clean_dir, migrate_blocks, test_env)
+        checks.run("migration guide", run_migrate_guide_examples, venv_python, clean_dir, migrate_blocks, test_env)
 
         readme_check_file = extract_readme_examples(clean_dir)
         examples = [str(EXAMPLES_DIR / "typed_examples.py"), str(readme_check_file), str(migrate_check_file)]
-        run(
-            [str(venv_dir / "bin/mypy"), "--strict", "--no-namespace-packages", *examples],
+        checks.run(
+            "mypy", run, [executable(venv_dir, "mypy"), "--strict", "--no-namespace-packages", *examples],
             cwd=clean_dir,
             env=test_env,
         )
         # Check the same examples with pyright as well as mypy.
-        run([str(venv_dir / "bin/pyright"), "--pythonpath", venv_python, *examples], cwd=clean_dir, env=test_env)
+        checks.run("pyright", run, [executable(venv_dir, "pyright"), "--pythonpath", venv_python, *examples], cwd=clean_dir, env=test_env)
+        checks.finish()
 
 
 if __name__ == "__main__":

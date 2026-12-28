@@ -49,12 +49,10 @@ pub(super) fn needs_lookup(filter: &Filter<Column>) -> Option<String> {
 
 /// The message about the first field that `what` names and that only a lookup can fill.
 pub(super) fn wants_lookup(what: &str, names: &impl Fn(Column) -> bool) -> Option<String> {
-    let field = COLUMNS
-        .iter()
-        .find(|field| field.id.reply_field().is_some() && names(field.id))?;
+    let field = hgvs_sh::vcf::lookup_field(names)?;
     Some(format!(
         "The {what} asks about {}, which has to be looked up. Leave out --no-lookup.",
-        field.name
+        field
     ))
 }
 
@@ -76,7 +74,7 @@ pub(super) fn print_fields(flag_format: Option<OutputFormat>) -> io::Result<Exit
     if format == OutputFormat::Tsv {
         write_tsv_cells(
             &[
-                "name", "type", "values", "meaning", "example", "sorts", "column",
+                "name", "type", "values", "meaning", "example", "sorts", "column", "without",
             ],
             &mut out,
         )?;
@@ -90,13 +88,19 @@ pub(super) fn print_fields(flag_format: Option<OutputFormat>) -> io::Result<Exit
                 let (kind, values) = kind(field);
                 let sorts = if sorts { "yes" } else { "no" };
                 let [name, meaning, example] = [field.name, field.meaning, field.example];
-                let cells = [name, kind, &values, meaning, example, sorts, column];
+                let without = field.without.join("|");
+                let cells = [
+                    name, kind, &values, meaning, example, sorts, column, &without,
+                ];
                 write_tsv_cells(&cells, &mut out)?;
             }
             OutputFormat::Text => {
                 writeln!(out, "{:<16} {}", field.name, field.meaning)?;
                 if let Kind::Choice(words) | Kind::Terms(words) = field.kind {
                     writeln!(out, "{:<16} Words: {}", "", words.join("; "))?;
+                }
+                if !field.without.is_empty() {
+                    writeln!(out, "{:<16} For no value: {}", "", field.without.join("; "))?;
                 }
                 if sorts {
                     writeln!(out, "{:<16} Works with --sort too.", "")?;
@@ -121,7 +125,7 @@ pub(super) fn print_fields(flag_format: Option<OutputFormat>) -> io::Result<Exit
         match format {
             OutputFormat::Json => {}
             OutputFormat::Tsv => {
-                write_tsv_cells(&[name, "column", "", meaning, "", "no", name], &mut out)?;
+                write_tsv_cells(&[name, "column", "", meaning, "", "no", name, ""], &mut out)?;
             }
             OutputFormat::Text => writeln!(out, "{name}\n{:<16} {meaning}", "")?,
         }

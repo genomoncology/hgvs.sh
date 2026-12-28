@@ -824,7 +824,7 @@ fn check_long_output_files(book: &[u8]) {
         "KRAS,c.34G>A,check,\"{}\",{},\"{}",
         super::KRAS_G12S[1],
         super::KRAS_G12S[2..].join(","),
-        super::DATA_PREFIX
+        super::data_prefix()
     );
     assert!(
         csv_lines[1].starts_with(&want_csv_prefix),
@@ -885,11 +885,11 @@ fn assert_long_tsv_output(tsv_text: &str) {
     let row1: Vec<_> = tsv_lines[1].split('\t').collect();
     let want_r1: Vec<_> = ["KRAS", "c.34G>A"]
         .into_iter()
-        .chain(super::KRAS_G12S)
+        .chain(*super::KRAS_G12S)
         .collect();
     assert_eq!(row1.len(), 15, "{row1:?}");
     assert_eq!(row1[..14], want_r1[..], "out.tsv row 1 mismatch");
-    assert!(row1[14].starts_with(super::DATA_PREFIX), "{row1:?}");
+    assert!(row1[14].starts_with(super::data_prefix()), "{row1:?}");
     let row2: Vec<_> = tsv_lines[2].split('\t').collect();
     assert_eq!(row2.len(), 15, "{row2:?}");
     assert_eq!(
@@ -912,7 +912,7 @@ fn assert_long_tsv_output(tsv_text: &str) {
         ],
         "out.tsv row 2 mismatch"
     );
-    assert!(row2[14].starts_with(super::DATA_PREFIX), "{row2:?}");
+    assert!(row2[14].starts_with(super::data_prefix()), "{row2:?}");
 }
 
 #[test]
@@ -926,7 +926,7 @@ fn debug_never_prints_workbook_contents() {
     );
     let shared = format!("<si><t>Gene-{KEY}</t></si>");
     let bytes = zipped(&parts(&[("Sheet1", &sheet_xml)], &shared, ""));
-    let workbook = hgvs_excel::Workbook::open(bytes).unwrap();
+    let workbook = hgvs_sh::excel::Workbook::open(bytes).unwrap();
     let grid = workbook.read(0).unwrap();
     assert!(
         !format!("{workbook:?}").contains(KEY),
@@ -937,7 +937,7 @@ fn debug_never_prints_workbook_contents() {
         "Grid Debug leaked content: {grid:?}"
     );
     let added = vec![vec!["note".to_owned()], vec!["ok".to_owned()]];
-    let mut making = hgvs_excel::Making::new(0, 0);
+    let mut making = hgvs_sh::excel::Making::new(0, 0);
     for stage in 0..4 {
         assert!(
             !format!("{making:?}").contains(KEY),

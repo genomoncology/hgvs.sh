@@ -9,6 +9,7 @@ use super::super::{
     filter::{Answer, Filter, Pairs, Value},
 };
 use super::frequency::frequency;
+use super::present::{NO_CLASSIFICATION, NO_RECORD, NONE_FOUND};
 use super::{COLUMNS, Column};
 
 /// The words the service uses for what a change does.
@@ -324,6 +325,7 @@ pub(super) struct Reply<'r> {
     names: Vec<Name<'r>>,
     records: Vec<&'r ClinVarRecord>,
     has_clinvar: bool,
+    has_names: bool,
     result: &'r AnnotationResult,
 }
 
@@ -336,10 +338,10 @@ struct Name<'r> {
 }
 
 impl<'r> Reply<'r> {
-    pub(super) fn new(result: &'r AnnotationResult) -> Self {
-        let rows = result.names.as_deref().unwrap_or_default();
-        let here = rows.iter().filter(|row| !no_overlap(row));
-        let mut names: Vec<_> = here.map(Name::of).collect();
+    /// `has_names` says that the service has ClinVar's list of names, so that "no record" means that
+    /// there is none.
+    pub(super) fn new(result: &'r AnnotationResult, has_names: bool) -> Self {
+        let mut names: Vec<_> = overlapping(result).map(Name::of).collect();
         for gene in result.genes_without_canonical.iter().flatten() {
             if !names.iter().any(|name| name.gene == gene) {
                 names.push(Name {
@@ -349,7 +351,7 @@ impl<'r> Reply<'r> {
                 });
             }
         }
-        Self::with(names, result)
+        Self::with(names, result, has_names)
     }
 
     /// The gene and the transcript of each name, with a reply that holds only that one.
@@ -358,6 +360,7 @@ impl<'r> Reply<'r> {
             names,
             records,
             has_clinvar,
+            has_names,
             result,
         } = self;
         names.into_iter().map(move |name| {
@@ -366,6 +369,7 @@ impl<'r> Reply<'r> {
                 names: vec![name],
                 records: records.clone(),
                 has_clinvar,
+                has_names,
                 result,
             };
             (what, alone)
@@ -376,11 +380,12 @@ impl<'r> Reply<'r> {
     pub(super) fn of_transcript(
         result: &'r AnnotationResult,
         row: Option<&'r TranscriptName>,
+        has_names: bool,
     ) -> Self {
-        Self::with(row.map(Name::of).into_iter().collect(), result)
+        Self::with(row.map(Name::of).into_iter().collect(), result, has_names)
     }
 
-    fn with(names: Vec<Name<'r>>, result: &'r AnnotationResult) -> Self {
+    fn with(names: Vec<Name<'r>>, result: &'r AnnotationResult, has_names: bool) -> Self {
         Self {
             names,
             records: match &result.clinvar {
@@ -388,6 +393,7 @@ impl<'r> Reply<'r> {
                 _ => Vec::new(),
             },
             has_clinvar: result.clinvar.is_some(),
+            has_names,
             result,
         }
     }
@@ -402,25 +408,31 @@ impl<'r> Reply<'r> {
         right_unknown: &impl Fn(Column) -> bool,
     ) -> (Pairs, usize) {
         let (mut answer, mut most) = (Pairs::same(Answer::No), 0);
-        for name in or_none(self.names.iter()) {
-            for record in or_none(self.records.iter().copied()) {
-                let (each, steps) = filter.pairs_by_step(
-                    &|column| {
-                        Some(
-                            self.value(column, name, record)
-                                .unwrap_or_else(|| in_file(column)),
-                        )
-                    },
-                    right_unknown,
-                );
-                most = most.max(steps);
-                answer = answer.or(each);
-                if answer == Pairs::same(Answer::Yes) {
-                    return (answer, most);
-                }
+        for values in self.cases() {
+            let (each, steps) = filter.pairs_by_step(
+                &|column| Some(values(column).unwrap_or_else(|| in_file(column))),
+                right_unknown,
+            );
+            most = most.max(steps);
+            answer = answer.or(each);
+            if answer == Pairs::same(Answer::Yes) {
+                break;
             }
         }
         (answer, most)
+    }
+
+    /// Conditions joined by and must hold on the same transcript and record.
+    pub(super) fn cases<'a>(
+        &'a self,
+    ) -> impl Iterator<Item = impl Fn(Column) -> Option<Value<'a>>> {
+        or_none(self.names.iter())
+            .into_iter()
+            .flat_map(move |name| {
+                or_none(self.records.iter().copied())
+                    .into_iter()
+                    .map(move |record| move |column| self.value(column, name, record))
+            })
     }
 
     /// What the column holds, for each transcript or each ClinVar record. gnomAD has one value.
@@ -532,7 +544,8 @@ impl<'r> Reply<'r> {
                 Value::Unknown
             }
             Column::ClinVar | Column::ClinVarTumor => {
-                record.map_or(none, |record| texts(record, kinds_of(column)))
+                let value = record.map_or(none, |record| texts(record, kinds_of(column)));
+                self.explained(column, value)
             }
             Column::ClinVarTumorUse => record.map_or(none, uses),
             Column::ClinVarStars | Column::ClinVarTumorStars => {
@@ -543,6 +556,45 @@ impl<'r> Reply<'r> {
             }
             _ => return frequency(Some(self.result), column),
         })
+    }
+}
+
+impl Reply<'_> {
+    /// Say why there is no value, if the column has none for the variant at all.
+    fn explained<'v>(&self, column: Column, value: Value<'v>) -> Value<'v> {
+        let is_answer = match &value {
+            Value::Texts(texts) if texts.is_empty() => true,
+            Value::Missing => false,
+            _ => return value,
+        };
+        let Some(word) = self.without(column) else {
+            return value;
+        };
+        Value::Without {
+            word,
+            is_answer,
+            // It has no record, so all that a change without one can be is open.
+            surely_not: (word == NONE_FOUND).then_some(&[NO_CLASSIFICATION]),
+        }
+    }
+
+    /// The word of a cell that has no classification. None if it has one, or if the service left
+    /// ClinVar out.
+    fn without(&self, column: Column) -> Option<&'static str> {
+        let clinvar = self.result.clinvar.as_ref()?;
+        if matches!(clinvar, ClinVar::Empty { .. }) {
+            let none = if self.has_names {
+                NO_RECORD
+            } else {
+                NONE_FOUND
+            };
+            return Some(clinvar.elsewhere_word().unwrap_or(none));
+        }
+        let mut records = self.records.iter();
+        let has_text = records.any(|record| {
+            classifications(record, kinds_of(column)).any(|entry| entry.text.is_some())
+        });
+        (!has_text).then_some(NO_CLASSIFICATION)
     }
 }
 
@@ -587,6 +639,11 @@ impl<'r> Name<'r> {
             None => Value::Texts(Vec::new()),
         }
     }
+}
+
+/// Transcripts reached by the change, in the order of the displayed reply.
+pub(super) fn overlapping(result: &AnnotationResult) -> impl Iterator<Item = &TranscriptName> {
+    result.names.iter().flatten().filter(|row| !no_overlap(row))
 }
 
 /// Whether the row is for a transcript that a person listed and that the variant doesn't reach.

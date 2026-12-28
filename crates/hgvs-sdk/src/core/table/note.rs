@@ -54,6 +54,8 @@ pub enum Reason {
     /// ClinVar knows the variant by another name, or another variant by this one. What the service says
     /// about how it read the name stands here too.
     AnotherName,
+    /// A qualification about the record or transcript, independent of the comparison.
+    Qualification,
     /// ClinVar has the variant only together with others, or as a haplotype.
     NoOwnRecord,
     /// The genome has other bases there than the transcript, so a paper can have another name for the
@@ -101,7 +103,7 @@ impl Settles {
 
 impl Reason {
     /// Every reason. Those that one choice can settle for a whole table come first.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::NoGene,
         Self::DefaultTranscript,
         Self::OtherTranscript,
@@ -126,6 +128,7 @@ impl Reason {
         Self::WrongBases,
         Self::Refused,
         Self::AnotherName,
+        Self::Qualification,
         Self::NoOwnRecord,
         Self::OtherBases,
         Self::OtherProtein,
@@ -163,6 +166,7 @@ impl Reason {
             Self::NoTranscript => "no_transcript",
             Self::Refused => "refused",
             Self::AnotherName => "another_name",
+            Self::Qualification => "qualification",
             Self::NoOwnRecord => "no_own_record",
             Self::OtherBases => "other_bases",
             Self::OtherProtein => "other_protein",

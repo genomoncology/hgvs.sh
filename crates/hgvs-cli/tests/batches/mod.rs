@@ -13,7 +13,7 @@ fn batch(variants: &[&str]) -> Command {
 }
 
 fn request(variants: &[&str]) -> Value {
-    json!({"variants":variants,"assembly":"GRCh38","transcripts":"canonical","fields":["clinvar.records.variant_id"]})
+    json!({"variants":variants,"transcripts":"canonical","fields":["clinvar.records.variant_id"]})
 }
 
 fn wire_ok(input: &str) -> Value {

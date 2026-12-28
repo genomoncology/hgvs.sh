@@ -1,5 +1,8 @@
 //! The rows and cells of a CSV or TSV file. Every byte of the file stays, also in the output.
 
+#[cfg(feature = "excel")]
+mod json_lines;
+
 use super::{
     super::cells::sanitize,
     builds::build_of,
@@ -138,6 +141,15 @@ fn find_delimiter(bytes: &[u8], alone: u8) -> u8 {
 }
 
 impl Sheet {
+    #[cfg(feature = "excel")]
+    pub(super) fn read_text(bytes: Vec<u8>, alone: u8, json: bool) -> Result<Self, String> {
+        if json {
+            Self::json_lines(bytes)
+        } else {
+            Self::read(bytes, alone).map_err(str::to_owned)
+        }
+    }
+
     /// Read a file. `alone` is the sign to put behind the only column of a table that has one.
     pub fn read(bytes: Vec<u8>, alone: u8) -> Result<Self, &'static str> {
         if bytes.starts_with(b"\xff\xfe") || bytes.starts_with(b"\xfe\xff") {
@@ -322,6 +334,10 @@ impl Sheet {
     /// The same bytes with these cells behind each row, and how many rows that gives when it is
     /// read again. A line without any text stays as it is.
     pub(super) fn with_columns(&self, columns: &[Vec<String>], count: usize) -> (Vec<u8>, usize) {
+        #[cfg(feature = "excel")]
+        if self.delimiter == 0 {
+            return self.append_fields(columns);
+        }
         let mut out = Vec::with_capacity(self.bytes.len() * 2);
         let (mut at, width) = (0, self.width());
         for (row, ours) in self.rows.iter().zip(columns) {

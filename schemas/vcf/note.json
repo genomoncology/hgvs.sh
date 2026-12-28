@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Note",
+  "description": "An owned snapshot of a note or a pending removal.",
+  "type": "object",
+  "properties": {
+    "alt": {
+      "type": "string"
+    },
+    "chromosome": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "position": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "ref": {
+      "type": "string"
+    },
+    "row": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "saved": {
+      "type": "boolean"
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "row",
+    "chromosome",
+    "position",
+    "ref",
+    "alt",
+    "note",
+    "saved"
+  ]
+}

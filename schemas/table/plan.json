@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan",
+  "description": "Everything that is known before the first request.",
+  "type": "object",
+  "properties": {
+    "fault": {
+      "description": "Why nothing can be looked up.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fault"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hiddenRows": {
+      "description": "Rows with a variant that the file hides. They are looked up too.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "noRoom": {
+      "description": "Why our columns have no room in the sheet. The table can still be saved as text.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fault"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sheets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OneSheet"
+      }
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OneTable"
+      }
+    },
+    "toSend": {
+      "$ref": "#/$defs/Sent"
+    }
+  },
+  "$comment": "A result from the local table reader.",
+  "required": [
+    "sheets",
+    "tables",
+    "hiddenRows",
+    "toSend"
+  ],
+  "$defs": {
+    "Column": {
+      "description": "A column by its heading, and as a person finds it.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "Its letters in Excel, and its number in a text.",
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "heading",
+        "column",
+        "number"
+      ]
+    },
+    "Fault": {
+      "description": "Why something can't be done.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "missing": {
+          "description": "What a person has to choose.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Holds": {
+      "description": "What such a column holds.",
+      "oneOf": [
+        {
+          "description": "Something that is neither looked up nor compared.",
+          "type": "string",
+          "const": "not_compared"
+        },
+        {
+          "description": "More DNA changes. They are compared, and not looked up.",
+          "type": "string",
+          "const": "dna"
+        },
+        {
+          "description": "More protein changes. They are compared with the one that was taken.",
+          "type": "string",
+          "const": "protein"
+        },
+        {
+          "description": "Places in the genome. They are compared with the answer.",
+          "type": "string",
+          "const": "place"
+        }
+      ]
+    },
+    "Later": {
+      "description": "What can follow.",
+      "type": "object",
+      "properties": {
+        "atMost": {
+          "description": "The most texts that can follow. It is null if only the answers can tell.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "frequencies": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "otherBuild": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "otherTranscripts": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "atMost",
+        "frequencies",
+        "otherTranscripts",
+        "otherBuild"
+      ]
+    },
+    "LeftOutColumn": {
+      "description": "A column with variants that isn't looked up.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "Its letters in Excel, and its number in a text.",
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "holds": {
+          "$ref": "#/$defs/Holds"
+        },
+        "number": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "holds",
+        "heading",
+        "column",
+        "number"
+      ]
+    },
+    "OneSheet": {
+      "description": "A sheet of an Excel file.",
+      "type": "object",
+      "properties": {
+        "changes": {
+          "description": "How many of its cells hold a DNA change. A hidden sheet is read only if somebody takes it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "isTaken": {
+          "description": "Whether it is the one that is read.",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "isHidden",
+        "isTaken"
+      ]
+    },
+    "OneTable": {
+      "description": "What would be read from one table.",
+      "type": "object",
+      "properties": {
+        "assembly": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UsedColumn"
+          }
+        },
+        "from": {
+          "description": "Its first and its last row in the file, with what stands above its headings.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "headerRow": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "leftOut": {
+          "description": "Those of them that hold variants too.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LeftOutColumn"
+          }
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "missing": {
+          "description": "What a person has to choose before anything of it can be looked up, and why.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notSent": {
+          "description": "Columns that nothing is sent from.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Column"
+          }
+        },
+        "rows": {
+          "description": "The first rows below the headings.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "to": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "headerRow",
+        "assembly",
+        "columns",
+        "notSent",
+        "leftOut",
+        "rows"
+      ]
+    },
+    "Sent": {
+      "description": "What would be sent.",
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "genes": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "later": {
+          "$ref": "#/$defs/Later"
+        },
+        "names": {
+          "description": "Pending input texts, once per genome build. Later questions depend on service replies.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "places": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "texts": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "transcripts": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "texts",
+        "genes",
+        "transcripts",
+        "changes",
+        "places",
+        "later"
+      ]
+    },
+    "Use": {
+      "description": "What a column is for.",
+      "oneOf": [
+        {
+          "description": "The gene.",
+          "type": "string",
+          "const": "gene"
+        },
+        {
+          "description": "The transcript.",
+          "type": "string",
+          "const": "transcript"
+        },
+        {
+          "description": "The DNA change.",
+          "type": "string",
+          "const": "dna"
+        },
+        {
+          "description": "The protein change.",
+          "type": "string",
+          "const": "protein"
+        },
+        {
+          "description": "The table's own classification.",
+          "type": "string",
+          "const": "class"
+        }
+      ]
+    },
+    "UsedColumn": {
+      "description": "A column by its heading, and as a person finds it.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "Its letters in Excel, and its number in a text.",
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "isSent": {
+          "description": "Whether something of it is sent. The table's own classification is only compared.",
+          "type": "boolean"
+        },
+        "number": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "use": {
+          "$ref": "#/$defs/Use"
+        }
+      },
+      "required": [
+        "use",
+        "heading",
+        "column",
+        "number",
+        "isSent"
+      ]
+    }
+  }
+}

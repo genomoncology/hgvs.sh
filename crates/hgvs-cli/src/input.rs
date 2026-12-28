@@ -142,7 +142,7 @@ impl Inputs {
                     "Variant argument {pos} is empty, usually from an unset shell variable. Pass a non-empty variant description or check the variable."
                 ));
             }
-            if !has_file_flag && arg != "-" && Path::new(arg).is_file() {
+            if !has_file_flag && arg != "-" && is_file_argument(Path::new(arg)) {
                 // Uncut, so the suggested command still works for a long path.
                 let shown = shown_path(Path::new(arg));
                 return Err(format!("'{shown}' is a file. Use -f {shown}."));
@@ -187,7 +187,7 @@ fn build_batch_stream(
         let order = indices.variants.get(idx).copied().unwrap_or(idx);
         if arg == "-" {
             file_specs.push((order, FileSpec::Stdin));
-        } else if has_file_flag && Path::new(&arg).is_file() {
+        } else if has_file_flag && is_file_argument(Path::new(&arg)) {
             file_specs.push((order, FileSpec::File(PathBuf::from(arg))));
         } else {
             plain_variants.push(arg);
@@ -258,7 +258,55 @@ fn count_file_variants(file: &mut File) -> Option<usize> {
     Some(count)
 }
 
+pub(super) fn output_conflict(input: &Path, output: Option<&Path>) -> Option<String> {
+    let to = output?;
+    #[cfg(windows)]
+    if let Err(error) = hgvs_sh::disk_path(input).and_then(|()| hgvs_sh::disk_path(to)) {
+        return Some(error.to_string());
+    }
+    if to.is_dir() {
+        return Some(format!(
+            "Cannot write output to '{}': path is a directory.",
+            shown_path(to)
+        ));
+    }
+    if input == Path::new("-") {
+        return None;
+    }
+    #[cfg(windows)]
+    let same = match hgvs_sh::same_file(input, to) {
+        Ok(same) => same,
+        Err(error) => return Some(error.to_string()),
+    };
+    #[cfg(not(windows))]
+    let same = input == to || same_file::is_same_file(input, to).unwrap_or(false);
+    same.then(|| {
+        format!(
+            "Output path '{}' (-o) must not overwrite the input file. Choose a different path.",
+            shown_path(to)
+        )
+    })
+}
+
+fn is_file_argument(path: &Path) -> bool {
+    #[cfg(windows)]
+    if hgvs_sh::disk_path(path).is_err() {
+        return false;
+    }
+    path.is_file()
+}
+
 fn open_input_file(path: &Path) -> Result<File, String> {
+    #[cfg(windows)]
+    {
+        hgvs_sh::disk_path(path).map_err(|e| e.to_string())?;
+        if path.is_dir() {
+            return Err(format!(
+                "Cannot read input file '{}': path is a directory. Pass a file of one variant per line.",
+                shown_path(path)
+            ));
+        }
+    }
     let file = File::open(path).map_err(|err| {
         format!(
             "Cannot read input file '{}': {err}. Check the path and permissions.",

@@ -288,7 +288,6 @@ fn single_fixtures_round_trip_in_json_text_and_tsv() {
             .map_or_else(|| vec!["names", "clinvar"], |f| f.split(',').collect());
         let expected_req = json!({
             "variant": case.variant,
-            "assembly": "GRCh38",
             "transcripts": expected_tx,
             "fields": expected_fields,
         });
@@ -535,7 +534,6 @@ fn mixed_batch_preserves_order_classifications_and_item_error() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         })

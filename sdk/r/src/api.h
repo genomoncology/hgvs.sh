@@ -20,4 +20,7 @@ SEXP savvy_hgvs_native_annotate__ffi(SEXP c_arg__client, SEXP c_arg__variants, S
 SEXP savvy_hgvs_native_pending_poll__ffi(SEXP c_arg__pending, SEXP c_arg__timeout_ms);
 SEXP savvy_hgvs_native_pending_cancel__ffi(SEXP c_arg__pending);
 
+SEXP savvy_hgvs_file_open__ffi(SEXP opts, SEXP client);
+SEXP savvy_hgvs_file_call__ffi(SEXP file, SEXP op, SEXP opts);
+
 #endif

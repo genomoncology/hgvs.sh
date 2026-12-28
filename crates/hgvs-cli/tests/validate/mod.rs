@@ -51,7 +51,7 @@ fn completed_checks() {
         assert_eq!(calls[0].path, "/validate");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            json!({"variant":input,"assembly":"GRCh38","check_ref":check})
+            json!({"variant":input,"check_ref":check})
         );
         assert_eq!(out.status.code(), Some(code));
         assert!(out.stderr.is_empty(), "diagnostic on a completed check");
@@ -163,7 +163,7 @@ fn negatives_are_results_even_in_strict_batches() {
         assert_eq!(calls[0].path, "/validate");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            json!({"variants":inputs,"assembly":"GRCh38","check_ref":true})
+            json!({"variants":inputs,"check_ref":true})
         );
         assert_eq!(out.status.code(), Some(i32::from(refused)));
         assert_eq!(
@@ -344,6 +344,6 @@ fn sdk_distinguishes_unchecked_from_mismatch() {
     assert_eq!(calls.len(), 2);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
-        json!({"variants":[WRONG],"assembly":"GRCh38","check_ref":false})
+        json!({"variants":[WRONG],"check_ref":false})
     );
 }

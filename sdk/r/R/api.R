@@ -18,10 +18,7 @@
     return(table)
   }
   numbered <- .hgvs_table(c(list(row = seq_len(nrow(table))), as.list(table)), nrow(table))
-  more <- attr(table, "more")
-  if (!is.null(more)) {
-    attr(numbered, "more") <- more
-  }
+  attr(numbered, "more") <- attr(table, "more", exact = TRUE)
   numbered
 }
 

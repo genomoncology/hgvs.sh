@@ -27,6 +27,8 @@ pub struct Wish {
     pub on: Option<String>,
     /// Its genome build, GRCh37 or GRCh38.
     pub assembly: Option<String>,
+    /// A saved build controls the request but does not confirm the table.
+    pub configured: bool,
 }
 
 /// What a person says about the tables of a sheet.
@@ -70,6 +72,7 @@ pub(super) struct Table {
     pub(super) build: String,
     /// Whether a person, a heading or a title names that build.
     pub(super) is_build_said: bool,
+    pub(super) configured: bool,
     pub(super) on: On,
     pub(super) habits: Habits,
     /// Why it can't be read. Its rows say it then.
@@ -93,6 +96,7 @@ impl Table {
                 habits: &self.habits,
             },
             is_build_said: self.is_build_said,
+            configured: self.configured,
             others: &self.others,
         }
     }
@@ -252,6 +256,7 @@ impl Reading {
                 others,
                 build: build.name.to_owned(),
                 is_build_said: is_said,
+                configured: wish.configured,
                 on: on.unwrap_or_default(),
                 habits: Habits::default(),
                 refusal,
@@ -259,6 +264,7 @@ impl Reading {
         }
         Self {
             questions: Questions {
+                with_address: false,
                 tables,
                 rows: Vec::with_capacity(sheet.len()),
                 is_whole: matches!(choices, Choices::Whole(_)),
@@ -268,6 +274,14 @@ impl Reading {
             hold: None,
             learning: None,
         }
+    }
+
+    /// The build is a saved one, which confirms no table.
+    pub fn configured(mut self) -> Self {
+        for table in &mut self.questions.tables {
+            table.configured = true;
+        }
+        self
     }
 
     /// Read the next rows. Returns whether there are more.

@@ -1157,3 +1157,91 @@ fn every_summary_and_a_page_name_what_was_left_out() {
     page.work().unwrap();
     assert_eq!(page.cells(), [json!(["long", "0"])]);
 }
+
+#[test]
+fn caller_somatic_requires_exact_program_names() {
+    let pair = file(&[[".", "A", "C", "SQ", "9.8", "40.1"]]);
+    for header in [
+        "##DRAGENVersion=<ID=otherdragen>",
+        "##source=DRAGEN",
+        "##DRAGENVersion=<ID=dragen>\n##source=OtherSelectVariants",
+    ] {
+        let sq = r#"##FORMAT=<ID=SQ,Number=1,Type=Float,Description="Somatic quality">"#;
+        let vcf = pair.replace("#CHROM", &format!("{header}\n{sq}\n#CHROM"));
+        assert_eq!(table(&vcf, "position,caller_somatic"), ["100 "], "{header}");
+    }
+}
+
+#[test]
+fn caller_somatic_agrees_with_each_program_on_each_allele() {
+    let files = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/files");
+    let questions: Json =
+        serde_json::from_slice(&std::fs::read(files.join("questions.json")).unwrap()).unwrap();
+    for case in questions["menuAnswers"].as_array().unwrap() {
+        let Some(calls) = case["calls"].as_array() else {
+            continue;
+        };
+        let name = case["file"].as_str().unwrap();
+        let vcf = std::fs::read_to_string(files.join(name)).unwrap();
+        let file = hgvs_sh::Vcf::open(files.join(name)).unwrap();
+        let tests = [
+            ("caller_somatic", "true"),
+            ("not caller_somatic", "false"),
+            ("caller_somatic = missing", ""),
+        ];
+        for ((test, cell), expected) in tests.into_iter().zip(calls) {
+            let args = [
+                "vcf",
+                "-",
+                "--no-lookup",
+                "--tsv",
+                "--filter",
+                test,
+                "--columns",
+                "position,alt,caller_somatic",
+            ];
+            let (out, requests) = pipe(service, &vcf, &args);
+            let report = summary(&out);
+            assert_eq!(out.status.code(), Some(0), "{name} {test}: {report}");
+            assert!(requests.is_empty());
+            let mut want = String::from("position\talt\tcaller_somatic\n");
+            for change in expected.as_array().unwrap() {
+                let pair = change.as_str().unwrap().replace(' ', "\t");
+                want.push_str(&format!("{pair}\t{cell}\n"));
+            }
+            assert_eq!(
+                String::from_utf8(out.stdout).unwrap(),
+                want,
+                "{name} {test}"
+            );
+            let indexed = file
+                .rows()
+                .filter(test)
+                .columns(["position", "alt", "caller_somatic"])
+                .collect()
+                .unwrap();
+            let actual = indexed
+                .iter()
+                .flat_map(|row| &row.lines)
+                .collect::<Vec<_>>();
+            let ask = json!({"filter": test, "columns": ["position", "alt", "caller_somatic"]});
+            let mut page = Page::open(&service, &vcf, &ask).unwrap();
+            let rows: Vec<_> = want
+                .lines()
+                .skip(1)
+                .map(|line| json!(line.split('\t').collect::<Vec<_>>()))
+                .collect();
+            assert_eq!(json!(actual), json!(rows), "{name} {test}");
+            assert_eq!(page.cells(), rows, "{name} {test}");
+            assert_eq!(
+                page.progress()["summary"]["caller_somatic"],
+                report["caller_somatic"]
+            );
+            let reason = report["caller_somatic"].as_str().unwrap();
+            assert!(
+                reason.contains(case["reason"].as_str().unwrap()),
+                "{name}: {reason}"
+            );
+        }
+    }
+}

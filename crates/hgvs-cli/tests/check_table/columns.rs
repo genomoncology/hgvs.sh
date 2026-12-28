@@ -732,7 +732,7 @@ fn header_row_transcript_and_class_column_options_and_refusals() {
     let heads: Vec<_> = lines[1].split('\t').collect();
     let want_heads: Vec<_> = ["Gene", "Transcript", "cDNA"]
         .into_iter()
-        .chain(super::TABLE_HEADS)
+        .chain(*super::TABLE_HEADS)
         .collect();
     assert_eq!(heads, want_heads, "row 2 headings mismatch");
     let cells: Vec<_> = lines[2].split('\t').collect();
@@ -743,7 +743,7 @@ fn header_row_transcript_and_class_column_options_and_refusals() {
     assert_eq!(cells.len(), 16, "{cells:?}");
     assert_eq!(cells[..15], want_row[..], "row 3 cells mismatch");
     assert!(
-        cells[15].starts_with(super::DATA_PREFIX),
+        cells[15].starts_with(super::data_prefix()),
         "hgvs_data mismatch: {:?}",
         cells[15]
     );
@@ -819,4 +819,117 @@ fn check_class_column_option() {
         )
         .contains("2 columns")
     );
+}
+
+#[test]
+fn protein_alternatives_stay_together_only_at_one_site() {
+    let typed = b"Gene\tProtein\nBRAF\tV600E/K\nKRAS\tG12C, G12D\nKRAS\tG12C, G13D\nNOTCH1\tp.1472C/W\nNOTCH1\tp.1107R/X\n";
+    let (out, _) = ask(recorded, &["--dry-run", "-"], typed);
+    let names: Vec<_> = text(&out.stdout)
+        .lines()
+        .skip(1)
+        .map(|line| line.split('\t').nth(1).unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "BRAF p.V600E/K",
+            "KRAS p.G12C/D",
+            "KRAS p.G12C",
+            "KRAS p.G13D",
+            "NOTCH1 p.1472C/W",
+            "NOTCH1 p.1107R/X"
+        ]
+    );
+}
+
+#[test]
+fn a_chosen_protein_column_counts_bare_changes_under_an_unfamiliar_heading() {
+    use super::book;
+    let excel = book::simple(&book::rows(&[
+        &["Title"],
+        &["Gene", "Change"],
+        &["EGFR", "T790M"],
+    ]));
+    for (extension, table, row) in [
+        ("csv", b"Title,\nGene,Change\nEGFR,T790M\n".as_slice(), 3),
+        (
+            "csv",
+            b"Change,,\nGene,Change,ID\nEGFR,T790M,17-1234-A-T\n".as_slice(),
+            3,
+        ),
+        ("xlsx", excel.as_slice(), 3),
+        (
+            "jsonl",
+            br#"{"Gene":"EGFR","Change":"T790M"}"#.as_slice(),
+            2,
+        ),
+    ] {
+        let path = std::env::temp_dir().join(format!("chosen-{}.{extension}", std::process::id()));
+        std::fs::write(&path, table).unwrap();
+        for given in ["Change", "2", "B"] {
+            let (out, calls) = ask(
+                recorded,
+                &[
+                    path.to_str().unwrap(),
+                    "--dry-run",
+                    "--protein-column",
+                    given,
+                ],
+                b"",
+            );
+            assert_eq!(
+                text(&out.stdout),
+                format!("row\tname\tnote\n{row}\tEGFR p.T790M\t\n"),
+                "{extension} {given}: {}",
+                text(&out.stderr)
+            );
+            assert!(calls.is_empty());
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+    let said = refused(&["-"], b"Gene,Change\nMTHFR,C677T\n");
+    assert!(
+        said.contains("no column with DNA or protein changes"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_chosen_dna_column_finds_the_headings_below_a_change_in_the_title() {
+    let csv = b"c.34G>A,,Title\nOther,Change,Gene\n,c.35G>A,KRAS\n";
+    for given in ["Change", "2", "B"] {
+        let (out, _) = ask(recorded, &["--dry-run", "--dna-column", given, "-"], csv);
+        assert_eq!(
+            text(&out.stdout),
+            "row\tname\tnote\n1\t\t'c.34G>A' stands above the headings, so nothing says what the cells of this row are. Put a row of headings above it.\n3\tKRAS c.35G>A\t\n",
+            "{}",
+            text(&out.stderr)
+        );
+    }
+}
+
+#[test]
+fn a_chosen_protein_column_can_start_after_the_first_dna_change() {
+    let csv = b"Name,cDNA,Change\nKRAS,c.34G>A,-\nEGFR,c.2369C>T,T790M\n";
+    for given in ["Change", "3", "C"] {
+        let (out, _) = ask(
+            recorded,
+            &[
+                "--dry-run",
+                "--gene-column",
+                "Name",
+                "--protein-column",
+                given,
+                "-",
+            ],
+            csv,
+        );
+        assert_eq!(
+            text(&out.stdout),
+            "row\tname\tnote\n2\tKRAS c.34G>A\t\n3\tEGFR c.2369C>T p.T790M\t\n",
+            "{}",
+            text(&out.stderr)
+        );
+    }
 }

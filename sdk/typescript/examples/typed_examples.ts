@@ -71,6 +71,8 @@ export async function exerciseModuleLevel(url: string): Promise<void> {
   void pos;
 
   const found: SearchResult = await hgvs.search("BRAF V600E");
+  const reason: string | undefined = found.answer?.because;
+  void reason;
   const changes: string[] = (found.changes ?? []).map((change) => change.hgvsC);
   const searched: Array<SearchResult | ItemError> = await hgvs.search(["BRAF V600E", "KRAS G12X"]);
   void changes;
@@ -176,3 +178,52 @@ export async function exerciseClient(url: string): Promise<void> {
 const url = process.env.HGVS_URL ?? "https://hgvs.sh";
 await exerciseModuleLevel(url);
 await exerciseClient(url);
+
+export async function files(client: HgvsClient, signal: AbortSignal) {
+  const v: hgvs.Vcf = await hgvs.openVcf("trio.vcf.gz", { client, signal, ped: "trio.ped" });
+  try {
+    const rows = await v.rows({ columns: ["child.depth", "pass", "position"], order: "position desc" });
+    const depth: number | null | undefined = rows[0]?.["child.depth"];
+    const pass: boolean | null | undefined = rows[0]?.pass;
+    const why: string | null | undefined = rows[0]?.pass_state;
+    const parts: hgvs.Slice[] = (await v.familyCounts({ within: "rare" })).parts;
+    const bars: hgvs.Slice[] = (await v.shareBars({ who: "child" })).bars;
+    const warning: number = (await v.unreadable()).count;
+    await v.setNote(42, "A", "Review", { signal });
+    await v.save("noted.vcf", { signal });
+    console.log(depth, pass, why, parts, bars, warning);
+  } finally { await v.close(); }
+  const stream: hgvs.VcfStream = hgvs.streamVcf("case.vcf", { client, signal });
+  for await (const row of stream) {
+    const allele = row.alts[0];
+    if (allele?.status === "error") console.log(row.pos, allele.error);
+  }
+  const table: hgvs.Table = await hgvs.openTable("variants.xlsx", { sheet: 1, client });
+  try {
+    console.log((await table.plan()).toSend.names);
+    await table.annotate({ signal });
+    const rows: hgvs.OneRow[] = await table.rows();
+    const changes: hgvs.Difference[] = await table.differences();
+    if (rows.length && !changes.length) await table.save("checked.xlsx");
+  } finally { await table[Symbol.asyncDispose](); }
+}
+
+export async function firstPosition(stream: hgvs.VcfStream) {
+  const item = await stream.next();
+  // @ts-expect-error A finished stream has no row.
+  const unchecked: hgvs.VcfRow = item.value;
+  if (!item.done) return item.value.pos;
+  const done: undefined = item.value;
+  return done;
+}
+
+export async function readOneAndStop(stream: hgvs.VcfStream) {
+  const iterator = stream[Symbol.asyncIterator]();
+  const item = await iterator.next();
+  // @ts-expect-error An empty iterator has no first row.
+  const first: hgvs.VcfRow = item.value;
+  const end = await iterator.return();
+  // @ts-expect-error The return value may be undefined.
+  const last: hgvs.VcfRow = end.value;
+  return item.done ? undefined : item.value;
+}

@@ -35,6 +35,8 @@ export class HgvsError extends Error {
   }
 }
 
+export class InvalidVcfError extends HgvsError {}
+export class UsageError extends HgvsError {}
 export class InvalidInputError extends HgvsError {}
 export class ReferenceMismatchError extends HgvsError {}
 export class NotFoundError extends HgvsError {}
@@ -82,6 +84,8 @@ const AUTH_CODES = new Set(["auth_required", "invalid_api_key", "forbidden"]);
 const RATE_LIMIT_CODES = new Set(["rate_limited", "concurrency_limited"]);
 
 function classify(status: number | undefined, code: string): typeof HgvsError {
+  if (code === "invalid_vcf") return InvalidVcfError;
+  if (["usage", "invalid_filter", "invalid_sort", "invalid_columns", "role_needed", "sample_needed"].includes(code)) return UsageError;
   if (status === 401 || status === 403) {
     return AuthError;
   }

@@ -43,6 +43,21 @@ async function withClient(server, options, use) {
   });
 }
 
+test("only the service names a change, even among readings", async () => {
+  await withClient({ handler: conformanceHandler }, {}, async (client) => {
+    assert.deepEqual((await client.search("BRAF V600E")).answer, {
+      address: "/variant/GRCh38-7-140753336-A-T",
+      because: "the only change of a single base, and ClinVar has a record of it",
+    });
+    assert.equal((await client.search("PTEN K183*")).answer, undefined);
+    const multiple = await client.search("MECP2 Arg306Cys");
+    assert.equal(multiple.readings.length, 2);
+    assert.equal(multiple.answer, undefined);
+    const older = await client.search("HBB E6V");
+    assert.equal(older.answer.address, older.readings[0].changes[0].address);
+  });
+});
+
 test("every recorded answer and refusal comes through a search", async () => {
   for (const assembly of builds) {
     await withClient({ handler: conformanceHandler }, { assembly }, async (client) => {
@@ -142,7 +157,7 @@ test("every release name reaches the caller, including __proto__", async () => {
 });
 
 test("a search keeps an answer of an unknown kind", async () => {
-  const { changes: _, ...body } = recorded.GRCh38.single["BRAF V600E"].reply;
+  const { changes: _, answer: omitted, ...body } = recorded.GRCh38.single["BRAF V600E"].reply;
   body.new_things = [{ first_name: 1 }];
   await withClient({ handler: () => ({ status: 200, body }) }, {}, async (client) => {
     const answer = await client.search("BRAF V600E");
@@ -187,5 +202,14 @@ test("messages name functions, and an empty name is called empty", async () => {
     assert.deepEqual([empty.error.code, empty.error.message], ["invalid_input", "The name is empty."]);
     await assert.rejects(client.annotate(" "), { code: "invalid_input", message: /The name is empty/ });
     await assert.rejects(client.search("BRAF V600E"), /This service has no search yet.*`annotate`/);
+  });
+});
+
+test("a change shared by X and Y keeps both addresses once", async () => {
+  await withClient({ handler: conformanceHandler }, {}, async (client) => {
+    const { changes: [change] } = await client.search("SHOX R168W");
+    assert.equal(change.address, "/variant/GRCh38-X-640836-C-T?transcripts=NM_000451.3");
+    assert.equal(change.addressOnY, "/variant/GRCh38-Y-640836-C-T?transcripts=NM_000451.3");
+    assert.equal(change.more, undefined);
   });
 });

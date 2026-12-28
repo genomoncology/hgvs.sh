@@ -34,6 +34,8 @@ const { header, entries } = await vcf.page(0, 25);
 
 `nextLookup` gives null when there is nothing to send now. Ask again after you show another page, after you start to save, and when `onProgress` is called: it is called only when something has changed.
 
+If the first sample in file order will do, use `openVcf(file, { columns: ["position", "depth"], firstSample: true })`. Without that option, a column, filter or sort that needs one of several samples gets `sample_needed` unless `sample`, the header, a PED file or a role settles the choice. An explicit choice still wins. The option leaves build and role conflicts for you to resolve. For a file without roles, `(await vcf.shareBars()).sample` names the chosen sample. Give the option again on a new question if you want the same fallback.
+
 ## Changing the question
 
 Progress (including `read` and the answer to `ask`) and each page of rows carry `question`, the very object you passed to `openVcf` or `ask`. Either can be asked again, because `ask` leaves out `onProgress`, and `assembly` and `overHeader` if they are as the file was opened. Another value for those two is refused: open the file again. Use a fresh object for each change and leave it unchanged. Progress can come before the answer. If the reader refuses an `ask`, `error.question` is the question still in force, even if its answer is on the way. Keep the words and rows together:
@@ -44,6 +46,24 @@ const progress = await vcf.ask(wanted);
 const rows = await vcf.page(0, 25);
 if (rows.question === progress.question) show(rows.question.filter, progress.results, rows.entries);
 ```
+
+## A viewer’s question
+
+`viewerWords()` gives the column lists, labels and explanations. `presentVariant({ shares: [0.00997] })` gives `["just under 1%"]` in `percent`. Supply chromosome, position, assembly and people for copy wording.
+
+For the Highest frequency column, pass `gnomad`, `gnomad_any_group_af` and `gnomad_any_group` as `gnomad`, `anyGroupAf` and `anyGroup`. Omit missing values. For example, `(await presentVariant({ gnomad: "seen", anyGroupAf: 0.0053, anyGroup: "asj" })).common` gives `0.53%*`. Use `(await viewerWords()).frequencyStar` for the explanation. In an opened row, show `frequencyExplanation` from `presentVariant` when present. It explains why gnomAD reports “Not seen” or “Zero copies”. Filter and sort by `gnomad_any_group_af` to keep the full precision.
+
+```js
+const first = await stepView({ file: "family.vcf", people: { child: "C", father: "F", mother: "M" } },
+  { type: "type", text: "depth >= 20" });
+const next = await stepView(first.view, { type: "share", id: "45-64%" });
+```
+
+Keep `next.view` locally. Show `view.draft?.text ?? view.own` in the box. An unfinished line has a reason in `draft` and the last readable question stays active. Added conditions, groups, parts and bars stay separate from the typed text. Use `filter` with the same people, sample, sort and build in the reader. Show `command` when available and `noCommand` otherwise. A build that lacks a field gives `error` and keeps the choices. Pass the service’s `capabilities` for that build to the reader too. Set `combinations` in them to `clinvar_combinations` of its `/info`. Else the reader calls no variant “No record”, because ClinVar may have it in another record.
+
+Start with `fileId` from the open reader. Pass its progress to `stepView(next.view, { type: "show" }, progress)` for the conditions and exact counts where known. Remove by index in that list. Parts, bars, opening a row and visiting a different list push a step. Switching rows and editing replace the current step. Removing a part or bar goes back only when the result is the whole preceding state. Use `back` and `forward` to revisit saved states. Apply `history` to the screen’s own navigation.
+
+For a tumor or normal, pass `alleleFraction` and `depth` to `presentVariant` for the share of reads. A positive depth with no share gives “Not counted”.
 
 ## Families and tumors
 
@@ -72,7 +92,11 @@ fresh.rowsNotWellRead; // rows of the results where one of the three was read ba
 
 `within` holds for each of them, so a filter that a person set for the whole file belongs there. A question that can't be asked has an `error` in its place, for example because nobody is the mother. The answer comes at once, also when a filter needs lookups. Then that filter has `{ toLookUp, soFar }` in place of the numbers: `toLookUp` says how many variants wait, and `soFar` holds the numbers without them. Don't show those as the count. Send the lookups with `nextLookup` as always, and call `counts` again whenever `Progress.countsToLookUp` changes, until every filter has its numbers.
 
-**Circles and charts.** `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars` count the circle parts and chart bars without disturbing the rows on screen, and every count—`whole`, every part, every bar, `unsettled`, `none`, `passedTumorOnly` (passed and carried only by the tumor), every question breakdown, `total`, `notCounted` and `unknown`—carries the exact filter line that lists what it counted. The circles count every variant in the file (with `none` for variants nobody carries), whatever sample is selected; when roles are present, sample fields without a role prefix in `within` (such as `depth >= 10`) are read on the child or tumor and written with that role into every returned filter. Both `shareBars` and `effectBars` count the variants carried by the focal sample (the child or tumor, or the selected/sole sample without roles) and include `sample` and `total: { count, filter }`; when a file has both a family and a tumor, pass `{ who: "child" }` or `{ who: "tumor" }` (omitting `who` is refused with `sample_needed` / `child_or_tumor`).
+**Circles and charts.** `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars` count the circle parts and chart bars without disturbing the rows on screen. Each nonempty filter lists exactly the alleles counted beside it. With `two_hits`, only `whole` and `total` keep their filters because another condition would retest both partners.
+
+A plain reading in `within` follows the selected sample. For example, with the mother selected, `depth >= 10` appears as `mother.depth >= 10` in the returned filters. If the sample has no role, the field stays plain. Replay the filter with the same sample. With no selection or the default child selected, each diagram uses its own subject, including the tumor in a file with both.
+
+The circles still count every variant that passes the filter, including `none` for variants nobody carries. Both bar charts count variants carried by the child or tumor, or by the selected or sole sample without roles. They return `sample` and `total: { count, filter }`. When a file has both a family and a tumor, pass `{ who: "child" }` or `{ who: "tumor" }`. Omitting `who` gives `sample_needed` / `child_or_tumor`.
 
 ```js
 const circles = await vcf.familyCounts({ within: "pass" });
@@ -100,9 +124,15 @@ With `keepUnknown` the unknown ones are listed too. `Progress.listed` counts all
 
 ## Save the results
 
-`save("tsv")` and `save("vcf")` write what the command writes for the same question, whatever columns the page shows. `save("tsv", { columns })` writes the chosen columns, and a cell without an answer says `refused` or `not looked up` unless a chosen column gives the status.
+`save("tsv")`, `save("xlsx")` and `save("vcf")` write what the command writes for the same question, whatever columns the page shows. `save("xlsx", { columns })` or `save("tsv", { columns })` writes the chosen columns, and a cell without an answer says `refused` or `not looked up` unless a chosen column gives the status.
 
-A new question ends a save with the code `replaced`, even if the save is still waiting for the file to be read. Cancelling the stream never fails.
+Excel holds 1,048,575 data rows plus the column headings. The reader counts the selected alleles, any hidden notes you include and the transcript lines it already knows. If they exceed the limit, no bytes are delivered. A later lookup can add lines after writing begins. Write to a destination that discards partial data when the stream fails. On an `xlsx` error the notes remain unsaved. Use TSV for a larger table.
+
+Keep the stream that `const stream = vcf.save("vcf")` gives you. After the last byte, wait for the destination to finish writing and close successfully. Only then call `await stream.confirm()`. It returns `{ myNotes, notes }`, the updated counts and the list from `myNotes()`. If the write fails or the download cannot be verified, call `await stream.abort()`, even if the stream has already ended. Starting a download alone does not prove it reached disk.
+
+When you know the destination, pass its number to `confirm`. Use `await stream.confirm(0)` for the opened file. Assign each other destination a number from 1 to 4294967295 that stays the same while the file is open. Saving again to that number replaces the entire file, even if the new file leaves out rows or the note column. Saving to another number keeps the earlier file. If you cannot tell whether two destinations are the same, use `await stream.confirm()`. The reader will count only that file until the next save, which could overwrite it.
+
+Calling `confirm()` before the stream has delivered its last bytes and closed rejects with `VcfError` code `replaced`. You can keep reading and try again after the destination closes successfully. Cancelling a read or calling `abort()` discards the save permanently, even if the worker has already prepared the whole file. A new question or save replaces the previous unconfirmed save. A late or repeated confirmation also fails with `replaced`. Cancelling or aborting never stops a newer save.
 
 The reply to every lookup holds all that a saved file needs, so nothing that has an answer is looked up again unless the reply is gone, as described below, or a new column is the first to need gnomAD. **A refused variant is asked about twice.** Each goes out with the file's genome build, as in `chr17|7577538|C|T|GRCh38`. If the service refuses it, it goes out once more without the build, because only then does the service say whether its bases fit the other build. A filter that reads only the file has looked up no more than the pages that were shown, and then a saved file needs the other results too. `toSave` says how many before it starts. The page sends them with `nextLookup` while it reads the stream, and cancels the stream to stop. A long file needs its lookups a part at a time, and `onProgress` is called whenever it needs more. The stream waits for the replies, so it never leaves a cell empty because one is missing.
 
@@ -113,12 +143,14 @@ const { entries: [first] } = await vcf.page(0, 25);
 await vcf.setNote(first.row, first.alt, "Ask the lab again");
 ```
 
-Each variant can have one note. It stands in `Entry.note`, and `page(0, 25, { noted: true })` lists only the variants that have one. A note never leaves the browser, and the package keeps nothing after the file is closed. **The saved file is what lasts.** `Progress.myNotes.unsaved` counts the notes that no file has yet, so ask before somebody leaves with one. `toSave` says how many notes are on variants that the filter hides, and `save(format, { withHiddenNotes: true })` saves those rows too. They say that they don't match, and those that the file's own values rule out aren't looked up.
+Each variant can have one note. It stands in `Entry.note`, and `page(0, 25, { noted: true })` lists only the variants that have one. A note never leaves the browser, and the package keeps nothing after the file is closed. **The saved file is what lasts.** `Progress.myNotes.variants` counts current notes. `Progress.myNotes.unsaved` counts changes including removals, so ask before somebody leaves with any. `toSave` says how many notes are on variants that the filter hides, and `save(format, { withHiddenNotes: true })` saves those rows too. They say that they don't match, and those that the file's own values rule out aren't looked up.
+
+`Entry.saved` and `myNotes()` compare the current text with the newest confirmed text for that allele among the files that remain, starting with the file you opened. An edit made during a save still counts if it differs from what went into the file. Undoing it clears the difference. A pending removal appears in `myNotes()` with empty text and `saved: false`. It disappears once a confirmed file includes that allele without the note. A VCF includes every allele on a written row. A table counts only its written alleles and only with the note column. If an overwrite leaves no file covering the allele, the reader marks the change unsaved. Omitting the row cannot confirm a removal.
 
 While the file is read, for the first time or for another person's values, a note waits until the reading has come to its row, and is then written, whatever is asked next. Notes on one row are written in the order of the calls, and no call waits for another row. `myNotes()` waits for the notes given before it. `save` begins once the file is read to its end. So a saved file has the notes of the file itself, and those given until then. `Progress.myNotes` counts a note only once its `setNote` has resolved, so until then ask before somebody leaves. If `setNote` rejects, the package doesn't have the note, and only the page still does.
 
 - **In a VCF** a note is in the INFO field `HGVS_my_note`, one for each alternate allele, percent-encoded as our other fields are. Opened again, the file shows its notes. A row whose notes didn't change keeps its field byte for byte. Other programs may drop the line that describes it from the header, or write their own: the notes still show, and the next saved file describes them again. Only if the header says that a field of that name isn't text, such as a number of another program, is ours `HGVS_my_note_2`. The command keeps the field too.
-- **In a table** it is the column `hgvs_my_note`, the last one. The command writes it as well when the header of the VCF names the field. If only the rows have it, the command says how many notes its table lacks and how to see them. A tab or a line break becomes a space, and a note that starts with `=`, `+`, `-`, `@` or a quote gets a `'` in front, so that a spreadsheet can't run it. The same goes for every text from the file, such as its IDs.
+- **In a table** your note goes in `hgvs_my_note`. In a full table with lookups, the service’s sentences follow in the last column, `warnings`. The command writes it as well when the header of the VCF names the field. If only the rows have it, the command says how many notes its table lacks and how to see them. A tab or a line break becomes a space, so a note with one still counts as unsaved until a VCF holds it. A table saved after that VCF doesn't change that. A note that starts with `=`, `+`, `-`, `@` or a quote gets a `'` in front, so that a spreadsheet can't run it. The same goes for every text from the file, such as its IDs.
 
 If the file is moved or changed while it is open, nothing can be saved from it any more. `myNotes()` still has every note with its variant, so offer those.
 

@@ -75,11 +75,11 @@ for _ in range(5):
 out_buf.extend(proc.stdout.read() or b"")
 os.close(master)
 
-print(json.dumps({
-    "code": proc.returncode,
-    "stdout": out_buf.decode("utf-8", errors="replace"),
-    "pty": pty_buf.decode("utf-8", errors="replace"),
-}))
+print(json.dumps([
+    proc.returncode,
+    out_buf.decode("utf-8", errors="replace"),
+    pty_buf.decode("utf-8", errors="replace"),
+]))
 "#;
 
 static NEXT_TEMP: AtomicUsize = AtomicUsize::new(0);
@@ -119,12 +119,7 @@ fn run_in_pty(args: &[&str]) -> io::Result<(i64, String, String)> {
         "progress PTY driver failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let result: Value = serde_json::from_slice(&out.stdout).map_err(io::Error::other)?;
-    Ok((
-        result["code"].as_i64().unwrap(),
-        result["stdout"].as_str().unwrap().to_owned(),
-        result["pty"].as_str().unwrap().to_owned(),
-    ))
+    serde_json::from_slice(&out.stdout).map_err(io::Error::other)
 }
 
 // Rule 3 of `docs/decisions/how-does-a-batch-keep-several-requests-going.md`

@@ -39,6 +39,7 @@ pub(super) const HEMIZYGOTES: &str = "gnomad.hemizygotes";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Wanted {
     pub(super) transcripts: Transcripts,
+    pub(super) without_names: bool,
     /// Also how common it is.
     pub(super) gnomad: bool,
     /// With the people who have a single X or Y.
@@ -51,6 +52,9 @@ impl Wanted {
     fn fields(&self) -> Vec<String> {
         let mut fields = Vec::new();
         for part in PARTS.into_iter().chain(self.gnomad.then_some(GNOMAD)) {
+            if self.without_names && part == "names" {
+                continue;
+            }
             fields.push(part.to_owned());
             for value in COLUMNS.iter().filter_map(|field| field.id.reply_field()) {
                 let is_wanted = value != HEMIZYGOTES || self.hemizygotes;
@@ -70,6 +74,7 @@ impl Wanted {
             || (self.transcripts == Transcripts::Canonical
                 && other.transcripts == Transcripts::All);
         has_transcripts
+            && (self.without_names || !other.without_names)
             && (other.gnomad || !self.gnomad)
             && (other.hemizygotes || !self.hemizygotes)
     }
@@ -131,6 +136,8 @@ pub(super) enum Received {
     Kept,
     /// The service has another release of its data. Everything before this reply is gone.
     Changed,
+    /// This batch mixes releases or comes from one already discarded.
+    Stale,
 }
 
 #[derive(Debug, Default)]
@@ -177,6 +184,10 @@ impl Replies {
     /// This number changes when replies go away because there is no room for them.
     pub(super) fn dropped(&self) -> u64 {
         self.dropped
+    }
+
+    pub(super) fn has_answers(&self) -> bool {
+        !self.packs.is_empty()
     }
 
     /// What came of an allele, or none if that isn't known yet.
@@ -306,13 +317,13 @@ impl Replies {
         wanted.unwrap_or(limits::FIRST_BATCH).clamp(1, most)
     }
 
-    /// Note that these are being sent. Returns the number of the batch and the request's body.
+    /// Note that these are being sent. Returns the number of the batch and the request.
     pub(super) fn send(
         &mut self,
         assembly: &str,
         wanted: Wanted,
         alleles: Vec<String>,
-    ) -> (u32, String) {
+    ) -> (u32, BatchRequest) {
         let names = alleles.iter().map(|allele| {
             if self.unlabelled.contains(allele.as_str()) {
                 allele.clone()
@@ -325,7 +336,6 @@ impl Replies {
             .assembly(assembly)
             .transcripts(wanted.transcripts.clone())
             .fields(wanted.fields());
-        let body = serde_json::to_string(&request).unwrap_or_default();
         let known = |scope: &Scope| scope.wanted == wanted;
         let scope = self.scopes.iter().position(known);
         let scope = scope.unwrap_or_else(|| {
@@ -347,7 +357,7 @@ impl Replies {
                 names,
             },
         );
-        (self.last, body)
+        (self.last, request)
     }
 
     fn set(&mut self, scope: usize, allele: &str, reply: Reply) {
@@ -367,11 +377,7 @@ impl Replies {
         let Some(batch) = self.batches.remove(&number) else {
             return Received::Kept;
         };
-        if let Some(scope) = self.scopes.get_mut(batch.scope) {
-            for allele in &batch.alleles {
-                scope.replies.remove(allele.as_str());
-            }
-        }
+        self.clear_sent(&batch);
         let items = match self.items(&batch, assembly, answered) {
             Ok(Some(items)) => items,
             // The alleles come back in smaller batches, or never.
@@ -381,6 +387,66 @@ impl Replies {
                 return Received::Kept;
             }
         };
+        self.accept(number, &batch, items, Some(answered), now)
+    }
+
+    fn clear_sent(&mut self, batch: &Batch) {
+        if let Some(scope) = self.scopes.get_mut(batch.scope) {
+            for allele in &batch.alleles {
+                scope.replies.remove(allele.as_str());
+            }
+        }
+    }
+
+    native_only! {
+        /// The queue returns outcomes in input order. A reply can span batches
+        /// or finish only a prefix. Keep the remaining alleles in flight.
+        pub(super) fn receive_next(
+            &mut self,
+            items: &mut std::vec::IntoIter<BatchItem<AnnotationResult>>,
+            now: u64,
+        ) -> Option<Received> {
+            let (number, mut batch) = self.batches.pop_first()?;
+            let part = items.by_ref().take(batch.names.len()).collect::<Vec<_>>();
+            if part.len() < batch.names.len() {
+                self.batches.insert(number, Batch {
+                    scope: batch.scope,
+                    alleles: batch.alleles.split_off(part.len()),
+                    names: batch.names.split_off(part.len()),
+                });
+            }
+            self.clear_sent(&batch);
+            Some(self.accept(number, &batch, part, None, now))
+        }
+
+        /// The outcomes of one whole batch, which the client has checked.
+        pub(super) fn receive_items(
+            &mut self,
+            number: u32,
+            items: Vec<BatchItem<AnnotationResult>>,
+        ) -> Received {
+            let Some(batch) = self.batches.remove(&number) else {
+                return Received::Kept;
+            };
+            self.clear_sent(&batch);
+            self.accept(number, &batch, items, None, 0)
+        }
+
+        pub(super) fn lose_pending(&mut self, message: &str, now: u64) {
+            while let Some((&id, _)) = self.batches.first_key_value() {
+                self.lose(id, Some(message.to_owned()), now);
+            }
+        }
+    }
+
+    fn accept(
+        &mut self,
+        number: u32,
+        batch: &Batch,
+        items: Vec<BatchItem<AnnotationResult>>,
+        browser: Option<&Answered<'_>>,
+        now: u64,
+    ) -> Received {
         let mut received = Received::Kept;
         match self.check_releases(&items) {
             Some(changed) if changed => {
@@ -388,17 +454,17 @@ impl Replies {
                 received = Received::Changed;
             }
             Some(_) => self.stale = 0,
-            None if self.stale < MOST_STALE => {
-                self.stale += 1;
-                return Received::Kept;
-            }
             None => {
-                let message = "The service is changing its data.".to_owned();
-                self.hold(number, &batch, message, answered.wait, now);
-                return Received::Kept;
+                if self.stale < MOST_STALE {
+                    self.stale += 1;
+                } else {
+                    let message = "The service is changing its data.".to_owned();
+                    self.hold(number, batch, message, browser.and_then(|r| r.wait), now);
+                }
+                return Received::Stale;
             }
         }
-        self.keep(number, &batch, items, now);
+        self.keep(number, batch, items, browser.is_some(), now);
         received
     }
 
@@ -504,14 +570,19 @@ impl Replies {
         number: u32,
         batch: &Batch,
         items: Vec<BatchItem<AnnotationResult>>,
+        split: bool,
         now: u64,
     ) {
-        let sent = batch.alleles.len();
-        let refused = items
-            .iter()
-            .filter(|item| limits::had_no_room(item))
-            .count();
-        let smaller = limits::after_refusals(sent, refused);
+        // Native queues already retried refused items according to client settings.
+        let smaller = if split {
+            let refused = items
+                .iter()
+                .filter(|item| limits::had_no_room(item))
+                .count();
+            limits::after_refusals(batch.alleles.len(), refused)
+        } else {
+            None
+        };
         self.most = smaller.or(self.most);
         let mut answers = Vec::new();
         let (mut known, mut silent) = (Vec::new(), Vec::new());

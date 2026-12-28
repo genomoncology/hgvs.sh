@@ -3,6 +3,8 @@
 //! Nothing here opens a connection. The next questions follow from what isn't known yet, so a
 //! lookup that failed, or one with another choice, goes on where it is and asks nothing twice.
 
+#[cfg(feature = "excel")]
+use super::super::{BatchRequest, SearchBatchRequest};
 use super::{
     super::{
         AnnotationResult, BatchItem, SearchResult, ServiceInfo, Transcripts,
@@ -79,6 +81,8 @@ pub struct Replies {
     /// What the service has for each genome build, once it said so.
     offers: Option<BTreeMap<String, Offer>>,
     known: BTreeMap<String, Known>,
+    // An answer can name releases that /info omitted.
+    seen: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// What the service says about the transcripts of a gene, at `/gene/`.
@@ -129,6 +133,8 @@ pub enum Stage {
 /// The next questions.
 #[derive(Clone, Debug)]
 pub struct Need {
+    /// Let the service read the build from these rows.
+    pub infer_build: bool,
     /// What they are for.
     pub stage: Stage,
     /// The genome build to ask for.
@@ -138,6 +144,20 @@ pub struct Need {
 }
 
 impl Need {
+    #[cfg(feature = "excel")]
+    pub(crate) fn search(&self) -> SearchBatchRequest {
+        SearchBatchRequest::new(self.texts.clone())
+            .assembly_if_named((!self.infer_build).then_some(self.assembly.as_str()))
+    }
+
+    #[cfg(feature = "excel")]
+    pub(crate) fn annotation(&self) -> BatchRequest {
+        BatchRequest::new(self.texts.clone())
+            .assembly(&self.assembly)
+            .transcripts(self.transcripts())
+            .fields(self.fields())
+    }
+
     /// Which transcripts to ask for with a place.
     pub fn transcripts(&self) -> Transcripts {
         match self.stage {
@@ -154,6 +174,10 @@ impl Need {
         };
         vec![field.to_owned()]
     }
+}
+
+fn failed<T>(item: &BatchItem<T>) -> bool {
+    matches!(item, BatchItem::Error { error, .. } if error.is_row_fault())
 }
 
 impl Replies {
@@ -215,19 +239,38 @@ impl Replies {
         self.known(assembly).genes.insert(gene, transcripts);
     }
 
+    /// Check each part on its own build, including parts first seen in a prior batch.
+    #[cfg(feature = "excel")]
+    pub(crate) fn accepts(&mut self, assembly: &str, releases: &BTreeMap<String, String>) -> bool {
+        let offered = self.offers.as_ref().and_then(|offers| offers.get(assembly));
+        let seen = self.seen.entry(assembly.to_owned()).or_default();
+        for (part, release) in releases {
+            let known = offered
+                .and_then(|offer| offer.releases.get(part))
+                .or_else(|| seen.get(part));
+            match known {
+                Some(value) if value != release => return false,
+                None => {
+                    seen.insert(part.clone(), release.clone());
+                }
+                _ => {}
+            }
+        }
+        true
+    }
+
     /// Forget everything, because the service has other data now.
     pub fn forget_all(&mut self) {
         self.offers = None;
         self.known.clear();
+        self.seen.clear();
     }
 
     /// Forget where the service failed, so that it is asked again. Returns whether it had.
     pub fn forget_faults(&mut self) -> bool {
         fn drop<T>(items: &mut BTreeMap<String, BatchItem<T>>) -> bool {
             let before = items.len();
-            items.retain(
-                |_, item| !matches!(item, BatchItem::Error { error, .. } if error.is_row_fault()),
-            );
+            items.retain(|_, item| !failed(item));
             items.len() < before
         }
         let mut had = false;
@@ -263,6 +306,7 @@ impl Replies {
             there: self.known.get(other),
             day: &self.day,
             asker: self.asker,
+            retry: false,
         }
     }
 }
@@ -279,24 +323,37 @@ pub(super) struct View<'r> {
     there: Option<&'r Known>,
     pub(super) day: &'r str,
     pub(super) asker: Asker,
+    retry: bool,
 }
 
 impl<'r> View<'r> {
     pub(super) fn name(&self, name: &str) -> Option<&'r BatchItem<SearchResult>> {
-        self.here?.names.get(name)
+        self.here?
+            .names
+            .get(name)
+            .filter(|item| !self.retry || !failed(item))
     }
 
     /// The outcome of a name on the other genome build.
     pub(super) fn there(&self, name: &str) -> Option<&'r BatchItem<SearchResult>> {
-        self.there?.names.get(name)
+        self.there?
+            .names
+            .get(name)
+            .filter(|item| !self.retry || !failed(item))
     }
 
     pub(super) fn frequency(&self, place: &str) -> Option<&'r BatchItem<AnnotationResult>> {
-        self.here?.frequencies.get(place)
+        self.here?
+            .frequencies
+            .get(place)
+            .filter(|item| !self.retry || !failed(item))
     }
 
     pub(super) fn transcripts(&self, place: &str) -> Option<&'r BatchItem<AnnotationResult>> {
-        self.here?.transcripts.get(place)
+        self.here?
+            .transcripts
+            .get(place)
+            .filter(|item| !self.retry || !failed(item))
     }
 
     pub(super) fn gene(&self, gene: &str) -> Option<Option<&'r Vec<String>>> {
@@ -395,17 +452,48 @@ impl Questions {
     /// The next questions, or none if everything is known. Those of a table depend on what was
     /// chosen for it, and on what the service said before.
     pub fn next(&self, replies: &Replies) -> Option<Need> {
+        self.open(replies, false)
+    }
+
+    /// Whether nothing is left to ask, not even what the service failed on.
+    pub fn is_done(&self, replies: &Replies) -> bool {
+        self.changes().all(|one| one.name.is_none()) || self.open(replies, true).is_none()
+    }
+
+    fn open(&self, replies: &Replies, retry: bool) -> Option<Need> {
         let builds = self.builds();
         if replies.offers.is_none() {
             return Some(Need {
+                infer_build: false,
                 stage: Stage::Service,
                 assembly: builds.first().copied().unwrap_or_default().to_owned(),
                 texts: Vec::new(),
             });
         }
         let need = |build: &str, asked: &str, names: &[String], stage: Stage| {
-            let texts = replies.on(build).open(self, names, stage);
+            let mut view = replies.on(build);
+            view.retry = retry;
+            let mut texts = view.open(self, names, stage);
+            let mut infer_build = false;
+            if stage == Stage::Names && !texts.is_empty() {
+                // A heading or choice still counts, even when it says GRCh38.
+                let implicit: BTreeSet<_> = self
+                    .tables
+                    .iter()
+                    .filter(|table| {
+                        table.build == build && !table.configured && !table.is_build_said
+                    })
+                    .flat_map(|table| self.changes_in(table.from..table.end))
+                    .filter(|one| one.build.is_none())
+                    .filter_map(|one| one.name.as_ref())
+                    .collect();
+                if texts.iter().any(|name| implicit.contains(name)) {
+                    texts.retain(|name| implicit.contains(name));
+                    infer_build = true;
+                }
+            }
             (!texts.is_empty()).then(|| Need {
+                infer_build,
                 stage,
                 assembly: asked.to_owned(),
                 texts,
@@ -431,15 +519,30 @@ impl Questions {
 
     /// What would be sent now, before anything is.
     pub fn to_send(&self, replies: &Replies) -> ToSend {
+        self.preview(replies, false, |_, _, _| ())
+    }
+
+    /// Native annotation retries row faults automatically. Include those names in the
+    /// preview without dropping their errors from the current rows and summary. `told` hears each
+    /// genome build with a name to ask for on it, and whether that is only what can follow.
+    pub(super) fn preview(
+        &self,
+        replies: &Replies,
+        retry: bool,
+        mut told: impl FnMut(&str, &str, bool),
+    ) -> ToSend {
         let mut all = ToSend::default();
         let (mut genes, mut transcripts) = (BTreeSet::new(), BTreeSet::new());
         for build in self.builds() {
-            let view = replies.on(build);
+            let mut view = replies.on(build);
+            view.retry = retry;
             let names = self.names_on(build);
             for name in names.iter().filter(|name| view.name(name).is_none()) {
+                told(build, name, false);
                 all.texts += 1;
                 let (reference, gene) = (name.split_once(':'), name.split_once(' '));
                 match (reference, gene) {
+                    _ if super::address(name).is_some() => all.places += 1,
                     (Some((place, _)), _)
                         if place.starts_with("chr") || place.starts_with("NC_") =>
                     {
@@ -492,6 +595,7 @@ impl Questions {
                 others.extend(names.filter(|name| view.name(name).is_none()).cloned());
             }
             all.later.other_build += others.len();
+            others.iter().for_each(|name| told(view.other, name, true));
         }
         all.genes = genes.len();
         all.transcripts = transcripts.len();

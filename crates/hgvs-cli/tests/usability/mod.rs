@@ -1,18 +1,19 @@
 //! Outside-in tests for CLI usability, error messages, exit codes and write errors.
 
 use super::command;
-use hgvs_loopback::{Action, replay, scripted, serve_actions};
-use serde_json::{Value, json};
 #[cfg(unix)]
-use std::os::{fd::OwnedFd, unix::net::UnixDatagram};
+use hgvs_loopback::{Action, serve_actions};
+use hgvs_loopback::{replay, scripted};
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::atomic::{AtomicUsize, Ordering},
-    time::Duration,
 };
+#[cfg(unix)]
+use std::{process::Command, time::Duration};
 
 const G1: &str = "NC_000001.11:g.942934A>T";
 const G2: &str = "NC_000007.14:g.140753336A>T";
@@ -190,12 +191,8 @@ fn run_pty(args: &[&str], opts: &PtyOptions<'_>) -> io::Result<(i64, String, Str
     ))
 }
 
-#[cfg(unix)]
-fn unwritable_stdout() -> io::Result<Stdio> {
-    Ok(Stdio::from(OwnedFd::from(UnixDatagram::unbound()?)))
-}
+use crate::unwritable_stdout;
 
-#[cfg(unix)]
 #[test]
 fn help_and_version_failed_write_exits_five_and_closed_pipe_stays_quiet() {
     let cases: &[&[&str]] = &[

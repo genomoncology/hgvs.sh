@@ -1,0 +1,15 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	100	asj	A	T	.	PASS	.
+chr1	200	compared	A	T	.	PASS	.
+chr1	300	tie	A	T	.	PASS	.
+chr1	400	short	A	T	.	PASS	.
+chr1	500	enough	A	T	.	PASS	.
+chr1	600	small	A	T	.	PASS	.
+chr1	700	large_zero	A	T	.	PASS	.
+chr1	800	small_zero	A	T	.	PASS	.
+chr1	900	absent	A	T	.	PASS	.
+chr1	1000	uncovered	A	T	.	PASS	.
+chr1	1100	zero_in_large	A	T	.	PASS	.
+chr1	1200	remaining	A	T	.	PASS	.

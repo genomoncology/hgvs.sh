@@ -70,7 +70,7 @@ and \code{hgvs_g_to_c()} take genomic HGVS or VCF rows. \code{hgvs_c_to_g()} tak
 \code{c.} or \code{n.} names and \code{hgvs_c_to_p()} takes \code{c.} names.
 \code{hgvs_parse()} takes HGVS only. \code{hgvs_search()} takes a gene and a
 protein change such as \code{BRAF V600E}, or the name that a paper gives a variant.}
-\item{assembly}{Reference assembly override (\code{"GRCh38"} or \code{"GRCh37"}).}
+\item{assembly}{Reference assembly override (\code{"GRCh38"} or \code{"GRCh37"}). A printed address such as \code{GRCh37-17-7577094-G-A} supplies its own build. A conflicting override is refused.}
 \item{check_ref}{Logical; whether to verify stated reference bases.}
 \item{shift}{Normalization shift direction (\code{"3prime"} or \code{"5prime"}).}
 \item{transcript}{Optional exact versioned transcript accession.}
@@ -84,6 +84,8 @@ protein change such as \code{BRAF V600E}, or the name that a paper gives a varia
 \item{x}{An \code{hgvs_annotate()} or \code{hgvs_transcripts()} result \code{data.frame} or a single \code{names} \code{data.frame}.}
 }
 \value{
+The \code{address} column holds the service path for each row. For search candidates shared by X and Y, \code{address_on_y} holds the path on Y. A missing path is \code{NA}. Both columns survive \code{hgvs_flatten()}.
+
 \code{hgvs_info()} returns a named list with \code{version}, \code{assemblies}
 (a \code{data.frame} with one row per reference build, default first),
 \code{transports}, and \code{limits}. \code{hgvs_canonical()} returns the single
@@ -107,7 +109,10 @@ transcript, and \code{protein_error_details} and
 
 A field that is newer than this package adds no column. \code{attr(result, "more")}
 has it as JSON text, one for each input and \code{NA} where there is none. A
-result without such a field has no such attribute. For \code{hgvs_search()},
+protein beside a DNA name can also have a \code{read_as} object there.
+It holds the service's sentences in \code{said} and any protein names it
+couldn't check in \code{not_compared}. Annotation also shows the sentences
+in \code{note}. For \code{hgvs_search()},
 \code{attr(result, "more")} also holds the service's \code{read_as.said} list
 when present.
 
@@ -117,7 +122,7 @@ number, and the name to send with it in \code{matching_name}. They can fit by
 chance.
 
 \code{hgvs_search()} has a row for each DNA change that a name can mean, so it can
-have more rows than \code{variants}. It never chooses between the changes, so don't just take the first one:
+have more rows than \code{variants}. Each candidate carries the same \code{answer} for that input, a list with \code{address} and \code{because} or \code{NULL} when the service singles out no change. Read the reason before deciding. \code{hgvs_flatten()} gives \code{answer_address} and \code{answer_because}.
 \code{fits_canonical} is \code{FALSE} if the name doesn't fit on the gene's
 default transcript, and \code{older_count} has the name in today's count if the
 number may come from an older one. The \code{also_listed_} columns hold other
@@ -131,6 +136,12 @@ columns say how a name was read. \code{read_as_protein_agrees_on} names a
 transcript on which the protein change agrees, if the gene's default one has
 another there. Others can agree too. \code{hgvs_g_error_code} says why a change has no
 single place on the genome.
+
+An annotation's transcript table has \code{gene_today} and
+\code{from_splice_site} (bases). When the service reports findings from
+tumors filed as inherited disease, the ClinVar table has a list column
+\code{somatic_only} with the count, total and message for each such record.
+Read the message in \code{note} with the inherited classification.
 
 The \code{same_number_} columns of \code{hgvs_annotate()} and \code{hgvs_search()}
 are filled if a position came without its genome build and fits the other build

@@ -48,8 +48,6 @@ let isWorking = false;
 let told = 0;
 /** What the page heard last, as text. */
 let last;
-/** The page's number of the last save that began, so that an older stream can't take its text. */
-let save = 0;
 
 /**
  * Calls that the module can't answer yet. Each looks again after every step, and answers when it
@@ -112,7 +110,12 @@ function meet() {
 function answer(message) {
   try {
     if (message.do in waits) waits[message.do](message);
-    else postMessage({ id: message.id, ok: calls[message.do](message) ?? null });
+    else {
+      const ok = calls[message.do](message) ?? null;
+      // A read or write in progress can delay the next update beyond this answer.
+      if (message.do === 'set_note' || message.do === 'confirm_saved') tell(true);
+      postMessage({ id: message.id, ok });
+    }
   } catch (error) {
     if (!(error instanceof Fault)) throw error;
     postMessage({ id: message.id, question, fault: error.fault });
@@ -120,6 +123,9 @@ function answer(message) {
 }
 
 const calls = {
+  step_view: ({ view, action, counts }) => ask('step_view', { view, action, counts }),
+  viewer_words: () => ask('viewer_words'),
+  present_variant: ({ variant }) => ask('present_variant', { variant }),
   columns: () => ask('columns'),
   read_filter: ({ text }) => ask('read_filter', { text }),
   write_condition: ({ condition }) => ask('write_condition', { condition }),
@@ -135,11 +141,10 @@ const calls = {
   try_now: () => ask('try_again'),
   set_note: ({ row, alt, text }) => ask('set_note', { row, alt, text }),
   my_notes: () => ask('my_notes'),
-  stop_saving(message) {
-    drop(({ queue, message: { save: other } }) => queue === 'start' && other === message.save);
-    if (message.save !== save) return;
-    ask('stop_saving');
-    drop(({ queue }) => queue === 'save');
+  confirm_saved: ({ save, target }) => ask('confirm_saved', { save, target }),
+  stop_saving({ save }) {
+    drop(({ message }) => message.save === save);
+    ask('stop_saving', { save });
   },
 };
 
@@ -160,7 +165,6 @@ const waits = {
     ask('ask', { ask: message.ask });
     question = message.id;
     last = undefined;
-    save = 0;
     drop(({ queue, message: { do: what } }) => queue !== 'open' && queue !== 'read' && what !== 'line');
     wait(message, 'ask', () => (ask('state').hasCaughtUp ? ask('progress') : null));
   },
@@ -190,19 +194,13 @@ const waits = {
     wait(message, 'to_save', () => ask('to_save', { format, columns, withHiddenNotes }));
   },
   save(message) {
-    const { format, columns, withHiddenNotes } = message;
-    wait(message, 'start', () => {
-      const isStarted = ask('save', { format, columns, withHiddenNotes });
-      if (!isStarted) return null;
-      save = message.save;
-      return isStarted;
-    });
+    const { save, format, columns, withHiddenNotes } = message;
+    wait(message, 'start', () => ask('save', { save, format, columns, withHiddenNotes }));
   },
   next_saved(message) {
     wait(message, 'save', () => {
-      if (message.save !== save) throw replaced();
-      const found = ask('next_saved');
-      return found && { bytes: encoder.encode(found.text), done: found.done };
+      const found = ask('next_saved', { save: message.save });
+      return found && { bytes: found.bytes ? Uint8Array.from(found.bytes) : encoder.encode(found.text), done: found.done };
     });
   },
 };

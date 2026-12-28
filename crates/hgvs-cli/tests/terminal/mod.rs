@@ -190,6 +190,7 @@ fn annotation_and_transcript_names_keep_the_layout() {
 fn newer_search_answers_are_safe_in_text_and_lossless_as_json() {
     let mut row = super::search::single("BRAF V600E", "GRCh38")["reply"].clone();
     row.as_object_mut().unwrap().remove("changes");
+    row.as_object_mut().unwrap().remove("answer");
     row["new"] = "a\u{9b}b\u{200b}c".into();
     let out = call(&["search", "BRAF V600E"], 200, &row);
     assert_eq!(

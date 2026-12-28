@@ -71,6 +71,8 @@ pub struct Candidates<'a> {
     pub is_beside: bool,
     /// Gene symbol, or empty.
     pub gene: &'a str,
+    /// Today's symbol for this gene, if different.
+    pub gene_today: Option<&'a str>,
     /// Whether the name fits on the gene's default transcript.
     pub fits_canonical: Option<bool>,
     /// What the default transcript has there, when the name doesn't fit on it.
@@ -104,6 +106,12 @@ fn has_number(text: &str, name: &str) -> bool {
 /// One row by its columns. A column without a value stays empty.
 #[derive(Default)]
 struct Line(Vec<(&'static str, String)>);
+
+fn other_warnings(others: &[AlsoListed]) -> impl Iterator<Item = String> {
+    others
+        .iter()
+        .flat_map(|other| other.clinvar.iter().flat_map(ClinVar::tumor_notes))
+}
 
 impl Line {
     fn cells(&self) -> Vec<String> {
@@ -224,7 +232,10 @@ impl Candidates<'_> {
     pub fn older_names(&self) -> Vec<String> {
         let names = self.older_count.iter().map(|older| {
             let variant = cells::sanitize(&older.variant);
-            let [_, _, classes, ..] = cells::clinvar(older.clinvar.as_ref());
+            let [_, _, mut classes, ..] = cells::clinvar(older.clinvar.as_ref());
+            for note in older.clinvar.iter().flat_map(ClinVar::tumor_notes) {
+                classes.push_str(&format!(" ({note})"));
+            }
             if classes.is_empty() {
                 variant
             } else {
@@ -234,12 +245,20 @@ impl Candidates<'_> {
         names.collect()
     }
 
+    /// Today's symbol applies to this meaning, even if it has no DNA candidates.
+    pub fn rename(&self) -> Option<String> {
+        self.gene_today
+            .map(|today| super::asides::renamed(self.gene, today))
+    }
+
     /// What to say about a row, that it belongs to another name first.
     fn notes(&self, more: impl Iterator<Item = String>) -> String {
         let mut notes: Vec<_> = self.another_name().into_iter().collect();
         if self.older_count.iter().any(|older| older.clinvar.is_some()) {
             notes.extend(self.older_name());
         }
+        notes.extend(other_warnings(self.also_listed));
+        notes.extend(self.rename());
         notes.extend(more);
         notes.join(" ")
     }
@@ -291,8 +310,7 @@ impl Candidates<'_> {
             ]);
         }
         line.clinvar(change.clinvar.as_ref());
-        let listed = change.clinvar.iter().flat_map(ClinVar::listed_in_full);
-        line.0.push(("note", self.notes(listed)));
+        line.0.push(("note", self.notes(change.warnings())));
         line
     }
 }
@@ -309,6 +327,7 @@ impl SearchResult {
                 clinvar_lists: None,
                 is_beside: false,
                 gene,
+                gene_today: self.gene_today.as_deref(),
                 fits_canonical: self.fits_canonical,
                 canonical_has: self.canonical_has.as_deref(),
                 older_count: self.older_count.as_deref().unwrap_or_default(),
@@ -338,6 +357,10 @@ impl SearchResult {
                 clinvar_lists: clinvar_lists.as_deref(),
                 is_beside: has_number(&self.input, variant),
                 gene: own_gene.as_deref().unwrap_or(gene),
+                gene_today: self
+                    .gene_today
+                    .as_deref()
+                    .filter(|_| own_gene.as_deref().unwrap_or(gene) == gene),
                 fits_canonical: *fits_canonical,
                 canonical_has: canonical_has.as_ref(),
                 older_count: older_count.as_deref().unwrap_or_default(),
@@ -422,6 +445,7 @@ impl SearchResult {
                 ("hgvs_p", text(protein.and_then(|p| p.hgvs_p.as_ref()))),
             ]);
         }
+        let mut notes = self.notes();
         if let Some(read) = &self.read_as {
             let parts = read.not_compared.as_deref().unwrap_or_default();
             let agrees = self.says_protein_on();
@@ -447,10 +471,13 @@ impl SearchResult {
                     text(read.by_todays_numbers.as_ref()),
                 ),
             ]);
-            line.also_listed(read.also_listed.as_deref().unwrap_or_default());
+            let others = read.also_listed.as_deref().unwrap_or_default();
+            line.also_listed(others);
+            notes.extend(other_warnings(others));
         }
-        line.clinvar(self.clinvar.as_ref());
-        line.0.push(("note", self.notes().join(" ")));
+        line.clinvar(self.clinvar.as_deref());
+        notes.extend(name.into_iter().flat_map(TranscriptName::warnings));
+        line.0.push(("note", notes.join(" ")));
         line
     }
 }

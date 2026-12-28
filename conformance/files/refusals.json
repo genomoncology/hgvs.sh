@@ -1,0 +1,10 @@
+{
+  "chr7|100000001|A|T": {
+    "status":"ok","hgvs_g":"NC_000007.14:g.100000001A>T","clinvar":{"status":"no_match"},"names_available":3,
+    "names":[
+      {"transcript":"NM_000001.1","gene":"TP53","canonical":true,"catalog":"refseq","strand":"+","hgvs_c":"NM_000001.1:c.10A>T","protein":{"prediction":"refused","error":{"code":"other_bases","message":"The bases differ."}}},
+      {"transcript":"NM_000002.1","gene":"TP53","canonical":false,"catalog":"refseq","strand":"+","hgvs_c":"NM_000002.1:c.11A>T"},
+      {"transcript":"NM_000003.1","gene":"TP53","canonical":false,"catalog":"refseq","strand":"+","error":{"code":"other_bases","message":"The bases differ."}}
+    ]
+  }
+}

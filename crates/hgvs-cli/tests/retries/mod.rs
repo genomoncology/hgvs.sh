@@ -1,6 +1,6 @@
 //! Retry only when a captured request can be repeated safely.
 
-use super::{command, single};
+use super::command;
 use hgvs_loopback::{Call, Reply, with_headers};
 use serde_json::{Value, json};
 use std::process::{Command, Output};
@@ -44,7 +44,10 @@ fn retries_only_transient_statuses_and_reuses_exact_body() {
         assert_eq!(calls.len(), 2, "transient HTTP {status}");
         for call in calls {
             assert_eq!(call.path, "/annotate");
-            assert_eq!(serde_json::from_str::<Value>(&call.body).unwrap(), single());
+            assert_eq!(
+                serde_json::from_str::<Value>(&call.body).unwrap(),
+                json!({"variant":"test","transcripts":"canonical","fields":["clinvar.records.variant_id"]})
+            );
         }
         assert!(output.status.success(), "did not recover from {status}");
         assert!(output.stderr.is_empty(), "intermediate failure leaked");

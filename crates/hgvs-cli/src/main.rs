@@ -2,13 +2,11 @@
 
 mod columns;
 mod config;
-mod excel;
 mod filter;
 mod gene;
 mod input;
 mod mapping;
 mod offline;
-mod output;
 mod people;
 mod progress;
 mod search;
@@ -21,7 +19,7 @@ mod terminal;
 #[cfg(test)]
 mod trickle;
 mod vcf;
-mod zipped;
+mod view;
 
 use clap::{
     ArgAction, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum,
@@ -93,6 +91,9 @@ enum Command {
     /// Annotate a local VCF file without uploading headers, IDs or sample columns.
     #[command(after_help = offline::VCF)]
     Vcf(Box<vcf::Vcf>),
+    /// Browse folders and read a VCF file or a table on the screen, and look its variants up if you say so.
+    #[command(after_help = offline::VIEW)]
+    View(view::View),
     /// Give a table of variants back, with today's names, ClinVar and gnomAD in new columns.
     #[command(after_help = offline::TABLE)]
     Table(Box<sheet::Table>),
@@ -430,6 +431,11 @@ trait Row {
         None
     }
 
+    /// Notes for commands that promise one stdout line per name.
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        None
+    }
+
     /// The plain text. The name in it stays in its own column, whatever it holds.
     fn text(&self, command: &str, out: &mut dyn Write) -> io::Result<()>;
     fn negative(&self) -> bool {
@@ -558,6 +564,9 @@ fn write_name_line(input: &str, row: &TranscriptName, out: &mut dyn Write) -> io
     }
     if let Some(partner) = &row.mane_ensembl {
         write!(out, "\t{}", sanitize(partner))?;
+    }
+    for warning in row.warnings() {
+        write!(out, "\t{}", escape_service_text(&warning))?;
     }
     writeln!(out)
 }
@@ -723,6 +732,9 @@ fn write_clinvar_summary(record: &ClinVarRecord, out: &mut dyn Write) -> io::Res
     if let Some(classes) = &record.classifications {
         write_classifications(classes, out)?;
     }
+    if let Some(note) = &record.somatic_only {
+        write!(out, "\t{}", escape_service_text(&note.message))?;
+    }
     let count = |size: usize| u64::try_from(size).unwrap_or(u64::MAX);
     let submissions = record.submissions.as_ref().map(|list| count(list.len()));
     let sizes = [
@@ -878,13 +890,44 @@ impl Row for ParseResult {
     }
 }
 
+fn input_label(file: Option<&str>, number: usize, input: &str) -> String {
+    let file = file
+        .map(|file| format!("{}: ", shown_path(Path::new(file))))
+        .unwrap_or_default();
+    format!("{file}input {number} '{}'", format_input_excerpt(input))
+}
+
+fn notes_for<'a>(
+    input: &'a str,
+    read: Option<&hgvs_sh::ReadAs>,
+    more: impl IntoIterator<Item = String>,
+) -> Option<(&'a str, Vec<String>)> {
+    let notes: Vec<_> = hgvs_sh::ReadAs::notes(read, more).collect();
+    (!notes.is_empty()).then_some((input, notes))
+}
+
+fn write_notes(file: Option<&str>, number: usize, (input, notes): (&str, Vec<String>)) {
+    let label = input_label(file, number, input);
+    for note in notes {
+        stderr::write_line(&format!("{label}: note: {}", escape_service_text(&note)));
+    }
+}
+
 impl Row for NormalizeResult {
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        notes_for(&self.input, self.read_as.as_deref(), [])
+    }
+
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
         table::write_tsv_cells(&[&self.hgvs_g], out)
     }
 }
 
 impl Row for ValidationResult {
+    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
+        notes_for(&self.input, self.read_as.as_deref(), [])
+    }
+
     fn negative(&self) -> bool {
         !self.valid
     }
@@ -965,6 +1008,9 @@ fn write_single<T: Serialize, R: Row + TsvRow>(
                 result.write_tsv_rows(&output.annotate_fields, None, &mut buf)?;
             }
             OutputFormat::Text => {
+                if let Some(notes) = result.stderr_notes() {
+                    write_notes(None, 1, notes);
+                }
                 buf.extend(clinvar_heading(result.clinvar_from()).bytes());
                 result.text(output.command, &mut buf)?;
             }
@@ -1140,6 +1186,11 @@ impl BatchWriter {
                     self.write_refusal(source_file, &item);
                     return Ok(());
                 };
+                if let Some(notes) = result.stderr_notes() {
+                    out.flush()?;
+                    self.progress.clear();
+                    write_notes(source_file, self.seen, notes);
+                }
                 buf.extend(clinvar_heading(result.clinvar_from()).bytes());
                 if let Some(file) = source_file {
                     let mut raw = Vec::new();
@@ -1201,23 +1252,8 @@ impl BatchWriter {
         if self.output.structured_stderr() {
             stderr::write_json(item);
         } else {
-            let shown = format_input_excerpt(input);
-            if let Some(file) = source_file {
-                let file = shown_path(Path::new(file));
-                stderr::write_line(&format!(
-                    "{file}: input {} '{shown}': {}: {}",
-                    self.seen,
-                    error.code,
-                    problem(error)
-                ));
-            } else {
-                stderr::write_line(&format!(
-                    "input {} '{shown}': {}: {}",
-                    self.seen,
-                    error.code,
-                    problem(error)
-                ));
-            }
+            let label = input_label(source_file, self.seen, input);
+            stderr::write_line(&format!("{label}: {}: {}", error.code, problem(error)));
         }
     }
 
@@ -1409,26 +1445,18 @@ fn run_lookup(
     dispatch(&client, command, prepared.plan, run)
 }
 
-fn transcripts(
-    client: &Client,
-    plan: InputPlan,
-    assembly: String,
-    mut output: Output,
-) -> io::Result<ExitCode> {
+fn transcripts(client: &Client, plan: InputPlan, mut output: Output) -> io::Result<ExitCode> {
     output.annotate_fields.push("names".into());
-    let single_assembly = assembly.clone();
     run_inputs(
         client,
         plan,
         output,
         "transcripts",
-        move |worker, variant| {
-            worker.transcripts(TranscriptsRequest::new(variant).assembly(&single_assembly))
-        },
+        move |worker, variant| worker.transcripts(TranscriptsRequest::new(variant)),
         |answer| &answer.result,
         move |worker, chunk| {
             worker
-                .transcripts_batch(TranscriptsBatchRequest::new(chunk).assembly(&assembly))
+                .transcripts_batch(TranscriptsBatchRequest::new(chunk))
                 .collect()
         },
     )
@@ -1437,18 +1465,16 @@ fn transcripts(
 fn validate(
     client: &Client,
     plan: InputPlan,
-    assembly: String,
     check_ref: Option<bool>,
     output: Output,
 ) -> io::Result<ExitCode> {
-    let single_assembly = assembly.clone();
     run_inputs(
         client,
         plan,
         output,
         "validate",
         move |worker, variant| {
-            let mut req = ValidationRequest::new(variant).assembly(&single_assembly);
+            let mut req = ValidationRequest::new(variant);
             if let Some(flag) = check_ref {
                 req = req.check_ref(flag);
             }
@@ -1456,7 +1482,7 @@ fn validate(
         },
         |answer| &answer.result,
         move |worker, chunk| {
-            let mut req = ValidationBatchRequest::new(chunk).assembly(&assembly);
+            let mut req = ValidationBatchRequest::new(chunk);
             if let Some(flag) = check_ref {
                 req = req.check_ref(flag);
             }
@@ -1468,31 +1494,19 @@ fn validate(
 fn normalize(
     client: &Client,
     plan: InputPlan,
-    assembly: String,
     shift: Shift,
     output: Output,
 ) -> io::Result<ExitCode> {
-    let single_assembly = assembly.clone();
     run_inputs(
         client,
         plan,
         output,
         "normalize",
-        move |worker, variant| {
-            worker.normalize(
-                NormalizeRequest::new(variant)
-                    .assembly(&single_assembly)
-                    .shift(shift),
-            )
-        },
+        move |worker, variant| worker.normalize(NormalizeRequest::new(variant).shift(shift)),
         |answer| &answer.result,
         move |worker, chunk| {
             worker
-                .normalize_batch(
-                    NormalizeBatchRequest::new(chunk)
-                        .assembly(&assembly)
-                        .shift(shift),
-                )
+                .normalize_batch(NormalizeBatchRequest::new(chunk).shift(shift))
                 .collect()
         },
     )
@@ -1505,20 +1519,12 @@ fn dispatch(
     run: LookupRun,
 ) -> io::Result<ExitCode> {
     match command {
-        Lookup::CToP(protein) => protein.run(plan, client, run.output, &run.resolved.assembly),
+        Lookup::CToP(protein) => protein.run(plan, client, run.output),
         Lookup::GToC {
             mapping,
             transcript,
-        } => mapping.g_to_c(
-            plan,
-            client,
-            run.output,
-            &run.resolved.assembly,
-            transcript.as_deref(),
-        ),
-        Lookup::CToG { mapping, in_par } => {
-            mapping.c_to_g(plan, client, run.output, &run.resolved.assembly, in_par)
-        }
+        } => mapping.g_to_c(plan, client, run.output, transcript.as_deref()),
+        Lookup::CToG { mapping, in_par } => mapping.c_to_g(plan, client, run.output, in_par),
         Lookup::Parse(_) => run_inputs(
             client,
             plan,
@@ -1535,14 +1541,11 @@ fn dispatch(
         } => validate(
             client,
             plan,
-            run.resolved.assembly,
             no_check_ref.then_some(false).or(check_ref.then_some(true)),
             run.output,
         ),
-        Lookup::Normalize { shift, .. } => {
-            normalize(client, plan, run.resolved.assembly, shift, run.output)
-        }
-        Lookup::Transcripts { .. } => transcripts(client, plan, run.resolved.assembly, run.output),
+        Lookup::Normalize { shift, .. } => normalize(client, plan, shift, run.output),
+        Lookup::Transcripts { .. } => transcripts(client, plan, run.output),
         Lookup::Search { .. } => search::run(client, plan, run.output),
         Lookup::Annotate { transcripts, .. } => annotate(client, run, plan, transcripts),
     }
@@ -1704,6 +1707,40 @@ fn run_cli_lookup(
     output_status(structured, run_lookup(client, lookup, prepared, run))
 }
 
+/// Only after a refusal, let clap distinguish the two paths from option values.
+fn pedigree_hint(err: &clap::Error) -> Option<String> {
+    use clap::error::{ContextKind, ContextValue};
+    let ContextValue::String(extra) = err.get(ContextKind::InvalidArg)? else {
+        return None;
+    };
+    if extra.starts_with('-') && extra != "-" {
+        return None;
+    }
+    let matches = grammar().ignore_errors(true).try_get_matches().ok()?;
+    let (name, args) = matches.subcommand()?;
+    let key = match name {
+        "view" => "path",
+        "vcf" => "input",
+        _ => return None,
+    };
+    let first = args.get_one::<PathBuf>(key)?.as_path();
+    let second = Path::new(extra);
+    let pedigree = |p: &Path| {
+        p.extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("ped"))
+    };
+    let (file, ped) = match (pedigree(first), pedigree(second)) {
+        (true, false) => (second, first),
+        (false, true) => (first, second),
+        _ => return None,
+    };
+    Some(format!(
+        "Give the pedigree with --ped: hgvs {name} {} --ped {}",
+        shown_path(file),
+        shown_path(ped)
+    ))
+}
+
 fn emit_clap_exit(err: &clap::Error) -> ExitCode {
     let text = terminal::parser(err);
     if err.use_stderr() {
@@ -1713,6 +1750,12 @@ fn emit_clap_exit(err: &clap::Error) -> ExitCode {
                 2,
                 &ErrorEnvelope::new("usage", "Invalid arguments. See hgvs --help."),
             );
+        }
+        if err.kind() == clap::error::ErrorKind::UnknownArgument
+            && let Some(hint) = pedigree_hint(err)
+        {
+            stderr::write_line(&hint);
+            return ExitCode::from(2);
         }
         let code = u8::try_from(err.exit_code()).unwrap_or(2);
         stderr::write_bytes(text.as_bytes());
@@ -1730,7 +1773,22 @@ fn emit_clap_exit(err: &clap::Error) -> ExitCode {
 
 fn main() -> ExitCode {
     log::set_max_level(log::LevelFilter::Off);
-    let mut matches = match grammar().try_get_matches() {
+    // Let clap locate the command after global options. Never interpret a flag
+    // value or the input of an existing command as a request to annotate.
+    let mut matches = match grammar().try_get_matches().or_else(|error| {
+        if error.kind() == clap::error::ErrorKind::InvalidSubcommand
+            && let Ok(top) = grammar().allow_external_subcommands(true).try_get_matches()
+            && top
+                .subcommand_name()
+                .and_then(hgvs_sh::table::address)
+                .is_some()
+        {
+            let mut args: Vec<_> = env::args_os().collect();
+            args.insert(1, "annotate".into());
+            return grammar().try_get_matches_from(args);
+        }
+        Err(error)
+    }) {
         Ok(matches) => matches,
         Err(err) => return emit_clap_exit(&err),
     };
@@ -1793,6 +1851,12 @@ fn main() -> ExitCode {
         Command::Table(args) => {
             signals::install();
             output_status(early, args.run(cli_options, flag_format))
+        }
+        Command::View(args) => {
+            // A second Ctrl-C must not end it before the terminal is given back.
+            signals::enter_shell_mode();
+            signals::install();
+            output_status(early, args.run(&cli_options, early))
         }
         Command::FilterFields => output_status(early, filter::print_fields(flag_format)),
         Command::Shell(args) => {

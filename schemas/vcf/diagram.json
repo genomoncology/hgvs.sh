@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DiagramData",
+  "description": "Final or partial counts for circles or chart bars.",
+  "$comment": "A result from the local VCF reader.",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "none": {
+          "$ref": "#/$defs/Slice"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Slice"
+          }
+        },
+        "passedTumorOnly": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "questions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/QuestionCounts"
+          }
+        },
+        "twoHitsOmitted": {
+          "description": "Why two_hits was left out of the family questions.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unsettled": {
+          "$ref": "#/$defs/Slice"
+        },
+        "whole": {
+          "$ref": "#/$defs/Slice"
+        }
+      },
+      "required": [
+        "whole",
+        "parts",
+        "unsettled",
+        "none"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "bars": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Slice"
+          }
+        },
+        "notCounted": {
+          "$ref": "#/$defs/Slice"
+        },
+        "sample": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "$ref": "#/$defs/Slice"
+        },
+        "unknown": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "total",
+        "bars",
+        "notCounted"
+      ]
+    }
+  ],
+  "$defs": {
+    "QuestionCounts": {
+      "description": "Counts for one family question (`new_in_child`, `both_copies`, `x_from_mother` or `two_hits`) by part.\nWith `two_hits`, all question filters are empty because adding a condition retests both partners.",
+      "type": "object",
+      "properties": {
+        "byPart": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "filter": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "notWellRead": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "notWellReadFilter": {
+          "type": "string"
+        },
+        "unknown": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unknownByPart": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "unknownFilter": {
+          "type": "string"
+        },
+        "wellRead": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "wellReadByPart": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "wellReadFilter": {
+          "type": "string"
+        },
+        "withoutAReading": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "withoutAReadingFilter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "filter",
+        "wellReadFilter",
+        "notWellReadFilter",
+        "withoutAReadingFilter",
+        "unknownFilter",
+        "count",
+        "wellRead",
+        "notWellRead",
+        "withoutAReading",
+        "unknown",
+        "byPart",
+        "wellReadByPart",
+        "unknownByPart"
+      ]
+    },
+    "Slice": {
+      "description": "One circle part, chart bar, or unnamed bucket.\nWith `two_hits`, only `whole` and `total` keep their filter because adding a condition retests both partners.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "filter": {
+          "type": "string"
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "filter"
+      ]
+    }
+  }
+}

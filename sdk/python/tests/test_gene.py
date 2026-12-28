@@ -11,6 +11,7 @@ import threading
 from typing import Any
 
 import pytest
+from check_connect import CONSOLE, interrupt
 
 from server import LoopbackServer, RecordedCall, ScriptedReply, conformance_handler, load_conformance
 
@@ -162,7 +163,6 @@ def test_a_field_that_is_new_is_kept_in_every_part() -> None:
     assert [variant.to_dict() for variant in found] == [{**row, "envelope": NEW_FIELDS} for row in rows]
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGINT for another process")
 def test_ctrl_c_ends_a_page_that_never_comes() -> None:
     arrived, release = threading.Event(), threading.Event()
 
@@ -186,12 +186,12 @@ except KeyboardInterrupt:
     print(seen, flush=True)
 """
     with LoopbackServer(handler=stalled) as server:
-        child = subprocess.Popen([sys.executable, "-c", script, server.url], stdout=subprocess.PIPE, text=True)
+        child = subprocess.Popen([sys.executable, "-c", script, server.url], stdout=subprocess.PIPE, text=True, **CONSOLE)
         try:
             assert child.stdout is not None
             assert child.stdout.readline() == "ready\n"
             assert arrived.wait(timeout=15.0)
-            child.send_signal(signal.SIGINT)
+            interrupt(child.pid)
             assert child.communicate(timeout=15.0)[0] == "100\n"
         finally:
             release.set()

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Counts",
+  "description": "How many variants have a note, and how many differ from the last confirmed text.",
+  "type": "object",
+  "properties": {
+    "unsaved": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "variants": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "variants",
+    "unsaved"
+  ]
+}

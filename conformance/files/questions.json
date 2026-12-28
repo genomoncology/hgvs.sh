@@ -1,0 +1,207 @@
+{
+  "twoHits": {
+    "file": "family-hits.vcf",
+    "replies": "two_hits.json",
+    "how": "Rows 1 and 2 come from opposite parents. Rows 3 and 4 both come from the father. Row 5 has no gene in the reply.",
+    "partners": [[{"row":2,"change":"1|102|A|G"}],[{"row":1,"change":"1|101|A|C"}]],
+    "yes": 2, "no": 2, "unknown": 1,
+    "omitted": "two_hits needs gene names from the service, so ask for the two_hits filter first."
+  },
+  "fields": {
+    "row":["pass","filter","caller_somatic","quality","chromosome","position","id","ref","alt"],
+    "sample":["depth","gq","genotype","allele_fraction","caller_fraction","alt_reads"],
+    "family":["new_in_child","both_copies","x_from_mother","well_read"],
+    "lookup":["gene","consequence","transcript","protein","clinvar","clinvar_tumor","clinvar_tumor_use","clinvar_stars","clinvar_tumor_stars","clinvar_id","gnomad","rare","gnomad_max_af","gnomad_max_group","gnomad_max_an","gnomad_any_group_af","gnomad_any_group","gnomad_af","gnomad_hom","gnomad_hemi","gnomad_left_out_af"]
+  },
+  "counts":{"file":"family-boy/variants.vcf","how":"Twenty-two rows, two with a second alternate, one allele outside PASS. Positions are positive.",
+    "questions":[{"filter":null,"count":24},{"filter":"pass","count":23},{"filter":"position < 1","count":0}]},
+  "frame":{
+    "file":"states.vcf","replies":"states.json",
+    "filter":"rare and pass and gene in (BRCA1, BRCA2, TP53)","positions":[100000001],
+    "how":"The file reports neither the first quality nor the second pass flag. Only the first request has a transcript. Its frequency is zero and the service reports a splice site two bases away. The second is outside coverage with no warnings, the last refused.",
+    "values":{"id":[null,null,null],"position":[100000001,100000002,100000003],"quality":[null,0.0,10.0],"pass":[true,null,false],"caller_somatic":[null,null,null],"gene":["TP53",null,null],"gnomad_af":[0.0,null,null],"warnings":["2 bases from a splice site, so it may affect splicing","",null]},
+    "states":{"id":["missing","missing","missing"],"quality":["missing",null,null],"pass":[null,"missing",null],"caller_somatic":["missing","missing","missing"],"gene":[null,"missing","refused"],"gnomad_af":[null,"unknown","refused"],"warnings":[null,null,"refused"]}
+  },
+  "noGnomad":{
+    "file":"frequency.vcf","filter":"gnomad_any_group_af = missing",
+    "how":"A service without gnomAD refuses the question. No allele can be counted as missing.",
+    "status":422,"reply":{"error":{"code":"source_unavailable","message":"The selected source is unavailable for this input."}}
+  },
+  "frequency":{
+    "file":"frequency.vcf","replies":"frequency.json",
+    "how":"Ashkenazi Jewish beats nfe. African beats Finnish. South Asian wins a tie despite fewer alleles. Finnish loses at 1,999 and wins at 2,000. Only small groups give no answer. Zero needs a large group, unseen needs none, uncovered is unknown. A large zero beats a tiny positive. A null frequency cannot win.",
+    "values":{
+      "gnomad_any_group_af":[0.0053,0.49,0.02,0.002,0.05,null,0.0,null,0.0,null,0.0,0.0015],
+      "gnomad_any_group":["asj","afr","sas","eas","fin",null,null,null,null,null,null,"remaining"]
+    },
+    "states":{
+      "gnomad_any_group_af":[null,null,null,null,null,"missing",null,"missing",null,"unknown",null,null],
+      "gnomad_any_group":[null,null,null,null,null,"missing","missing","missing","missing","unknown","missing",null]
+    }
+  },
+  "refusals":{
+    "file":"states.vcf","filter":"pass","transcripts":"all","replies":"refusals.json",
+    "how":"For the same allele, the first transcript refuses only the protein, the second has no protein and the third refuses the name. Repeat with and without the cause columns.",
+    "causes":["protein.prediction","name.error_code"],
+    "values":{"hgvs_c":["NM_000001.1:c.10A>T","NM_000002.1:c.11A>T",null],"protein":[null,null,null]},
+    "states":{"hgvs_c":[null,null,"refused"],"protein":["refused","missing","refused"]}
+  },
+  "ordered":{
+    "folder":"family-and-tumor",
+    "how":"Read GT, DP, GQ and the second AD from the five samples in the header. Divide that AD by the two ADs together. T1 has 60, 10, 40 and 0 alternate reads. DAD has only 20 on row 2.",
+    "columns":["position","alt_reads","child.genotype","child.alt_reads","child.depth","child.gq","child.allele_fraction","father.genotype","father.alt_reads","father.depth","father.gq","father.allele_fraction","mother.genotype","mother.alt_reads","mother.depth","mother.gq","mother.allele_fraction","tumor.genotype","tumor.alt_reads","tumor.depth","tumor.gq","tumor.allele_fraction","normal.genotype","normal.alt_reads","normal.depth","normal.gq","normal.allele_fraction"],
+    "rows":[
+      [400,0,"het",20,40,99,0.5,"ref",0,40,99,0,"ref",0,40,99,0,"ref",0,80,99,0,"het",40,80,99,0.5],
+      [300,40,"ref",0,40,99,0,"ref",0,40,99,0,"ref",0,40,99,0,"het",40,80,99,0.5,"het",40,80,99,0.5],
+      [200,10,"het",10,40,99,0.25,"het",20,40,99,0.5,"ref",0,40,99,0,"het",10,80,99,0.125,"ref",0,80,99,0],
+      [100,60,"het",20,40,99,0.5,"ref",0,40,99,0,"ref",0,40,99,0,"het",60,80,99,0.75,"ref",0,80,99,0]
+    ],
+    "sample":"T1","order":"position desc","filter":"genotype = any",
+    "again":{"sample":"DAD","columns":["position","alt_reads"],"order":"position desc","filter":"genotype = any","rows":[[400,0],[300,0],[200,20],[100,0]]}
+  },
+  "menuAnswers":[
+    {"file":"caller-gatk3.vcf","how":"GATK 3 writes a SAMPLE record for each member of the pair. Only C passes.",
+     "expected":{"caller_somatic":{"yes":1,"no":1}},"missing":{},
+     "calls":[["10 C"],["20 G"],[]],"reason":"Mutect2"},
+    {"file":"caller-mutect2.vcf","how":"The other GATK tools process Mutect2 calls. B is normal even though A comes first. At 40 only T passes the allele filters.",
+     "expected":{"caller_somatic":{"yes":2,"no":2}},"missing":{"caller_somatic":1},
+     "calls":[["10 C","40 T"],["20 G","40 C"],["30 T"]],"reason":"Mutect2"},
+    {"file":"caller-haplotype.vcf","how":"HaplotypeCaller can make its own calls. The header cannot say which program called C.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":1},
+     "calls":[[],[],["10 C"]],"reason":"names another program"},
+    {"file":"caller-dragen.vcf","how":"DRAGENVersion identifies the program without a source line. SQ and two samples establish a pair. Only the first row passes.",
+     "expected":{"caller_somatic":{"yes":1,"no":1}},"missing":{},
+     "calls":[["10 C"],["20 G"],[]],"reason":"DRAGEN"},
+    {"file":"caller-dragen-sv.vcf","how":"A DRAGEN version and SQ cannot override a source naming the structural variant caller.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":1},
+     "calls":[[],[],["10 C"]],"reason":"names another program"},
+    {"file":"caller-strelka2.vcf","how":"The first somatic call passes, the second fails and the third row lacks the flag.",
+     "expected":{"caller_somatic":{"yes":1,"no":1}},"missing":{"caller_somatic":1},
+     "calls":[["10 C"],["20 G"],["30 T"]],"reason":"SOMATIC"},
+    {"file":"caller-vardict.vcf","how":"Strong and likely pass, germline and filtered do not. The last row lacks STATUS.",
+     "expected":{"caller_somatic":{"yes":2,"no":2}},"missing":{"caller_somatic":1},
+     "calls":[["10 C","20 G"],["30 T","40 C"],["50 G"]],"reason":"STATUS"},
+    {"file":"caller-varscan2.vcf","how":"Only one SS=2 passes. LOH and a filtered call give no. SS=5 means unknown and the last row has no SS.",
+     "expected":{"caller_somatic":{"yes":1,"no":2}},"missing":{"caller_somatic":2},
+     "calls":[["10 C"],["20 G","30 T"],["40 C","50 G"]],"reason":"SS"},
+    {"file":"caller-alone.vcf","how":"Neither row has a matched normal.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":2},
+     "calls":[[],[],["10 C","20 G"]],"reason":"no normal"},
+    {"file":"caller-unclear.vcf","how":"Sample names alone cannot establish a somatic run.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":1},
+     "calls":[[],[],["10 C"]],"reason":"does not establish"},
+    {"file":"caller-unknown.vcf","how":"The source is a different program even though it ends in Mutect2.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":1},
+     "calls":[[],[],["10 C"]],"reason":"recognized caller"},
+    {"file":"caller-merged.vcf","how":"Two callers in one header leave the origin of the row unclear.",
+     "expected":{"caller_somatic":{}},"missing":{"caller_somatic":1},
+     "calls":[[],[],["10 C"]],"reason":"more than one caller"},
+    {"folder":"family-and-tumor","file":"variants.vcf","sample":"T1",
+     "how":"Read four rows, with equal QUAL and GQ. The chromosome choice groups chr1 with 1. T1 is the fourth sample. Missing caller fraction on every row. Only the child carries A on two rows, none has two copies or is on X. All calls meet the read thresholds.",
+     "expected":{
+       "pass":{"yes":3,"no":1},"filter":{"PASS":3,"LowQual":1},"quality":[99,99],
+       "chromosome":{"1":4},"position":[100,400],"id":{"d1":1,"d2":1,"d3":1,"d4":1},
+       "ref":{"G":4},"alt":{"A":4},"depth":[80,80],"gq":[99,99],"genotype":{"het":3,"ref":1},
+       "allele_fraction":[0,0.75],"caller_fraction":{},"alt_reads":[0,60],
+       "new_in_child":{"yes":2,"no":2},"both_copies":{"no":4},"x_from_mother":{"no":4},"well_read":{"yes":4}
+     },"missing":{"caller_fraction":4}},
+    {"file":"states.vcf","replies":"states.json",
+     "how":"Two successful replies and one refused. Only the first names a transcript. Neither has a protein or a ClinVar record. The first is unseen, with zero counts and no group. The second is outside coverage.",
+     "expected":{
+       "gene":{"TP53":1},"consequence":{"missense":1},"transcript":{"NM_000001.1":1},"protein":{},
+       "clinvar":{"None found":2},"clinvar_tumor":{"None found":2},"clinvar_tumor_use":{},"clinvar_stars":{},"clinvar_tumor_stars":{},"clinvar_id":{},
+       "gnomad":{"not_seen":1,"not_covered":1},"rare":{"yes":1},"gnomad_max_af":[0,0],"gnomad_max_group":{},"gnomad_max_an":{},"gnomad_any_group_af":[0,0],"gnomad_any_group":{},
+       "gnomad_af":[0,0],"gnomad_hom":[0,0],"gnomad_hemi":[0,0],"gnomad_left_out_af":[0,0]
+     },"missing":{"gene":1,"consequence":1,"transcript":1,"protein":2,"clinvar":2,"clinvar_tumor":2,"clinvar_tumor_use":2,"clinvar_stars":2,"clinvar_tumor_stars":2,"clinvar_id":2,
+         "rare":1,"gnomad_max_af":1,"gnomad_max_group":2,"gnomad_max_an":2,"gnomad_any_group_af":1,"gnomad_any_group":2,"gnomad_af":1,"gnomad_hom":1,"gnomad_hemi":1,"gnomad_left_out_af":1}}
+  ],
+  "menus": [
+    {"folder":"family-boy","ped":true},
+    {"folder":"family-boy","ped":true,"sample":"DAD"},
+    {"folder":"family-girl","ped":true,"sample":"OTHER"},
+    {"folder":"tumor-normal","familyError":"role_needed"},
+    {"folder":"tumor-normal","sample":"N1","familyError":"role_needed"},
+    {"folder":"single-sample","familyError":"role_needed"},
+    {"folder":"family-and-tumor","sampleError":"sample_needed"},
+    {"folder":"family-and-tumor","ped":true},
+    {"folder":"family-and-tumor","sample":"T1"}
+  ],
+  "charts": [
+    {"folder":"family-boy","circle":"family"},
+    {"folder":"tumor-normal","circle":"tumor_normal"},
+    {"folder":"single-sample"}
+  ],
+  "within": [
+    {"filter":null},
+    {"filter":"position < 400 or position = 500","positions":[100,200,300,500],"how":"All three files have a carried alternate on rows 1, 2, 3 and 5, one each."}
+  ],
+  "empty": {"folder":"single-sample","filter":"position < 1","expected":[],"how":"Positions start at 100."},
+  "people": {
+    "folder":"family-and-tumor","sample":"T1",
+    "how":"Only the second father call carries A. The mother never carries it. The child lacks it on row 3, the tumor on 4 and the normal on 1 and 2. Depth and quality are constant. No caller reported AF.",
+    "choices":[
+      {"field":"father.genotype","counts":{"ref":3,"het":1}},
+      {"field":"MOTHER.Genotype","counts":{"ref":4}},
+      {"field":"child.genotype","counts":{"ref":1,"het":3}},
+      {"field":"tumor.genotype","counts":{"ref":1,"het":3}},
+      {"field":"normal.genotype","counts":{"ref":2,"het":2}},
+      {"field":"father.depth","range":[40,40]},
+      {"field":"mother.gq","range":[99,99]},
+      {"field":"child.alt_reads","range":[0,20]},
+      {"field":"tumor.allele_fraction","range":[0,0.75]},
+      {"field":"normal.caller_fraction","missing":4}
+    ],
+    "questions":[
+      {"filter":"father.genotype = het","expected":[[2,"A"]]},
+      {"filter":"normal.genotype = het and pass","expected":[[3,"A"],[4,"A"]]},
+      {"filter":"not pass or (position in 300..400 and child.depth = 40)","expected":[[2,"A"],[3,"A"],[4,"A"]]},
+      {"filter":"father.genotype = het","expected":[[2,"A"]]}
+    ]
+  },
+  "filters":[
+    {"folder":"family-boy","ped":true,"filter":"new_in_child and well_read and position <= 300","expected":[[1,"A"]],"how":"Only the first of the three has balanced child reads."},
+    {"folder":"family-boy","ped":true,"filter":"both_copies and chromosome = 2 and position < 1000","expected":[[4,"C"]],"how":"Only v4 has two copies from two heterozygotes."},
+    {"folder":"family-boy","ped":true,"filter":"x_from_mother and position = 50000100","expected":[[15,"A"]],"how":"The boy has one copy, mother one and father none."},
+    {"folder":"single-sample","filter":"chromosome = 1 and id in (s1,s3) and ref = A and alt = T and quality = missing and filter = PASS and depth >= 20 and allele_fraction = 0.25 and caller_fraction = 0.25 and alt_reads = 15","expected":[[1,"T"]],"how":"s1 has 15 of 60 and FREQ 25%. s3 has no depth."},
+    {"folder":"tumor-normal","filter":"pass and tumor.allele_fraction >= 0.05 and normal.alt_reads = 0 and clinvar_tumor != missing","expected":[],"lookup":true,"how":"No tumor reply has a ClinVar record."},
+    {"folder":"tumor-normal","requestTranscripts":"all","filter":"gene = TGENE4 and consequence = synonymous and transcript != missing and protein = missing","expected":[[4,"A"]],"lookup":true,"how":"The fourth transcript has no protein field."},
+    {"folder":"tumor-normal","filter":"not rare and gnomad = seen and gnomad_max_af >= 0.05 and gnomad_max_group = nfe and gnomad_max_an = 5000 and gnomad_af >= 0.05 and gnomad_hom >= 5 and gnomad_hemi = missing and gnomad_left_out_af = missing","expected":[[4,"A"],[5,"C"]],"lookup":true,"how":"Only t4 and t5 are seen. Both have only nfe on chromosome 7."},
+    {"folder":"tumor-normal","filter":"clinvar = missing and clinvar_id = missing and clinvar_stars = missing and clinvar_tumor_stars = missing and clinvar_tumor_use = missing and position = 100","expected":[[1,"T"]],"lookup":true,"how":"The first reply has no ClinVar record."}
+  ],
+  "annotatedNote":{"file":"states.vcf","repeatFirst":41,"appendLast":true,"row":42,"alt":"A","text":"Confirm by Sanger","gene":"TP53","how":"Add a private note to the final allele. Omit it from all requests and keep it on the saved annotated copy."},
+  "note":{"folder":"family-boy","row":11,"alt":"G","text":"Check second allele","how":"v11 has two alternate alleles. Only the second gets a note."},
+  "errors":[
+    {"filter":"depth >","code":"invalid_filter","how":"Missing operand."},
+    {"filter":"gene = BRCA1","code":"usage","how":"Lookups disabled."},
+    {"filter":"father.genotype = het","code":"role_needed","command":{"code":"usage","message":"Nothing says who the father is. Add --child NAME and --father NAME, or --ped FILE. This file has 1 sample: S1."},"how":"The single sample has no father. The command gives the missing role in its usage advice."}
+  ],
+  "changed":{"files":["states.vcf","variants.csv"],"append":"row","code":"file_changed","how":"Read once, change the size of the source and ask the same question again. Cached answers are stale."},
+  "invalid":[
+    {"operation":"rows","columns":["bad"],"code":"invalid_columns"},
+    {"operation":"rows","order":"position sideways","code":"invalid_sort"},
+    {"operation":"choices","field":"bad","code":"usage"},
+    {"operation":"note","row":1,"alt":"G","code":"usage"},
+    {"operation":"note","row":99999,"alt":"A","code":"usage"}
+  ],
+  "stream":{"file":"states.vcf","columns":["row","chrom","pos","ref","alt"],"rows":[[1,"chr7",100000001,"A","T"],[2,"chr7",100000002,"T","C"],[3,"chr7",100000003,"G","A"]],
+    "filter":"pass","positions":[100000001],"saved":["chr7","100000001",".","A","T",".","PASS"],"gene":"TP53"},
+  "broken":{"file":"states.vcf","repeatFirst":89999,"insert":"broken","appendLast":true,"code":"invalid_vcf","firstUnfinished":90000,"unreadable":1,"after":"position = 100000003","count":1,"destination":"previous"},
+  "failedSave":{"directory":"absent","code":"io_error","unsaved":1,"afterRetry":0},
+  "interrupt":{"file":"states.vcf","repeatFirst":500000,"destination":"old","row":1,"alt":"T","note":"Review","unsaved":1,"milliseconds":50,"when":"Stop the stream and indexed saves once staging starts. Keep the old file only. Retry on the index and reopen the saved note."},
+  "outage":{"file":"states.vcf","batchSize":1,"parallel":1,"retries":0,"filter":"gene = TP53","firstPosition":100000001,"firstUnfinished":2,"held":true,"retryCount":1,"retryHeld":false,
+    "when":"While the second request fails, count, save and iterate. Keep no output. Restore service and repeat the count on the open reader.",
+    "request":"chr7|100000002|T|C","status":503,"reply":{"error":{"code":"service_unavailable","message":"Unavailable"}}},
+  "tableInterrupt":{"file":"variants.csv","stall":"/search","saveRows":20000,"readRows":100000,"milliseconds":50,
+    "how":"Interrupt a stalled search and repeat the plan and annotation on the same handle. Interrupt a save after annotation of the repeated row and save again. Check every status. Interrupt conversion of the larger table too."},
+  "tableChoices":{
+    "csv":"Supplement\nX,Y,Z\nKRAS,c.34G>A,Benign\n","headerRow":2,"gene":"X","dna":"Y","class":"Z","assembly":"GRCh38","sheet":1,"requests":{"/search":{"variants":["KRAS c.34G>A"],"assembly":"GRCh38"}},
+    "row":3,"names":["KRAS c.34G>A"],"original":["KRAS","c.34G>A","Benign"],"correction":"KRAS c.35G>A",
+    "how":"The third line is the first variant. Restore its original name. ClinVar calls the variant Pathogenic where column Z says Benign. The transcript is still unconfirmed.",
+    "reasons":{"default_transcript":1},"differences":[[3,"Benign","Pathogenic"]]
+  },
+  "tables":{"names":["KRAS c.34G>A"],"status":"check","disabled":"usage",
+    "added":["hgvs_status","hgvs_note","hgvs_read_as","hgvs_gene","hgvs_c","hgvs_p","hgvs_g","clinvar_id","clinvar_class","clinvar_stars","clinvar_differs","gnomad_frequency","hgvs_data"],
+    "releasePrefix":"GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names 2026-12-23, asked ",
+    "formats":["csv","tsv","jsonl","xlsx"],"header":["Gene","cDNA"],"row":["KRAS","c.34G>A"],"how":"The recorded default transcript has no independent confirmation. Keep both cells and mark check.",
+    "expected":["check","The table names no transcript, so this is on NM_004985.5, the gene's default one, and nothing confirms it.","NM_004985.5:c.34G>A","KRAS","NM_004985.5:c.34G>A","NP_004976.2:p.(Gly12Ser)","NC_000012.12:g.25245351C>T","12584","Pathogenic","2","","0.00000342331"]}
+}

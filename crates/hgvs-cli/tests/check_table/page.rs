@@ -31,7 +31,7 @@ fn today() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    let (year, month, day) = hgvs_excel::civil((seconds / 86_400).try_into().unwrap());
+    let (year, month, day) = hgvs_sh::excel::civil((seconds / 86_400).try_into().unwrap());
     format!("{year}-{month:02}-{day:02}")
 }
 
@@ -767,4 +767,63 @@ fn a_call_that_can_have_no_answer_is_refused() {
             assert_eq!(page.wait(&call).unwrap_err()["code"], "no_row", "{call}");
         }
     }
+}
+
+/// The package itself keeps what somebody said yes to, and what they wrote, for a page as for a
+/// terminal. No file, clock or service is needed to ask.
+#[test]
+fn the_package_knows_what_was_agreed_to_and_what_a_file_leaves_out() {
+    use hgvs_sh::table::{
+        Need, Stage,
+        session::{Choices, Session},
+    };
+    let table = "Gene,cDNA,Old\nKRAS,c.34G>A,c.34T>A\nKRAS,c.35G>A,c.35G>A\n";
+    let mut session = Session::open(table.into(), true, None, today()).unwrap();
+    let plan = |session: &mut Session, dna: &str, header_row: usize| {
+        let choices =
+            json!({"tables": [{"columns": {"gene": "1", "dna": dna}, "headerRow": header_row}]});
+        session
+            .plan(serde_json::from_value::<Choices>(choices).unwrap())
+            .unwrap();
+        while session.step() {}
+    };
+    let need = |stage, name: &str| Need {
+        infer_build: false,
+        stage,
+        assembly: "GRCh38".to_owned(),
+        texts: vec![name.to_owned()],
+    };
+    plan(&mut session, "2", 1);
+    assert!(!session.is_agreed(None).unwrap() && !session.is_done(None).unwrap());
+    assert!(!session.may_send(&need(Stage::Service, "")));
+    // Without a yes to the service, a correction is none.
+    session.correct(2, Some("KRAS c.38G>A")).unwrap();
+    session.agree_to_row(2).unwrap();
+    assert!(!session.is_agreed(Some(2)).unwrap());
+    session.correct(2, None).unwrap();
+
+    session.agree().unwrap();
+    assert!(session.is_agreed(None).unwrap());
+    assert!(session.may_send(&need(Stage::Service, "")));
+    assert!(session.may_send(&need(Stage::Names, "KRAS c.34G>A")));
+    assert!(!session.may_send(&need(Stage::Names, "KRAS c.34T>A")));
+    let mut other = need(Stage::Names, "KRAS c.34G>A");
+    other.assembly = "GRCh37".to_owned();
+    assert!(!session.may_send(&other));
+
+    session.correct(2, Some("KRAS c.38G>A")).unwrap();
+    assert!(!session.is_agreed(Some(2)).unwrap());
+    session.agree_to_row(2).unwrap();
+    assert!(session.is_agreed(Some(2)).unwrap());
+    // Under the correction stands something else now, and it comes back without a yes.
+    plan(&mut session, "3", 1);
+    session.correct(2, None).unwrap();
+    assert!(!session.is_agreed(Some(2)).unwrap());
+
+    session.correct(2, Some("KRAS c.38G>A")).unwrap();
+    assert!(session.corrections()[0].is_saved);
+    plan(&mut session, "2", 2);
+    let left = &session.corrections()[0];
+    assert_eq!((left.row, left.text.as_str()), (2, "KRAS c.38G>A"));
+    assert!(!left.is_saved && left.sheet.is_none());
 }

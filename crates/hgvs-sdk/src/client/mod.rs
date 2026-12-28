@@ -1,8 +1,27 @@
+mod atomic;
+mod bgzf;
 mod chunk;
+mod files;
+pub use files::{Cancel, VcfError};
+#[cfg(windows)]
+pub use files::{disk_path, same_file};
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub mod file_worker;
+#[cfg(feature = "excel")]
+mod table;
+#[cfg(feature = "excel")]
+pub use table::{AboutTable, Asking, Table, TableCommand, TableError, TableOptions, TableView};
+mod vcf;
+pub use vcf::{
+    BeforeSaving, LookUps, LookingUp, PedFile, SaveAs, SaveFormat, SaveWhat, Saved, SavingNow,
+    Selection, Vcf, VcfAbout, VcfProgress, VcfRows, VcfView, ViewRow, rough_time,
+};
 mod gene;
 pub use gene::GeneVariants;
 mod limits;
 mod mapping;
+mod pipe;
 mod queue;
 pub use queue::BatchQueue;
 mod retry;
@@ -10,7 +29,12 @@ mod search;
 pub use retry::RetryPolicy;
 use search::check_name;
 mod selection;
+mod sort;
+#[doc(hidden)]
+pub mod tsv;
 mod typed;
+#[doc(hidden)]
+pub mod vcf_stream;
 pub use selection::{ClientOptions, OutputFormat, ResolvedSettings, SettingFailure, SettingOrigin};
 use typed::Answer;
 
@@ -167,6 +191,16 @@ impl Failure {
         }
     }
 
+    fn invalid_response(status: u16, request_id: Option<&str>) -> Self {
+        let mut failure = Failure::local(
+            "invalid_response",
+            &format!("Unexpected service response (HTTP {status})"),
+        );
+        failure.status = Some(status);
+        failure.body.error.request_id = request_id.map(str::to_owned);
+        failure
+    }
+
     pub(super) fn timeout(endpoint: &Uri) -> Self {
         if is_default_service(endpoint) {
             return Self::local("timeout", NOT_LIVE);
@@ -276,16 +310,26 @@ fn build_agent(local: bool) -> Agent {
 
 #[derive(Clone, Debug)]
 pub(super) struct ClientDefaults {
-    pub(super) assembly: String,
+    pub(super) assembly: Option<String>,
     /// Whether somebody gave that build as an option.
     pub(super) names_build: bool,
     pub(super) fields: Vec<String>,
 }
 
+/// Keep GRCh38 accessions in the usual unqualified request, including lists
+/// with transcript names. Send GRCh37 even to services that cannot infer it.
+fn request_build<'a>(chosen: Option<&'a str>, name: &str) -> (Option<&'a str>, &'a str) {
+    let build = chosen.or_else(|| {
+        crate::core::table::Address::label(name)
+            .filter(|build| *build != defaults::ASSEMBLY || !name.contains(':'))
+    });
+    (build, build.unwrap_or(defaults::ASSEMBLY))
+}
+
 impl Default for ClientDefaults {
     fn default() -> Self {
         Self {
-            assembly: defaults::ASSEMBLY.to_owned(),
+            assembly: None,
             names_build: false,
             fields: defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect(),
         }
@@ -475,13 +519,19 @@ impl Client {
         &'a self,
         assembly: Option<&'a str>,
     ) -> Result<&'a str, Failure> {
-        match assembly {
-            Some(value) => {
-                selection::check_assembly_arg(value)?;
-                Ok(value)
-            }
-            None => Ok(&self.defaults.assembly),
+        Ok(self
+            .requested_assembly(assembly)?
+            .unwrap_or(defaults::ASSEMBLY))
+    }
+
+    fn requested_assembly<'a>(
+        &'a self,
+        assembly: Option<&'a str>,
+    ) -> Result<Option<&'a str>, Failure> {
+        if let Some(value) = assembly {
+            selection::check_assembly_arg(value)?;
         }
+        Ok(assembly.or(self.defaults.assembly.as_deref()))
     }
 
     /// Whether the genome build of a request is one that somebody chose for it. Then a position
@@ -568,10 +618,15 @@ impl Client {
     }
 
     /// Ask the service for one annotation. No discovery calls or redirects.
+    ///
+    /// A printed address such as `GRCh37-17-7577094-G-A` supplies its own build.
+    /// A row without a build such as `7-140753336-A-T` defaults to GRCh38.
+    /// When you choose an assembly, the service refuses conflicting addresses.
     pub fn annotate(&self, request: impl Into<AnnotationRequest>) -> Result<Annotation, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         selection::check_transcripts_arg(&request.transcripts)?;
         let fields = selection::resolve_fields(&self.defaults.fields, request.fields)?;
         let wire = WireAnnotationRequest {
@@ -584,7 +639,7 @@ impl Client {
             .post(&self.annotate_endpoint, &wire, |answer: &Annotation| {
                 answer
                     .result
-                    .matches(name, assembly, &request.transcripts, &fields)
+                    .matches(name, expected, &request.transcripts, &fields)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         if self.names_build(request.assembly.as_deref()) {
@@ -618,7 +673,7 @@ impl Client {
         I::Item: AsRef<str>,
     {
         let request = request.into();
-        self.chunks_with(request.variants, Ok(()), |client, (), variants| {
+        self.chunks_with(request.variants, false, Ok(()), |client, (), variants| {
             let reply: ParseBatchResponse = client.post(
                 &client.parse_endpoint,
                 &WireParseBatchRequest { variants },
@@ -635,7 +690,8 @@ impl Client {
     ) -> Result<ValidationResponse, Failure> {
         let request = request.into();
         let name = request.variant.trim();
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireValidationRequest {
             variant: name,
             assembly,
@@ -646,7 +702,7 @@ impl Client {
                 &self.validate_endpoint,
                 &wire,
                 |answer: &ValidationResponse| {
-                    answer.result.matches(name, assembly, request.check_ref)
+                    answer.result.matches(name, expected, request.check_ref)
                 },
             )
             .map_err(|failure| typed::refused(failure, &request.variant))?;
@@ -666,13 +722,18 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let check_ref = request.check_ref;
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireValidationBatchRequest {
                     variants,
                     assembly,
@@ -681,7 +742,7 @@ impl Client {
                 let reply: ValidationBatchResponse = client.post(
                     &client.validate_endpoint,
                     &chunk,
-                    |reply: &ValidationBatchResponse| reply.matches(variants, assembly, check_ref),
+                    |reply: &ValidationBatchResponse| reply.matches(variants, expected, check_ref),
                 )?;
                 let mut items = reply.into_items();
                 for item in &mut items {
@@ -701,7 +762,8 @@ impl Client {
     ) -> Result<NormalizeResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireNormalizeRequest {
             variant: name,
             assembly,
@@ -711,7 +773,7 @@ impl Client {
             .post(
                 &self.normalize_endpoint,
                 &wire,
-                |answer: &NormalizeResponse| answer.result.matches(name, assembly, request.shift),
+                |answer: &NormalizeResponse| answer.result.matches(name, expected, request.shift),
             )
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -729,13 +791,18 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let shift = request.shift;
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireNormalizeBatchRequest {
                     variants,
                     assembly,
@@ -744,7 +811,7 @@ impl Client {
                 let reply: NormalizeBatchResponse = client.post(
                     &client.normalize_endpoint,
                     &chunk,
-                    |reply: &NormalizeBatchResponse| reply.matches(variants, assembly, shift),
+                    |reply: &NormalizeBatchResponse| reply.matches(variants, expected, shift),
                 )?;
                 Ok(reply.into_items())
             },
@@ -758,7 +825,8 @@ impl Client {
     ) -> Result<Annotation, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let fields = transcripts_fields();
         let wire = WireTranscriptsRequest {
             variant: name,
@@ -768,7 +836,7 @@ impl Client {
             .post(&self.transcripts_endpoint, &wire, |answer: &Annotation| {
                 answer
                     .result
-                    .matches(name, assembly, &Transcripts::All, &fields)
+                    .matches(name, expected, &Transcripts::All, &fields)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -786,19 +854,24 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let fields = transcripts_fields();
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireTranscriptsBatchRequest { variants, assembly };
                 let reply: AnnotationBatchResponse = client.post(
                     &client.transcripts_endpoint,
                     &chunk,
                     |reply: &AnnotationBatchResponse| {
-                        reply.matches(variants, assembly, &Transcripts::All, &fields)
+                        reply.matches(variants, expected, &Transcripts::All, &fields)
                     },
                 )?;
                 Ok(reply.into_items())
@@ -858,8 +931,8 @@ impl Client {
         let transcripts = request.transcripts;
         let names_build = self.names_build(request.assembly.as_deref());
         let config = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned)
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned))
             .and_then(|assembly| {
                 selection::check_transcripts_arg(&transcripts)?;
                 selection::resolve_fields(&self.defaults.fields, request.fields)
@@ -867,22 +940,11 @@ impl Client {
             });
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             config,
             move |client, (assembly, transcripts, fields), variants| {
-                let chunk = WireBatchRequest {
-                    variants,
-                    assembly,
-                    transcripts,
-                    fields,
-                };
-                let reply: AnnotationBatchResponse = client.post(
-                    &client.annotate_endpoint,
-                    &chunk,
-                    |reply: &AnnotationBatchResponse| {
-                        reply.matches(variants, assembly, transcripts, fields)
-                    },
-                )?;
-                let mut items = reply.into_items();
+                let mut items =
+                    client.annotate_chunk(variants, assembly.as_deref(), transcripts, fields)?;
                 if names_build {
                     for item in &mut items {
                         if let BatchItem::Ok { result } = item {
@@ -899,6 +961,7 @@ impl Client {
     fn chunks_with<T: Answer + Send + 'static, I, C: Send + Sync + 'static>(
         &self,
         variants: I,
+        infer_build: bool,
         config: Result<C, Failure>,
         fetch: impl Fn(&Client, &C, &[String]) -> Result<Vec<BatchItem<T>>, Failure>
         + Send
@@ -911,7 +974,32 @@ impl Client {
     {
         let fetch = move |client: &Client, config: &C, typed: &[String]| {
             let names: Vec<_> = typed.iter().map(|name| name.trim().to_owned()).collect();
-            let mut items = fetch(client, config, &names)?;
+            // A service can infer one build per request. Group only inside this bounded
+            // chunk and restore input order, including duplicate and refused rows.
+            let build = |name: &String| request_build(None, name).0;
+            let mixed = || {
+                let mut builds = names.iter().map(build);
+                let first = builds.next();
+                builds.any(|build| Some(build) != first)
+            };
+            let mut items = if infer_build && mixed() {
+                let mut groups = std::collections::BTreeMap::new();
+                for (at, name) in names.into_iter().enumerate() {
+                    let (places, part) = groups
+                        .entry(build(&name))
+                        .or_insert_with(|| (Vec::new(), Vec::new()));
+                    places.push(at);
+                    part.push(name);
+                }
+                let mut ordered = Vec::new();
+                for (places, part) in groups.into_values() {
+                    ordered.extend(places.into_iter().zip(fetch(client, config, &part)?));
+                }
+                ordered.sort_unstable_by_key(|(at, _)| *at);
+                ordered.into_iter().map(|(_, item)| item).collect()
+            } else {
+                fetch(client, config, &names)?
+            };
             for (item, typed) in items.iter_mut().zip(typed) {
                 typed::give_back(item, typed);
             }
@@ -974,19 +1062,96 @@ impl Client {
                 Some(serde_json::json!({"dimension": "max_body_bytes", "limit": most}));
             return Err(failure);
         }
-        self.exchange(endpoint, Some(&payload), LOOKUP_RESPONSE_LIMIT, valid)
+        self.exchange(endpoint, Some(payload), LOOKUP_RESPONSE_LIMIT, valid)
+    }
+
+    fn annotate_chunk(
+        &self,
+        variants: &[String],
+        assembly: Option<&str>,
+        transcripts: &Transcripts,
+        fields: &[String],
+    ) -> queue::Answer<AnnotationResult> {
+        let (assembly, expected) =
+            request_build(assembly, variants.first().map_or("", String::as_str));
+        let chunk = WireBatchRequest {
+            variants,
+            assembly,
+            transcripts,
+            fields,
+        };
+        let reply: AnnotationBatchResponse = self.post(
+            &self.annotate_endpoint,
+            &chunk,
+            |reply: &AnnotationBatchResponse| {
+                reply.matches(variants, expected, transcripts, fields)
+            },
+        )?;
+        Ok(reply.into_items())
     }
 
     fn exchange<T: DeserializeOwned>(
         &self,
         endpoint: &Uri,
-        payload: Option<&[u8]>,
+        payload: Option<Vec<u8>>,
         limit: u64,
         valid: impl FnOnce(&T) -> bool,
     ) -> Result<T, Failure> {
         let deadline = Instant::now()
             .checked_add(self.retry.timeout)
             .ok_or_else(|| Failure::local("invalid_config", "Timeout is too large."))?;
+        // A Winsock shutdown need not wake a receive already in progress.
+        // Batch workers already have a cancellable queue. Keep inline requests
+        // interruptible too, including discovery and serial table lookups.
+        let (bytes, request_id) = if cfg!(windows) && self.cancel.is_some() && self.call.is_none() {
+            let client = self.clone();
+            let endpoint = endpoint.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::Builder::new()
+                .name("hgvs-request".into())
+                .spawn(move || {
+                    let _ = tx.send(client.receive(&endpoint, payload.as_deref(), limit, deadline));
+                })
+                .map_err(|_| Failure::local("connection_error", "Could not start request."))?;
+            loop {
+                if self.is_cancelled() {
+                    return Err(Failure::local("cancelled", "Request cancelled"));
+                }
+                match rx.recv_timeout(std::time::Duration::from_millis(5)) {
+                    Ok(reply) => break reply?,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                    Err(_) => {
+                        return Err(Failure::local(
+                            "connection_error",
+                            "Request worker stopped.",
+                        ));
+                    }
+                }
+            }
+        } else {
+            self.receive(endpoint, payload.as_deref(), limit, deadline)?
+        };
+        let invalid = || Failure::invalid_response(200, request_id.as_deref());
+        let answer = decode_answer(&bytes).map_err(|err| {
+            let mut failure = invalid();
+            if let Some(message) = crate::core::unfamiliar_message(&err) {
+                failure.body.error.message = message;
+            }
+            failure
+        })?;
+        if !valid(&answer) {
+            return Err(invalid());
+        }
+        Ok(answer)
+    }
+
+    fn receive(
+        &self,
+        endpoint: &Uri,
+        payload: Option<&[u8]>,
+        limit: u64,
+        deadline: Instant,
+    ) -> Result<(Vec<u8>, Option<String>), Failure> {
         let mut reply = self.send(endpoint, payload, deadline)?;
         let status = reply.status().as_u16();
         let request_id = reply
@@ -1000,15 +1165,7 @@ impl Client {
             failure.body.error.request_id = request_id;
             return Err(failure);
         }
-        let invalid = || {
-            let mut failure = Failure::local(
-                "invalid_response",
-                &format!("Unexpected service response (HTTP {status})"),
-            );
-            failure.status = Some(status);
-            failure.body.error.request_id.clone_from(&request_id);
-            failure
-        };
+        let invalid = || Failure::invalid_response(status, request_id.as_deref());
         let delay = retry::retry_after(&reply);
         let mut read = || read_unpacked(&mut reply, limit);
         if status != 200 {
@@ -1061,17 +1218,7 @@ impl Client {
             )
             .unwrap_or_else(&invalid)
         })?;
-        let answer = decode_answer(&bytes).map_err(|err| {
-            let mut failure = invalid();
-            if let Some(message) = crate::core::unfamiliar_message(&err) {
-                failure.body.error.message = message;
-            }
-            failure
-        })?;
-        if !valid(&answer) {
-            return Err(invalid());
-        }
-        Ok(answer)
+        Ok((bytes, request_id))
     }
 }
 

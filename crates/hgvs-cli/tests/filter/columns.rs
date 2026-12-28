@@ -227,13 +227,17 @@ fn without_columns_the_table_adds_what_the_filter_and_the_sort_name() {
         "{head}"
     );
     assert!(
-        head.ends_with("\treleases\terror_code\terror_message\tdepth\tgq\tquality"),
+        head.ends_with("\treleases\terror_code\terror_message\tdepth\tgq\tquality\twarnings"),
         "{head}"
     );
     let ends: Vec<_> = lines
         .map(|line| {
             assert_eq!(line.split('\t').count(), head.split('\t').count());
-            line.rsplitn(4, '\t').take(3).collect::<Vec<_>>().join(" ")
+            line.rsplit('\t')
+                .skip(1)
+                .take(3)
+                .collect::<Vec<_>>()
+                .join(" ")
         })
         .collect();
     assert_eq!(ends, ["60.50 99 40", "50  31", "50  31"]);
@@ -388,7 +392,8 @@ fn filter_fields_lists_every_column() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     let (only, fields): (Vec<_>, Vec<_>) = rows.iter().partition(|row| row["type"] == "column");
-    assert_eq!((fields.len(), only.len()), (37, 31));
+    assert_eq!((fields.len(), only.len()), (41, 32));
+    assert!(only.iter().any(|row| row["name"] == "warnings"));
     let renamed: Vec<_> = fields
         .iter()
         .filter(|row| row["name"] != row["column"])
@@ -397,13 +402,14 @@ fn filter_fields_lists_every_column() {
     assert_eq!(
         renamed,
         [
+            "two_hits=matched",
             "chromosome=chrom",
             "position=pos",
             "protein=protein.hgvs_p",
             "clinvar_id=clinvar.records.variant_id"
         ]
     );
-    // Every header of a full table is here, and every name works as a column.
+    // Every table header is here. The file-wide question uses matched.
     let args = ["--filter", "gene != X", "--fields", "names,clinvar"];
     let empty = format!("{HEADER}{COLUMNS}\n");
     let (head, _) = table(&empty, &args);
@@ -412,11 +418,12 @@ fn filter_fields_lists_every_column() {
         .map(|row| row["column"].as_str().unwrap())
         .collect();
     let today: BTreeSet<_> = head.trim_end().split('\t').collect();
-    assert_eq!(today.len(), 40);
+    assert_eq!(today.len(), 41);
     assert!(today.is_subset(&known));
-    assert_eq!(known.len(), 68);
+    assert_eq!(known.len(), 72);
     let names: Vec<_> = rows
         .iter()
+        .filter(|row| row["name"] != "two_hits")
         .map(|row| row["name"].as_str().unwrap())
         .collect();
     // Four of them need a child with both parents.

@@ -11,7 +11,7 @@ const noRecord = "NM_005045.4:c.6523+43_6523+44insTACATTG";
 const handler = (call) => {
   const { variants, assembly, fields } = JSON.parse(call.body);
   // HTT's transcript has no protein, so the service answers only a request for ClinVar alone.
-  const reply = recorded[fields?.join() === "clinvar" ? "clinvar" : call.path.slice(1)][assembly];
+  const reply = recorded[fields?.join() === "clinvar" ? "clinvar" : call.path.slice(1)][assembly ?? "GRCh38"];
   const results = variants.map((name) => reply.results.find(({ input }) => input === name));
   return { status: 200, body: { ...reply, results } };
 };

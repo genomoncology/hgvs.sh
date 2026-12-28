@@ -25,13 +25,13 @@ pub(super) struct Hold {
 }
 
 /// What a page is told about lookups that got no answer.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(super) struct Held {
-    variants: usize,
-    message: String,
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Held {
+    pub variants: usize,
+    pub message: String,
     /// None while they are being tried again.
     #[serde(skip_serializing_if = "Option::is_none")]
-    again: Option<u64>,
+    pub again: Option<u64>,
 }
 
 /// Why a batch got no answer.

@@ -1,0 +1,120 @@
+name: Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.repository == 'genomoncology/hgvs.sh' && github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [command, parity, parallel, rust, python, node, r, archive, packages]
+    env:
+      PYTHONUTF8: "1"
+      RUST_TEST_THREADS: "4"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Select the checkout toolchain for builds outside the tree too
+        run: |
+          $channel = (Select-String -Path rust-toolchain.toml -Pattern '^channel = "([^"]+)"').Matches.Groups[1].Value
+          if (!$channel) { throw 'Missing Rust toolchain version' }
+          rustc --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "RUSTUP_TOOLCHAIN=$channel" >> $env:GITHUB_ENV
+          $scratch = Join-Path $env:USERPROFILE "hgvs-share-$env:GITHUB_RUN_ID"
+          if (!$scratch.StartsWith('C:\')) { throw 'Expected the user profile on drive C' }
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          "HGVS_TEST_SHARE=\\localhost\C$\$($scratch.Substring(3))" >> $env:GITHUB_ENV
+          python --version
+          node --version
+
+      - name: Prepare wheel tools
+        if: matrix.suite == 'python' || matrix.suite == 'packages'
+        run: python -m pip install uv
+
+      - name: Install the command
+        if: matrix.suite == 'command' || matrix.suite == 'parallel'
+        run: |
+          cargo install --locked --debug --path crates/hgvs-cli --root "$env:RUNNER_TEMP/installed"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "HGVS_TEST_BINARY=$env:RUNNER_TEMP\installed\bin\hgvs.exe" >> $env:GITHUB_ENV
+
+      - name: Run the workspace and every command test
+        if: matrix.suite == 'command'
+        run: |
+          $git = Split-Path (Split-Path (Get-Command git.exe).Source)
+          $env:Path += ";$git\bin;$git\usr\bin"
+          cargo test --locked --workspace --no-fail-fast -- --format pretty | Tee-Object "$env:RUNNER_TEMP/tests.log"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($test in 'vcf::crlf_last_sample_and_saved_bytes_survive_a_long_unicode_path','signals::sigint_vcf_output_file_leaves_no_file_behind') {
+            if (!(Select-String -Quiet -SimpleMatch "test $test ... ok" "$env:RUNNER_TEMP/tests.log")) { throw "Did not pass $test" }
+          }
+
+      - name: Check all 300 trios and 300 tumors against the command
+        if: matrix.suite == 'parity'
+        run: |
+          cargo test --locked -p hgvs-cli --test lookup -- --ignored --format pretty | Tee-Object "$env:RUNNER_TEMP/parity.log"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($kind in 'trios','tumors') {
+            $test = "filter::diagram::three_hundred_random_${kind}_match_cli_with_every_sample_selected"
+            if (!(Select-String -Quiet -SimpleMatch "test $test ... ok" "$env:RUNNER_TEMP/parity.log")) { throw "Did not pass $test" }
+          }
+
+      - name: Check Windows permissions and the console
+        if: "!cancelled() && matrix.suite == 'command'"
+        run: python release/check_windows.py "$env:HGVS_TEST_BINARY"
+
+      - name: Check recorded service replies
+        if: "!cancelled() && matrix.suite == 'command'"
+        run: python conformance/check_service.py "$env:HGVS_TEST_BINARY"
+
+      - name: Check parallel requests and interrupts
+        if: matrix.suite == 'parallel'
+        run: python sdk/check_parallel.py "$env:HGVS_TEST_BINARY"
+
+      - name: Test the packaged Rust crate
+        if: matrix.suite == 'rust'
+        run: python sdk/check_packaged_sdk.py
+
+      - name: Test the installed Python wheel
+        if: matrix.suite == 'python'
+        run: python sdk/python/scripts/run_tests.py
+
+      - name: Test the installed Node package
+        if: matrix.suite == 'node'
+        run: |
+          $git = Split-Path (Split-Path (Get-Command git.exe).Source)
+          $env:Path += ";$git\bin;$git\usr\bin"
+          python sdk/typescript/scripts/run_tests.py
+
+      - name: Select the Rust target for Rtools
+        if: matrix.suite == 'r' || matrix.suite == 'packages'
+        run: rustup target add x86_64-pc-windows-gnu
+
+      - name: Test the installed R package
+        if: matrix.suite == 'r'
+        run: python sdk/r/scripts/run_tests.py
+
+      - name: Install and check the command archive
+        if: matrix.suite == 'archive'
+        run: python release/build.py --platform windows-x86_64 --out dist --verify
+
+      - name: Build the release wheel, Node library and R packages
+        if: matrix.suite == 'packages'
+        run: python release/build_packages.py build --platform windows-x86_64 --out dist
+
+      - name: Install and check the release packages
+        if: matrix.suite == 'packages'
+        run: python release/build_packages.py verify --platform windows-x86_64 dist

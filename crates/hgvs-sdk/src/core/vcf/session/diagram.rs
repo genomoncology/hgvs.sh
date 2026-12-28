@@ -1,9 +1,11 @@
 //! Counts the parts of the circles and the bars of the two charts in one pass.
 
 use super::super::super::filter::{Answer, Filter, MISSING, UNKNOWN, Value};
-use super::super::cast;
+use super::super::present::{
+    ASKS, EFFECT, FAMILY_PARTS, NONE, OTHER, SHARE, TUMOR_PARTS, UNSETTLED,
+};
 use super::super::{
-    CastFault, Column, FamilyWord, Header, Lookup, PeopleFault, Role, RowFilter, Trio,
+    CastFault, Column, FamilyWord, Header, Lookup, PeopleFault, Role, Roles, RowFilter, Trio,
 };
 use super::ask::{Fault, Plans, cast_fault, conditions, read_filter};
 use super::kept::{Kept, RowPlace};
@@ -31,37 +33,20 @@ pub enum DiagramWho {
     Tumor,
 }
 
-const ANY_GT: &str = "genotype = any";
+pub(super) const ANY_GT: &str = "genotype = any";
 const CARRIED: &str = "in (het, hom)";
 const FAMILY_ROLES: &[Role] = &[Role::Child, Role::Father, Role::Mother];
 const TUMOR_ROLES: &[Role] = &[Role::Tumor, Role::Normal];
-const FAMILY_PARTS: &[(u8, &str)] = &[
-    (1, "child_only"),
-    (3, "child_father"),
-    (5, "child_mother"),
-    (7, "all_three"),
-    (2, "father_only"),
-    (4, "mother_only"),
-    (6, "father_mother"),
-];
-const TUMOR_PARTS: &[(u8, &str)] = &[(1, "tumor_only"), (3, "both"), (2, "normal_only")];
-const QUESTIONS: [(&str, FamilyWord); 3] = [
-    ("new_in_child", FamilyWord::NewInChild),
-    ("both_copies", FamilyWord::BothCopies),
-    ("x_from_mother", FamilyWord::XFromMother),
-];
 const SHARE_EDGES: [&str; 4] = ["0.005", "0.245", "0.445", "0.645"];
-const SHARE_IDS: [&str; 5] = ["0%", "1-24%", "25-44%", "45-64%", "65-100%"];
 const SPLICE: [&str; 2] = ["splice_donor", "splice_acceptor"];
-const EFFECTS: &str = "missense frameshift nonsense splice_site synonymous";
-
-/// One circle part, chart bar, or unnamed bucket with its exact filter line.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// One circle part, chart bar, or unnamed bucket.
+/// With `two_hits`, only `whole` and `total` keep their filter because adding a condition retests both partners.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Slice {
     #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<&'static str>,
-    count: usize,
-    filter: String,
+    pub id: Option<&'static str>,
+    pub count: usize,
+    pub filter: String,
 }
 
 fn slice(id: Option<&'static str>, filter: String) -> Slice {
@@ -72,28 +57,29 @@ fn slice(id: Option<&'static str>, filter: String) -> Slice {
     }
 }
 
-/// Counts for one family question (`new_in_child`, `both_copies` or `x_from_mother`) by part.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// Counts for one family question (`new_in_child`, `both_copies`, `x_from_mother` or `two_hits`) by part.
+/// With `two_hits`, all question filters are empty because adding a condition retests both partners.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct QuestionCounts {
-    id: &'static str,
-    filter: String,
-    well_read_filter: String,
-    not_well_read_filter: String,
-    without_a_reading_filter: String,
-    unknown_filter: String,
-    count: usize,
-    well_read: usize,
-    not_well_read: usize,
-    without_a_reading: usize,
-    unknown: usize,
-    by_part: BTreeMap<&'static str, usize>,
-    well_read_by_part: BTreeMap<&'static str, usize>,
-    unknown_by_part: BTreeMap<&'static str, usize>,
+    pub id: &'static str,
+    pub filter: String,
+    pub well_read_filter: String,
+    pub not_well_read_filter: String,
+    pub without_a_reading_filter: String,
+    pub unknown_filter: String,
+    pub count: usize,
+    pub well_read: usize,
+    pub not_well_read: usize,
+    pub without_a_reading: usize,
+    pub unknown: usize,
+    pub by_part: BTreeMap<&'static str, usize>,
+    pub well_read_by_part: BTreeMap<&'static str, usize>,
+    pub unknown_by_part: BTreeMap<&'static str, usize>,
 }
 
 /// Final or partial counts for circles or chart bars.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum DiagramData {
     #[serde(rename_all = "camelCase")]
@@ -104,6 +90,9 @@ pub enum DiagramData {
         none: Slice,
         #[serde(skip_serializing_if = "Option::is_none")]
         questions: Option<Vec<QuestionCounts>>,
+        /// Why two_hits was left out of the family questions.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        two_hits_omitted: Option<&'static str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         passed_tumor_only: Option<Slice>,
     },
@@ -156,6 +145,51 @@ fn hdr<'a>(c: &'a Contents, h: Option<&'a Header>) -> Option<&'a Header> {
 pub(super) struct Diagrams([Option<Diagram>; 4]);
 
 impl Diagrams {
+    pub(super) fn whole_file_pairs(&self) -> Option<&Run> {
+        let d = self.0.get(DiagramKind::Family as usize)?.as_ref()?;
+        let filter = read_filter(&d.within).ok()?;
+        (filter.names(&Column::two_hits) && !filter.names(&|c| !c.two_hits()))
+            .then_some(&d.watch.run)
+    }
+
+    pub(super) fn pairs_pending(&self) -> bool {
+        self.0.iter().flatten().any(|d| d.watch.run.pairs_pending())
+    }
+
+    native_only! {
+        /// What was counted up to now, for the question that was asked last.
+        pub(super) fn so_far(&self, kind: DiagramKind) -> Option<&DiagramData> {
+            Some(&self.0.get(kind as usize)?.as_ref()?.body.data)
+        }
+
+        pub(super) fn is_behind(&self, contents: &Contents) -> bool {
+            self.0.iter().flatten().any(|d| !d.watch.run.counted(contents))
+        }
+
+        pub(super) fn forget(&mut self, kind: DiagramKind) {
+            if let Some(slot) = self.0.get_mut(kind as usize) {
+                *slot = None;
+            }
+        }
+
+        /// How many variants the one with the most of them still waits for.
+        pub(super) fn most_to_look_up(&self) -> usize {
+            self.0.iter().flatten().map(|d| d.watch.waiting()).max().unwrap_or(0)
+        }
+
+        pub(super) fn first_pending(&self) -> Option<usize> {
+            self.0
+                .iter()
+                .flatten()
+                .filter_map(|d| d.watch.run.first_pending())
+                .min()
+        }
+    }
+
+    pub(super) fn phase(&self) -> Option<usize> {
+        self.0.iter().flatten().find_map(|d| d.watch.run.phase())
+    }
+
     pub(super) fn to_look_up(&self) -> usize {
         self.0.iter().flatten().map(|d| d.watch.waiting()).sum()
     }
@@ -228,7 +262,7 @@ impl Diagrams {
             let Some(h) = hdr(c, h) else { return Ok(None) };
             *slot = Some(open(kind, within, who, p, h)?);
         }
-        let Some(one) = slot.as_ref().filter(|d| ready && d.watch.run.has_seen(c)) else {
+        let Some(one) = slot.as_ref().filter(|d| ready && d.watch.run.counted(c)) else {
             return Ok(None);
         };
         let data = one.body.data.clone();
@@ -248,7 +282,12 @@ type Spec = (Option<String>, String, String, String, Items);
 
 fn circle_spec(fam: bool) -> Spec {
     let (roles, parts, pre, probe) = if fam {
-        (FAMILY_ROLES, FAMILY_PARTS, "child.", "new_in_child")
+        (
+            FAMILY_ROLES,
+            FAMILY_PARTS,
+            "child.",
+            ASKS.first().map_or("", |q| q.0),
+        )
     } else {
         (TUMOR_ROLES, TUMOR_PARTS, "tumor.", "")
     };
@@ -261,7 +300,10 @@ fn circle_spec(fam: bool) -> Spec {
         each.collect::<Vec<_>>().join(" and ")
     };
     let none = line(0);
-    let mut out: Items = parts.iter().map(|&(m, id)| (Some(id), line(m))).collect();
+    let mut out: Items = parts
+        .iter()
+        .map(|&(m, id, _)| (Some(id), line(m)))
+        .collect();
     let miss: Vec<_> = roles.iter().map(|r| gt(r, "= missing")).collect();
     out.push((None, format!("({})", miss.join(" or "))));
     out.push((None, none.clone()));
@@ -274,10 +316,25 @@ fn circle_spec(fam: bool) -> Spec {
 
 fn bar_spec(fx: bool, who: Option<DiagramWho>, within: &str, p: &Plans, h: &Header) -> Res<Spec> {
     let (sample, car, pre) = focal(fx, who, within, p, h)?;
+    let probe = if fx {
+        and(&car, "consequence = missense")
+    } else {
+        car.clone()
+    };
+    let out = bar_items(fx, &pre);
+    Ok((sample, car, pre, probe, out))
+}
+
+fn bar_items(fx: bool, pre: &str) -> Items {
     let mut out = Vec::with_capacity(8);
     if !fx {
         let (f, mut lo) = (format!("{pre}allele_fraction"), "");
-        for (i, id) in SHARE_IDS.into_iter().enumerate() {
+        for (i, &(id, _)) in SHARE
+            .1
+            .iter()
+            .take_while(|(k, _)| *k != MISSING)
+            .enumerate()
+        {
             let hi = SHARE_EDGES.get(i).copied();
             let s = match (lo, hi) {
                 ("", Some(hi)) => format!("{f} < {hi}"),
@@ -291,7 +348,7 @@ fn bar_spec(fx: bool, who: Option<DiagramWho>, within: &str, p: &Plans, h: &Head
     } else {
         let sp = format!("in ({})", SPLICE.join(", "));
         let mut shown = Vec::new();
-        for id in EFFECTS.split(' ') {
+        for &(id, _) in EFFECT.1.iter().take_while(|(k, _)| *k != OTHER) {
             let (op, rhs) = if id == "splice_site" {
                 shown.extend(SPLICE);
                 ("", sp.as_str())
@@ -303,7 +360,7 @@ fn bar_spec(fx: bool, who: Option<DiagramWho>, within: &str, p: &Plans, h: &Head
         }
         shown.push(UNKNOWN);
         out.push((
-            Some("other"),
+            Some(OTHER),
             format!(
                 "consequence != {MISSING} and not consequence in ({})",
                 shown.join(", ")
@@ -312,12 +369,79 @@ fn bar_spec(fx: bool, who: Option<DiagramWho>, within: &str, p: &Plans, h: &Head
         out.push((None, format!("consequence = {MISSING}")));
         out.push((None, format!("consequence = {UNKNOWN}")));
     }
-    let probe = if fx {
-        and(&car, "consequence = missense")
-    } else {
-        car.clone()
-    };
-    Ok((sample, car, pre, probe, out))
+    out
+}
+
+/// The same predicates as the counts, before adding any surrounding question.
+pub(super) fn parts(family: bool) -> Vec<(String, String)> {
+    let mut extra = [UNSETTLED, NONE].into_iter();
+    let mut parts: Vec<_> = circle_spec(family)
+        .4
+        .into_iter()
+        .filter_map(|(id, line)| Some((id.or_else(|| extra.next())?.to_owned(), line)))
+        .collect();
+    if family {
+        for q in make_questions("", false, DiagramKind::Family) {
+            for (suffix, line) in [
+                ("", q.well_read_filter),
+                ("-badly", q.not_well_read_filter),
+                ("-unread", q.without_a_reading_filter),
+                ("-unknown", q.unknown_filter),
+            ] {
+                parts.push((format!("{}{suffix}", q.id), line));
+            }
+        }
+    }
+    parts
+}
+
+pub(super) fn carried(pre: &str) -> String {
+    format!("{pre}genotype {CARRIED}")
+}
+
+pub(super) fn bar(pre: &str, effect: bool, id: &str) -> Option<String> {
+    let mut extra = [MISSING, UNKNOWN].into_iter();
+    bar_items(effect, pre)
+        .into_iter()
+        .find(|(key, _)| key.or_else(|| extra.next()) == Some(id))
+        .map(|(_, line)| line)
+}
+
+// A bar follows the child or tumor. Without either role the sample
+// chosen by the reader (including the only sample) owns plain fields.
+pub(super) fn focus(has: impl Fn(Role) -> bool, pair: bool) -> Option<Role> {
+    match (has(Role::Child), has(Role::Tumor)) {
+        (true, true) if pair => Some(Role::Tumor),
+        (true, _) => Some(Role::Child),
+        (_, true) => Some(Role::Tumor),
+        _ => None,
+    }
+}
+
+pub(super) fn prefix(role: Option<Role>) -> String {
+    role.map_or_else(String::new, |r| format!("{}.", r.name()))
+}
+
+// Choosing the default sample keeps each chart's own subject, including
+// the tumor chart in a family file. A sample without a role stays plain:
+// the table and the copied command already select it by name.
+pub(super) fn reading_prefix(people: &Roles, sample: Option<&str>, default: String) -> String {
+    let Some(name) = sample else { return default };
+    if people.child.as_deref().or(people.tumor.as_deref()) == Some(name) {
+        return default;
+    }
+    prefix(
+        Role::ALL
+            .into_iter()
+            .find(|&role| people.get(role) == Some(name)),
+    )
+}
+
+pub(super) fn qualify(line: &str, pre: &str) -> Res<String> {
+    if pre.is_empty() || line.trim().is_empty() {
+        return Ok(line.into());
+    }
+    Ok(read_filter(line)?.qualify(line, pre, &Column::is_sample))
 }
 
 fn focal(
@@ -354,17 +478,13 @@ fn focal(
             };
             return Err(cast_fault(h, None, CastFault::People(why)));
         }
-        cast::own(&people, true, &[field]).map_err(|f| cast_fault(h, None, f))?
+        focus(|role| people.get(role).is_some(), false).and_then(|role| people.get(role))
     };
     if let Some(k) = picked {
-        let pre = format!("{}.", k.role.name());
-        return Ok((
-            h.samples().get(k.place).cloned(),
-            format!("{pre}genotype {CARRIED}"),
-            pre,
-        ));
+        let pre = prefix(Some(k.role));
+        return Ok((h.samples().get(k.place).cloned(), carried(&pre), pre));
     }
-    let car = format!("genotype {CARRIED}");
+    let car = carried("");
     let cast = p.counting(&car, within)?.crew(h)?.cast;
     let name = cast
         .samples()
@@ -399,13 +519,9 @@ fn open(
     let head = if pre.is_empty() { "" } else { ANY_GT };
     let w = if within.is_empty() {
         String::new()
-    } else if pre.is_empty() {
-        format!("({within})")
     } else {
-        format!(
-            "({})",
-            read_filter(&within)?.qualify(&within, &pre, &Column::is_sample)
-        )
+        let pre = reading_prefix(&p.people(h)?.roles(), p.sample.as_deref(), pre);
+        format!("({})", qualify(&within, &pre)?)
     };
     let base = and(&and(head, &w), &car);
     let probe = p.counting(&probe_own, &base)?;
@@ -417,11 +533,15 @@ fn open(
     } else {
         cast.filter(read_filter(&base)?)
     };
+    let mut pairs = false;
     if let Some(rows) = &mut plan.selection {
-        let mut rf = RowFilter::new(f, samples.to_vec());
+        let mut rf = RowFilter::new(f, samples.to_vec()).with_names(p.has_names());
         if fx {
             rf = rf.beside(Column::Consequence);
         }
+        pairs = rf.pairs.is_some();
+        // Keep unresolved alleles just for this question's unknown counts.
+        rows.keep_unknown = kind == DiagramKind::Family && pairs;
         rows.filter = rf;
     }
     plan.family = None;
@@ -431,11 +551,11 @@ fn open(
         let filter = and(&base, &own);
         let parsed = cast.filter(read_filter(if fx { &filter } else { &own })?);
         let s = if fx { samples.to_vec() } else { Vec::new() };
-        filters.push(RowFilter::new(parsed, s));
-        built.push(slice(id, filter));
+        filters.push(RowFilter::new(parsed, s).with_names(p.has_names()));
+        built.push(slice(id, breakdown(pairs, filter)));
     }
     let trio = cast.trio();
-    let data = build_data(kind, sample, base, trio, built);
+    let data = build_data(kind, sample, base, trio, built, pairs);
     Ok(Diagram {
         within,
         who,
@@ -455,6 +575,7 @@ fn build_data(
     base: String,
     trio: Option<Trio>,
     mut built: Vec<Slice>,
+    pairs: bool,
 ) -> DiagramData {
     if matches!(kind, DiagramKind::Shares | DiagramKind::Effects) {
         let unknown = (kind == DiagramKind::Effects).then(|| built.pop().unwrap_or_default());
@@ -472,22 +593,31 @@ fn build_data(
             (kind == DiagramKind::TumorNormal).then(|| built.pop().unwrap_or_default());
         let none = built.pop().unwrap_or_default();
         let unsettled = built.pop().unwrap_or_default();
-        let questions = trio.map(|_| make_questions(&base));
+        let questions = trio.map(|_| make_questions(&base, pairs, kind));
         DiagramData::Circles {
             whole: slice(None, base),
             parts: built,
             unsettled,
             none,
             questions,
+            two_hits_omitted: (kind == DiagramKind::Family && !pairs).then_some(super::NEED_GENES),
             passed_tumor_only,
         }
     }
 }
 
-fn make_questions(base: &str) -> Vec<QuestionCounts> {
-    let f = |s: &str| and(base, s);
-    QUESTIONS
-        .map(|(id, _)| QuestionCounts {
+// A part describes one allele. Adding its condition to two_hits would retest both.
+fn breakdown(pairs: bool, filter: String) -> String {
+    if pairs { String::new() } else { filter }
+}
+
+fn make_questions(base: &str, pairs: bool, kind: DiagramKind) -> Vec<QuestionCounts> {
+    let f = |s: &str| breakdown(pairs, and(base, s));
+    ASKS.into_iter()
+        .filter(|(_, word, _)| {
+            *word != FamilyWord::TwoHits || (kind == DiagramKind::Family && pairs)
+        })
+        .map(|(id, _, _)| QuestionCounts {
             id,
             filter: f(id),
             well_read_filter: f(&format!("{id} and well_read")),
@@ -496,7 +626,7 @@ fn make_questions(base: &str) -> Vec<QuestionCounts> {
             unknown_filter: f(&format!("{id} = missing")),
             ..QuestionCounts::default()
         })
-        .into()
+        .collect()
 }
 
 impl Body {
@@ -521,24 +651,37 @@ impl Body {
                     none,
                     questions,
                     passed_tumor_only,
+                    ..
                 } => {
-                    whole.count += 1;
-                    let (n, mut id) = (parts.len(), "none");
+                    let pair = run
+                        .plan
+                        .selection
+                        .as_ref()
+                        .filter(|rows| rows.keep_unknown)
+                        .and_then(|_| run.answer(at));
+                    let unknown = pair == Some(Answer::Unknown);
+                    let (n, mut id) = (parts.len(), NONE);
                     let all = parts.iter_mut().chain([unsettled, none]);
                     for (j, (rf, slot)) in self.filters.iter().zip(all).enumerate() {
                         if rf.decide_allele(&&allele, None) == Answer::Yes {
-                            slot.count += 1;
-                            id = slot.id.unwrap_or(if j == n { "unsettled" } else { "none" });
+                            if !unknown {
+                                slot.count += 1;
+                            }
+                            id = slot.id.unwrap_or(if j == n { UNSETTLED } else { NONE });
                             break;
                         }
                     }
+                    if let Some((trio, qs)) = self.trio.zip(questions.as_mut()) {
+                        record_questions(trio, qs, id, &allele, pair);
+                    }
+                    if unknown {
+                        continue;
+                    }
+                    whole.count += 1;
                     if let Some((rf, pto)) = self.filters.last().zip(passed_tumor_only.as_mut())
                         && rf.decide_allele(&&allele, None) == Answer::Yes
                     {
                         pto.count += 1;
-                    }
-                    if let Some((trio, qs)) = self.trio.zip(questions.as_mut()) {
-                        record_questions(trio, qs, id, &allele);
                     }
                 }
                 DiagramData::Bars {
@@ -564,14 +707,25 @@ impl Body {
     }
 }
 
-fn record_questions(trio: Trio, qs: &mut [QuestionCounts], id: &'static str, allele: &Kept<'_>) {
+fn record_questions(
+    trio: Trio,
+    qs: &mut [QuestionCounts],
+    id: &'static str,
+    allele: &Kept<'_>,
+    pair: Option<Answer>,
+) {
     let bump = |m: &mut BTreeMap<_, usize>, k: &mut usize| {
         *k += 1;
         *m.entry(id).or_default() += 1;
     };
-    for (q, (_, w)) in qs.iter_mut().zip(QUESTIONS) {
-        match trio.value(w, &allele) {
-            Value::Flag(true) => {
+    for (q, (_, word, _)) in qs.iter_mut().zip(ASKS) {
+        let answer = match (word, pair) {
+            (FamilyWord::TwoHits, Some(answer)) => answer,
+            (_, Some(Answer::Unknown)) => continue,
+            _ => trio.answer(word, &allele),
+        };
+        match answer {
+            Answer::Yes => {
                 bump(&mut q.by_part, &mut q.count);
                 match trio.value(FamilyWord::WellRead, &allele) {
                     Value::Flag(true) => bump(&mut q.well_read_by_part, &mut q.well_read),
@@ -579,7 +733,7 @@ fn record_questions(trio: Trio, qs: &mut [QuestionCounts], id: &'static str, all
                     _ => q.without_a_reading += 1,
                 }
             }
-            Value::Missing => bump(&mut q.unknown_by_part, &mut q.unknown),
+            Answer::Unknown => bump(&mut q.unknown_by_part, &mut q.unknown),
             _ => {}
         }
     }
@@ -590,5 +744,28 @@ fn and(a: &str, b: &str) -> String {
         (true, _) => b.to_owned(),
         (_, true) => a.to_owned(),
         (false, false) => format!("{a} and {b}"),
+    }
+}
+
+impl super::Session {
+    /// The diagrams available for the roles that the engine resolved from this file.
+    pub fn diagrams(&self) -> Vec<(DiagramKind, Option<DiagramWho>)> {
+        let mut kinds = Vec::new();
+        let has = |role| self.crew.people.iter().any(|p| p.person.role == role);
+        if FAMILY_ROLES.iter().copied().all(has) {
+            kinds.push((DiagramKind::Family, None));
+        }
+        if TUMOR_ROLES.iter().copied().all(has) {
+            kinds.push((DiagramKind::TumorNormal, None));
+        }
+        for kind in [DiagramKind::Shares, DiagramKind::Effects] {
+            if has(Role::Child) && has(Role::Tumor) {
+                kinds.push((kind, Some(DiagramWho::Child)));
+                kinds.push((kind, Some(DiagramWho::Tumor)));
+            } else {
+                kinds.push((kind, None));
+            }
+        }
+        kinds
     }
 }

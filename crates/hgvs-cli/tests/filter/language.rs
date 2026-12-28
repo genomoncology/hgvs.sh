@@ -330,7 +330,7 @@ const WRONG_LINES: &[(&str, &str)] = &[
     ),
     (
         "zygosity = het",
-        "Unknown field 'zygosity' at character 1. The fields are pass, filter, depth, gq, genotype, allele_fraction, caller_fraction, alt_reads, new_in_child, both_copies, x_from_mother, well_read, quality, chromosome, position, id, ref, alt, gene, consequence, transcript, protein, clinvar, clinvar_tumor, clinvar_tumor_use, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad, rare, gnomad_max_af, gnomad_max_group, gnomad_max_an, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.",
+        "Unknown field 'zygosity' at character 1. The fields are pass, filter, depth, gq, genotype, allele_fraction, caller_fraction, caller_somatic, alt_reads, new_in_child, both_copies, x_from_mother, two_hits, well_read, quality, chromosome, position, id, ref, alt, gene, consequence, transcript, protein, clinvar, clinvar_tumor, clinvar_tumor_use, clinvar_stars, clinvar_tumor_stars, clinvar_id, gnomad, rare, gnomad_max_af, gnomad_max_group, gnomad_max_an, gnomad_any_group_af, gnomad_any_group, gnomad_af, gnomad_hom, gnomad_hemi and gnomad_left_out_af.",
     ),
     (
         "genotype = hte",
@@ -351,19 +351,19 @@ const WRONG_LINES: &[(&str, &str)] = &[
     ),
     (
         "clinvar != \"Conflicting interpretations of pathogenicity\"",
-        "Unknown clinvar 'Conflicting interpretations of pathogenicity' at character 12. Use Pathogenic; Likely pathogenic; Pathogenic, low penetrance; Likely pathogenic, low penetrance; Established risk allele; Likely risk allele; Uncertain risk allele; Uncertain significance; VUS-high; VUS-mid; VUS-low; Likely benign; Benign; Conflicting classifications of pathogenicity; Affects; association; association not found; confers sensitivity; drug response; protective; risk factor; other; not provided; conflicting data from submitters; no classifications from unflagged records or missing. If the term is new, update hgvs.",
+        "Unknown clinvar 'Conflicting interpretations of pathogenicity' at character 12. Use Pathogenic; Likely pathogenic; Pathogenic, low penetrance; Likely pathogenic, low penetrance; Established risk allele; Likely risk allele; Uncertain risk allele; Uncertain significance; VUS-high; VUS-mid; VUS-low; Likely benign; Benign; Conflicting classifications of pathogenicity; Affects; association; association not found; confers sensitivity; drug response; protective; risk factor; other; not provided; conflicting data from submitters; no classifications from unflagged records; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar_tumor = Pathogenic",
-        "Unknown clinvar_tumor 'Pathogenic' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign or missing. If the term is new, update hgvs.",
+        "Unknown clinvar_tumor 'Pathogenic' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar_tumor = \"\"",
-        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign or missing. If the term is new, update hgvs.",
+        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar_tumor = \"Oncogenic/\"",
-        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign or missing. If the term is new, update hgvs.",
+        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar in (\"Pathogenic, Likely_pathogenic\")",
@@ -383,15 +383,15 @@ const WRONG_LINES: &[(&str, &str)] = &[
     ),
     (
         "clinvar = \"low penetrance\"",
-        "Unknown clinvar 'low penetrance' at character 11. Use Pathogenic; Likely pathogenic; Pathogenic, low penetrance; Likely pathogenic, low penetrance; Established risk allele; Likely risk allele; Uncertain risk allele; Uncertain significance; VUS-high; VUS-mid; VUS-low; Likely benign; Benign; Conflicting classifications of pathogenicity; Affects; association; association not found; confers sensitivity; drug response; protective; risk factor; other; not provided; conflicting data from submitters; no classifications from unflagged records or missing. If the term is new, update hgvs.",
+        "Unknown clinvar 'low penetrance' at character 11. Use Pathogenic; Likely pathogenic; Pathogenic, low penetrance; Likely pathogenic, low penetrance; Established risk allele; Likely risk allele; Uncertain risk allele; Uncertain significance; VUS-high; VUS-mid; VUS-low; Likely benign; Benign; Conflicting classifications of pathogenicity; Affects; association; association not found; confers sensitivity; drug response; protective; risk factor; other; not provided; conflicting data from submitters; no classifications from unflagged records; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar_tumor = \"Tier IV - Benign\"",
-        "Unknown clinvar_tumor 'Tier IV - Benign' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign or missing. If the term is new, update hgvs.",
+        "Unknown clinvar_tumor 'Tier IV - Benign' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "clinvar_tumor = \"Benign//Likely benign\"",
-        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign or missing. If the term is new, update hgvs.",
+        "Unknown clinvar_tumor '' at character 17. Use Oncogenic; Likely oncogenic; Uncertain significance; Likely benign; Benign; Conflicting classifications of oncogenicity; Tier I - Strong; Tier II - Potential; Tier III - Unknown; Tier IV - Benign/Likely benign; No record; Only together with others; As the haplotype; Name listed for another change; Listed without a place; Listed without an exact place; Name listed on the other build; Name listed, not compared; Name listed; None found; No classification or missing. If the term is new, update hgvs.",
     ),
     (
         "depth >= missing",
@@ -642,7 +642,17 @@ fn a_filter_line_has_limits() {
         "The filter goes more than 50 brackets or nots deep at character 51."
     );
     assert_eq!(
-        refuse(&"not ".repeat(100_000 / 4)).0,
+        refuse(&"A".repeat(20_001)).0,
+        "The filter is 20001 characters long. The limit is 20000."
+    );
+    let long = "not ".repeat(100_000 / 4);
+    #[cfg(not(windows))]
+    assert_eq!(
+        refuse(&long).0,
+        "The filter is 100000 characters long. The limit is 20000."
+    );
+    assert_eq!(
+        Filter::parse(&long, COLUMNS).unwrap_err().message,
         "The filter is 100000 characters long. The limit is 20000."
     );
     let genes = |count: usize| format!("alt in ({}A)", "ACGTACGT, ".repeat(count));
@@ -662,7 +672,7 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
         .map(|line| serde_json::from_str(line).unwrap())
         .filter(|row: &Value| row["type"] != "column")
         .collect();
-    assert_eq!(fields.len(), 37);
+    assert_eq!(fields.len(), 41);
     assert_eq!(
         fields[4],
         json!({"name": "genotype", "type": "choice", "values": ["het", "hom", "ref", "any"],
@@ -690,8 +700,9 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
         text.contains("\n                 Words: het; hom; ref; any\n"),
         "{text}"
     );
-    assert_eq!(fields[22]["type"], "terms");
-    let terms: Vec<_> = fields[22]["values"]
+    let clinvar = fields.iter().find(|f| f["name"] == "clinvar").unwrap();
+    assert_eq!(clinvar["type"], "terms");
+    let terms: Vec<_> = clinvar["values"]
         .as_array()
         .unwrap()
         .iter()
@@ -705,7 +716,7 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
     let tsv = run(&["--tsv", "filter-fields"]);
     assert_eq!(
         tsv.lines().next(),
-        Some("name\ttype\tvalues\tmeaning\texample\tsorts\tcolumn")
+        Some("name\ttype\tvalues\tmeaning\texample\tsorts\tcolumn\twithout")
     );
     let mut names = BTreeSet::new();
     for field in &fields {
@@ -714,7 +725,9 @@ fn filter_fields_lists_every_field_with_an_example_that_works() {
         assert!(names.insert(name), "{name} is listed twice");
         assert!(!meaning.is_empty() && text.contains(meaning) && tsv.contains(meaning));
         assert!(example.contains(name) && text.contains(example));
-        if meaning.starts_with("Looked up.") {
+        if name == "two_hits" {
+            assert_eq!(example, "pass and two_hits");
+        } else if meaning.starts_with("Looked up.") {
             let empty = format!("{HEADER}{}", &ROWS[..=ROWS.find('\n').unwrap()]);
             let (out, _) = filter(&empty, &["--filter", example]);
             assert_eq!(out.status.code(), Some(0), "{example}");

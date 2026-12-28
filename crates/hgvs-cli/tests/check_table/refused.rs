@@ -115,7 +115,7 @@ fn a_cell_without_a_change_says_so_and_so_does_an_empty_one() {
 
 #[test]
 fn a_protein_change_alone_is_never_answered_with_one_dna_change() {
-    let found = answered(&[], "Gene\tProtein\nBRAF\tp.V600E\n");
+    let found = proteins(&["BRAF V600E"]);
     let row = &found[0];
     assert_eq!(
         (
@@ -145,7 +145,7 @@ fn proteins(names: &[&str]) -> Vec<std::collections::BTreeMap<String, String>> {
             return recorded(call);
         }
         let asked: Value = serde_json::from_str(&call.body).unwrap();
-        let real = &real[asked["assembly"].as_str().unwrap()];
+        let real = &real[asked["assembly"].as_str().unwrap_or("GRCh38")];
         let of = |name: &Value| {
             // The command writes `p.` before a change from a column of proteins.
             let recorded = name.as_str().unwrap().replace("p.", "");
@@ -460,4 +460,61 @@ fn oversized_reply_in_table_advises_hgvs_batch_size_not_cli_flag() {
         );
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn protein_alternatives_name_every_change_without_choosing_one() {
+    let service = |call: &hgvs_loopback::Call| {
+        if call.path != "/search" {
+            return recorded(call);
+        }
+        let asked: Value = serde_json::from_str(&call.body).unwrap();
+        let mut reply = super::RECORDED["search"].clone();
+        reply["results"] = asked["variants"].as_array().unwrap().iter().map(|input| {
+            let reading = |name: &str, cdna: &str| {
+                let changes = if cdna.is_empty() { json!([]) } else {
+                    json!([{"canonical":true,"transcript":"NM_000125.4","hgvs_c":cdna,"hgvs_p":name,"bases_changed":1}])
+                };
+                json!({"means":if cdna.is_empty() {"no_codon"} else {"substitution"},"variant":name,"gene":"ESR1","changes":changes})
+            };
+            let second = if input == "ESR1 p.Y537C/U/S" {
+                reading("ESR1 Y537U", "")
+            } else {
+                reading("ESR1 Y537N", "NM_000125.4:c.1609T>A")
+            };
+            json!({"input":input,"status":"ok","readings":[reading("ESR1 Y537C","NM_000125.4:c.1610A>G"), second, reading("ESR1 Y537S","NM_000125.4:c.1610A>C")]})
+        }).collect();
+        (200, reply.to_string(), vec![])
+    };
+    let (out, calls) = ask(
+        service,
+        &["-"],
+        b"Gene\tProtein\nESR1\tY537C/N/S\nESR1\tp.Tyr537Cys/Asn/Ser\nESR1\tY537C/U/S\n",
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let found = rows(&out, '\t');
+    assert_eq!(
+        super::sent(&calls),
+        [
+            "ESR1 p.Y537C/N/S",
+            "ESR1 p.Tyr537Cys/Asn/Ser",
+            "ESR1 p.Y537C/U/S"
+        ],
+        "{found:?}"
+    );
+    assert_eq!(found.len(), 3);
+    for row in &found {
+        assert_eq!(row["hgvs_status"], "check");
+        assert_eq!(row["hgvs_read_as"], "");
+        assert_eq!(row["hgvs_p"], "");
+        let note = &row["hgvs_note"];
+        if row["Protein"] == "Y537C/U/S" {
+            assert!(note.starts_with("This name lists ESR1 Y537C, ESR1 Y537U and ESR1 Y537S. No codon gives ESR1 Y537U."), "{note}");
+        } else {
+            assert!(
+                note.starts_with("This name lists ESR1 Y537C, ESR1 Y537N and ESR1 Y537S."),
+                "{note}"
+            );
+        }
+    }
 }

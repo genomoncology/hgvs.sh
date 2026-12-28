@@ -20,17 +20,11 @@ pub(crate) fn failure_to_py_err<'py>(
 }
 
 pub(crate) fn config_err(py: Python<'_>, message: &str) -> PyErr {
-    match build_raw_exception(py, None, "invalid_config", message, None, None, None) {
-        Ok(exc) => PyErr::from_value(exc),
-        Err(err) => err,
-    }
+    raw_error(py, "invalid_config", message, None)
 }
 
 pub(crate) fn transport_err(py: Python<'_>, message: &str) -> PyErr {
-    match build_raw_exception(py, None, "connection_error", message, None, None, None) {
-        Ok(exc) => PyErr::from_value(exc),
-        Err(err) => err,
-    }
+    raw_error(py, "connection_error", message, None)
 }
 
 fn build_exception<'py>(
@@ -60,25 +54,25 @@ fn build_exception<'py>(
     ))
 }
 
-fn build_raw_exception<'py>(
-    py: Python<'py>,
-    status: Option<u16>,
+pub(crate) fn raw_error(
+    py: Python<'_>,
     code: &str,
     message: &str,
-    details: Option<Bound<'py, PyAny>>,
-    request_id: Option<&str>,
-    docs_url: Option<&str>,
-) -> PyResult<Bound<'py, PyAny>> {
-    let module = PyModule::import(py, "hgvs_sh._errors")?;
-    let factory = module.getattr("_make_error")?;
-    factory.call1((
-        status,
-        code,
-        message,
-        details,
-        request_id,
-        docs_url,
-        Option::<Bound<'py, PyList>>::None,
-        Option::<usize>::None,
-    ))
+    first_unfinished: Option<usize>,
+) -> PyErr {
+    let build = || {
+        py.import("hgvs_sh._errors")?
+            .getattr("_make_error")?
+            .call1((
+                py.None(),
+                code,
+                message,
+                py.None(),
+                py.None(),
+                py.None(),
+                py.None(),
+                first_unfinished,
+            ))
+    };
+    build().map_or_else(|e| e, PyErr::from_value)
 }

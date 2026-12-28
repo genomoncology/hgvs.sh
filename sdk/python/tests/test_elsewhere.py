@@ -10,7 +10,7 @@ RECORDED: dict[str, Any] = load_conformance("elsewhere/replies.json")
 
 
 def answer(call: RecordedCall) -> ScriptedReply:
-    reply = RECORDED["annotate"] if call.path == "/annotate" else RECORDED["search"][call.json_body["assembly"]]
+    reply = RECORDED["annotate"] if call.path == "/annotate" else RECORDED["search"][call.json_body.get("assembly", "GRCh38")]
     rows = {row["input"]: row for row in reply["results"]}
     return ScriptedReply(200, {**reply, "results": [rows[name] for name in call.json_body["variants"]]})
 

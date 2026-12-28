@@ -13,7 +13,9 @@ pub(crate) struct WireValidationRequest<'a> {
     /// Expression as written.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request a reference comparison after the syntax check.
     pub(crate) check_ref: bool,
 }
@@ -26,7 +28,9 @@ pub(crate) struct WireValidationBatchRequest<'a> {
     /// Expressions in caller order, including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Compare against the reference for each syntactically valid input.
     pub(crate) check_ref: bool,
 }
@@ -55,6 +59,8 @@ impl ValidationRequest {
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to compare the stated reference sequence against the indexed assembly.
     pub fn check_ref(mut self, check_ref: bool) -> Self {
         self.check_ref = check_ref;
@@ -69,7 +75,7 @@ impl Serialize for ValidationRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireValidationRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             check_ref: self.check_ref,
         }
         .serialize(serializer)
@@ -104,6 +110,8 @@ where
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to compare stated reference sequences against the indexed assembly.
     pub fn check_ref(mut self, check_ref: bool) -> Self {
         self.check_ref = check_ref;
@@ -118,7 +126,7 @@ impl Serialize for ValidationBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireValidationBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             check_ref: self.check_ref,
         }
         .serialize(serializer)
@@ -248,6 +256,10 @@ flat_result_and_batch! {
         )]
         #[schemars(with = "String")]
         matching_name: Option<String>,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 

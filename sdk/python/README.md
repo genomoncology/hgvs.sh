@@ -10,7 +10,7 @@ You need no account and download no reference data. Every function sends the var
 
 ## Install
 
-Needs Python 3.10 or later, on Linux or macOS.
+Needs Python 3.10 or later, on Linux, macOS or Windows x64.
 
 ```sh
 pip install hgvs-sh
@@ -72,19 +72,23 @@ not a variant - This isn't a name that we read. Send one such as `NM_004333.6:c.
 | Go from a transcript to the genome | `c_to_g` |
 | Predict the protein change | `c_to_p` |
 | See the service's data and limits | `info` |
+| Filter a VCF or save notes | `open_vcf` |
+| Annotate a VCF in one pass | `stream_vcf` |
+| Check a table | `open_table` |
 
-Each is also a method of `hgvs.Client`, for settings of its own.
+The lookup functions are also methods of `hgvs.Client`. Pass that client to a file opener with `client=`.
 
 ## Good to know
 
-- **Positions are read as GRCh38** unless you say `assembly="GRCh37"`, also called hg19.
+- **An address carries its build.** Pass `GRCh37-17-7577094-G-A` alone or in a list. A conflicting assembly is refused. Look for the service’s paths in `address` and `address_on_y`. A search candidate can have both when it lies on X and Y. Older services may omit them.
+- **Positions without a build are read as GRCh38** unless you say `assembly="GRCh37"`, also called hg19.
 - **Several DNA changes can give one protein change.** A search returns them all, so don't just take the first.
 - **No record in ClinVar doesn't mean harmless.** It only means that ClinVar has none for this exact change.
 - **gnomAD comes when you ask for it,** with `fields=["names", "clinvar", "gnomad"]`.
 
 ## More
 
-- [A short guide](https://github.com/genomoncology/hgvs.sh/blob/main/docs/guides/python.md) with a data table, a whole gene and errors
+- [A short guide](https://github.com/genomoncology/hgvs.sh/blob/main/docs/guides/python.md) with VCF filters, notes, tables, a whole gene and errors
 - [All the details](https://github.com/genomoncology/hgvs.sh/blob/main/docs/python.md)
 - [Moving from Biocommons `hgvs`](https://github.com/genomoncology/hgvs.sh/blob/main/docs/migrate-from-biocommons.md)
 - [The command `hgvs`](https://github.com/genomoncology/hgvs.sh/blob/main/README.md#the-command), which also filters VCF files and brings tables up to date

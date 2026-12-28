@@ -33,6 +33,8 @@ pub struct Summary {
     #[serde(skip)]
     people_notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    caller_somatic: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     family: Option<FamilyTally>,
     #[serde(skip)]
     shares: Vec<String>,
@@ -63,6 +65,9 @@ pub struct Summary {
     /// A person's own notes that a table lacks, because the header doesn't name their field.
     #[serde(skip_serializing_if = "Option::is_none")]
     my_notes_left_out: Option<NotesLeftOut>,
+    /// A warning was omitted from one or more printed lines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnings_left_out: Option<String>,
     /// The release that the header of an annotated VCF names.
     #[serde(skip)]
     clinvar: Option<String>,
@@ -83,6 +88,8 @@ pub struct ClinVarChanged {
 /// A person's own notes that a table lacks, and how to see them.
 #[derive(Clone, Debug, Serialize)]
 pub struct NotesLeftOut {
+    #[serde(skip)]
+    pub(crate) first_row: usize,
     count: usize,
     /// The same as a sentence.
     pub note: String,
@@ -363,6 +370,7 @@ impl Summary {
     pub fn read_from(&mut self, cast: &Cast) {
         self.people = cast.people().to_vec();
         self.people_notes = cast.notes().to_vec();
+        self.caller_somatic = cast.caller_note;
     }
 
     /// Say as which build the file is read, if its header says otherwise.
@@ -467,10 +475,11 @@ impl Summary {
 
     /// A table lacks this many more of a person's own notes. `is_new` says that those before were
     /// no notes.
-    pub fn leave_out_notes(&mut self, count: usize, is_new: bool) {
+    pub fn leave_out_notes(&mut self, row: usize, count: usize, is_new: bool) {
         let before = self.my_notes_left_out.as_ref().filter(|_| !is_new);
         let count = before.map_or(0, |before| before.count) + count;
         self.my_notes_left_out = (count > 0).then(|| NotesLeftOut {
+            first_row: before.map_or(row, |before| before.first_row),
             count,
             note: format!(
                 "{count} of your own notes {} in this table, because the header of the file doesn't name their field. Add {NOTE_COLUMN} to --columns to see {}.",
@@ -483,6 +492,18 @@ impl Summary {
     /// How many a table lacks, and how to see them.
     pub fn notes_left_out(&self) -> Option<&NotesLeftOut> {
         self.my_notes_left_out.as_ref()
+    }
+
+    /// Say once what was omitted from a table of chosen columns.
+    pub fn leave_out_warnings(&mut self, (count, example): (usize, String), columns: &[String]) {
+        if count > 0 {
+            let rows = plural(count, "row has", "rows have");
+            let example = super::super::cells::escaped(&example);
+            let columns = columns.join(",");
+            self.warnings_left_out = Some(format!(
+                "{count} {rows} warnings. Use --columns {columns},warnings to see them. One example is {example}"
+            ));
+        }
     }
 
     /// An annotated VCF gets an answer from this release of ClinVar. Its header names the first.
@@ -623,7 +644,9 @@ impl Summary {
             if allele.doubts != Doubts::NONE {
                 let names = &self.shares;
                 self.share_from_the_caller.add(allele.doubts.stated, names);
-                counts.share_not_counted.add(allele.doubts.uncounted, names);
+                if selection.filter.pairs.is_none() {
+                    counts.share_not_counted.add(allele.doubts.uncounted, names);
+                }
             }
             match answer {
                 Answer::Yes => counts.alleles_matched += 1,
@@ -631,8 +654,8 @@ impl Summary {
                     counts.alleles_unknown += 1;
                     let why = selection.why_unknown(*allele, outcome);
                     *counts.alleles_unknown_reasons.entry(why).or_default() += 1;
-                    counts.unknown_is_upper_limit |= allele.outlook.settled().is_none()
-                        && !selection.lets_through(allele.outlook);
+                    counts.unknown_is_upper_limit |=
+                        allele.outlook.settled().is_none() && !selection.considers(allele.outlook);
                 }
                 Answer::No => {}
             }
@@ -779,10 +802,12 @@ impl Summary {
         if !self.people_notes.is_empty() {
             lines.push(self.people_notes.join(" "));
         }
+        lines.extend(self.caller_somatic.map(str::to_owned));
         lines.push(self.counts(looks_up, hides_unknown));
         lines.extend(self.other_assembly.as_ref().map(OtherAssembly::line));
         lines.extend(self.wrong_bases.as_ref().map(|wrong| wrong.note.clone()));
         lines.extend(self.notes_left_out().map(|left| left.note.clone()));
+        lines.extend(self.warnings_left_out.clone());
         lines.extend(self.clinvar_changed().map(|changed| changed.note.clone()));
         lines.extend(self.family.iter().flat_map(FamilyTally::lines));
         if !self.share_from_the_caller.is_none() {

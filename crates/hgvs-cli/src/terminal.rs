@@ -99,7 +99,7 @@ pub(super) fn out(format: OutputFormat) -> impl Write {
 pub(super) fn vcf(format: super::vcf::OutFormat) -> BufWriter<Box<dyn Write>> {
     use super::vcf::OutFormat;
     let stream: Box<dyn Write> = match format {
-        OutFormat::Vcf => Box::new(stdout()),
+        OutFormat::Vcf | OutFormat::Xlsx => Box::new(stdout()),
         OutFormat::Tsv => Box::new(out(OutputFormat::Tsv)),
         OutFormat::Ndjson => Box::new(out(OutputFormat::Json)),
     };

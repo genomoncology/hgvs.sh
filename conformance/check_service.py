@@ -8,6 +8,7 @@ a recorder between the command and the service, compares each reply with what th
 looks for each field in `schemas/`. Run it with the client and the service that are about to be released.
 """
 import json
+import os
 import subprocess
 import sys
 import urllib.error
@@ -65,7 +66,8 @@ def ask(binary, handler, operation, request):
         if key in request:
             args += [flag, ",".join(request[key])]
     with LoopbackServer(handler=record) as server:
-        out = subprocess.run([*args, "--url", server.url], capture_output=True, text=True, env={})
+        out = subprocess.run([*args, "--url", server.url], capture_output=True, text=True,
+                             env={"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" else {})
     assert len(replies) == 1, f"{operation}: expected one request, saw {len(replies)}: {out.stderr}"
     sent = replies[0].body
     return replies[0].status, sent if isinstance(sent, dict) else json.loads(sent), out

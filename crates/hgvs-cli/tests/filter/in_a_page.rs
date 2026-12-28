@@ -71,6 +71,7 @@ pub(super) struct Page<'a> {
     columns: Value,
     /// How many alleles to send at once.
     batch: usize,
+    files: u32,
 }
 
 impl<'a> Page<'a> {
@@ -93,6 +94,7 @@ impl<'a> Page<'a> {
             service,
             columns: Value::Null,
             batch: 40,
+            files: 0,
         };
         let open = json!({"do": "open", "size": vcf.len(), "assembly": build, "ask": ask});
         page.ask(&open)?;
@@ -243,6 +245,9 @@ impl<'a> Page<'a> {
             }
             text += part["text"].as_str().unwrap();
             if part["done"] == true {
+                // This caller keeps each finished file in a separate string.
+                self.files += 1;
+                self.ask(&json!({"do": "confirm_saved", "save": 0, "target": self.files}))?;
                 return Ok(text);
             }
         }
@@ -332,6 +337,29 @@ pub(super) fn agrees_after_trouble(
 /// What the command said, by its arguments.
 type Known = RefCell<BTreeMap<Vec<String>, Output>>;
 
+/// A page passes on that the service has ClinVar's list of names. The command finds out by itself.
+fn pass_on(service: Service<'_>, build: Option<&str>, ask: &mut Value) {
+    if has_names(service) {
+        let build = build.unwrap_or("GRCh38");
+        ask["capabilities"] =
+            json!({"assembly": build, "gnomad": true, "hemizygotes": true, "combinations": true});
+    }
+}
+
+/// Whether the service says that it has ClinVar's list of names.
+fn has_names(service: Service<'_>) -> bool {
+    let (_, info, _) = service(&Call {
+        head: String::new(),
+        method: "GET".into(),
+        path: "/info".into(),
+        authorized: false,
+        body: String::new(),
+        peer_port: None,
+    });
+    let info: Value = serde_json::from_str(&info).unwrap_or_default();
+    info["clinvar_combinations"] == true
+}
+
 /// A question that the command refuses for its words is refused with the same words.
 fn refuses_too(said: &str, opened: Result<(), Value>) {
     let refused = ["invalid_filter", "invalid_sort", "invalid_columns"];
@@ -404,6 +432,7 @@ fn compare(
     let Some((build, mut ask)) = question(args) else {
         return false;
     };
+    pass_on(service, build.as_deref(), &mut ask);
     let mut kept: Vec<&str> = args.to_vec();
     if let Some(at) = kept.iter().position(|arg| *arg == "--fields") {
         kept.drain(at..at + 2);

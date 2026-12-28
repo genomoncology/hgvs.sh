@@ -1,0 +1,5 @@
+{
+  "chr7|100000001|A|T": {"status":"ok","hgvs_g":"NC_000007.14:g.100000001A>T","names_available":1,"names":[{"transcript":"NM_000001.1","gene":"TP53","canonical":true,"hgvs_c":"NM_000001.1:c.10A>T","consequence":"missense","from_splice_site":2,"catalog":"refseq","strand":"+","location":{"region":"exon","number":1,"total":9}}],"gnomad":{"status":"not_seen"},"clinvar":{"status":"no_match"}},
+  "chr7|100000002|T|C": {"status":"ok","hgvs_g":"NC_000007.14:g.100000002T>C","names_available":0,"names":[],"gnomad":{"status":"not_covered","reason":"Low coverage"},"clinvar":{"status":"no_match"}},
+  "chr7|100000003|G|A": {"status":"error","error":{"code":"reference_mismatch","message":"Wrong reference base."}}
+}

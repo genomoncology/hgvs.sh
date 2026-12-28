@@ -2488,7 +2488,6 @@ fn vcf_format_holds_header_until_first_batch_succeeds_and_empty_keeps_header() {
     check_vcf_header_only_and_skipped(&dir, &out_dir);
 }
 
-#[cfg(unix)]
 #[test]
 fn closed_stderr_summary_write_does_not_fail_vcf_output_file() {
     let dir = TempDir::new("vcf-closed-stderr").unwrap();
@@ -2560,4 +2559,308 @@ fn closed_stderr_summary_write_does_not_fail_vcf_output_file() {
             .contains("\"timeout\""),
         "committed fault output file must be intact"
     );
+}
+
+#[test]
+fn crlf_last_sample_and_saved_bytes_survive_a_long_unicode_path() {
+    let dir = TempDir::new("paths").unwrap();
+    let mut folder = dir.path().to_owned();
+    for _ in 0..12 {
+        folder.push("Größe 日本 supplementary");
+    }
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("résumé 一.vcf");
+    let saved = folder.join("résumé 二.vcf");
+    let text = "##fileformat=VCFv4.2\n##reference=GRCh38\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tlast\nchr7\t100000001\t.\tA\tT\t.\tPASS\t.\tGT\t0/1\n";
+    fs::write(&path, text.replace('\n', "\r\n")).unwrap();
+    fs::write(&saved, "previous").unwrap();
+    let result = command()
+        .args([
+            "vcf",
+            "--no-lookup",
+            "--out-format",
+            "vcf",
+            "--sample",
+            "last",
+            "--filter",
+            "genotype = het",
+        ])
+        .arg(&path)
+        .arg("-o")
+        .arg(&saved)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let expected = text.replace("#CHROM", "##INFO=<ID=HGVS_matched,Number=A,Type=Integer,Description=\"1 if the allele meets the hgvs filter, 0 if not, '.' if a value the filter needs is missing\">\n#CHROM")
+        .replace("PASS\t.\tGT", "PASS\tHGVS_matched=1\tGT");
+    assert_eq!(fs::read(&saved).unwrap(), expected.as_bytes());
+}
+
+#[cfg(windows)]
+#[test]
+fn refuse_device_names_instead_of_discarding_data() {
+    for name in ["nul", "NUL.vcf", "COM1.txt", "out.vcf:stream"] {
+        let dir = TempDir::new("devices").unwrap();
+        let input = dir.write("input.vcf", GRCH38_HEADER.as_bytes()).unwrap();
+        let out = command()
+            .args(["vcf", "--no-lookup", "--out-format", "vcf"])
+            .arg(input)
+            .arg("-o")
+            .arg(dir.path().join(name))
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{name}");
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(error.contains("Windows"), "{name}: {error}");
+    }
+}
+
+#[test]
+fn why_finds_each_allele_and_names_nearby_variants() -> Result<(), Box<dyn std::error::Error>> {
+    let text = format!(
+        "{GRCH38_HEADER}chr1\t1000\t.\tA\tT,C\t30\tPASS\t.\tGT\t0/1\nchr1\t1000\t.\tG\tA\t.\tPASS\t.\tGT\t1/1\nchr1\t1011\t.\tT\tA\t60\tPASS\t.\tGT\t0/1\n"
+    );
+    let dir = TempDir::new("why")?;
+    let path = dir.write("sample.vcf.gz", &gzip_bytes(text.as_bytes())?)?;
+    let args = [
+        "--why",
+        "1:1,000",
+        "--filter",
+        "genotype != ref and quality >= 25",
+        "--json",
+    ];
+    let out = command().arg("vcf").arg(&path).args(args).output()?;
+    assert!(out.status.success(), "{:?}", out);
+    let (pipe, calls) = run_vcf_stdin(&[&["vcf", "-"][..], &args].concat(), text.as_bytes(), &[])?;
+    assert_eq!(out.stdout, pipe.stdout);
+    assert!(calls.is_empty(), "local questions stay local");
+    let mut sites = json!([
+        {"row":1,"chromosome":"chr1","position":1000,"reference":"A","alternate":"T"},
+        {"row":1,"chromosome":"chr1","position":1000,"reference":"A","alternate":"C"},
+        {"row":2,"chromosome":"chr1","position":1000,"reference":"G","alternate":"A"}
+    ]);
+    let near = command()
+        .arg("vcf")
+        .arg(&path)
+        .args(["--why", "chr1:990 G>T", "--json"])
+        .output()?;
+    assert_eq!(
+        serde_json::from_slice::<Value>(&near.stdout)?,
+        json!({"asked":"chr1:990 G>T","variants":[],"near":sites})
+    );
+    for i in 0..3 {
+        sites[i]["answer"] = json!(if i == 0 { "listed" } else { "hidden" });
+        sites[i]["conditions"] = match i {
+            0 => json!([]),
+            1 => json!([{"text":"genotype != ref","value":"ref","why":"fails"}]),
+            _ => json!([{"text":"quality >= 25","value":"","why":"missing"}]),
+        };
+    }
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout)?,
+        json!({"asked":"1:1,000","variants":sites,"near":[]})
+    );
+    for (asked, options, line) in [
+        ("chr1:1000 a>t", vec![], "Row 1, chr1:1000 A>T, is listed."),
+        (
+            "3",
+            vec!["--filter", "quality < 40"],
+            "Row 3, chr1:1011 T>A, is hidden by one condition: quality < 40. It has 60.",
+        ),
+        ("9,999", vec![], "The file has 3 rows."),
+        ("2:1000", vec![], "The file doesn't have 2:1000."),
+        (
+            "3",
+            vec!["--filter", "gene = BRAF", "--no-lookup"],
+            "Row 3, chr1:1011 T>A, waits for a look-up: gene = BRAF.",
+        ),
+    ] {
+        let out = command()
+            .arg("vcf")
+            .arg(&path)
+            .args(["--why", asked])
+            .args(options)
+            .output()?;
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(String::from_utf8(out.stdout)?.trim(), line);
+    }
+    for bad in ["1:xx", "1:2 A>Q", "1:1,00", "0", "1:12 A>", "1:12 A>T C"] {
+        let out = command()
+            .arg("vcf")
+            .arg(&path)
+            .args(["--why", bad])
+            .output()?;
+        assert_eq!(out.status.code(), Some(2), "{bad}");
+        assert!(
+            String::from_utf8(out.stderr)?.contains("row number"),
+            "{bad}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn why_finds_a_gene_after_lookup() -> Result<(), Box<dyn std::error::Error>> {
+    let text = format!("{GRCH38_HEADER}chr1\t942934\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n");
+    let reply = batch_both(json!([default_ok("chr1|942934|G|T", 1)]));
+    let (out, calls) = run_vcf_stdin(
+        &["vcf", "-", "--why", "BRAF", "--filter", "quality > 90"],
+        text.as_bytes(),
+        &[(200, &reply)],
+    )?;
+    assert!(out.status.success(), "{out:?}");
+    assert_no_vcf_leaks(&calls, &["SECRET_SAMPLE", "BRAF"]);
+    assert_eq!(
+        String::from_utf8(out.stdout)?.trim(),
+        "Row 1, chr1:942934 G>T, is hidden by one condition: quality > 90. It has 30."
+    );
+    Ok(())
+}
+
+#[test]
+fn why_a_place_does_not_send_neighbors() -> Result<(), Box<dyn std::error::Error>> {
+    let text = format!(
+        "{GRCH38_HEADER}chr1\t942933\t.\tC\tA\t10\tPASS\t.\tGT\t0/1\nchr1\t942934\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n"
+    );
+    let reply = batch_both(json!([default_ok("chr1|942934|G|T", 1)]));
+    let (out, calls) = run_vcf_stdin(
+        &["vcf", "-", "--why", "1:942934", "--filter", "gene = TP53"],
+        text.as_bytes(),
+        &[(200, &reply)],
+    )?;
+    assert_no_vcf_leaks(&calls, &["942933", "SECRET_SAMPLE", "TP53"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8(out.stdout)?.trim(),
+        "Row 2, chr1:942934 G>T, is hidden by one condition: gene = TP53. It has BRAF."
+    );
+    Ok(())
+}
+
+#[test]
+fn why_matches_changed_bases_across_padding_but_keeps_the_file_spelling()
+-> Result<(), Box<dyn std::error::Error>> {
+    let text = format!(
+        "{GRCH38_HEADER}chr1\t88\t.\tCCCCCCCCCCCCAG\tCCCCCCCCCCCCAT,CCCCCCCCCCCCTG\t30\tPASS\t.\tGT\t0/2\nchr1\t99\t.\tGAC\tGC\t60\tPASS\t.\tGT\t0/1\n"
+    );
+    for (query, expected) in [
+        (
+            "1:100 a>t",
+            "Row 1, chr1:88 CCCCCCCCCCCCAG>CCCCCCCCCCCCTG, is listed.",
+        ),
+        ("1:99 GA>G", "Row 2, chr1:99 GAC>GC, is listed."),
+        (
+            "1:99 GT>G",
+            "The file doesn't have 1:99 GT>G.\nNearby:\n  Row 2, chr1:99 GAC>GC.",
+        ),
+    ] {
+        let (out, _) = run_vcf_stdin(&["vcf", "-", "--why", query], text.as_bytes(), &[])?;
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(String::from_utf8(out.stdout)?.trim(), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn why_a_known_gene_survives_a_skipped_frequency_lookup() -> Result<(), Box<dyn std::error::Error>>
+{
+    let text = format!("{GRCH38_HEADER}chr1\t942934\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n");
+    let reply = batch_both(json!([default_ok("chr1|942934|G|T", 1)]));
+    let (out, _) = run_vcf_stdin(
+        &[
+            "vcf",
+            "-",
+            "--json",
+            "--why",
+            "BRAF",
+            "--filter",
+            "quality > 90 and gnomad_max_af < 0.01",
+        ],
+        text.as_bytes(),
+        &[(200, &reply)],
+    )?;
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout)?["variants"],
+        json!([{"row":1,"chromosome":"chr1","position":942934,"reference":"G","alternate":"T",
+        "answer":"hidden","conditions":[
+            {"text":"quality > 90","value":"30","why":"fails"},
+            {"text":"gnomad_max_af < 0.01","value":"","why":"waits"}
+        ]}])
+    );
+    Ok(())
+}
+
+#[test]
+fn why_json_warns_of_unknown_genes_and_counts_matches_beyond_ten()
+-> Result<(), Box<dyn std::error::Error>> {
+    let text = format!(
+        "{GRCH38_HEADER}{}chr1\t942935\t.\tG\t<DEL>\t30\tPASS\t.\tGT\t0/1\n",
+        "chr1\t942934\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n".repeat(12)
+    );
+    let reply = batch_both(json!([default_ok("chr1|942934|G|T", 1)]));
+    let (out, _) = run_vcf_stdin(
+        &["vcf", "-", "--json", "--why", "BRAF"],
+        text.as_bytes(),
+        &[(200, &reply)],
+    )?;
+    assert!(out.status.success(), "{out:?}");
+    let data = serde_json::from_slice::<Value>(&out.stdout)?;
+    assert_eq!(data["variants"][9]["row"], 10);
+    assert_eq!(data["variants"][10], Value::Null);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr)?,
+        json!({"more":2,"incomplete":true})
+    );
+    Ok(())
+}
+
+#[test]
+fn why_skips_unasked_lookups_only_in_text() -> Result<(), Box<dyn std::error::Error>> {
+    let text = format!("{GRCH38_HEADER}chr7\t140753336\t.\tA\tG\t30\tPASS\t.\tGT\t0/0\n");
+    let ask = |filter: &str, extra: &[&str]| -> Result<String, Box<dyn std::error::Error>> {
+        let args = [&["vcf", "-", "--why", "1", "--filter", filter][..], extra].concat();
+        let (out, calls) = run_vcf_stdin(&args, text.as_bytes(), &[])?;
+        assert!(calls.is_empty());
+        assert!(out.status.success(), "{out:?}");
+        Ok(String::from_utf8(out.stdout)?)
+    };
+    let gene = "gene = BRAF";
+    let json: Value = serde_json::from_str(&ask(gene, &["--json"])?)?;
+    assert_eq!(
+        json["variants"][0]["conditions"],
+        json!([
+            {"text":gene,"why":"waits","value":""},
+            {"text":"carried by the sample","why":"fails","value":"ref"}
+        ])
+    );
+    assert_eq!(
+        ask(gene, &[])?,
+        "Row 1, chr7:140753336 A>G, is hidden because the sample doesn't carry it.\n"
+    );
+    assert_eq!(
+        ask("quality > 40 and gene = BRAF", &["--no-lookup"])?,
+        "Row 1, chr7:140753336 A>G, is hidden by 2 conditions:\n  quality > 40. It has 30.\n  carried by the sample. It has ref.\n"
+    );
+    Ok(())
+}
+
+#[test]
+fn why_lists_nearby_alleles_once_under_one_heading() -> Result<(), Box<dyn std::error::Error>> {
+    let text = format!("{GRCH38_HEADER}chr7\t12\t.\tA\tG,C\t30\tPASS\t.\tGT\t0/1\n");
+    for (asked, expected) in [
+        (
+            "7:13",
+            "The file doesn't have 7:13.\nNearby:\n  Row 1, chr7:12 A>G.\n  Row 1, chr7:12 A>C.\n",
+        ),
+        ("99", "The file has 1 row.\n"),
+    ] {
+        let (out, _) = run_vcf_stdin(&["vcf", "-", "--why", asked], text.as_bytes(), &[])?;
+        assert_eq!(String::from_utf8(out.stdout)?, expected);
+    }
+    Ok(())
 }

@@ -2,8 +2,9 @@
 
 use super::super::filter::{Answer, Field, Kind, Owner, Value, number};
 use super::super::tumor::{USES, filter_word};
-use super::frequency::{ANSWERS, COMPARED};
+use super::frequency::{ANSWERS, COMPARED, GROUPS};
 use super::header::strip_chr_prefix;
+use super::present::WITHOUT;
 use super::reply::{
     CONSEQUENCES, INHERITED_ORDER, INHERITED_TERMS, TUMOR_ORDER, TUMOR_TERMS, bare_protein,
     consequence_word, covered_consequences,
@@ -32,6 +33,10 @@ pub enum Column {
     AlleleFraction,
     /// The same as the caller states it: AF, VAF or FREQ.
     CallerFraction,
+    /// Whether the caller passed this change as somatic.
+    CallerSomatic,
+    /// The same once the paired caller is known.
+    Somatic(super::Caller),
     /// How many of the sample's reads show the allele.
     AltReads,
     /// QUAL.
@@ -77,6 +82,10 @@ pub enum Column {
     GnomadMaxGroup,
     /// The alleles that gnomAD read in that group.
     GnomadMaxAn,
+    /// The highest frequency across all nine groups with at least 2,000 alleles.
+    GnomadAnyGroupAf,
+    /// The group with that frequency, when positive.
+    GnomadAnyGroup,
     /// gnomAD's frequency in everybody.
     GnomadAf,
     /// People with two copies in gnomAD.
@@ -184,6 +193,7 @@ impl Column {
     pub(super) fn is_of(self, value: Self) -> bool {
         match (self, value) {
             (Self::At(role, _, reading), Self::Of(of, wanted)) => (role, reading) == (of, wanted),
+            (Self::Somatic(_), Self::CallerSomatic) => true,
             (Self::Trio(word, _), Self::Family(wanted)) => word == wanted,
             _ => self == value,
         }
@@ -220,6 +230,7 @@ impl Column {
                 | Self::ClinVarId
                 | Self::GnomadMaxAf
                 | Self::GnomadMaxAn
+                | Self::GnomadAnyGroupAf
                 | Self::GnomadAf
                 | Self::GnomadHom
                 | Self::GnomadHemi
@@ -230,6 +241,7 @@ impl Column {
     /// The header of the table's column with this value, if it isn't the field's name.
     pub(super) fn header(self) -> Option<&'static str> {
         match self {
+            Self::Family(FamilyWord::TwoHits) => Some("matched"),
             Self::Chromosome => Some("chrom"),
             Self::Position => Some("pos"),
             Self::Protein => Some("protein.hgvs_p"),
@@ -238,10 +250,19 @@ impl Column {
         }
     }
 
+    pub(crate) fn two_hits(self) -> bool {
+        matches!(
+            self,
+            Self::Family(FamilyWord::TwoHits) | Self::Trio(FamilyWord::TwoHits, _)
+        )
+    }
+
     /// The part of an annotation reply that holds the value, unless the file does.
     pub fn reply_field(self) -> Option<&'static str> {
         match self {
-            Self::Gene => Some("names.gene"),
+            Self::Gene | Self::Family(FamilyWord::TwoHits) | Self::Trio(FamilyWord::TwoHits, _) => {
+                Some("names.gene")
+            }
             Self::Consequence => Some("names.consequence"),
             Self::Transcript => Some("names.transcript"),
             Self::Protein => Some("names.protein.hgvs_p"),
@@ -257,6 +278,8 @@ impl Column {
             | Self::GnomadMaxAf
             | Self::GnomadMaxGroup
             | Self::GnomadMaxAn
+            | Self::GnomadAnyGroupAf
+            | Self::GnomadAnyGroup
             | Self::GnomadLeftOutAf => Some("gnomad.groups"),
             Self::GnomadAf => Some("gnomad.frequency"),
             Self::GnomadHom => Some("gnomad.homozygotes"),
@@ -283,6 +306,7 @@ const fn field(
         also,
         plain: |text| text,
         covers: |_| &[],
+        without: &[],
         owners: &[],
     }
 }
@@ -294,7 +318,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "pass",
         Kind::Flag,
         &["passed"],
-        "FILTER is PASS. Unknown when it is a dot, because no filter was run.",
+        "FILTER is PASS. Missing when it is a dot, because no filter was run.",
         "pass",
     ),
     field(
@@ -302,7 +326,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "filter",
         Kind::Text,
         &["filters"],
-        "Any name in the FILTER column, such as PASS. Unknown when it is a dot.",
+        "Any name in the FILTER column, such as PASS. Missing when it is a dot.",
         "not filter = LowQual",
     ),
     Field {
@@ -360,6 +384,14 @@ pub static COLUMNS: &[Field<Column>] = &[
             "caller_fraction >= 0.2",
         )
     },
+    field(
+        Column::CallerSomatic,
+        "caller_somatic",
+        Kind::Flag,
+        &[],
+        "The caller passed this change as somatic in a tumor and normal pair. Reads Mutect2 or DRAGEN FILTER, Strelka2 SOMATIC, VarDict STATUS or VarScan2 SS. Filtered calls give no. Use caller_somatic = missing when the header or the row cannot tell.",
+        "caller_somatic",
+    ),
     Field {
         owners: &ALT_READS,
         ..field(
@@ -394,6 +426,14 @@ pub static COLUMNS: &[Field<Column>] = &[
         &["x_linked", "xlinked", "x_recessive", "hemizygous"],
         "A boy has this allele on X, his mother has one copy and his father none. Needs the child and both parents, and the child's sex.",
         "x_from_mother and well_read",
+    ),
+    field(
+        Column::Family(FamilyWord::TwoHits),
+        "two_hits",
+        Kind::Flag,
+        &[],
+        "Two different changes in one gene on opposite copies in the child. Both must pass the other conditions. Needs the gene from a lookup and either transmission from different parents or opposite phase within one PS.",
+        "pass and two_hits",
     ),
     field(
         Column::Family(FamilyWord::WellRead),
@@ -493,22 +533,28 @@ pub static COLUMNS: &[Field<Column>] = &[
             "gene = BRAF and protein = V600E",
         )
     },
-    field(
-        Column::ClinVar,
-        "clinvar",
-        Kind::Terms(INHERITED_TERMS),
-        &["classification", "significance", "clnsig", "germline"],
-        "Looked up. The whole text of ClinVar's classification for inherited disease. ClinVar joins several terms with / or ; as in \"Pathogenic/Likely pathogenic\". Their order doesn't matter, and Likely_pathogenic works too. = and in compare the whole text. has finds one of its terms, alone or with others, and \"Pathogenic, low penetrance\" counts as Pathogenic too. A variant that ClinVar doesn't list is kept by not clinvar = \"Benign\" and found by clinvar = missing. So is one that ClinVar lists only together with others or as a haplotype, because it has no classification of its own. The summary counts those that a filter leaves out for that.",
-        "clinvar has (\"Pathogenic\", \"Likely pathogenic\")",
-    ),
-    field(
-        Column::ClinVarTumor,
-        "clinvar_tumor",
-        Kind::Terms(TUMOR_TERMS),
-        &["somatic", "oncogenicity", "oncogenic"],
-        "Looked up. The whole text of ClinVar's somatic or oncogenicity classification, or with has one of its terms.",
-        "clinvar_tumor = \"Oncogenic\"",
-    ),
+    Field {
+        without: WITHOUT,
+        ..field(
+            Column::ClinVar,
+            "clinvar",
+            Kind::Terms(INHERITED_TERMS),
+            &["classification", "significance", "clnsig", "germline"],
+            "Looked up. The whole text of ClinVar's classification for inherited disease. ClinVar joins several terms with / or ; as in \"Pathogenic/Likely pathogenic\". Their order doesn't matter, and Likely_pathogenic works too. = and in compare the whole text. has finds one of its terms, alone or with others, and \"Pathogenic, low penetrance\" counts as Pathogenic too. A variant that ClinVar doesn't list is kept by not clinvar = \"Benign\" and found by clinvar = missing. So is one that ClinVar lists only together with others or as a haplotype, because it has no classification of its own. The summary counts those that a filter leaves out for that. The words for no value split missing into its reasons, as in clinvar = \"No record\". \"None found\" stands for that if the service can't tell whether ClinVar has the variant in another record, and then nobody can judge \"No record\". \"No classification\" is a record without an inherited one.",
+            "clinvar has (\"Pathogenic\", \"Likely pathogenic\")",
+        )
+    },
+    Field {
+        without: WITHOUT,
+        ..field(
+            Column::ClinVarTumor,
+            "clinvar_tumor",
+            Kind::Terms(TUMOR_TERMS),
+            &["somatic", "oncogenicity", "oncogenic"],
+            "Looked up. The whole text of ClinVar's somatic or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and \"No classification\" is a record without one for tumors.",
+            "clinvar_tumor = \"Oncogenic\"",
+        )
+    },
     Field {
         plain: filter_word,
         ..field(
@@ -549,7 +595,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "gnomad",
         Kind::Choice(ANSWERS),
         &["gnomad_status"],
-        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero, which comes from the compared groups and can be missing.",
+        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero and gnomad_any_group_af on zero. Both need a large enough group to report 0.",
         "gnomad in (zero, not_seen)",
     ),
     field(
@@ -591,6 +637,22 @@ pub static COLUMNS: &[Field<Column>] = &[
         &["grpmax_an", "popmax_an", "gnomad_an", "allele_number"],
         "Looked up. The alleles that gnomAD read in that group. Under 2,000, a high frequency can come from a few people. Missing if none of the groups has the variant.",
         "gnomad_max_af < 0.01 or gnomad_max_an < 2000",
+    ),
+    field(
+        Column::GnomadAnyGroupAf,
+        "gnomad_any_group_af",
+        Kind::Number,
+        &[],
+        "Looked up. The highest frequency, from 0 to 1, across all nine gnomAD groups with at least 2,000 alleles each, including the three that rare leaves out. Missing if none that large reports a frequency. Always 0 for not_seen.",
+        "gnomad_any_group_af < 0.01",
+    ),
+    field(
+        Column::GnomadAnyGroup,
+        "gnomad_any_group",
+        Kind::Choice(GROUPS),
+        &[],
+        "Looked up. The group with the frequency in gnomad_any_group_af. A tie favors a group that rare counts over Finnish (fin), Ashkenazi Jewish (asj) or remaining people (remaining). Missing for a zero or missing frequency.",
+        "gnomad_any_group = asj",
     ),
     field(
         Column::GnomadAf,
@@ -659,7 +721,7 @@ impl<'a, 'r> Allele<'a, 'r> {
     pub(super) fn text(&self, column: Column) -> String {
         let sample = |key| self.sample.as_ref().and_then(|sample| sample.get(key));
         match self.value(column) {
-            Value::Missing | Value::Unknown => String::new(),
+            Value::Missing | Value::Unknown | Value::Without { .. } => String::new(),
             Value::Flag(flag) => flag.to_string(),
             Value::Text(text) => text.to_owned(),
             Value::Texts(texts) => texts.join(";"),
@@ -701,6 +763,8 @@ impl<'a, 'r> Allele<'a, 'r> {
             Column::Pass if matches!(row.filters, "" | ".") => None,
             Column::Pass => Some(Value::Flag(row.filters == "PASS")),
             Column::Filter => names(row.filters),
+            Column::CallerSomatic => None,
+            Column::Somatic(caller) => caller.somatic(row, self.place).map(Value::Flag),
             Column::Depth => self.depth().map(Value::Number),
             Column::GenotypeQuality => sample("GQ").and_then(number).map(Value::Number),
             Column::Genotype if self.sample.is_some_and(Sample::no_reads) => None,

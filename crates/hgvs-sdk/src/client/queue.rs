@@ -132,6 +132,15 @@ impl Client {
 }
 
 impl<T> BatchQueue<T> {
+    // Leave room for scheduling and shutdown inside the 50 ms cancellation budget.
+    fn tick(&self) -> Duration {
+        if self.client.cancel.is_some() {
+            Duration::from_millis(10)
+        } else {
+            TICK
+        }
+    }
+
     fn waits_for_limit(&self) -> bool {
         self.ask.is_some() && self.client.limits().is_none()
     }
@@ -307,7 +316,7 @@ impl<T: Send + 'static> BatchQueue<T> {
         match &self.ask {
             Some(Ask::Here) => self.client.clone().learn_limits(),
             Some(Ask::There(answered))
-                if answered.recv_timeout(TICK) == Err(RecvTimeoutError::Timeout) =>
+                if answered.recv_timeout(self.tick()) == Err(RecvTimeoutError::Timeout) =>
             {
                 return;
             }
@@ -364,7 +373,7 @@ impl<T: Send + 'static> BatchQueue<T> {
             if let Some(worker) = self.busy.front() {
                 let answer = match self.early.take() {
                     Some(answer) => Ok(answer),
-                    None => worker.output.recv_timeout(TICK),
+                    None => worker.output.recv_timeout(self.tick()),
                 };
                 let (answer, last) = match answer {
                     Ok(answer) => answer,

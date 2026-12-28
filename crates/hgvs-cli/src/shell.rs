@@ -51,7 +51,7 @@ pub(super) struct Shell {
     /// Read lines from any input without line editing (for scripts or tests).
     #[arg(long)]
     pub(super) force_interactive: bool,
-    /// Save command history to $XDG_STATE_HOME/hgvs/history (mode 0600). Off by default because variants can be sensitive.
+    /// Save history to $XDG_STATE_HOME/hgvs/history. On Windows the default folder is %LOCALAPPDATA%. Off by default because variants can be sensitive.
     #[arg(long)]
     save_history: bool,
 }
@@ -92,12 +92,25 @@ impl History {
         let path = history_path().ok_or_else(|| {
             Box::new(ErrorEnvelope::new(
                 "invalid_config",
-                "Cannot locate history directory. Set XDG_STATE_HOME or HOME to an absolute path.",
+                if cfg!(windows) {
+                    "Cannot locate history directory. Set XDG_STATE_HOME or LOCALAPPDATA to an absolute path."
+                } else {
+                    "Cannot locate history directory. Set XDG_STATE_HOME or HOME to an absolute path."
+                },
             ))
         })?;
+        #[cfg(windows)]
+        hgvs_sh::disk_path(&path)
+            .map_err(|err| Box::new(ErrorEnvelope::new("io_error", &err.to_string())))?;
         let mut entries = Vec::new();
         match fs::read_to_string(&path) {
             Ok(text) => {
+                #[cfg(windows)]
+                if !inside_profile(&path) {
+                    stderr::write_line(
+                        "Others may be able to read this history file. Check its permissions or run without --save-history.",
+                    );
+                }
                 for line in text.lines() {
                     if contains_url_userinfo(line) {
                         continue;
@@ -255,9 +268,43 @@ fn open_private_history(path: &Path) -> io::Result<fs::File> {
     Ok(file)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn inside_profile(path: &Path) -> bool {
+    let Some(profile) = env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .and_then(|dir| dir.canonicalize().ok())
+    else {
+        return false;
+    };
+    path.canonicalize()
+        .is_ok_and(|file| file.starts_with(profile))
+}
+
+#[cfg(windows)]
 fn open_private_history(path: &Path) -> io::Result<fs::File> {
-    OpenOptions::new().create(true).append(true).open(path)
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = OpenOptions::new();
+    options.append(true).share_mode(0);
+    match options.create_new(true).open(path) {
+        Ok(file) => {
+            if let Err(error) = super::config::protect(path) {
+                drop(file);
+                let _ = fs::remove_file(path);
+                return Err(error);
+            }
+            Ok(file)
+        }
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            options.create_new(false).open(path)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_private_history(path: &Path) -> io::Result<fs::File> {
+    OpenOptions::new().append(true).create(true).open(path)
 }
 
 fn has_any_option(opts: &ClientOptions) -> bool {

@@ -20,6 +20,7 @@ from typing import Any
 import zipfile
 
 import pytest
+from check_connect import CONSOLE, interrupt
 
 from server import (
     SAMPLE_INFO,
@@ -47,7 +48,7 @@ def test_package_installed_from_wheel_with_licenses_py_typed_and_no_cli() -> Non
 
     # No CLI entrypoint shipped by the Python wheel.
     bin_dir = Path(sys.executable).parent
-    assert not (bin_dir / "hgvs").exists(), "Python package must not ship the hgvs CLI"
+    assert not (bin_dir / ("hgvs.exe" if os.name == "nt" else "hgvs")).exists(), "Python package must not ship the hgvs CLI"
 
     wheel_env = os.environ.get("HGVS_WHEEL_PATH", "")
     assert wheel_env, "HGVS_WHEEL_PATH must point to the built wheel"
@@ -970,14 +971,14 @@ with hgvs.Client(url=url, timeout_ms=15000, max_retries=0) as client:
 
     with LoopbackServer(handler=hold_open) as server:
         proc = subprocess.Popen(
-            [sys.executable, "-c", script, server.url],
+            [sys.executable, "-c", script, server.url], **CONSOLE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
         )
         try:
             assert request_arrived.wait(timeout=10.0), "Child process did not send request in time"
-            proc.send_signal(signal.SIGINT)
+            interrupt(proc.pid)
             stdout, stderr = proc.communicate(timeout=5.0)
         finally:
             release_server.set()
@@ -1030,14 +1031,14 @@ with hgvs.Client(url=url, timeout_ms=15000, max_retries=0) as client:
 """
     try:
         proc = subprocess.Popen(
-            [sys.executable, "-c", script, f"https://127.0.0.1:{port}"],
+            [sys.executable, "-c", script, f"https://127.0.0.1:{port}"], **CONSOLE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
         )
         try:
             assert accepted.wait(timeout=10.0), "Child did not connect for TLS handshake"
-            proc.send_signal(signal.SIGINT)
+            interrupt(proc.pid)
             stdout, stderr = proc.communicate(timeout=5.0)
         finally:
             release.set()
@@ -1092,7 +1093,7 @@ with hgvs.Client(url=url, batch_size=1, parallel=1, timeout_ms=15000, max_retrie
 """
         with LoopbackServer(handler=handler) as server:
             proc = subprocess.Popen(
-                [sys.executable, "-c", script, server.url],
+                [sys.executable, "-c", script, server.url], **CONSOLE,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -1101,7 +1102,7 @@ with hgvs.Client(url=url, batch_size=1, parallel=1, timeout_ms=15000, max_retrie
             try:
                 assert arrived.wait(timeout=10.0), f"Child did not send request ({reply_mode})"
                 sent_at = time.monotonic()
-                proc.send_signal(signal.SIGINT)
+                interrupt(proc.pid)
                 assert proc.stdout is not None
                 line = proc.stdout.readline().strip()
                 elapsed = time.monotonic() - sent_at
@@ -1180,7 +1181,7 @@ with hgvs.Client(url=url, timeout_ms=15000, max_retries=0) as client:
 """
     with LoopbackServer(handler=handler) as server:
         proc = subprocess.Popen(
-            [sys.executable, "-c", script, server.url, json.dumps(worker_variants), main_variant],
+            [sys.executable, "-c", script, server.url, json.dumps(worker_variants), main_variant], **CONSOLE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -1189,7 +1190,7 @@ with hgvs.Client(url=url, timeout_ms=15000, max_retries=0) as client:
             workers_arrived.wait()
             assert main_arrived.wait(timeout=10.0), "Main thread did not reach server"
             sent_at = time.monotonic()
-            proc.send_signal(signal.SIGINT)
+            interrupt(proc.pid)
             assert proc.stdout is not None
             first_line = proc.stdout.readline().strip()
             elapsed = time.monotonic() - sent_at
@@ -1271,7 +1272,7 @@ with hgvs.Client(url=url) as client:
 """
     with LoopbackServer() as server:
         proc = subprocess.run(
-            [sys.executable, "-c", script, server.url],
+            [sys.executable, "-c", script, server.url], **CONSOLE,
             capture_output=True,
             text=True,
             timeout=30.0,
@@ -1372,6 +1373,8 @@ fields = ["clinvar.records.variant_id"]
             encoding="utf-8",
         )
         clean_env = {"PATH": os.environ.get("PATH", ""), "HGVS_API_KEY": ""}
+        if os.name == "nt":
+            clean_env["SystemRoot"] = os.environ["SystemRoot"]
         variants = ["NM_999999999.1:c.4G>A", "NM_999999999.1:c.5A>T", "NM_999999999.1:c.6C>G"]
         genomic = "NC_000001.11:g.2000000C>T"
 
@@ -2072,8 +2075,8 @@ def test_plain_http_on_a_private_network_needs_permission(monkeypatch: pytest.Mo
 
     variant = "NC_000001.11:g.942934G>T"
     with LoopbackServer() as server:
-        # 0.0.0.0 reaches this computer, but isn't one of the names for it that the client knows.
-        url = server.url.replace("127.0.0.1", "0.0.0.0")
+        # LOCALHOST reaches this computer, but isn't one of the names for it that the client knows.
+        url = server.url.replace("127.0.0.1", "LOCALHOST")
         with pytest.raises(hgvs.ConfigError, match="allow_insecure_http"):
             hgvs.Client(url=url)
         with pytest.raises(hgvs.ConfigError):
@@ -2120,7 +2123,7 @@ def test_an_unsupported_system_gets_a_sentence_that_says_what_to_use_instead() -
     assert done.returncode == 1
     assert re.fullmatch(
         r"ImportError: hgvs-sh doesn't support this system \(.+\)\. Use macOS 11 or later, or Linux with glibc 2\.28 or later, "
-        r"on x86-64 or arm64: WSL on Windows, and Debian instead of Alpine\.",
+        r"on x86-64 or arm64, or Windows on x64\. Use Debian instead of Alpine\.",
         done.stderr.splitlines()[-1],
     )
 
@@ -2182,8 +2185,8 @@ def test_python_guide_passes_strict_type_checks(tmp_path: Path) -> None:
     )
 
     bin_dir = Path(sys.executable).parent
-    mypy = bin_dir / "mypy"
-    pyright = bin_dir / "pyright"
+    mypy = bin_dir / ("mypy.exe" if os.name == "nt" else "mypy")
+    pyright = bin_dir / ("pyright.exe" if os.name == "nt" else "pyright")
     assert mypy.is_file() and pyright.is_file(), f"mypy and pyright must be installed in {bin_dir}"
 
     mypy_done = subprocess.run(

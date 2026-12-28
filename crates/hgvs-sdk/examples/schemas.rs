@@ -10,6 +10,10 @@ use hgvs_sh::{
     TranscriptsBatchRequest, TranscriptsRequest, ValidationBatchRequest, ValidationBatchResponse,
     ValidationRequest, ValidationResponse,
 };
+use hgvs_sh::{
+    VcfError, VcfProgress, VcfRow,
+    vcf::{Choices, DiagramData, Note, NoteCounts, Shown, Unreadables},
+};
 use schemars::{Schema, schema_for};
 use serde_json::{Value, json};
 use std::{env, fs, io, path::Path};
@@ -27,20 +31,10 @@ fn transcripts(mut schema: Value, batch: bool) -> io::Result<Schema> {
         .as_object_mut()
         .ok_or(io::ErrorKind::InvalidData)?;
     for key in [
-        "ClinVar",
-        "ClinVarRecord",
-        "ClinVarClassification",
-        "ClinVarCondition",
-        "ClinVarSubmission",
-        "OnlyTogether",
-        "ClinVarCombination",
-        "ClinVarPartner",
-        "AsHaplotype",
-        "ListedByName",
+        // ReadAs can still refer to ClinVar through also_listed.
         "Gnomad",
         "GnomadGroup",
         "GnomadStatus",
-        "NoMatch",
         "SameNumber",
         "NamePrediction",
         "ProteinPrediction",
@@ -104,11 +98,71 @@ fn transcripts(mut schema: Value, batch: bool) -> io::Result<Schema> {
     Schema::try_from(schema).map_err(io::Error::other)
 }
 
+// Local file types describe the JSON returned to callers, including omitted fields.
+fn output<T: schemars::JsonSchema>() -> Schema {
+    schemars::generate::SchemaSettings::draft2020_12()
+        .for_serialize()
+        .into_generator()
+        .into_root_schema_for::<T>()
+}
+
+fn frame_schema() -> Schema {
+    use hgvs_sh::vcf::TableColumn;
+    let mut fields = serde_json::Map::new();
+    for c in TableColumn::all() {
+        let kind = c.values().kind();
+        let mut names = vec![c.name().to_string()];
+        let meaning = match c {
+            TableColumn::Field(f) | TableColumn::Of(f, _) => {
+                names.extend(f.owners.iter().map(|o| format!("{}.{}", o.name, f.name)));
+                f.meaning
+            }
+            TableColumn::Only(f) => f.meaning,
+        };
+        for name in names {
+            fields.insert(name, json!({"type":[kind,"null"],"description":meaning}));
+        }
+    }
+    schemars::json_schema!({"title":"VcfColumns","type":"object","properties":fields})
+}
+
+fn file_schemas() -> impl Iterator<Item = (&'static str, Schema)> {
+    #[cfg(feature = "excel")]
+    use hgvs_sh::{TableError, table};
+    #[cfg(feature = "excel")]
+    let tables = [
+        ("table/plan", output::<table::Plan>()),
+        ("table/row", output::<table::OneRow>()),
+        ("table/rows", output::<Vec<table::OneRow>>()),
+        ("table/page", output::<table::Rows>()),
+        ("table/reasons", output::<Vec<table::OneReason>>()),
+        ("table/differences", output::<Vec<table::Difference>>()),
+        ("table/summary", output::<table::Summary>()),
+        ("table/saved", output::<table::Saved>()),
+        ("table/error", output::<TableError>()),
+    ];
+    #[cfg(not(feature = "excel"))]
+    let tables: [(&str, Schema); 0] = [];
+    tables.into_iter().chain([
+        ("vcf/columns", frame_schema()),
+        ("vcf/row", output::<VcfRow>()),
+        ("vcf/allele", output::<Shown>()),
+        ("vcf/choices", output::<Choices>()),
+        ("vcf/diagram", output::<DiagramData>()),
+        ("vcf/note", output::<Note>()),
+        ("vcf/note-counts", output::<NoteCounts>()),
+        ("vcf/progress", output::<VcfProgress>()),
+        ("vcf/unreadable", output::<Unreadables>()),
+        ("vcf/error", output::<VcfError>()),
+    ])
+}
+
 fn main() -> io::Result<()> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
     let check = env::args().nth(1).as_deref() == Some("--check");
     if !check {
-        fs::create_dir_all(&dir)?;
+        fs::create_dir_all(dir.join("vcf"))?;
+        fs::create_dir_all(dir.join("table"))?;
     }
     for (name, mut schema) in [
         ("info", schema_for!(ServiceInfo)),
@@ -172,8 +226,15 @@ fn main() -> io::Result<()> {
         ("c-to-p-batch-request", schema_for!(CToPBatchRequest)),
         ("c-to-p-batch-response", schema_for!(CToPBatchResponse)),
         ("error", schema_for!(ErrorEnvelope)),
-    ] {
-        let reading = if name.ends_with("request") {
+    ]
+    .into_iter()
+    .chain(file_schemas())
+    {
+        let reading = if name.starts_with("table/") {
+            "A result from the local table reader."
+        } else if name.starts_with("vcf/") {
+            "A result from the local VCF reader."
+        } else if name.ends_with("request") {
             "This schema is closed: send only the fields it lists."
         } else {
             "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch."

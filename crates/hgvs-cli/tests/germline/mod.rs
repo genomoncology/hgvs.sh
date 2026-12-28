@@ -86,7 +86,6 @@ fn saved_profile_and_sdk_keep_order_through_a_refusal() {
     let batch = batch_reply.to_string();
     let expected = json!({
         "variants": inputs,
-        "assembly": "GRCh38",
         "transcripts": "canonical",
         "fields": [FIELD]
     });
@@ -137,7 +136,7 @@ fn saved_profile_and_sdk_keep_order_through_a_refusal() {
     assert_eq!(calls.len(), 2);
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        request()
+        json!({"variant":"test","transcripts":"canonical","fields":[FIELD]})
     );
     assert_eq!(
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),

@@ -1,5 +1,6 @@
 #!/bin/sh
 # Install the hgvs command from a verified release folder, HTTPS mirror, or local files.
+# An http:// mirror needs --allow-insecure-http, because others on the network could change what comes.
 #
 #   HGVS_INSTALL_URL=/path/to/release sh install.sh
 #   sh install.sh --archive hgvs-0.1.0-linux-x86_64.tar.gz --checksums SHA256SUMS
@@ -13,6 +14,7 @@ main() {
 	INSTALL_DIR=${HGVS_INSTALL_DIR:-${HOME:-}/.local/bin}
 	ARCHIVE=
 	CHECKSUMS=
+	ALLOW_HTTP=
 
 	die() {
 		printf 'hgvs install: %s\n' "$*" >&2
@@ -20,7 +22,7 @@ main() {
 	}
 
 	usage() {
-		echo 'usage: install.sh [--version X.Y.Z] [--dir DIR] [--archive FILE --checksums FILE]'
+		echo 'usage: install.sh [--version X.Y.Z] [--dir DIR] [--allow-insecure-http] [--archive FILE --checksums FILE]'
 	}
 
 	while [ $# -gt 0 ]; do
@@ -44,6 +46,10 @@ main() {
 			[ $# -ge 2 ] || die '--checksums requires a value'
 			CHECKSUMS=$2
 			shift 2
+			;;
+		--allow-insecure-http)
+			ALLOW_HTTP=1
+			shift
 			;;
 		-h | --help)
 			usage
@@ -117,12 +123,19 @@ main() {
 		case $BASE in
 		file:///*) BASE=${BASE#file://} ;;
 		esac
+		PROTOCOLS='=https'
 		case $BASE in
-		https://*)
-			command -v curl >/dev/null 2>&1 || die 'curl is required for HTTPS downloads'
-			curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL "$BASE/$ASSET" -o "$archive_path" \
+		https://* | http://*)
+			case $BASE in
+			http://*)
+				[ -n "$ALLOW_HTTP" ] || die "others on the network could change what comes from $BASE. Use https://, or accept that with --allow-insecure-http"
+				PROTOCOLS='=http,https'
+				;;
+			esac
+			command -v curl >/dev/null 2>&1 || die 'curl is required for downloads'
+			curl --proto "$PROTOCOLS" --proto-redir "$PROTOCOLS" --tlsv1.2 -fsSL "$BASE/$ASSET" -o "$archive_path" \
 				|| die "could not download $BASE/$ASSET"
-			curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL "$BASE/SHA256SUMS" -o "$checksums_path" \
+			curl --proto "$PROTOCOLS" --proto-redir "$PROTOCOLS" --tlsv1.2 -fsSL "$BASE/SHA256SUMS" -o "$checksums_path" \
 				|| die 'could not download SHA256SUMS; refusing unverified install'
 			;;
 		*://*)

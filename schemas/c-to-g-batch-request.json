@@ -28,7 +28,6 @@
   "additionalProperties": false,
   "required": [
     "variants",
-    "assembly",
     "normalize"
   ],
   "$defs": {

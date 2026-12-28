@@ -17,6 +17,8 @@ use super::{COLUMNS, Column, Row};
 #[derive(Clone, Debug)]
 pub struct RowFilter {
     filter: Filter<Column>,
+    pub(crate) pairs: Option<super::Trio>,
+    pub(super) pair_step: usize,
     /// It also takes the classifications close to those that the filter asks for. None if it asks
     /// for none.
     wider: Option<Filter<Column>>,
@@ -29,6 +31,7 @@ pub struct RowFilter {
     looks_up: bool,
     only_carried: bool,
     left_out_by_share: bool,
+    has_names: bool,
 }
 
 /// How to find the alleles that the filter leaves out because gnomAD can't say how common they are.
@@ -98,6 +101,7 @@ impl<'a> AlleleValues<'a> for Allele<'a, '_> {
 /// What the file alone says about one alternate allele.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Screened {
+    pub(crate) origin: Option<super::family::hits::Origin>,
     /// The answers that a lookup could still give.
     pub outlook: Outlook,
     /// The allele is left out only because the sample has no copy of it.
@@ -111,21 +115,48 @@ pub struct Screened {
 impl RowFilter {
     /// `samples` holds the places of the samples to read. With none, every sample field is
     /// missing. With several, only the first counts for now.
-    pub fn new(filter: Filter<Column>, samples: Vec<usize>) -> Self {
+    pub fn new(mut filter: Filter<Column>, samples: Vec<usize>) -> Self {
+        let pairs = filter.read_fields().into_iter().find_map(|c| match c {
+            Column::Trio(super::FamilyWord::TwoHits, trio) => Some(trio),
+            _ => None,
+        });
+        let pair_step = pairs.map_or(0, |_| filter.steps_before(&Column::two_hits));
+        if pairs.is_some() {
+            filter.defer(&Column::two_hits);
+        }
         let looks_up = filter.names(&|column| column.reply_field().is_some());
         Self {
+            pairs,
+            pair_step,
             only_carried: only_carried(&filter, looks_up, &samples),
             looks_up,
-            wider: filter
-                .names(&is_classification)
+            wider: (pairs.is_none() && filter.names(&is_classification))
                 .then(|| filter.widened(&near)),
-            unsaid: Unsaid::new(&filter),
+            unsaid: if pairs.is_some() {
+                None
+            } else {
+                Unsaid::new(&filter)
+            },
             beside: None,
             shares: Share::all(&filter),
             filter,
             samples,
             left_out_by_share: false,
+            has_names: false,
         }
+    }
+
+    /// Whether the service has ClinVar's list of names, as `clinvar_combinations` in its `/info`
+    /// says. Without it nobody can tell "no record" from a record under another name.
+    #[must_use]
+    pub fn with_names(mut self, has_names: bool) -> Self {
+        self.has_names = has_names;
+        self
+    }
+
+    /// Whether the service has that list, as far as anybody said.
+    pub fn has_names(&self) -> bool {
+        self.has_names
     }
 
     /// Keep instead the passed alleles that this filter leaves out only because nobody counted
@@ -166,9 +197,15 @@ impl RowFilter {
         self.samples.first().copied()
     }
 
+    /// Frequency and classification questions can eliminate a candidate before asking
+    /// for its gene. Transcript questions already need names in the first reply.
+    pub(crate) fn before_gene(&self) -> bool {
+        self.pairs.is_some() && self.looks_up && !self.reads_transcripts()
+    }
+
     /// Whether any condition needs a lookup.
     pub fn looks_up(&self) -> bool {
-        self.looks_up
+        self.looks_up || self.pairs.is_some()
     }
 
     /// Whether only the alleles that the sample carries count. That is so for a filter that looks
@@ -207,6 +244,9 @@ impl RowFilter {
                 fields.push(field);
             }
         }
+        if self.pairs.is_some() && !fields.contains(&"names.gene") {
+            fields.push("names.gene");
+        }
         if self.unsaid.is_some() {
             fields.push("gnomad.reason");
         }
@@ -234,7 +274,8 @@ impl RowFilter {
             return None;
         }
         let (others, _) =
-            Reply::new(reply).pairs_by_step(&unsaid.others, &|c| allele.value(c), &|_| false);
+            self.reply(reply)
+                .pairs_by_step(&unsaid.others, &|c| allele.value(c), &|_| false);
         (others == Pairs::same(Answer::Yes)).then_some(reason)
     }
 
@@ -253,6 +294,7 @@ impl RowFilter {
                 answer => answer.into(),
             };
             return Screened {
+                origin: None,
                 outlook,
                 not_carried: false,
                 doubts: Doubts::NONE,
@@ -270,7 +312,14 @@ impl RowFilter {
         } else {
             0
         };
+        let origin = self.pairs.and_then(|trio| trio.origin(allele));
+        let outlook = if self.pairs.is_some() && origin.is_none() {
+            Answer::No.into()
+        } else {
+            outlook
+        };
         Screened {
+            origin,
             outlook,
             not_carried: counts == Some(Answer::No) && allele.is_alternate(),
             doubts: if self.shares.is_empty() {
@@ -317,7 +366,11 @@ impl RowFilter {
         reply: &AnnotationResult,
         transcript: Option<&TranscriptName>,
     ) -> Answer {
-        let reply = Reply::of_transcript(reply, transcript.filter(|row| !no_overlap(row)));
+        let reply = Reply::of_transcript(
+            reply,
+            transcript.filter(|row| !no_overlap(row)),
+            self.has_names,
+        );
         self.eval_source(allele, Source::Reply(&reply), false).0
     }
 
@@ -328,7 +381,7 @@ impl RowFilter {
         allele: &impl AlleleValues<'a>,
         reply: &'r AnnotationResult,
     ) -> Vec<(&'r str, Option<&'r str>)> {
-        let each = Reply::new(reply).each_name().filter(|(_, alone)| {
+        let each = self.reply(reply).each_name().filter(|(_, alone)| {
             self.eval_source(allele, Source::Reply(alone), false).0 == Answer::Yes
         });
         each.map(|(name, _)| name).collect()
@@ -359,7 +412,7 @@ impl RowFilter {
             return None;
         }
         let in_file = |column| allele.value(column);
-        Reply::new(reply).near_miss(&self.filter, wider, &in_file)
+        self.reply(reply).near_miss(&self.filter, wider, &in_file)
     }
 
     /// Where ClinVar has an allele that the filter leaves out only because ClinVar has no record of
@@ -370,12 +423,18 @@ impl RowFilter {
         reply: &AnnotationResult,
     ) -> Option<OtherRecord> {
         if self.left_out_by_share
+            || self.pairs.is_some()
             || self.decide_allele(allele, Some(reply)) != Answer::No
             || self.counts(allele) != Answer::Yes
         {
             return None;
         }
-        Reply::new(reply).other_record(&self.filter, &|column| allele.value(column))
+        self.reply(reply)
+            .other_record(&self.filter, &|column| allele.value(column))
+    }
+
+    pub(super) fn reply<'r>(&self, result: &'r AnnotationResult) -> Reply<'r> {
+        Reply::new(result, self.has_names)
     }
 
     /// Whether the allele may match a filter that looks something up.

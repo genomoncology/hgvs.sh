@@ -28,7 +28,7 @@ def without_gnomad(entries: dict[str, Any]) -> dict[str, Any]:
 def answer(call: RecordedCall) -> ScriptedReply:
     asked = call.json_body
     # gnomAD's frequencies were recorded too, and nobody asks for them here.
-    reply = without_gnomad(RECORDED[call.path[1:]][asked["assembly"]])
+    reply = without_gnomad(RECORDED[call.path[1:]][asked.get("assembly", "GRCh38")])
     reply["releases"] = without_gnomad(reply["releases"])
     rows = {row["input"]: without_gnomad(row) for row in reply.pop("results")}
     if "variants" in asked:

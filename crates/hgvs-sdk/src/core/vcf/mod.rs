@@ -8,18 +8,34 @@ use super::filter::{Filter, FilterError};
 use sort::{Word, character, fault};
 
 mod annotated;
+mod caller;
+pub use caller::Caller;
 mod cast;
+native_only! {
+    mod circles;
+    pub(crate) use circles::{FAMILY, Now, TUMOR, TWO_HITS, name_of};
+    pub use circles::{Bars, Circles, Pick};
+}
 mod columns;
 mod family;
+pub use family::hits::Partner;
+pub(crate) use family::hits::{Calls, Hits};
+mod frame;
+pub use frame::{FrameColumn, Values};
 mod frequency;
 mod header;
 mod held;
+mod in_file;
 mod lines;
+mod looked_up;
 mod note;
+mod offers;
 mod outcome;
 mod people;
 mod people_fault;
+pub mod present;
 mod question;
+mod record;
 mod reply;
 mod row;
 mod samples;
@@ -38,18 +54,30 @@ pub use columns::{COLUMNS, Column, NO_COPY, Reading};
 pub use family::{Build, FamilyTally, FamilyWord, Trio};
 pub use header::{Header, Overruled, meta_fields};
 pub use held::Held;
+#[doc(hidden)]
+pub use in_file::Words;
+pub use in_file::{InFile, PersonInFile, ViewColumn};
 pub use lines::Table;
+#[doc(hidden)]
+pub use looked_up::{Looked, read_columns};
 pub use note::{NOTE_COLUMN, NoteField, as_note};
+pub use offers::{Offer, Offers, Typing, read_without_lookups};
 pub use outcome::{LOOKUP_OFF, Outcome, Selection};
 pub use people::{Ped, People, Person, Role, Roles, Sex, Source as RoleSource, Unclear};
 pub use people_fault::{Child, PeopleFault, Statement};
 pub use question::Question;
+pub use record::{Record, RecordPart};
 pub use reply::{NearMiss, OtherRecord};
 pub(super) use reply::{inherited, inherited_stars};
+pub(super) use row::changed_bases;
 pub use row::{Lookup, Row, Sample, on_build};
 use samples::listed;
 pub use samples::{sample_note, samples};
 pub use select::{AlleleValues, RowFilter, Screened};
+pub use session::{
+    Cell, Choice, ChoiceRange, Choices, Counts as NoteCounts, DiagramData, Elsewhere,
+    Held as LookupHold, Note, QuestionCounts, Shown, Slice, State, Unreadable, Unreadables,
+};
 pub use sort::{SortKey, SortOrder};
 pub use sought::Sought;
 pub use summary::{
@@ -60,9 +88,19 @@ pub use table::{
     field_text, listed_columns,
 };
 
+/// A change to a share condition can change which other alleles make a pair.
+pub fn check_share_filter(filter: &Filter<Column>) -> Result<(), &'static str> {
+    if filter.names(&Column::two_hits) {
+        return Err(
+            "--left-out-by-share cannot be used with two_hits because both hits must pass the same filter.",
+        );
+    }
+    Ok(())
+}
+
 /// Read a filter line that names the fields in [`COLUMNS`].
 pub fn read_filter(line: &str) -> Result<Filter<Column>, FilterError> {
-    let filter = Filter::parse(line, COLUMNS)?;
+    let filter = Filter::with_positive_flags(line, COLUMNS, Column::two_hits)?;
     let word = |column| {
         let is_it = |named| named == column;
         // A plain `clinvar_tumor = missing` asks nothing of the tumor classification.
@@ -73,6 +111,11 @@ pub fn read_filter(line: &str) -> Result<Filter<Column>, FilterError> {
         Some((place.start, line.get(place)?))
     };
     stars_fit(line, "filter", &word)?;
+    if let Some(at) = filter.misplaced(&Column::two_hits)
+        && let Some(name) = line.get(at.clone())
+    {
+        return Err(fault(line, (at.start, name), "Both partners must pass the rest of the filter. Use two_hits alone or with and, as in pass and two_hits.".into()));
+    }
     Ok(filter)
 }
 
@@ -192,4 +235,12 @@ fn contig(chrom: &str) -> Option<&'static str> {
         "M" | "MT" => Some("chrMT"),
         _ => None,
     }
+}
+
+/// First named filter or sort field that needs a service reply.
+pub fn lookup_field(names: impl Fn(Column) -> bool) -> Option<&'static str> {
+    COLUMNS
+        .iter()
+        .find(|field| field.id.reply_field().is_some() && names(field.id))
+        .map(|field| field.name)
 }

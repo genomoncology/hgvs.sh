@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VcfProgress",
+  "description": "The last question's progress. Counts are of alleles, including each ALT separately.",
+  "type": "object",
+  "properties": {
+    "bytes_read": {
+      "description": "Bytes read during the scan.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "bytes_total": {
+      "description": "Size of the file.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "done": {
+      "description": "Whether the count is final.",
+      "type": "boolean"
+    },
+    "failed": {
+      "description": "Failed lookups.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "held": {
+      "description": "Why the session is waiting for a service and when it will retry.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Held"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "looked_up": {
+      "description": "Lookups that finished.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "results": {
+      "description": "Matching alleles.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "to_look_up": {
+      "description": "Lookups still needed.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "unknown": {
+      "description": "Undecided alleles.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "variants": {
+      "description": "Alleles read.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "bytes_read",
+    "bytes_total",
+    "variants",
+    "results",
+    "unknown",
+    "to_look_up",
+    "looked_up",
+    "failed",
+    "held",
+    "done"
+  ],
+  "$defs": {
+    "Held": {
+      "description": "What a page is told about lookups that got no answer.",
+      "type": "object",
+      "properties": {
+        "again": {
+          "description": "None while they are being tried again.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "variants": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "variants",
+        "message"
+      ]
+    }
+  }
+}

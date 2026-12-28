@@ -7,7 +7,7 @@ use super::{
 };
 use hgvs_sh::{
     AlsoListed, Candidates, Client, ClinVar, DnaChange, ReadAs, SearchBatchRequest, SearchKind,
-    SearchRequest, SearchResult,
+    SearchRequest, SearchResult, StandsOut,
     cells::{escaped, problem, sanitize},
 };
 use std::{
@@ -30,7 +30,15 @@ pub(super) fn run(client: &Client, plan: InputPlan, output: Output) -> io::Resul
     )
 }
 
-fn write_meaning(input: &str, of: &Candidates<'_>, out: &mut dyn Write) -> io::Result<()> {
+fn write_meaning(
+    input: &str,
+    of: &Candidates<'_>,
+    answer: &mut Option<&StandsOut>,
+    out: &mut dyn Write,
+) -> io::Result<()> {
+    if let Some(rename) = of.rename() {
+        writeln!(out, "{input}\tnote: {}", escaped(&rename))?;
+    }
     let variant = escaped(of.variant);
     let means = match of.means {
         "stop" => Some("X may mean a stop.".to_owned()),
@@ -67,6 +75,10 @@ fn write_meaning(input: &str, of: &Candidates<'_>, out: &mut dyn Write) -> io::R
     }
     for change in of.changes {
         write_change(input, of.gene, change, out)?;
+        if let Some(one) = answer.take_if(|one| change.address.as_ref() == Some(&one.address)) {
+            write!(out, "\tanswer: {}", escaped(&one.because))?;
+        }
+        writeln!(out)?;
     }
     Ok(())
 }
@@ -135,8 +147,10 @@ fn write_change(
         let message = escaped(&problem(error));
         write!(out, "\t{}: {message}", escaped(&error.code))?;
     }
-    write_clinvar(change.clinvar.as_ref(), out)?;
-    writeln!(out)
+    if let Some(site) = change.splice_site() {
+        write!(out, "\t{site}")?;
+    }
+    write_clinvar(change.clinvar.as_ref(), out)
 }
 
 /// How the name of one variant was read, on one line, and the other variants with that name. `on`
@@ -218,8 +232,9 @@ impl Row for SearchResult {
         }
         match self.kind() {
             SearchKind::Changes | SearchKind::Readings => {
+                let mut answer = self.answer.as_deref();
                 for meaning in self.meanings() {
-                    write_meaning(input, &meaning, out)?;
+                    write_meaning(input, &meaning, &mut answer, out)?;
                 }
                 Ok(())
             }

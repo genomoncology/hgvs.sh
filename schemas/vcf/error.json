@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VcfError",
+  "description": "A file operation failed. A stream reports how far it got, even on a network error.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string"
+    },
+    "first_unfinished": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "code",
+    "message",
+    "first_unfinished"
+  ]
+}

@@ -8,13 +8,18 @@ publish = false
 autotests = false
 
 [lib]
-path = "../hgvs-sdk/src/core/mod.rs"
 test = false
 doctest = false
+
+[features]
+default = ["excel"]
+excel = ["dep:quick-xml", "dep:rawzip"]
 
 [dependencies]
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 memchr = "2"
+quick-xml = { version = "0.43", optional = true }
+rawzip = { version = "0.5.3", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true

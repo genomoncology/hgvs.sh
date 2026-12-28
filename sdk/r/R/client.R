@@ -4,7 +4,7 @@
   "HGVS_URL", "HGVS_ALLOW_INSECURE_HTTP", "HGVS_CONFIG", "HGVS_PROFILE", "HGVS_ASSEMBLY",
   "HGVS_FIELDS",
   "HGVS_BATCH_SIZE", "HGVS_PARALLEL", "HGVS_MAX_RETRIES", "HGVS_TIMEOUT_MS",
-  "HGVS_API_KEY", "XDG_CONFIG_HOME", "HOME"
+  "HGVS_API_KEY", "XDG_CONFIG_HOME", "HOME", if (.Platform$OS.type == "windows") "APPDATA"
 )
 
 .hgvs_session <- new.env(parent = emptyenv())

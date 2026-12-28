@@ -157,7 +157,17 @@ static SEXP savvy_hgvs_native_pending_cancel__impl(SEXP c_arg__pending) {
     return handle_result(savvy_hgvs_native_pending_cancel__ffi(c_arg__pending));
 }
 
+static SEXP hgvssh_file_open(SEXP opts, SEXP client) {
+    return handle_result(savvy_hgvs_file_open__ffi(opts, client));
+}
+
+static SEXP hgvssh_file_call(SEXP file, SEXP op, SEXP opts) {
+    return handle_result(savvy_hgvs_file_call__ffi(file, op, opts));
+}
+
 static const R_CallMethodDef CallEntries[] = {
+    {"hgvssh_file_open", (DL_FUNC) &hgvssh_file_open, 2},
+    {"hgvssh_file_call", (DL_FUNC) &hgvssh_file_call, 3},
     {"hgvssh_is_null_extptr", (DL_FUNC) &hgvssh_is_null_extptr, 1},
     {"hgvssh_check_interrupt", (DL_FUNC) &hgvssh_check_interrupt, 0},
     {"savvy_hgvs_native_client_new__impl", (DL_FUNC) &savvy_hgvs_native_client_new__impl, 1},

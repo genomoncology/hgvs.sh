@@ -29,7 +29,9 @@ pub(crate) struct WireGToCRequest<'a> {
     /// Original genomic expression.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request normalization by the service.
     pub(crate) normalize: bool,
     /// Exact versioned accession, or omit for automatic selection.
@@ -46,7 +48,9 @@ pub(crate) struct WireGToCBatchRequest<'a> {
     /// Original expressions including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request normalization by the service.
     pub(crate) normalize: bool,
     /// Exact transcript for all rows if provided.
@@ -81,6 +85,8 @@ impl GToCRequest {
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to request normalization by the service.
     pub fn normalize(mut self, normalize: bool) -> Self {
         self.normalize = normalize;
@@ -101,7 +107,7 @@ impl Serialize for GToCRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireGToCRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             normalize: self.normalize,
             transcript: self.transcript.as_deref(),
         }
@@ -139,6 +145,8 @@ where
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to request normalization by the service.
     pub fn normalize(mut self, normalize: bool) -> Self {
         self.normalize = normalize;
@@ -159,7 +167,7 @@ impl Serialize for GToCBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireGToCBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             normalize: self.normalize,
             transcript: self.transcript.as_deref(),
         }
@@ -204,6 +212,10 @@ flat_result_and_batch! {
         input: String,
         /// Normalized genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome).
         hgvs_g: String,
+        /// Path to the variant on the service, when supplied.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        address: Option<String>,
         /// Versioned transcript accession.
         transcript: String,
         /// Transcript catalog, e.g. `refseq`.
@@ -212,6 +224,14 @@ flat_result_and_batch! {
         /// Gene symbol, e.g. `BRAF`.
         #[schemars(length(min = 1))]
         gene: String,
+        /// Today's symbol when it differs from the transcript's gene.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        gene_today: Option<String>,
+        /// Distance in bases when the service reports a nearby splice site.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "u64")]
+        from_splice_site: Option<u64>,
         /// Transcript orientation.
         strand: Strand,
         /// Whether this row is the canonical transcript for its gene.
@@ -251,6 +271,10 @@ flat_result_and_batch! {
         )]
         #[schemars(with = "NameLocation")]
         location: Option<NameLocation>,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 
@@ -267,6 +291,8 @@ impl GToCResult {
             transcript: self.transcript.clone(),
             catalog: Some(self.catalog.clone()),
             gene: self.gene.clone(),
+            gene_today: self.gene_today.clone(),
+            from_splice_site: self.from_splice_site,
             strand: Some(self.strand),
             canonical: self.canonical,
             label: self.label.clone(),
@@ -321,7 +347,9 @@ pub(crate) struct WireCToGRequest<'a> {
     /// Original transcript expression.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request normalization by the service.
     pub(crate) normalize: bool,
     /// Optional pseudoautosomal chromosome choice.
@@ -338,7 +366,9 @@ pub(crate) struct WireCToGBatchRequest<'a> {
     /// Original expressions including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Request normalization by the service.
     pub(crate) normalize: bool,
     /// Optional pseudoautosomal chromosome choice.
@@ -373,6 +403,8 @@ impl CToGRequest {
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to request normalization by the service.
     pub fn normalize(mut self, normalize: bool) -> Self {
         self.normalize = normalize;
@@ -393,7 +425,7 @@ impl Serialize for CToGRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireCToGRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             normalize: self.normalize,
             in_par: self.in_par,
         }
@@ -431,6 +463,8 @@ where
         self
     }
 
+    assembly_if_named!();
+
     /// Set whether to request normalization by the service.
     pub fn normalize(mut self, normalize: bool) -> Self {
         self.normalize = normalize;
@@ -451,7 +485,7 @@ impl Serialize for CToGBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireCToGBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             normalize: self.normalize,
             in_par: self.in_par,
         }
@@ -488,9 +522,17 @@ flat_result_and_batch! {
         input: String,
         /// Versioned genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome).
         hgvs_g: String,
+        /// Path to the variant on the service, when supplied.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        address: Option<String>,
         /// Canonical identity on this assembly.
         #[serde(deserialize_with = "object")]
         allele_key: AlleleKey,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 

@@ -421,8 +421,26 @@ fn mitochondrial_places_are_the_same_on_both_builds() {
 #[test]
 fn an_accession_of_the_other_build_says_which_option_helps() {
     let typed = "Variant\tn\nNC_000007.13:g.140453136A>T\t1\nNC_000007.14:g.140753336A>T\t2\n";
-    let (out, _) = ask(recorded, &["-"], typed.as_bytes());
+    let (out, _) = ask(recorded, &["--assembly", "GRCh38", "-"], typed.as_bytes());
     let found = rows(&out, '\t');
     assert_eq!(status(&found), ["not_read", "ok"], "{}", text(&out.stderr));
     assert!(found[0]["hgvs_note"].contains("--assembly GRCh37"));
+}
+
+#[test]
+fn chromosome_accessions_keep_the_build_of_each_row() {
+    let names = [
+        "NC_000007.13:g.140453136A>T",
+        "NM_004333.6:c.1799T>A",
+        "NC_000007.14:g.140753336A>T",
+        "NC_000007.13(NM_004333.6):c.1799T>A",
+    ];
+    let typed = format!("Variant\n{}\n", names.join("\n"));
+    let (out, _) = ask(recorded, &["--dry-run", "-"], typed.as_bytes());
+    let expected = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| format!("{}\t{name}\t\n", i + 2))
+        .collect::<String>();
+    assert_eq!(text(&out.stdout), format!("row\tname\tnote\n{expected}"));
 }

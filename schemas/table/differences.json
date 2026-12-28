@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_Difference",
+  "type": "array",
+  "$comment": "A result from the local table reader.",
+  "items": {
+    "$ref": "#/$defs/Difference"
+  },
+  "$defs": {
+    "Difference": {
+      "description": "A row that ClinVar puts into another group than the table does.",
+      "type": "object",
+      "properties": {
+        "clinvar": {
+          "type": "string"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "own": {
+          "description": "The table's word.",
+          "type": "string"
+        },
+        "row": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "stars": {
+          "type": "string"
+        },
+        "table": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "row",
+        "table",
+        "names",
+        "own",
+        "clinvar",
+        "stars"
+      ]
+    }
+  }
+}

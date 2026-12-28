@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ._file_types import VCF_COLUMNS, VcfRecord
 from ._client import (
     Client,
     annotate,
@@ -19,11 +20,14 @@ from ._client import (
     transcripts,
     validate,
 )
+from ._files import Table, open_table, Vcf, VcfStream, open_vcf, stream_vcf
 from ._errors import (
     AuthError,
     ConfigError,
     HgvsError,
     InvalidInputError,
+    InvalidVcfError,
+    UsageError,
     LimitError,
     NotFoundError,
     RateLimitError,
@@ -91,6 +95,7 @@ from ._types import (
     ServiceInfo,
     ServiceLimits,
     Shift,
+    StandsOut,
     Strand,
     TranscriptName,
     TranscriptsMode,
@@ -101,6 +106,10 @@ from ._types import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "Table", "open_table", "UsageError", "InvalidVcfError",
+    "VCF_COLUMNS", "VcfRecord",
+    "VcfStream", "stream_vcf",
+    "Vcf", "open_vcf",
     "AlleleKey",
     "AlsoListed",
     "AnnotationResult",
@@ -170,6 +179,7 @@ __all__ = [
     "ServiceInfo",
     "ServiceLimits",
     "Shift",
+    "StandsOut",
     "Strand",
     "TranscriptName",
     "TranscriptsMode",

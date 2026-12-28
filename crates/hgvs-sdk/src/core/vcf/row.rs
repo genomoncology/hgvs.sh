@@ -141,6 +141,13 @@ impl<'a> Row<'a> {
         }
     }
 
+    /// The values of every sample that the row has, in order.
+    pub fn samples(&self) -> impl Iterator<Item = Sample<'a>> + use<'a> {
+        let mut columns = self.tail.unwrap_or_default().split('\t');
+        let keys = columns.next().unwrap_or_default();
+        columns.map(move |values| Sample { keys, values })
+    }
+
     /// Whether the service can look up `alt`, one of this row's alleles. `skip` is a reason that
     /// holds for the whole row, such as [`Header::mitochondrial_skip`](super::Header::mitochondrial_skip).
     pub fn lookup(&self, alt: &str, skip: Option<&'static str>) -> Lookup {
@@ -206,7 +213,25 @@ impl<'a> Sample<'a> {
     }
 }
 
-fn position(raw: &str) -> Option<u64> {
+/// Offset and bases left after removing the unchanged suffix and prefix, in that order.
+pub(crate) fn changed_bases<'a>(before: &'a str, after: &'a str) -> (usize, &'a [u8], &'a [u8]) {
+    let (mut old, mut new) = (before.as_bytes(), after.as_bytes());
+    while let ([a @ .., x], [b @ .., y]) = (old, new)
+        && x.eq_ignore_ascii_case(y)
+    {
+        (old, new) = (a, b);
+    }
+    let mut offset = 0;
+    while let ([x, a @ ..], [y, b @ ..]) = (old, new)
+        && x.eq_ignore_ascii_case(y)
+    {
+        (old, new) = (a, b);
+        offset += 1;
+    }
+    (offset, old, new)
+}
+
+pub(super) fn position(raw: &str) -> Option<u64> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -256,7 +281,7 @@ fn is_ambiguous_base(b: u8) -> bool {
     )
 }
 
-fn is_iupac_base_seq(seq: &str) -> bool {
+pub(super) fn is_iupac_base_seq(seq: &str) -> bool {
     !seq.is_empty()
         && seq
             .bytes()

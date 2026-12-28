@@ -19,7 +19,6 @@
   "$comment": "This schema is closed: send only the fields it lists.",
   "additionalProperties": false,
   "required": [
-    "variants",
-    "assembly"
+    "variants"
   ]
 }

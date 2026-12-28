@@ -44,8 +44,19 @@ def test_the_three_kinds_of_answer_are_typed() -> None:
 
     with LoopbackServer(handler=conformance_handler) as server:
         hgvs.configure(url=server.url)
+        shared = hgvs.search("SHOX R168W").changes
+        assert shared is not None
+        assert shared[0].address == "/variant/GRCh38-X-640836-C-T?transcripts=NM_000451.3"
+        assert shared[0].address_on_y == "/variant/GRCh38-Y-640836-C-T?transcripts=NM_000451.3"
+        assert not shared[0].more
         found = hgvs.search("BRAF V600E")
         assert (found.ok, found.status, found.kind, found.gene) == (True, "ok", "changes", "BRAF")
+        assert found.answer == hgvs.StandsOut(
+            "/variant/GRCh38-7-140753336-A-T", "the only change of a single base, and ClinVar has a record of it"
+        )
+        assert hgvs.search("PTEN K183*").answer is None
+        multiple = hgvs.search("MECP2 Arg306Cys")
+        assert multiple.answer is None and multiple.readings is not None and len(multiple.readings) == 2
         assert found.changes is not None
         assert [change.hgvs_c for change in found.changes] == [
             "NM_004333.6:c.1799T>A",
@@ -66,6 +77,7 @@ def test_the_three_kinds_of_answer_are_typed() -> None:
 
         older = hgvs.search("HBB E6V")
         assert older.kind == "readings" and older.changes is None and older.readings is not None
+        assert older.answer is not None and older.answer.address == older.readings[0].changes[0].address
         [counted] = older.readings
         assert (counted.means, counted.variant) == ("another_count", "HBB E7V")
         assert (counted.left_out, counted.clinvar_lists) == (1, "E6V")
@@ -241,6 +253,7 @@ def test_an_answer_of_an_unknown_kind_is_kept() -> None:
 
     reply = deepcopy(RECORDED["GRCh38"]["single"]["BRAF V600E"]["reply"])
     del reply["changes"]
+    del reply["answer"]
     reply["fusions"] = [{"with": "KIAA1549"}]
     with LoopbackServer(handler=lambda _: ScriptedReply(200, reply)) as server:
         with hgvs.Client(url=server.url) as client:

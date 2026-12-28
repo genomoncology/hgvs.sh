@@ -6,7 +6,9 @@ The [README](../README.md) says what hgvs.sh is and how to begin. This page expl
 
 New here? One short page leads you to a first answer, for [the command](guides/command.md), [Python](guides/python.md), [R](guides/r.md), [Node.js](guides/node.md) or [Rust](guides/rust.md). [What an answer means](answers.md) is the same for all of them. This page has the details.
 
-This development build provides `hgvs info`, `hgvs parse`, `hgvs validate`, `hgvs normalize`, `hgvs search`, `hgvs gene`, `hgvs transcripts`, `hgvs g-to-c`, `hgvs c-to-g`, `hgvs c-to-p`, `hgvs annotate`, `hgvs vcf`, `hgvs table` and a blocking Rust client for single and batch requests. No reference download is needed. Use a compatible endpoint and quote the variant.
+This development build provides `hgvs info`, `hgvs parse`, `hgvs validate`, `hgvs normalize`, `hgvs search`, `hgvs gene`, `hgvs transcripts`, `hgvs g-to-c`, `hgvs c-to-g`, `hgvs c-to-p`, `hgvs annotate`, `hgvs vcf`, `hgvs view`, `hgvs table` and a blocking Rust client for single and batch requests. Use `hgvs GRCh37-17-7577094-G-A` to look up a printed address. The same text works in a DNA column, with or without `chr`. Without a build, `17-7577094-G-A` defaults to GRCh38. A build you choose applies to the whole request and a conflicting address is refused. Otherwise rows can name different builds. Use `hgvs table variants.csv --address` to append `hgvs_address`. It holds the path from the service or stays empty when the service gives none.
+
+No reference download is needed. Use a compatible endpoint and quote the variant.
 
 ```sh
 cargo install --locked --path crates/hgvs-cli
@@ -20,7 +22,7 @@ To remove the installed binary later, run `cargo uninstall hgvs-cli`.
 
 No public release exists yet. When a release is published, archives will live under `https://github.com/genomoncology/hgvs.sh/releases/download/vVERSION/`.
 
-To install `hgvs` on a machine with no Rust toolchain and no checkout, point `HGVS_INSTALL_URL` at a local release folder (or an HTTPS mirror):
+To install `hgvs` on a machine with no Rust toolchain and no checkout, point `HGVS_INSTALL_URL` at a local release folder (or an HTTPS mirror). For a mirror with a plain `http://` address, add `--allow-insecure-http`, because others on the network could change what comes:
 
 ```sh
 HGVS_INSTALL_URL=/path/to/release sh install.sh
@@ -33,6 +35,8 @@ sh install.sh --archive /path/to/hgvs-0.1.0-linux-x86_64.tar.gz --checksums /pat
 ```
 
 By default `install.sh` puts `hgvs` in `~/.local/bin` (override with `--dir DIR` or `HGVS_INSTALL_DIR`). It checks the SHA-256 digest and archive contents, refuses symlinks, verifies `hgvs --version` before replacing an existing binary in one rename, and never edits shell profiles. If the target folder is not on `PATH`, it prints the `export PATH=...` line to add.
+
+To give a team the command and all packages from one folder, see [Hand out your own copy](own-copy.md).
 
 To remove the command cleanly:
 
@@ -48,7 +52,7 @@ To build a release folder and verify it locally:
 python3 release/build.py --platform linux-x86_64 --out dist/release --verify
 ```
 
-Supported platforms are `linux-x86_64` and `linux-aarch64` (built in a `manylinux_2_28` container via Docker on a matching Linux or macOS host) and `darwin-arm64` and `darwin-x86_64` (built on macOS with `MACOSX_DEPLOYMENT_TARGET=11.0`). Windows builds are not yet included.
+Supported platforms are `linux-x86_64` and `linux-aarch64` (built in a `manylinux_2_28` container via Docker on a matching Linux or macOS host) and `darwin-arm64` and `darwin-x86_64` (built on macOS with `MACOSX_DEPLOYMENT_TARGET=11.0`). Build `windows-x86_64` on Windows x64 with MSVC. Follow the [PowerShell instructions](guides/command.md#windows-x64) for its zip archive.
 
 Pass `--url` or set `HGVS_URL` to select the service. Without either, the command asks `https://hgvs.sh`, which isn't live yet, so set the address of a service you can use. Use HTTPS, or HTTP on this computer. To allow plain HTTP on a private network, add `--allow-insecure-http`, or set `HGVS_ALLOW_INSECURE_HTTP=true` or `allow_insecure_http = true` in the config file. Others on that network can then read the variants you send. This build is anonymous and refuses a nonempty `HGVS_API_KEY`. A failed single JSON lookup leaves stdout empty and writes one diagnostic to stderr.
 
@@ -105,7 +109,7 @@ hgvs search 'KCND3:c.1798G>A (p.Gly600Arg)'
 hgvs --tsv search -f names-from-a-paper.txt
 ```
 
-Several DNA changes can give one protein change. The first command lists those that we found, with the place on the genome and ClinVar's status beside each, and never chooses one. An `X`, as in `KRAS G12X`, can mean a stop or any change, so both are listed with a note. A name in an older count is pointed out, not corrected.
+Several DNA changes can give one protein change. The first command lists those that we found, with the place on the genome and ClinVar's status beside each. When one stands out, `answer` marks it and says why. You decide whether it fits. A table still lists the possible changes without using `answer`, because nobody checks every row. An `X`, as in `KRAS G12X`, can mean a stop or any change, so both are listed with a note. A name in an older count is pointed out, not corrected.
 
 The second command takes a variant as a paper writes it. Its first line says how the name was read: on which transcript and build, whether that is only the gene's default, and which parts of the text weren't compared. If the service sends its own sentences about that in `read_as.said`, the command prints those instead. A text whose DNA and protein change disagree is refused.
 
@@ -139,16 +143,19 @@ hgvs table variants.csv -o checked.csv
 hgvs table supplement.xlsx -o checked.xlsx
 hgvs table supplement.tsv --on PKHD1 -o checked.tsv
 hgvs table variants.csv --dry-run
+hgvs table variants.jsonl --dry-run
 ```
 
-You get the same table back, with thirteen new columns behind yours: today's names, ClinVar, gnomAD, and for each row whether it was read and why not. It works on Excel, CSV and TSV files, such as a supplement or your own list.
+You get the same table back, with thirteen new columns behind yours: today's names, ClinVar, gnomAD, and for each row whether it was read and why not. It works on Excel, CSV, TSV and JSON Lines files. For JSON Lines use a .jsonl or .ndjson file with one object per line. The keys form the headings in row 1 and the first object is row 2. Each answer adds fields to the original object.
 
 - **Nothing of yours changes.** Every row stays in its place with every byte it had, also the title above the headings. If the service can't be reached, no table is written, so a table is never half done. If it fails on a single change, that row or cell says "couldn't be looked up", and the command ends with exit code 4. Ask again then.
 - **An Excel file comes back as the same file,** with its other sheets, colors, column widths, frozen rows, formulas, filters and comments. Only cells are added, to the right of the table, and names are written as text, so Excel makes no date of a gene. A gene that is a date already gets a reason and no answer. The sheet with the most DNA changes is taken unless `--sheet` names another. Of two sheets with places on two genome builds, such as `hg19` and `hg38`, it is the one of the build that you ask for. A raised footnote mark behind a name can't be told from a letter of it, so such a row is to check. An old `.xls`, `.xlsb` or a file with a password has to be saved as `.xlsx` first.
 - **Only names that we recognize leave your computer:** a known gene name or a transcript, the DNA change and the protein change, each read from its first sign to its last and written anew. Columns about patients are never sent, and neither is a name or a record number in the same cell as a change. If that leaves no gene, the row says why nothing was sent. If a cell holds a text that nobody read, such as a name behind the change, the row is to check and shows it. A few first names, such as Ada and Max, are gene names too when written in capitals. `ADA c.34G>A` would be sent, so look at `--dry-run`, which shows every name and sends nothing. A name glued to an insertion, as in `c.35_36insGATTACA` or `p.G12_G13insSMITH`, reads like its bases or amino acids and would be sent too.
 - **A sign that nobody sees is never dropped in silence if it can be a minus.** Many a PDF gives a soft hyphen for a minus, and then `c.529-8C>T` looks like `c.5298C>T`, which is another variant. Such a name isn't sent, and the note shows both ways to read it. Inside a word, where it only breaks a line, the sign goes without a word.
 - **A gene needs its official name.** The command holds HGNC's 32,000, with the earlier ones that the service still reads. HER2 isn't among them. Such a row says so, and `ERBB2` or a transcript works.
-- **The columns are found by their headings and checked against their cells.** The command says on stderr which it took. Options such as `--gene-column` and `--dna-column` overrule it, by heading, number or, in Excel, by letter. A table about one gene often names it in the title only. Then add `--on` with the gene, or better the transcript. Use it only for a table about one gene: it counts for each row that names none, and a gene in the row goes before it.
+- **The columns are found by their headings and checked against their cells.** The command says on stderr which it took. Choose a column by heading, number or letter. The command looks for the headings above the first change in the column you choose with `--dna-column` or `--protein-column`. For example, with headings `Gene,Change`, use `--protein-column Change`, `--protein-column 2` or `--protein-column B` to read `EGFR,T790M`. Without that choice a short name like `C677T` under `Change` could also mean DNA. A table about one gene often names it in the title only. Then add `--on` with the gene, or better the transcript. Use it only for a table about one gene: it counts for each row that names none, and a gene in the row goes before it.
+- **A printed address carries its build.** A column can mix `GRCh37-7-140453136-A-T` and `GRCh38-7-140753336-A-T`. Add `--address` to keep the service path in `hgvs_address`. A saved assembly sets the request. Use `--assembly` when you know which build the table uses.
+- **An address without a build can look like a sample number.** The command prefers a DNA change in another form or a gene and protein change. It reads a bare row such as `7-140753336-A-T` only under a variant heading such as `Variant ID`, `DNA` or `gnomAD ID`. A heading that also names a sample or patient is ambiguous. Use `--dry-run` to see what would be sent and `--dna-column` to choose a column yourself.
 - **Other columns with changes or places are compared, not looked up.** The command names each of them on stderr, and those that it doesn't compare, such as a second column of genes. A row is to check only if its parts can't be the same change: a place on another chromosome, a place that doesn't touch the answer's, another base, or a deletion beside an exchange. A range that holds the answer is fine. A long repeat can move an insertion or a deletion far, so the same one up to 500 bases away says nothing.
 - **A patient's second finding is no contradiction.** If most changes in a column aren't the ones that were looked up, in at least 3 rows, one line on stderr names the column, and no row is to check for it. A cell with a DNA change and its protein change, such as `c.1624G>T (p.Gly542*)` for the second allele, is about its own change. Its protein change is compared only if that DNA change is the one that was looked up.
 - **A place is compared on the genome build that it names,** in its cell or its heading. For that, the same change is looked up on the other build too, and the place itself never leaves your computer. If nothing names the build, a place that fits neither is to check. If most places of a column fit only the other build, one line on stderr says so and names the option. A column such as `Position` can count anything, so it is compared only if its other rows hold places on the chromosome beside them.
@@ -163,7 +170,7 @@ You get the same table back, with thirteen new columns behind yours: today's nam
 | `hgvs_status` | Meaning |
 |---|---|
 | `ok` | There is an answer. The gene, the transcript, the protein changes, other DNA changes and places in the genome that the row holds were compared with it, as far as we can read them, and nothing among them contradicts it. A cell that we can't read is named in `hgvs_note`, and a column that wasn't compared once on stderr. What the service itself says about how it read the name (`read_as.said`) stands in the note too. No other text was compared, such as an rsID or a sample's genotype |
-| `check` | There is an answer, and a person should look at it. `hgvs_note` says why. Mostly the table names no transcript, so the gene's default one was taken, and no protein change confirms it, the same name fits another place on another transcript of the gene, the genome build isn't clear, or a part of the cell wasn't read. A protein change alone is always to check. If its number isn't today's, or a paper with an older count may mean another change, the note begins with that. For a number that isn't today's, `hgvs_read_as` has today's name. Where ClinVar doesn't list the typed name, it can be a slip, and only then the note contains "ClinVar doesn't list that name" |
+| `check` | There is an answer, and a person should look at it. `hgvs_note` says why. Mostly the table names no transcript, so the gene's default one was taken, and no protein change confirms it, the same name fits another place on another transcript of the gene, the genome build isn't clear, or a part of the cell wasn't read. A protein change alone is always to check. For a list such as `ESR1 Y537C/N/S`, the note names each change and says which, if any, has no codon. No one change is chosen. If its number isn't today's, or a paper with an older count may mean another change, the note begins with that. For a number that isn't today's, `hgvs_read_as` has today's name. Where ClinVar doesn't list the typed name, it can be a slip, and only then the note contains "ClinVar doesn't list that name" |
 | `not_read` | There is no answer. `hgvs_note` gives the reason |
 | `no_variant` | The row has texts and no change |
 | empty | The row is empty, or a title above the first headings |
@@ -382,6 +389,8 @@ The same number is another place on GRCh37 than on GRCh38. `17|7577538|C|T` from
 - **JSON** has the other place in `same_number_on_other_build`, and `--tsv` has the sentence in the column `note`.
 - **A VCF or a table** isn't noted row by row. Its header or its other rows say which build it is on, and [the command checks that](#a-file-on-the-other-genome-build).
 
+When a DNA name has a protein beside it, `search`, `annotate` and `transcripts` print the service's explanation beside the input. In plain text, `normalize`, `validate`, `c-to-g`, `g-to-c` and `c-to-p` keep one line per answer on stdout. The explanation goes to stderr with the input number and name. For example, `NM_000518.5:c.118C>T (p.Gln40X)` gets “X was read as a stop.” JSON keeps the sentences in `read_as.said` and any unchecked names in `read_as.not_compared`. With `--tsv`, only commands with a `note` column include the sentences.
+
 A second note is about a name. On a few genes one of the genomes has other bases than the transcript, as GRCh37 has in *RECQL4*. Then a paper can have another name for the same change, or the transcript gets no name at all. Text says so once for each variant, a table in `note` or `error_message`, JSON in `names[].note` or `names[].error` with the code `other_bases`, and `hgvs table` in `hgvs_note`. `hgvs vcf` doesn't have it.
 
 ### A change without a record of its own
@@ -396,6 +405,22 @@ ClinVar has some changes only together with others, or as a named haplotype. It 
 | `hgvs table` | `Only together with others` in `clinvar_class`, and the whole sentence in `hgvs_note` |
 
 For a haplotype the short words are as in `As the haplotype CYP2C19*10`. An older service doesn't send these fields, and then `no_match` can still mean such a change.
+
+In a VCF, [a filter knows these words too](#why-a-variant-has-no-classification).
+
+### Warnings beside a result
+
+For `NM_006218.4:c.3140A>G` (*PIK3CA* H1047R), the inherited classification is “Pathogenic”. With it the service can say “28 of 44 submissions: somatic, not inherited”. Read the two together. The count belongs to one ClinVar record. It says how many submissions filed under inherited disease reported findings from tumors alone.
+
+`annotate` and `search` print the message beside the record and in the TSV `note`. In `gene` it goes with the inherited classification. In `hgvs table` it goes in `hgvs_note` and leaves the classification and its comparison alone. When the table gives just a protein change, each warning names the possible DNA change it belongs to. No classification is chosen.
+
+For a name on a transcript, the command keeps the gene symbol and gives today's symbol if the service supplies one. A splice distance applies only to that transcript or DNA candidate. For example, on GRCh37 `NM_000157.4:c.1226A>G` has GBA (GBA1 today) and is two bases from a splice site. In plain text `g-to-c` puts these notes on stderr with the input number and name.
+
+Ask for `names.gene_today`, `names.from_splice_site`, `clinvar.records.somatic_only` or `clinvar.listed_by_name` individually with `--fields`. In a VCF, explicitly selected INFO fields keep the classification separate from the warning. The TSV from `gene --all` keeps the original class in `clinvar.classifications` and the service's warning fields in `more`. In JSON the tumor warning holds `count`, `total` and `message`. A missing field gives no information, including when the service predates these fields.
+
+In a VCF table, `--columns gene,consequence,clinvar,warnings` gives you the original values and the service's sentences separately. For example, you can still match `Pathogenic` exactly. Each line for the same allele carries the same warnings, each sentence once. JSON Lines has `warnings` on each successfully looked-up ALT. A successful lookup with no warnings gives an empty string. You can select `warnings` as a column only. Filter by the original values.
+
+When your selected columns include ClinVar, gene or consequence and leave out warnings, stderr reports how many lines of your output have warnings in the replies and gives one example. This uses only the lookups already made.
 
 ### A name that ClinVar lists for another change
 
@@ -427,6 +452,12 @@ hgvs filter-fields
 
 The first command looks up only the rows that pass the filter, and the service never hears about the others. The second also filters by what the lookup says: `gene`, `consequence`, `transcript`, `protein`, `clinvar`, `clinvar_tumor`, `clinvar_tumor_use`, `clinvar_stars`, `clinvar_tumor_stars`, `clinvar_id` and the fields for [how common a variant is](#rare-variants). The third contacts nobody. The fourth leaves out what is common. The last lists every field with its meaning and an example.
 
+**Why is a variant missing?** Try `hgvs vcf sample.vcf.gz --filter 'pass and depth >= 20' --why 'chr7:140,753,336 A>T'`. You can also give a row number (starting at 1 after the header), a place like `7:140753336` or a gene like `BRAF`. Without a filter this checks whether the variant is in the file. A query with bases also finds the change when the file includes extra unchanged bases on either side. The answer gives the file’s position and bases. If there's no match, the answer names other variants within ten bases, including those at the same place.
+
+A place gives every allele there in file order. A gene search looks up the variants in the file and shows the first ten matches and how many more there are. Only places, bases and the genome build go to the service. For a row or place, `--no-lookup` leaves conditions that need the service waiting. For a hidden allele, the answer gives each unmet condition and the value it tested. When the sample doesn't carry the allele, the text leaves out conditions that would need a look-up. JSON keeps them. A missing value is marked. A choice with `or` fails only if none of its alternatives succeeds.
+
+With `--json` the answer has `asked`, `variants` and `near`. Both lists identify each allele by `row`, `chromosome`, `position`, `reference` and `alternate`. Each match has an `answer` (`listed`, `hidden` or `waiting`) and `conditions`, each with `text`, `value` and `why` (`fails`, `missing` or `waits`). For a gene with more than ten matches or any unknown genes, standard error gives `more` (the number of extra matches) and `incomplete` (whether some genes are unknown). An empty `variants` means no known match. All four answers exit 0.
+
 - **Compare** with `= != < <= > >=`, a range such as `position in 7668000..7688000` or a list such as `alt in (A, T)`. Upper and lower case are the same. Put text with spaces or other signs in double quotes, as in `alt = "<DEL>"`.
 - **Join** conditions with `and`, `or`, `not` and brackets. `not` binds first, then `and`, then `or`. If a line mixes `and` with `or`, the summary shows how it was read.
 - **One allele at a time.** A row stays when at least one alternate allele meets every condition. `matched` in the JSON lists those alleles, `HGVS_matched` marks them in a VCF, and a table has lines only for them. JSON and VCF keep the whole row, with its other alleles, and answer for the whole allele. In a table `matched` answers for its own line, `yes`, `no` or `unknown`: with `gene = BRCA2` a variant that also lies in another gene keeps that gene's line, marked `no`. A line without a transcript, or for a listed one that the variant doesn't reach, doesn't meet a condition on the gene or the transcript, and the other conditions count as usual. `genotype` belongs to one allele too: `ref` means that the sample has no copy of it. An allele that the filter rules out is not looked up.
@@ -444,6 +475,23 @@ The first command looks up only the rows that pass the filter, and the service n
 - **A row that can't be read stops the run,** and the message names it, so a script never goes on with half a file. The [package for web pages](../crates/hgvs-vcf-web/README.md) counts such rows, lists them and opens the rest, because a person sees that they are there.
 - **Several samples.** When the filter reads a depth or a genotype and the file has more than one sample, name one with `--sample`, or say [who is who](#families-and-tumors). A filter that only looks things up runs without one, and the summary says that a match may belong to any of them.
 
+### Why a variant has no classification
+
+`clinvar = missing` finds every variant that ClinVar has no classification of its own for. These words split that into its reasons. Put each in quotes. `clinvar_tumor` has the same ones for its own classification.
+
+| Word | What it finds |
+|---|---|
+| `No record` | ClinVar has no record of the change |
+| `Only together with others`, `As the haplotype` | [ClinVar classifies the combination or the haplotype](#a-change-without-a-record-of-its-own), and not the change. A table adds the haplotype's name, and the filter's word has none |
+| `Name listed for another change`, `Name listed on the other build`, `Name listed, not compared`, `Name listed`, `Listed without a place`, `Listed without an exact place` | [ClinVar lists a name of the change in another record](#a-name-that-clinvar-lists-for-another-change) |
+| `None found` | No record was found, and the service can't tell whether ClinVar has the change in another one. Its `info` then has no `clinvar_combinations: true` |
+| `No classification` | ClinVar has a record of the change, without a classification of this kind. For `clinvar` it can be one with a tumor classification only |
+
+- **They work as a classification does,** with `=`, `!=`, `in`, `has` and `not`, also beside one, as in `clinvar in ("Pathogenic", "No record")`.
+- **"None found" is never "No record".** With such a service, whether a variant has no record, or one under another name, is unknown. So a filter that asks for that doesn't keep the variant, and the summary counts it among those that couldn't be judged.
+- **They look at all records of a variant together,** as a cell of a table does. `missing` looks at each record by itself, so it also finds a variant with two records if one of them has no classification.
+- **A lookup that was refused or failed has none of them.** It stays unknown.
+
 ### Families and tumors
 
 ```sh
@@ -459,10 +507,27 @@ Put `child`, `father`, `mother`, `tumor` or `normal` and a dot in front of `dept
 - **Options, PED file and header must agree.** If two of them name different fathers, or a father is female in the PED file, the command stops and shows both sides. A line of a PED file needs all six columns. Without the family's, everybody would get the place of another. So if it's missing, put one in front, and only if the last is missing, add a 0 at the end. A name in the header that the file doesn't have contradicts nothing.
 - **The same reads give the same share, whoever counted them.** `allele_fraction` is the reads that show the variant, out of all that show the reference or a variant of the same row. `alt_reads` is their number. Both read the counts of Mutect2, DRAGEN, VarDict, Strelka2 and VarScan2, each from its own fields. For Strelka2 that is the first number of each pair, [as its guide says](https://github.com/Illumina/strelka/blob/v2.9.x/docs/userGuide/README.md). It writes no genotype, so `genotype` is missing there.
 - **The caller's own share is `caller_fraction`,** from `AF`, `VAF` or `FREQ`. It can differ. Mutect2's is an estimate: 0.258 for 15 of 60 reads, and 0.016 for none of 60. VarDict divides by all reads at the place, also those that show neither the reference nor the variant. If a file has no count of reads, `allele_fraction` is the caller's share, and the summary says for how many alleles the filter's answer hangs on it. In long insertions and deletions some reads show neither side clearly and count for none, so a caller can find and pass one without any counted read. Its `allele_fraction` is then 0.
+- **The caller's decision is `caller_somatic`.** Use `caller_somatic` for a change the program passed as somatic, `not caller_somatic` for a filtered or non-somatic call and `caller_somatic = missing` when the file cannot say. A table shows true, false or a blank. The summary names the fields or says why the header cannot settle it. Giving sample names yourself cannot establish how the caller ran.
 - **A filter by share never loses such a variant without a word.** The summary says how many of them the filter left out, how many it may have left out because a lookup wasn't made, in whose sample, and how to list them with `--left-out-by-share`. In JSON this is `share_not_counted`, with `alleles` (definite), `maybe` (provisional) and `samples`. A sample is named if opening its share beside some set of the other doubtful shares changes the answer. With `--left-out-by-share` the provisional ones are looked up and the list is exact. `share_from_the_caller` counts the alleles without a count of reads where the filter's answer depends (`alleles`) or may depend (`maybe`) on the caller's share, with the same `samples` rule.
 - **A file without `DP`,** such as one of the older MuTect2 from GATK 3, gets its `depth` from the reads for the reference and the variants. An explicit `DP=.` stays missing. A file with no read information keeps its genotypes.
 - **A missing reading stays unknown.** hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros. Even one positive entry beside a dot keeps the call, though the list cannot give a total or a share. `father.genotype = ref` doesn't hold where the father has no genotype, and `not father.genotype = het` doesn't either. `--keep-unknown` shows them.
 - **A header that names people changes nothing** for a question that reads no sample's values, or that comes with `--sample` and no name in front of a field.
+
+#### What the caller passed as somatic
+
+`caller_somatic` needs one recognized caller and a pair of samples. All five require `PASS` in FILTER. A dot leaves the decision missing. A tumor alone, a merged header with different callers or a missing declaration also gives missing, even on a filtered row.
+
+| Caller | Evidence in the header | What else a passing change needs |
+|---|---|---|
+| Mutect2 | `tumor_sample` and `normal_sample` identify the two columns, or GATK 3 declares both roles in `SAMPLE` records | If present, `AS_FilterStatus` must say `SITE` for this alternate. Without it, a row with several alternates is unclear. |
+| DRAGEN | `DRAGENVersion` with `ID=dragen`, somatic quality `SQ` in FORMAT and two samples | Nothing else |
+| Strelka2 | Somatic output declares `SOMATIC` in INFO | The `SOMATIC` flag |
+| VarDict | Paired output declares `STATUS` in INFO | `StrongSomatic` or `LikelySomatic` |
+| VarScan2 | Paired output declares `SS` in INFO | `SS=2`. The caller marks `SS=5` as unknown. |
+
+GATK records later steps as sources too. Selecting, trimming, filtering or annotating Mutect2 calls with a recognized GATK tool keeps the caller's identity. An unfamiliar source, `HaplotypeCaller` or `DRAGEN_SV` leaves the decision missing.
+
+A missing decision field on a passing row gives missing. To ask about the reads themselves, use a condition such as `normal.alt_reads = 0`. For ClinVar's classification, use `clinvar_tumor` or its short name `somatic`.
 
 #### What a child has from its parents
 
@@ -470,6 +535,7 @@ Put `child`, `father`, `mother`, `tumor` or `normal` and a dot in front of `dept
 hgvs vcf --ped family.ped --filter 'new_in_child and well_read' family.vcf.gz
 hgvs vcf --ped family.ped --filter 'both_copies and well_read and gnomad_max_af < 0.01' family.vcf.gz
 hgvs vcf --ped family.ped --filter 'x_from_mother and well_read' family.vcf.gz
+hgvs vcf --ped family.ped --filter 'pass and two_hits' --json family.vcf.gz
 ```
 
 | Word | Yes when |
@@ -477,8 +543,12 @@ hgvs vcf --ped family.ped --filter 'x_from_mother and well_read' family.vcf.gz
 | `new_in_child` | The child has it, on one copy or two, and no parent who could pass it on does |
 | `both_copies` | The child has two copies, and each parent has one |
 | `x_from_mother` | A boy has it on X, his mother has one copy and his father none |
+| `two_hits` | The child has two different changes in one gene on opposite copies |
 | `well_read` | The readings of the three are good |
 
+- **`two_hits` needs gene names from the service.** Only the changes and their coordinates leave the computer. Both alleles must have the same displayed gene and chromosome and pass the rest of the filter. Use `two_hits` alone or with `and`. One change from each parent can make a pair. Two from the same parent cannot. When the origin is unclear, the child's phased genotypes can show opposite copies within the same phase set (`PS`).
+- **Find the other change.** In JSON, each matching alternate allele has a `partners` list. Each partner gives the original data `row`, starting at one, and its `change` as chromosome, position, REF and ALT separated by vertical bars. Two alternate alleles on one row can be partners.
+- **Count alleles.** With `--counts --filter 'pass and two_hits'`, one pair contributes two to `two_hits.count`. A missing gene leaves the allele undecided. Read `two_hits.unknown` for the number undecided and use `--keep-unknown` with the original filter to see them alongside matches. With `two_hits`, only `whole` and `total` keep their filters because another condition would retest both partners.
 - **`well_read` is worth adding.** Most variants that look new in a child are new only because a parent was read badly. Nothing is left out unless you ask, but the summary says how many rows aren't well read. Most of its limits are those of [slivar](https://github.com/brentp/slivar/blob/master/js/slivar-functions.js), and some are ours:
 
   | What it asks for | From |
@@ -503,12 +573,14 @@ hgvs vcf --ped family.ped --filter 'x_from_mother and well_read' family.vcf.gz
 
 ### Rare variants
 
-These fields come from gnomAD's exomes. All are numbers to filter and sort by, except `rare`, `gnomad` and `gnomad_max_group`.
+These fields come from gnomAD's exomes. All are numbers to filter and sort by, except `rare`, `gnomad`, `gnomad_max_group` and `gnomad_any_group`.
 
 | Field | Meaning |
 |---|---|
 | `rare` | Short for `gnomad_max_af < 0.01 or gnomad_max_an < 2000`, and unknown where neither is true and either is missing or unknown. Leaves out Finnish, Ashkenazi Jewish and remaining people; `gnomad_left_out_af` has theirs |
 | `gnomad` | `seen`, `zero`, `not_seen` or `not_covered`, as [above](#how-common-a-variant-is) |
+| `gnomad_any_group_af` | Highest frequency from 0 to 1 across all nine groups, including those left out of `rare`. Only groups with at least 2,000 alleles count. Missing if none that large gives a frequency, even for `zero`. Always 0 for `not_seen` |
+| `gnomad_any_group` | Group giving that frequency. A tie favors a group that `rare` counts, then the one with more alleles. Missing when the number is zero or missing |
 | `gnomad_max_af` | The highest frequency among the groups with at least 2,000 alleles, or among the smaller ones if no group that large has a frequency. Then it is missing, not 0, if nobody in the smaller ones has the variant |
 | `gnomad_max_group`, `gnomad_max_an` | That group, and the alleles read in it. Missing if none of the groups has the variant |
 | `gnomad_af`, `gnomad_hom` | The frequency in everybody, and the people with two copies |
@@ -544,6 +616,57 @@ The same position is another place on GRCh37 than on GRCh38, and a base fits the
 - **A list** of variants says the same, and exits 1 in the same cases. A single refused variant says "It fits GRCh37." in its message. Only `hgvs validate` doesn't, because the service doesn't tell it which build fits.
 - **A service that holds one build** can't tell, so nothing is said about the other. The command still says how many variants don't have the reference's bases, with the same exit code.
 
+## Look at a VCF or a table in the terminal
+
+```sh
+hgvs view
+hgvs view family.vcf.gz
+hgvs view --lookup family.vcf.gz
+hgvs view --ped family.ped family.vcf.gz
+hgvs view supplement.xlsx
+```
+
+`hgvs view` lists the folders, VCF files and tables where you are, or in the folder you name. Under the list it says who is in the marked file, by its header, and on which genome build. Enter opens a file, and Enter on a row shows everything that the file says about that variant: each person's genotype and reads, and the line itself. Esc leads back, `/` narrows a folder to the names with some letters or finds a row, place or gene in a file, `?` lists the keys and `q` quits.
+
+**Find a variant.** Press `/` and type a row number, a place such as `7:140753336` or `chr7:140,753,336 A>T`, or a gene such as `BRAF`. A gene search uses only the look-ups already here. Enter goes to the variant or tells you why it isn't listed. If there are several answers, choose one with ↑ or ↓. If a filter hides it, Enter takes out the unmet conditions and goes to the variant. Esc restores the old filter and marked row. If a look-up is still due, Enter checks again. If the file lacks the variant, the viewer names others within ten bases.
+
+In a file, `f` starts a filter in the words of `hgvs vcf --filter`. What can come next stands below, with the values that the file has and how many variants have each, so you can type it, choose it, or both. The table follows while you write. A mistake is underlined and explained, and the last filter that worked stays. `f` again lists each condition to take out, and `x` clears them all or brings them back. The left and right arrows move from column to column, and `o` sorts by the underlined one: up, down, then as in the file. `c` shows, hides and moves columns. `y` shows the `hgvs vcf` command that finds the same rows, and copies it if your terminal allows that.
+
+The first rows are there at once, however large the file is, and the title counts on while the rest is read. The values are those that `hgvs vcf` writes, in the words of the website's viewer. If the header doesn't say who is a child, a parent or a tumor, the table has the first person and each opened row has them all.
+
+**A family, or a tumor and its normal.** `w` says who is who: child, father, mother and whether the child is a girl or a boy, or tumor and normal. What the header or a PED file beside the VCF says is filled in already, and nothing is guessed from names. If the PED file changes later, the table keeps to what it said when you chose it, a line tells you, and `w` reads it again. At the start, `--ped`, `--child` and the other options of `hgvs vcf` say the same. Then three circles, or two, stand over the table with the number of variants in each part. In a file with several samples and known roles, Enter on a variant shows “Who has it” first.
+
+- **Choose a part** with its number, `1` to `9`, and the table shows only that. The same number again, or Esc, shows everybody again and leads back to the row where you were. What nobody can settle and what none of them carries can be chosen too.
+- **Questions and charts.** Tab leads to the lists beside the circles, and the arrows go through them. A family's questions are what is new in the child, what comes from both parents, what a boy has on his X from his mother, and two hits in one gene. Under each stands how many answers were read badly and how many are unclear. The charts have the share of reads and the effect of what the child or the tumor carries, and each bar filters like a part.
+- **Beside a filter,** the parts count what the filter leaves. Two hits and effects need look-ups. Within `two_hits` nothing else can be chosen, because both hits have to stay in the table.
+- **Counts** come while the file is read, with "so far" beside them. `v` hides the circles and shows them again. In a window under 80 by 24, `v` shows the parts as a list.
+
+`l` looks variants up. It first says what is sent and to which address, and asks. Until you press `y` nothing is sent, and `--lookup` says yes at the start. The service then gets the chromosome, position, bases and genome build of variants, and never names, genotypes or notes. A yes holds for every file until you quit. The address, the key and the other settings are those of `hgvs vcf`. If a file doesn't name its build, `l` asks for it.
+
+- **Columns.** Gene, Change, ClinVar and Highest frequency fill in for the rows on the screen and some above and below, and first for those on the screen. The frequency is `gnomad_any_group_af`, the highest of any group with at least 2,000 alleles. A star marks a highest frequency among Finnish, Ashkenazi Jewish or ungrouped people, whom `rare` leaves out. "Looking up…" is on its way, "No answer" means that the service failed, "Refused" that it doesn't take the variant, and "Can’t be looked up" that it isn't one that can be sent, such as `<DEL>`.
+- **An opened row** has ClinVar's record, gnomAD's numbers for each group, the names and the other transcripts above what the file says. It explains “Not seen” (gnomAD checked this spot well in many people and saw it in none) and “Zero copies” (gnomAD lists the change, but no reading of it passed the checks).
+- **Filters and sorting** by those values, with `rare` and `two_hits`, need answers for more than the screen. More than 200 variants start only after Enter, which stands with their number and the likely time. Esc stops them, and the answers so far stay.
+- **Without an answer** the file stays readable. One line says why, and `l` asks again. Nothing is asked again by itself.
+
+**Notes.** `n` writes a note on the marked or opened variant, in one line. Enter keeps it, Esc leaves what was there, and an empty line takes the note out. A dot stands before a row with a note, and the note itself under the table while the row is marked. A file that somebody saved with notes shows them too, and so does the website. `N` lists only the rows with a note. Notes stay with their variant whatever you filter, sort or look up.
+
+**Save a file.** Your notes are only in this window until you save, and the file that you opened is never changed. `s` asks four things and has an answer ready for each: which rows (those of the filter, all of them, only those with a note, or the notes alone as CSV), as what (VCF, packed VCF, TSV, CSV or Excel), with or without the look-ups, and the name. Enter works once it stands there what the file will have: how many variants, how many of them with a note, how many are still to be looked up, and what can't go along. A row of a VCF keeps all its alternates, so those that aren't in your table are named too. The name is new, and a file that is there already goes only after a `y` that names it and its folder. A VCF, TSV or Excel file is byte for byte the one that `hgvs vcf` writes for the same filter and order, as long as it has no notes. A long save shows how far it is, and Esc stops it. Then nothing of the file stays, and the notes are still in the window.
+
+- **What counts as saved** is what stands in the file that you saved last. A note that is only in an earlier file counts as unsaved, because that file may be gone or replaced by now. A note that you took out counts until a file has its row without it.
+- **Before you leave** a file with notes that aren't saved, with `q`, Esc or Ctrl+C, the viewer asks once whether to save them, to go without them or to stay.
+- **If the file changes on the disk,** Enter opens it again, and a note goes to its variant if exactly one row fits: by chromosome, position and bases, then by the ID, then by the whole row. If none fits, or nobody can tell which, the note stays without a row. It is counted, and can be saved with the notes alone.
+- **If the program is ended from outside,** it writes the notes into the terminal, also the one that you were still writing, so that you can copy them. If the window itself is closed, they are lost.
+
+**A table** of variants, as CSV, TSV, Excel (`.xlsx`, `.xlsm`) or JSON Lines, opens from the same list or by its name, and works as [`hgvs table`](#check-a-table-of-variants) does. If a file has several sheets, or a sheet has several tables, a list shows how many changes each has.
+
+- **Before anything is sent** a screen says which column is taken for what, with some of its cells, how many rows there are and on which genome build they are read. What nobody said is marked as guessed. The left and right arrows change the marked line, and `x` guesses again. If no row names a gene, type one for all of them. If nothing can be read, it says what is missing.
+- **`l` or Enter looks it up.** It first says how many genes, transcripts and changes go to which address, with one of them as an example, and asks. No other cell is sent. If you choose other columns or another build, it asks again before anything new goes out, unless you started with `--lookup`. Esc stops, the answers so far stay, and `l` goes on with the rest. A row that wasn't looked up says so, on the screen and in a file that you save then.
+- **The result** counts what is OK, to check and not read. Under that stand the reasons, each with its rows, then the rows where your table and ClinVar say something else, with both words. Enter opens the rows and then one of them: what your file says, why to look at it, and what was found. If one genome build settles many rows, Enter on that line chooses it and looks up again.
+- **Correct a row** with `n`, in one line. Enter there is your yes to look up that text, if you said yes to the service before. Only that row is looked up again, your own cells stay, and the saved file says all that you wrote. `x` leads back to what the file says. Corrections are only in this window until you save, and the question before you leave, and what an end from outside leaves in the terminal, are those for notes.
+- **`s` saves** all rows in the same kind of file under a new name, with our columns behind yours: byte for byte the file of `hgvs table`, as long as you corrected nothing. It holds the corrections of the sheet that you're on. If others would be in no file, the viewer names them, before it replaces a file and before you leave. The table is read once when you open it. If the file changes after that, nothing is lost, and the viewer says so before it saves.
+
+It needs a terminal of any size, with 80 columns or more for most of the table. `NO_COLOR` turns the colors off. In a pipe, use `hgvs vcf FILE --no-lookup --tsv`. The exit code is 0 after `q` and 130 after Ctrl+C.
+
 ## Sort the results
 
 ```sh
@@ -577,7 +700,7 @@ The first writes three genes as a table with seven columns. The second needs no 
 - **A text from the file can't run in a spreadsheet.** One that starts with `=`, `+`, `-`, `@` or a quote gets a `'` in front, unless it is a number. VCF output keeps it as it is.
 - **Lookups:** only what the columns, the filter and the sort need is asked for. `--fields` is for JSON, VCF and full tables, so it is refused beside `--columns`, and a saved default for it is ignored.
 
-Without `--columns` a table has every column, and after them each field of the file that the filter or the sort names, such as `depth`. If a web page saved your own notes in the VCF, `hgvs_my_note` comes last. It's the INFO field `HGVS_my_note`, which VCF output keeps as it is. If another program dropped that field from the header, the table lacks the column. Then the command says how many notes there are, and `--columns` with `hgvs_my_note` shows them.
+Without `--columns` a table has every column, and after them each field of the file that the filter or the sort names, such as `depth`. If a web page saved your own notes in the VCF, the table includes `hgvs_my_note`. The full table with lookups ends in `warnings`. It's the INFO field `HGVS_my_note`, which VCF output keeps as it is. If another program dropped that field from the header, the table lacks the column. Then the command says how many notes there are, and `--columns` with `hgvs_my_note` shows them.
 
 ## Retry limits
 

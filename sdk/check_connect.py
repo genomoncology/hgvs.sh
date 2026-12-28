@@ -12,8 +12,41 @@ from contextlib import ExitStack
 from pathlib import Path
 
 
+# A Ctrl+C event reaches every process sharing the console. Give only the child
+# a new one. The sender attaches to that console and ignores its own event.
+CONSOLE = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if os.name == "nt" else {}
+GROUP = CONSOLE or dict(start_new_session=True, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+
+
+def interrupt(pid, *, group=False):
+    if os.name != "nt":
+        sent = time.time()
+        (os.killpg if group else os.kill)(pid, signal.SIGINT)
+        return sent
+    return float(subprocess.check_output([sys.executable, "-I", "-S", "-c", """
+import ctypes, sys, time
+api = ctypes.windll.kernel32
+api.FreeConsole()
+assert api.AttachConsole(int(sys.argv[1]))
+assert api.SetConsoleCtrlHandler(None, True)
+print(time.time(), flush=True)
+assert api.GenerateConsoleCtrlEvent(0, 0)
+""", str(pid)]))
+
+
+def kill_group(child):
+    if os.name == "nt":
+        child.kill()
+    else:
+        os.killpg(child.pid, signal.SIGKILL)
+
+
 def connecting(port):
     """The local ports of the connections to this port that wait for the first answer."""
+    if os.name == "nt":
+        rows = subprocess.check_output(["netstat", "-an", "-p", "tcp"], text=True).splitlines()
+        return {int(row[1].rpartition(":")[2]) for row in map(str.split, rows)
+                if len(row) == 4 and row[2] == f"127.0.0.1:{port}" and row[3] == "SYN_SENT"}
     if sys.platform == "linux":
         rows = [line.split() for line in Path("/proc/net/tcp").read_text().splitlines()[1:]]
         return {int(row[1].rpartition(":")[2], 16) for row in rows
@@ -48,8 +81,7 @@ def check_connect(args, *, cwd=None, env=None, node=False, cli=False):
             ours.add(sock.getsockname()[1])
         env = dict(os.environ if env is None else env, HGVS_URL=f"http://127.0.0.1:{addr[1]}")
         with subprocess.Popen(args, env=env, cwd=cwd, stdout=subprocess.PIPE,
-                              start_new_session=True,
-                              preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as child:
+                              **GROUP) as child:
             try:
                 if not cli:
                     assert child.stdout.readline().strip() == b"ready"
@@ -57,11 +89,11 @@ def check_connect(args, *, cwd=None, env=None, node=False, cli=False):
                     wait_until(lambda: connecting(addr[1]) - ours or child.poll() is not None,
                                "the client to start connecting")
                     assert child.poll() is None
-                    os.killpg(child.pid, signal.SIGINT)
+                    interrupt(child.pid, group=True)
                 out, _ = child.communicate(timeout=5)
                 assert child.returncode == (130 if cli else 0), child.returncode
                 if not cli:
                     assert out.strip() == b"interrupted", out
             finally:
                 if child.poll() is None:
-                    os.killpg(child.pid, signal.SIGKILL)
+                    kill_group(child)

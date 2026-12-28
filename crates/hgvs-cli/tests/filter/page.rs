@@ -176,8 +176,10 @@ fn each_choice_of_a_classification_has_its_terms() {
         let row = table.find(|(of, known, _)| *of == field && value == known);
         row.unwrap_or_else(|| panic!("{field} {value}")).2
     };
-    // Before anything is looked up the choices are the terms themselves, and then all texts.
-    for (is_counted, sizes) in [(false, [25, 10]), (true, [106, 10])] {
+    // Before anything is looked up the choices are the terms themselves, and then all texts. After
+    // them come the words for a cell without one: those that this service can give, and then the one
+    // for the rows of the other kind.
+    for (is_counted, sizes, words) in [(false, [25, 10], 10), (true, [106, 10], 1)] {
         let mut page = Page::start(&service, &vcf, &json!({"sort": "gene"}), None).unwrap();
         page.read().unwrap();
         if is_counted {
@@ -188,8 +190,12 @@ fn each_choice_of_a_classification_has_its_terms() {
                 .wait(&json!({"do": "choices", "field": field}))
                 .unwrap();
             let values = choices["values"].as_array().unwrap();
-            assert_eq!(values.len(), size, "{field}: {choices}");
-            for choice in values {
+            assert_eq!(values.len(), size + words, "{field}: {choices}");
+            assert_eq!(values.last().unwrap()["value"], "No classification");
+            for choice in &values[size..] {
+                assert_eq!(choice["terms"], json!([choice["value"]]));
+            }
+            for choice in &values[..size] {
                 assert_eq!(choice["count"].is_null(), !is_counted, "{choice}");
                 assert_eq!(choice["terms"], json!(held(field, &choice["value"])));
             }
@@ -880,6 +886,8 @@ fn classifications_run_from_the_most_serious_to_benign_whatever_their_counts() {
             "2 Affects",
             "2 association",
             "2 risk factor",
+            // The rows of the other kind, on chromosome 9 here and on 3 below.
+            "17 No classification",
         ]
     );
     assert_eq!(
@@ -895,6 +903,7 @@ fn classifications_run_from_the_most_serious_to_benign_whatever_their_counts() {
             "1 Likely benign",
             "2 Benign",
             "2 Conflicting classifications of oncogenicity",
+            "18 No classification",
         ]
     );
     // Before anything is looked up, the words of the filter come in the same order.

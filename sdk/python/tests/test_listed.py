@@ -17,7 +17,7 @@ def answer(call: RecordedCall) -> ScriptedReply:
     asked = call.json_body
     # HTT's transcript has no protein, so the service answers only a request for ClinVar alone.
     part = "clinvar" if asked.get("fields") == ["clinvar"] else call.path[1:]
-    reply = RECORDED[part][asked["assembly"]]
+    reply = RECORDED[part][asked.get("assembly", "GRCh38")]
     rows = {row["input"]: row for row in reply["results"]}
     return ScriptedReply(200, {**reply, "results": [rows[name] for name in asked["variants"]]})
 

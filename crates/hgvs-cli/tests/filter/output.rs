@@ -109,6 +109,10 @@ fn a_table_has_one_line_for_each_allele_that_matches() {
             "row", "chrom", "pos", "id", "ref", "alt", "matched", "input", "status"
         ]
     );
+    let error = lines[0]
+        .iter()
+        .position(|name| *name == "error_message")
+        .unwrap();
     let found: Vec<_> = lines[1..]
         .iter()
         .map(|line| {
@@ -118,7 +122,7 @@ fn a_table_has_one_line_for_each_allele_that_matches() {
                 &line[6],
                 &line[7],
                 &line[8],
-                &line[line.len() - 2],
+                &line[error],
             ]
         })
         .collect();
@@ -159,6 +163,8 @@ fn two_formats_on_one_line_are_refused() {
         ("--tsv", "ndjson"),
         ("--json", "vcf"),
         ("--json", "tsv"),
+        ("--json", "xlsx"),
+        ("--tsv", "xlsx"),
     ] {
         let out = command()
             .args([flag, "vcf", "no-such-file.vcf", "--out-format", out_format])

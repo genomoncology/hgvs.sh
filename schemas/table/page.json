@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rows",
+  "description": "The rows that a page asked for, and how many there are.",
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OneRow"
+      }
+    }
+  },
+  "$comment": "A result from the local table reader.",
+  "required": [
+    "count",
+    "rows"
+  ],
+  "$defs": {
+    "OneNote": {
+      "type": "object",
+      "properties": {
+        "isDoubt": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "text",
+        "isDoubt"
+      ]
+    },
+    "OneRow": {
+      "description": "A row with its answer.",
+      "type": "object",
+      "properties": {
+        "corrected": {
+          "description": "The text that a person wrote for it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isOpen": {
+          "description": "Whether something about it wasn't asked yet.",
+          "type": "boolean"
+        },
+        "names": {
+          "description": "The texts that were read from it, as they are sent.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OneNote"
+          }
+        },
+        "ours": {
+          "description": "Our answer fields use their standard keys. If a heading already exists in the input,\nthe saved file adds a suffix such as _2 to our headings. These keys stay the same.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "own": {
+          "description": "The person's own cells.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "row": {
+          "description": "Its number in the file, counted from 1.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string"
+        },
+        "table": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "row",
+        "table",
+        "status",
+        "note",
+        "notes",
+        "names",
+        "own",
+        "ours",
+        "isOpen"
+      ]
+    }
+  }
+}

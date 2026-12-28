@@ -138,7 +138,7 @@ install.packages("hgvssh", repos = "https://genomoncology.r-universe.dev")
 library(hgvssh)
 
 answer <- hgvs_flatten(hgvs_annotate("NM_004333.6:c.1799T>A"))
-cat(answer$gene, answer$hgvs_p, "\n")
+cat(paste(answer$gene, answer$hgvs_p), sep = "\n")
 
 found <- hgvs_search("BRAF V600E")
 cat(found$hgvs_c, sep = "\n")
@@ -178,19 +178,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What you can do
 
-| You want to | Command | Python and Rust | Node.js | R |
-|---|---|---|---|---|
-| Get a variant's names, ClinVar and gnomAD | `hgvs annotate` | `annotate` | `annotate` | `hgvs_annotate` |
-| Find a variant by gene and protein change | `hgvs search` | `search` | `search` | `hgvs_search` |
-| See what ClinVar has for a gene | `hgvs gene` | `gene` | `gene` | `hgvs_gene` |
-| Go through all variants of a gene | `hgvs gene GENE --all` | `gene_variants` | `geneVariants` | `hgvs_gene_variants` |
-| Check that a name is right | `hgvs validate` | `validate` | `validate` | `hgvs_validate` |
-| Write a genome name in its standard form | `hgvs normalize` | `normalize` | `normalize` | `hgvs_normalize` |
-| Go from the genome to a transcript | `hgvs g-to-c` | `g_to_c` | `gToC` | `hgvs_g_to_c` |
-| Go from a transcript to the genome | `hgvs c-to-g` | `c_to_g` | `cToG` | `hgvs_c_to_g` |
-| Predict the protein change | `hgvs c-to-p` | `c_to_p` | `cToP` | `hgvs_c_to_p` |
-| Filter or annotate a VCF file | `hgvs vcf` | | | |
-| Bring a table up to date | `hgvs table` | | | |
+| You want to | Command | Python | Rust | Node.js | R |
+|---|---|---|---|---|---|
+| Get a variant's names, ClinVar and gnomAD | `hgvs annotate` | `annotate` | `annotate` | `annotate` | `hgvs_annotate` |
+| Find a variant by gene and protein change | `hgvs search` | `search` | `search` | `search` | `hgvs_search` |
+| See what ClinVar has for a gene | `hgvs gene` | `gene` | `gene` | `gene` | `hgvs_gene` |
+| Go through all variants of a gene | `hgvs gene GENE --all` | `gene_variants` | `gene_variants` | `geneVariants` | `hgvs_gene_variants` |
+| Check that a name is right | `hgvs validate` | `validate` | `validate` | `validate` | `hgvs_validate` |
+| Write a genome name in its standard form | `hgvs normalize` | `normalize` | `normalize` | `normalize` | `hgvs_normalize` |
+| Go from the genome to a transcript | `hgvs g-to-c` | `g_to_c` | `g_to_c` | `gToC` | `hgvs_g_to_c` |
+| Go from a transcript to the genome | `hgvs c-to-g` | `c_to_g` | `c_to_g` | `cToG` | `hgvs_c_to_g` |
+| Predict the protein change | `hgvs c-to-p` | `c_to_p` | `c_to_p` | `cToP` | `hgvs_c_to_p` |
+| Filter or annotate a VCF file | `hgvs vcf` | `open_vcf`, `stream_vcf` | `Vcf::open`, `VcfStream::open` | `openVcf`, `streamVcf` | `hgvs_open_vcf`, `hgvs_stream_vcf` |
+| Bring a table up to date | `hgvs table` | `open_table` | `Table::open` | `openTable` | `hgvs_open_table` |
 
 You can pass one variant or a whole list. A list is much faster than one variant at a time, and one wrong name in it doesn't stop the others. In Rust, a list has its own functions, such as `annotate_batch`.
 

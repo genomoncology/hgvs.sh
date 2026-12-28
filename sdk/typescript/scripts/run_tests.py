@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TS_SDK_DIR = REPO_ROOT / "sdk/typescript"
 TESTS_DIR = TS_SDK_DIR / "tests"
 EXAMPLES_DIR = TS_SDK_DIR / "examples"
-PAGES = [TS_SDK_DIR / "README.md", REPO_ROOT / "docs/node.md"]
+PAGES = [TS_SDK_DIR / "README.md", REPO_ROOT / "docs/node.md", REPO_ROOT / "docs/guides/node.md"]
 
 
 def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
@@ -87,7 +87,11 @@ def build_tarball(tmp: Path, env: dict[str, str]) -> tuple[Path, str, Path]:
             shutil.copy(REPO_ROOT / name, checkout / name)
     target_dir = Path(env["CARGO_TARGET_DIR"])
     target_dir.mkdir(parents=True, exist_ok=True)
-    (checkout / "target").symlink_to(target_dir, target_is_directory=True)
+    if os.name == "nt":
+        # Git Bash can follow a junction without Developer Mode or elevation.
+        run(["cmd", "/c", "mklink", "/J", str(checkout / "target"), str(target_dir)])
+    else:
+        (checkout / "target").symlink_to(target_dir, target_is_directory=True)
 
     run(
         ["sh", "-ex", "-c", readme_install_steps()],
@@ -96,7 +100,7 @@ def build_tarball(tmp: Path, env: dict[str, str]) -> tuple[Path, str, Path]:
     )
 
     package = checkout / "sdk/typescript"
-    tsc = package / "node_modules/.bin/tsc"
+    tsc = package / "node_modules/.bin" / ("tsc.cmd" if os.name == "nt" else "tsc")
     if not tsc.is_file():
         sys.exit(f"Installed devDependencies are missing {tsc}")
     tarballs = sorted(package.glob("hgvs-sh-*.tgz"))
@@ -153,7 +157,7 @@ def main() -> None:
         )
         if tarball_path is not None:
             run(
-                ["npm", "install", "--prefer-offline", "--no-audit", "--no-fund", str(tarball_path)],
+                [shutil.which("npm") or "npm", "install", "--prefer-offline", "--no-audit", "--no-fund", str(tarball_path)],
                 cwd=clean_dir,
                 env=base_env,
             )
@@ -163,6 +167,7 @@ def main() -> None:
 
         test_env = dict(base_env)
         test_env["HGVS_REPO_ROOT"] = str(REPO_ROOT)
+        test_env["HGVS_PYTHON"] = sys.executable
         test_env["HGVS_TARBALL_PATH"] = str(tarball_path) if tarball_path else ""
         # Isolate XDG homes so host config files never leak into tests.
         test_env["XDG_CONFIG_HOME"] = str(tmp / "xdg-config")
@@ -183,8 +188,10 @@ def main() -> None:
             test_env.pop(key, None)
 
         sys.path.insert(0, str(REPO_ROOT / "sdk"))
+        from checks import Checks
         from check_connect import check_connect
-        check_connect(["node", "--input-type=module", "-e", """
+        checks = Checks()
+        checks.run("connect", check_connect, ["node", "--input-type=module", "-e", """
 import { createClient } from "hgvs-sh";
 const c = createClient();
 const ac = new AbortController();
@@ -210,7 +217,7 @@ try { await call; } catch (err) {
                     "strict": True,
                     "noUncheckedIndexedAccess": True,
                     "outDir": str(clean_dir / "examples"),
-                    "skipLibCheck": True,
+                    "exactOptionalPropertyTypes": True,
                     "typeRoots": [str(types_root)],
                     "types": ["node"],
                 },
@@ -220,9 +227,10 @@ try { await call; } catch (err) {
                 json.dumps(tsconfig, indent=2) + "\n",
                 encoding="utf-8",
             )
-            run([tsc, "-p", str(check_dir / "tsconfig.json")], cwd=clean_dir, env=test_env)
+            checks.run("tsc", run, [tsc, "-p", str(check_dir / "tsconfig.json")], cwd=clean_dir, env=test_env)
 
-        run(["node", "--test", *(str(p) for p in test_files(staged_tests))], cwd=clean_dir, env=test_env)
+        checks.run("node", run, ["node", "--test", *(str(p) for p in test_files(staged_tests))], cwd=clean_dir, env=test_env)
+        checks.finish()
 
 
 if __name__ == "__main__":

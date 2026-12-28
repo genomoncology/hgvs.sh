@@ -1,11 +1,7 @@
 //! What the page's script can ask, as JSON.
 
-use crate::lookups::Answered;
-use crate::plan::Choices;
-use crate::results::Which;
-use crate::session::Session;
 use serde::{Deserialize, Serialize};
-use table_core::table::{Asker, Missing, Refusal};
+use table_core::table::session::{Answered, Choices, Fault, Session, Which};
 
 /// One question from the script.
 #[derive(Deserialize)]
@@ -67,44 +63,6 @@ enum Call {
     },
     /// The finished file, once it is made.
     Saved,
-}
-
-/// Why something can't be done.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct Fault {
-    code: &'static str,
-    message: String,
-    /// What a person has to choose.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    missing: Option<&'static str>,
-}
-
-impl Fault {
-    pub(crate) fn new(code: &'static str, message: &str) -> Self {
-        Self {
-            code,
-            message: message.to_owned(),
-            missing: None,
-        }
-    }
-}
-
-/// The name of what a person has to choose.
-pub(crate) fn missing(refusal: &Refusal) -> Option<&'static str> {
-    refusal.missing.map(|missing| match missing {
-        Missing::Gene => "gene",
-        Missing::Changes => "changes",
-        Missing::Assembly(_) | Missing::ColumnAssembly(_) => "assembly",
-    })
-}
-
-impl From<&Refusal> for Fault {
-    fn from(refusal: &Refusal) -> Self {
-        Self {
-            missing: missing(refusal),
-            ..Self::new("nothing_to_ask", &refusal.advice(Asker::Page))
-        }
-    }
 }
 
 #[derive(Serialize)]

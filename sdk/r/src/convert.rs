@@ -6,11 +6,11 @@ use crate::{
 };
 use hgvs_sh::{
     AlleleKey, AnnotationResult, AsHaplotype, AssemblyInfo, CToGResult, ClinVar,
-    ClinVarClassification, ClinVarCondition, ClinVarPartner, ClinVarRecord, ClinVarStatement,
-    ClinVarSubmission, GToCResult, Gene, GeneGroup, GeneReason, GeneTranscript, GeneVariant,
-    Gnomad, GnomadGroup, ListedByName, NameLocation, NormalizeResult, OnlyTogether, ParseResult,
-    Problem, ProteinProjectionResult, ReferenceCheck, SameNumber, SearchResult, ServiceInfo,
-    TranscriptName, ValidationIssue, ValidationResult, cells, wants_path,
+    ClinVarClassification, ClinVarCombination, ClinVarCondition, ClinVarPartner, ClinVarRecord,
+    ClinVarStatement, ClinVarSubmission, GToCResult, Gene, GeneGroup, GeneReason, GeneTranscript,
+    GeneVariant, Gnomad, GnomadGroup, ListedByName, NameLocation, NormalizeResult, OnlyTogether,
+    ParseResult, Problem, ProteinProjectionResult, ReferenceCheck, SameNumber, SearchResult,
+    ServiceInfo, SomaticOnly, TranscriptName, ValidationIssue, ValidationResult, cells, wants_path,
 };
 use savvy::{
     NullSexp, OwnedIntegerSexp, OwnedListSexp, OwnedLogicalSexp, OwnedRealSexp, OwnedStringSexp,
@@ -23,6 +23,7 @@ use std::collections::BTreeMap;
 pub(crate) enum OwnedValue {
     Null,
     Bool(OwnedLogicalSexp),
+    Integer(OwnedIntegerSexp),
     Real(OwnedRealSexp),
     String(OwnedStringSexp),
     List(OwnedListSexp),
@@ -32,6 +33,7 @@ impl From<OwnedValue> for Sexp {
     fn from(value: OwnedValue) -> Self {
         match value {
             OwnedValue::Null => NullSexp.into(),
+            OwnedValue::Integer(v) => v.into(),
             OwnedValue::Bool(v) => v.into(),
             OwnedValue::Real(v) => v.into(),
             OwnedValue::String(v) => v.into(),
@@ -40,26 +42,40 @@ impl From<OwnedValue> for Sexp {
     }
 }
 
-fn u64_to_f64(value: u64) -> f64 {
-    value as f64
+// Compare in i128 so that saturation at u64::MAX or i64::MAX cannot pass.
+pub(crate) fn exact_double(value: impl Into<i128>) -> Result<f64> {
+    let n = value.into();
+    let number = n as f64;
+    if number as i128 != n {
+        return Err(savvy::Error::new(format!(
+            "R cannot represent {n} exactly as a double."
+        )));
+    }
+    Ok(number)
 }
 
-fn i64_to_f64(value: i64) -> f64 {
-    value as f64
+pub(crate) fn integer(n: impl Into<u64>) -> Result<i32> {
+    let n = n.into();
+    i32::try_from(n).map_err(|_| savvy::Error::new(format!("{n} exceeds R's integer range.")))
 }
 
-fn u32_to_i32(value: u32) -> i32 {
-    i32::try_from(value).unwrap_or(i32::MAX)
+pub(crate) fn conversion_error(error: savvy::Error) -> Result<OwnedListSexp> {
+    match error {
+        savvy::Error::GeneralError(message) => {
+            crate::errors::local_error_envelope("limit_exceeded", &message)
+        }
+        other => Err(other),
+    }
 }
 
-fn make_data_frame(mut cols: OwnedListSexp, nrows: usize) -> Result<OwnedListSexp> {
+pub(crate) fn make_data_frame(mut cols: OwnedListSexp, nrows: usize) -> Result<OwnedListSexp> {
     cols.set_class(["data.frame"])?;
     let row_names = if nrows == 0 {
         OwnedIntegerSexp::new(0)?
     } else {
         let mut rn = OwnedIntegerSexp::new(2)?;
         rn.set_na(0)?;
-        let count = i32::try_from(nrows).unwrap_or(i32::MAX);
+        let count = integer(nrows as u64)?;
         rn.set_elt(1, count.saturating_neg())?;
         rn
     };
@@ -69,7 +85,11 @@ fn make_data_frame(mut cols: OwnedListSexp, nrows: usize) -> Result<OwnedListSex
     Ok(cols)
 }
 
-fn set_opt_str(col: &mut OwnedStringSexp, idx: usize, value: Option<&str>) -> Result<()> {
+pub(crate) fn set_opt_str(
+    col: &mut OwnedStringSexp,
+    idx: usize,
+    value: Option<&str>,
+) -> Result<()> {
     match value {
         Some(text) => col.set_elt(idx, text),
         None => col.set_na(idx),
@@ -82,7 +102,7 @@ fn set_opt_u32(
     value: Option<std::num::NonZeroU32>,
 ) -> Result<()> {
     match value {
-        Some(num) => col.set_elt(idx, u32_to_i32(num.get())),
+        Some(num) => col.set_elt(idx, integer(num.get())?),
         None => col.set_na(idx),
     }
 }
@@ -113,11 +133,11 @@ pub(crate) fn json_value_to_owned(value: Value) -> Result<OwnedValue> {
         Value::Number(num) => {
             if let Some(i) = num.as_i64() {
                 Ok(OwnedValue::Real(OwnedRealSexp::try_from_scalar(
-                    i64_to_f64(i),
+                    exact_double(i)?,
                 )?))
             } else if let Some(u) = num.as_u64() {
                 Ok(OwnedValue::Real(OwnedRealSexp::try_from_scalar(
-                    u64_to_f64(u),
+                    exact_double(u)?,
                 )?))
             } else {
                 let f = num.as_f64().unwrap_or(f64::NAN);
@@ -275,6 +295,8 @@ fn transcript_names_to_df(rows: &[TranscriptName]) -> Result<OwnedListSexp> {
     let mut errors = ErrorColumns::new(n)?;
     let mut note_code = OwnedStringSexp::new(n)?;
     let mut note_message = OwnedStringSexp::new(n)?;
+    let mut gene_today = OwnedStringSexp::new(n)?;
+    let mut from_splice_site = OwnedRealSexp::new(n)?;
 
     for (i, row) in rows.iter().enumerate() {
         transcript.set_elt(i, &row.transcript)?;
@@ -298,12 +320,18 @@ fn transcript_names_to_df(rows: &[TranscriptName]) -> Result<OwnedListSexp> {
         }
         location.set(i, row.location.as_ref())?;
         errors.set(i, row.error.as_ref())?;
+        set_opt_str(&mut gene_today, i, row.gene_today.as_deref())?;
+        set_opt_number(
+            &mut from_splice_site,
+            i,
+            row.from_splice_site.map(exact_double).transpose()?,
+        )?;
         let note = row.note.as_ref();
         set_opt_str(&mut note_code, i, note.map(|note| note.code.as_str()))?;
         set_opt_str(&mut note_message, i, note.map(|note| note.message.as_str()))?;
     }
 
-    let mut df = OwnedListSexp::new(28, true)?;
+    let mut df = OwnedListSexp::new(30, true)?;
     df.set_name_and_value(0, "transcript", transcript)?;
     df.set_name_and_value(1, "catalog", catalog)?;
     df.set_name_and_value(2, "gene", gene)?;
@@ -322,6 +350,8 @@ fn transcript_names_to_df(rows: &[TranscriptName]) -> Result<OwnedListSexp> {
     errors.insert(&mut df, 19, 22, "")?;
     df.set_name_and_value(26, "note_code", note_code)?;
     df.set_name_and_value(27, "note_message", note_message)?;
+    df.set_name_and_value(28, "gene_today", gene_today)?;
+    df.set_name_and_value(29, "from_splice_site", from_splice_site)?;
     make_data_frame(df, n)
 }
 
@@ -348,7 +378,7 @@ fn clinvar_records_to_df(records: &[ClinVarRecord]) -> Result<OwnedListSexp> {
     let mut variant_id = OwnedRealSexp::new(n)?;
     let mut classifications = OwnedListSexp::new(n, false)?;
     for (i, rec) in records.iter().enumerate() {
-        variant_id.set_elt(i, u64_to_f64(rec.variant_id.get()))?;
+        variant_id.set_elt(i, exact_double(rec.variant_id.get())?)?;
         if let Some(entries) = &rec.classifications {
             classifications.set_value(i, classifications_to_df(entries)?)?;
         }
@@ -364,6 +394,15 @@ fn clinvar_records_to_df(records: &[ClinVarRecord]) -> Result<OwnedListSexp> {
         ),
     ];
     let mut columns = vec![("classifications", classifications)];
+    if records.iter().any(|record| record.somatic_only.is_some()) {
+        let mut notes = OwnedListSexp::new(n, false)?;
+        for (i, record) in records.iter().enumerate() {
+            if let Some(note) = &record.somatic_only {
+                notes.set_value(i, somatic_only_to_owned(note)?)?;
+            }
+        }
+        columns.push(("somatic_only", notes));
+    }
     columns.extend(
         named
             .into_iter()
@@ -393,7 +432,7 @@ fn build_names_cols(
                     names.set_value(i, transcript_names_to_df(list)?)?;
                 }
                 match res.names_available {
-                    Some(avail) => names_available.set_elt(i, u64_to_f64(avail))?,
+                    Some(avail) => names_available.set_elt(i, exact_double(avail)?)?,
                     None => names_available.set_na(i)?,
                 }
                 if let Some(genes) = &res.genes_without_canonical {
@@ -414,43 +453,10 @@ fn build_names_cols(
     ))
 }
 
-fn one_number(value: u64) -> Result<OwnedRealSexp> {
-    let mut number = OwnedRealSexp::new(1)?;
-    number.set_elt(0, u64_to_f64(value))?;
-    Ok(number)
-}
-
 fn one_text(value: Option<&str>) -> Result<OwnedStringSexp> {
     let mut text = OwnedStringSexp::new(1)?;
     set_opt_str(&mut text, 0, value)?;
     Ok(text)
-}
-
-/// The own record of a change and a table with a row for each combination.
-fn only_together_to_list(found: &OnlyTogether) -> Result<OwnedListSexp> {
-    let n = found.combinations.len();
-    let mut variant_id = OwnedRealSexp::new(n)?;
-    let mut with = OwnedListSexp::new(n, false)?;
-    for (i, one) in found.combinations.iter().enumerate() {
-        variant_id.set_elt(i, u64_to_f64(one.variant_id.get()))?;
-        with.set_value(i, partners_to_df(&one.with)?)?;
-    }
-    let mut combinations = OwnedListSexp::new(2, true)?;
-    combinations.set_name_and_value(0, "variant_id", variant_id)?;
-    combinations.set_name_and_value(1, "with", with)?;
-    let mut list = OwnedListSexp::new(2, true)?;
-    list.set_name_and_value(0, "variant_id", one_number(found.variant_id.get())?)?;
-    list.set_name_and_value(1, "combinations", make_data_frame(combinations, n)?)?;
-    Ok(list)
-}
-
-fn as_haplotype_to_list(found: &AsHaplotype) -> Result<OwnedListSexp> {
-    let mut list = OwnedListSexp::new(3, true)?;
-    list.set_name_and_value(0, "variant_id", one_number(found.variant_id.get())?)?;
-    list.set_name_and_value(1, "name", one_text(Some(&found.name))?)?;
-    let kind = one_text(found.classified_for.as_deref())?;
-    list.set_name_and_value(2, "classified_for", kind)?;
-    Ok(list)
 }
 
 /// A row for each record that ClinVar lists under a name of the change.
@@ -491,11 +497,11 @@ fn build_clinvar_cols(
                 let (only_together, as_haplotype, listed_by_name, _) = found.beside();
                 let mut table = clinvar_records_to_df(records)?;
                 if let Some(found) = only_together {
-                    let found = only_together_to_list(found)?;
+                    let found = only_together_to_owned(found)?;
                     table.set_attrib("only_together", Sexp(found.inner()))?;
                 }
                 if let Some(found) = as_haplotype {
-                    let found = as_haplotype_to_list(found)?;
+                    let found = as_haplotype_to_owned(found)?;
                     table.set_attrib("as_haplotype", Sexp(found.inner()))?;
                 }
                 set_listed_by_name(&mut table, listed_by_name)?;
@@ -512,34 +518,6 @@ fn set_opt_number(column: &mut OwnedRealSexp, i: usize, number: Option<f64>) -> 
         Some(number) => column.set_elt(i, number),
         None => column.set_na(i),
     }
-}
-
-fn gnomad_groups_to_df(entries: &[&GnomadGroup]) -> Result<OwnedListSexp> {
-    let n = entries.len();
-    let mut group = OwnedStringSexp::new(n)?;
-    for (i, entry) in entries.iter().enumerate() {
-        group.set_elt(i, &entry.group)?;
-    }
-    type Number = fn(&GnomadGroup) -> Option<f64>;
-    let columns: [(&str, Number); 5] = [
-        ("allele_count", |entry| Some(u64_to_f64(entry.allele_count))),
-        ("allele_number", |entry| {
-            Some(u64_to_f64(entry.allele_number))
-        }),
-        ("frequency", |entry| entry.frequency),
-        ("homozygotes", |entry| entry.homozygotes.map(u64_to_f64)),
-        ("hemizygotes", |entry| entry.hemizygotes.map(u64_to_f64)),
-    ];
-    let mut df = OwnedListSexp::new(1 + columns.len(), true)?;
-    df.set_name_and_value(0, "group", group)?;
-    for (place, (name, number)) in columns.into_iter().enumerate() {
-        let mut column = OwnedRealSexp::new(n)?;
-        for (i, entry) in entries.iter().enumerate() {
-            set_opt_number(&mut column, i, number(entry))?;
-        }
-        df.set_name_and_value(place + 1, name, column)?;
-    }
-    make_data_frame(df, n)
 }
 
 /// The columns for gnomAD's answer. A row without one, or without a part of it, has NA or NULL.
@@ -565,24 +543,24 @@ fn build_gnomad_cols(
         set_opt_str(&mut reason, i, gnomad.and_then(|g| g.reason.as_deref()))?;
         let Some(gnomad) = gnomad else { continue };
         if let Some(group) = &gnomad.highest {
-            let group: Vec<_> = group.iter().collect();
-            highest.set_value(i, gnomad_groups_to_df(&group)?)?;
+            highest.set_value(i, gnomad_groups_to_df(group.as_slice())?)?;
         }
         if let Some(entries) = &gnomad.groups {
-            let entries: Vec<_> = entries.iter().collect();
-            groups.set_value(i, gnomad_groups_to_df(&entries)?)?;
+            groups.set_value(i, gnomad_groups_to_df(entries)?)?;
         }
         if let Some(texts) = &gnomad.warnings {
             warnings.set_value(i, str_vec_to_owned(texts)?)?;
         }
     }
-    type Number = fn(&Gnomad) -> Option<f64>;
+    type Number = fn(&Gnomad) -> Option<Result<f64>>;
     let numbers: [(&'static str, Number); 5] = [
-        ("gnomad_allele_count", |g| g.allele_count.map(u64_to_f64)),
-        ("gnomad_allele_number", |g| g.allele_number.map(u64_to_f64)),
-        ("gnomad_frequency", |g| g.frequency),
-        ("gnomad_homozygotes", |g| g.homozygotes.map(u64_to_f64)),
-        ("gnomad_hemizygotes", |g| g.hemizygotes.map(u64_to_f64)),
+        ("gnomad_allele_count", |g| g.allele_count.map(exact_double)),
+        ("gnomad_allele_number", |g| {
+            g.allele_number.map(exact_double)
+        }),
+        ("gnomad_frequency", |g| g.frequency.map(Ok)),
+        ("gnomad_homozygotes", |g| g.homozygotes.map(exact_double)),
+        ("gnomad_hemizygotes", |g| g.hemizygotes.map(exact_double)),
     ];
     let mut cols = vec![
         ("gnomad_status", OwnedValue::String(status)),
@@ -591,7 +569,7 @@ fn build_gnomad_cols(
     for (name, number) in numbers {
         let mut column = OwnedRealSexp::new(n)?;
         for (i, gnomad) in answers.iter().enumerate() {
-            set_opt_number(&mut column, i, gnomad.and_then(number))?;
+            set_opt_number(&mut column, i, gnomad.and_then(number).transpose()?)?;
         }
         cols.push((name, OwnedValue::Real(column)));
     }
@@ -657,6 +635,7 @@ fn annotate_rows_to_df(
     let mut input = OwnedStringSexp::new(n)?;
     let mut assembly = OwnedStringSexp::new(n)?;
     let mut hgvs_g = OwnedStringSexp::new(n)?;
+    let mut address = OwnedStringSexp::new(n)?;
     let mut releases = OwnedListSexp::new(n, false)?;
     let mut errors = ErrorColumns::new(n)?;
 
@@ -666,6 +645,7 @@ fn annotate_rows_to_df(
                 input.set_elt(i, &res.input)?;
                 assembly.set_elt(i, &res.assembly)?;
                 hgvs_g.set_elt(i, &res.hgvs_g)?;
+                set_opt_str(&mut address, i, res.address.as_deref())?;
                 releases.set_value(i, named_str_map_to_owned(&res.releases)?)?;
                 errors.set(i, None)?;
             }
@@ -677,6 +657,7 @@ fn annotate_rows_to_df(
                 set_opt_str(&mut input, i, raw.as_deref())?;
                 assembly.set_na(i)?;
                 hgvs_g.set_na(i)?;
+                address.set_na(i)?;
                 errors.set(i, Some(err))?;
             }
         }
@@ -719,7 +700,8 @@ fn annotate_rows_to_df(
         Vec::new()
     };
     let start = cols.len();
-    let mut df = OwnedListSexp::new(start + 5 + last.len(), true)?;
+    let end = start + 5 + last.len();
+    let mut df = OwnedListSexp::new(end + 1, true)?;
     for (idx, (name, val)) in cols.into_iter().enumerate() {
         df.set_name_and_value(idx, name, val)?;
     }
@@ -728,6 +710,7 @@ fn annotate_rows_to_df(
     for (at, (name, column)) in last.into_iter().enumerate() {
         df.set_name_and_value(start + 5 + at, name, column)?;
     }
+    df.set_name_and_value(end, "address", address)?;
     make_data_frame(df, n)
 }
 
@@ -796,6 +779,9 @@ fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSex
     let header = SearchResult::table_header();
     let mut lines = Vec::new();
     let mut typed = Vec::new();
+    let mut answers = Vec::new();
+    let mut addresses = Vec::new();
+    let mut on_y = Vec::new();
     for (place, row) in (1..).zip(rows) {
         let known = lines.len();
         let mut agrees_on = None;
@@ -806,9 +792,27 @@ fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSex
                 let read = found.read_as.as_ref();
                 agrees_on = read.and_then(|read| read.protein_agrees_on.clone());
                 lines.extend(found.table_lines(true).into_iter().map(|line| (line, None)));
+                let count = lines.len() - known;
+                for meaning in found.meanings() {
+                    if meaning.changes.is_empty() && found.readings.is_some() {
+                        addresses.push(String::new());
+                        on_y.push(String::new());
+                    }
+                    for change in meaning.changes {
+                        addresses.push(change.address.clone().unwrap_or_default());
+                        on_y.push(change.address_on_y.clone().unwrap_or_default());
+                    }
+                }
+                if let Some(answer) = found.answer {
+                    answers.push((known..lines.len(), answer));
+                }
+                addresses.resize(known + count, found.address.unwrap_or_default());
+                on_y.resize(known + count, String::new());
                 Some(found.input)
             }
             RowOutcome::Refused { input, error, .. } => {
+                addresses.push(String::new());
+                on_y.push(String::new());
                 lines.push((vec![String::new(); header.len()], Some(error)));
                 input
             }
@@ -833,7 +837,7 @@ fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSex
         .enumerate()
         .filter(|(_, name)| !matches!(**name, "input" | "status" | "error_code" | "error_message"))
         .collect();
-    let mut df = OwnedListSexp::new(shown.len() + 13, true)?;
+    let mut df = OwnedListSexp::new(shown.len() + 16, true)?;
     df.set_name_and_value(0, "row", row)?;
     df.set_name_and_value(1, "input", input)?;
     for (place, (at, name)) in shown.iter().enumerate() {
@@ -855,6 +859,23 @@ fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSex
         df.set_name_and_value(after + 6 + at, name, column)?;
     }
     errors.insert(&mut df, after + 1, after + 4, "")?;
+    for (at, (name, paths)) in [("address", addresses), ("address_on_y", on_y)]
+        .iter()
+        .enumerate()
+    {
+        let cells: Vec<_> = paths.iter().map(String::as_str).collect();
+        add_text_column(&mut df, after + 11 + at, name, &cells)?;
+    }
+    let mut column = OwnedListSexp::new(n, false)?;
+    for (rows, answer) in answers {
+        for i in rows {
+            let mut one = OwnedListSexp::new(2, true)?;
+            one.set_name_and_value(0, "address", one_text(Some(&answer.address))?)?;
+            one.set_name_and_value(1, "because", one_text(Some(&answer.because))?)?;
+            column.set_value(i, one)?;
+        }
+    }
+    df.set_name_and_value(after + 13, "answer", column)?;
     make_data_frame(df, n)
 }
 
@@ -879,20 +900,30 @@ fn lines_to_df(
     make_data_frame(df, lines.len())
 }
 
-fn gene_lines(rows: &[GeneVariant]) -> Vec<Vec<String>> {
-    rows.iter().map(|row| row.table_line(true)).collect()
+fn gene_lines(rows: &[GeneVariant], leave_out: &[&str]) -> Result<OwnedListSexp> {
+    let mut header = GeneVariant::table_header().to_vec();
+    header.push("address");
+    let lines: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            let mut line = row.table_line(true);
+            line.push(row.address.clone());
+            line
+        })
+        .collect();
+    lines_to_df(&header, &lines, leave_out)
 }
 
 fn gene_variants_to_df(rows: &[GeneVariant]) -> Result<OwnedListSexp> {
-    let lines = gene_lines(rows);
-    lines_to_df(GeneVariant::table_header(), &lines, &[])
+    gene_lines(rows, &[])
 }
 
 /// The variants to read first. What is the same for all of them stands with the gene.
 fn gene_top_to_df(rows: &[GeneVariant]) -> Result<OwnedListSexp> {
-    let lines = gene_lines(rows);
-    let shared = ["input", "gene", "assembly", "canonical_set", "releases"];
-    lines_to_df(GeneVariant::table_header(), &lines, &shared)
+    gene_lines(
+        rows,
+        &["input", "gene", "assembly", "canonical_set", "releases"],
+    )
 }
 
 fn gene_group_to_owned(group: &GeneGroup) -> Result<OwnedListSexp> {
@@ -950,7 +981,7 @@ fn gene_transcripts_to_df(rows: &[GeneTranscript]) -> Result<OwnedListSexp> {
 }
 
 fn number(value: u32) -> Result<OwnedIntegerSexp> {
-    OwnedIntegerSexp::try_from_scalar(u32_to_i32(value))
+    OwnedIntegerSexp::try_from_scalar(integer(value)?)
 }
 
 fn opt_text(value: Option<&str>) -> Result<OwnedStringSexp> {
@@ -961,8 +992,8 @@ fn opt_text(value: Option<&str>) -> Result<OwnedStringSexp> {
 
 fn gene_to_owned(gene: &Gene) -> Result<OwnedListSexp> {
     let mut from = OwnedIntegerSexp::new(2)?;
-    from.set_elt(0, u32_to_i32(gene.gene_from.clinvar))?;
-    from.set_elt(1, u32_to_i32(gene.gene_from.transcripts))?;
+    from.set_elt(0, integer(gene.gene_from.clinvar)?)?;
+    from.set_elt(1, integer(gene.gene_from.transcripts)?)?;
     from.set_names(["clinvar", "transcripts"])?;
     let mut others = OwnedListSexp::new(3, true)?;
     let neighbors = gene.in_other_genes.as_ref();
@@ -1004,8 +1035,7 @@ fn gene_to_owned(gene: &Gene) -> Result<OwnedListSexp> {
     Ok(out)
 }
 
-/// Put the fields that this version doesn't know beside the answer, as one text for each input: JSON with
-/// the place where each stood. They never make a column.
+/// A text for each row, without changing the columns of an existing table.
 fn set_more(out: &mut OwnedListSexp, all: &[String]) -> Result<()> {
     if all.iter().all(String::is_empty) {
         return Ok(());
@@ -1054,6 +1084,17 @@ fn finish_vector<T>(
     }
 }
 
+/// Preserve the complete reading without changing the columns of a data frame.
+fn with_reading(
+    mut more: Map<String, Value>,
+    read: Option<&hgvs_sh::ReadAs>,
+) -> Map<String, Value> {
+    if let Some(read) = read {
+        more.insert("read_as".into(), serde_json::json!(read));
+    }
+    more
+}
+
 /// Keep `read_as.said` as the service sent it beside unknown fields, because the table glues it into `note`.
 fn search_unknown(result: &SearchResult) -> Map<String, Value> {
     let mut out = result.unknown();
@@ -1074,6 +1115,10 @@ fn search_unknown(result: &SearchResult) -> Map<String, Value> {
 }
 
 pub(crate) fn call_outcome_to_owned(outcome: CallOutcome) -> Result<OwnedListSexp> {
+    convert_outcome(outcome).or_else(conversion_error)
+}
+
+fn convert_outcome(outcome: CallOutcome) -> Result<OwnedListSexp> {
     match outcome {
         CallOutcome::Info(Ok(info)) => {
             let more = cells::unknown_text(info.unknown());
@@ -1083,12 +1128,16 @@ pub(crate) fn call_outcome_to_owned(outcome: CallOutcome) -> Result<OwnedListSex
         }
         CallOutcome::Info(Err(failure)) => error_envelope(failure, None, None),
         CallOutcome::Parse(vec) => finish_vector(vec, ParseResult::unknown, parse_rows_to_df),
-        CallOutcome::Validate(vec) => {
-            finish_vector(vec, ValidationResult::unknown, validate_rows_to_df)
-        }
-        CallOutcome::Normalize(vec) => {
-            finish_vector(vec, NormalizeResult::unknown, normalize_rows_to_df)
-        }
+        CallOutcome::Validate(vec) => finish_vector(
+            vec,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            validate_rows_to_df,
+        ),
+        CallOutcome::Normalize(vec) => finish_vector(
+            vec,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            normalize_rows_to_df,
+        ),
         CallOutcome::Search(vec) => finish_vector(vec, search_unknown, search_rows_to_df),
         CallOutcome::Gene(Ok(gene)) => ok_envelope(gene_to_owned(&gene)?),
         CallOutcome::Gene(Err(failure)) => error_envelope(failure, None, None),
@@ -1099,20 +1148,30 @@ pub(crate) fn call_outcome_to_owned(outcome: CallOutcome) -> Result<OwnedListSex
             Some(rows.len() + 1),
         ),
         CallOutcome::GeneVariants(Err(failure)) => error_envelope(failure, None, None),
-        CallOutcome::GToC(vec) => finish_vector(vec, GToCResult::unknown, g_to_c_rows_to_df),
-        CallOutcome::CToG(vec) => finish_vector(vec, CToGResult::unknown, c_to_g_rows_to_df),
-        CallOutcome::CToP(vec) => {
-            finish_vector(vec, ProteinProjectionResult::unknown, c_to_p_rows_to_df)
-        }
-        CallOutcome::Transcripts(outcome) => {
-            finish_vector(outcome, AnnotationResult::unknown, |rows| {
-                annotate_rows_to_df(&["names".into()], false, &rows)
-            })
-        }
-        CallOutcome::Annotate { fields, outcome } => {
-            finish_vector(outcome, AnnotationResult::unknown, |rows| {
-                annotate_rows_to_df(&fields, true, &rows)
-            })
-        }
+        CallOutcome::GToC(vec) => finish_vector(
+            vec,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            g_to_c_rows_to_df,
+        ),
+        CallOutcome::CToG(vec) => finish_vector(
+            vec,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            c_to_g_rows_to_df,
+        ),
+        CallOutcome::CToP(vec) => finish_vector(
+            vec,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            c_to_p_rows_to_df,
+        ),
+        CallOutcome::Transcripts(outcome) => finish_vector(
+            outcome,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            |rows| annotate_rows_to_df(&["names".into()], false, &rows),
+        ),
+        CallOutcome::Annotate { fields, outcome } => finish_vector(
+            outcome,
+            |row| with_reading(row.unknown(), row.read_as.as_deref()),
+            |rows| annotate_rows_to_df(&fields, true, &rows),
+        ),
     }
 }

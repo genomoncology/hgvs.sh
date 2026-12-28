@@ -73,7 +73,15 @@ interface NativeClientOptions {
   apiKey?: string;
 }
 
+interface NativeFile {
+  (): string | undefined;
+  (operation: "cancel"): boolean | undefined;
+  (operation: "release"): void;
+  (operation: string, args: string, client: NativeClientHandle | undefined, transcripts: unknown): void;
+}
+
 interface NativeBinding {
+  fileHandle(): NativeFile;
   classificationSummary(entry: string): string;
   clinvarElsewhere(clinvar: string): string | undefined;
   createClient(
@@ -215,13 +223,13 @@ function loadNative(): NativeBinding {
     return require(`../native/${system}.node`) as NativeBinding;
   } catch (cause) {
     throw new Error(
-      `hgvs-sh doesn't support this system (${system}). Use macOS 11 or later, or Linux with glibc 2.28 or later, on x64 or arm64: WSL on Windows, and Debian instead of Alpine.`,
+      `hgvs-sh doesn't support this system (${system}). Use macOS 11 or later, or Linux with glibc 2.28 or later, on x64 or arm64, or Windows on x64. Use Debian instead of Alpine.`,
       { cause },
     );
   }
 }
 
-const native = loadNative();
+export const native = loadNative();
 
 const ENV_KEYS = [
   "HGVS_URL",
@@ -235,6 +243,7 @@ const ENV_KEYS = [
   "HGVS_API_KEY",
   "XDG_CONFIG_HOME",
   "HOME",
+  ...(process.platform === "win32" ? ["APPDATA"] : []),
 ] as const;
 
 function envSnapshot(): string {
@@ -332,7 +341,7 @@ function validateTimeoutMs(value: number | undefined): number | undefined {
 const clientOptions = ["url", "config", "profile", "assembly", "fields", "batchSize", "parallel", "maxRetries", "timeoutMs", "apiKey", "allowInsecureHttp"];
 const annotateOptions = ["assembly", "transcripts", "fields", "signal"];
 
-function readOptions<T extends object>(options: T | undefined, allowed: string[]): T | undefined {
+export function readOptions<T extends object>(options: T | undefined, allowed: string[]): T | undefined {
   if (options === undefined) {
     return undefined;
   }
@@ -350,7 +359,7 @@ function readOptions<T extends object>(options: T | undefined, allowed: string[]
   return options;
 }
 
-function validateSignal(signal: AbortSignal | undefined): AbortSignal | undefined {
+export function validateSignal(signal: AbortSignal | undefined): AbortSignal | undefined {
   if (signal === undefined) {
     return undefined;
   }
@@ -371,7 +380,7 @@ const signalListeners = new WeakMap<
   { handlers: Set<() => void>; onAbort: () => void }
 >();
 
-function subscribeAbort(signal: AbortSignal, handler: () => void): () => void {
+export function subscribeAbort(signal: AbortSignal, handler: () => void): () => void {
   let entry = signalListeners.get(signal);
   if (!entry) {
     const handlers = new Set<() => void>();
@@ -497,7 +506,7 @@ class ClientImpl implements HgvsClient {
     }
   }
 
-  private ensureOpen(): NativeClientHandle {
+  ensureOpen(): NativeClientHandle {
     if (this.closed) {
       throw new ConfigError("client_closed", "Client has been closed.");
     }
@@ -1070,6 +1079,12 @@ function getModuleClient(): ClientImpl {
     moduleEnvSnap = snap;
   }
   return moduleClient;
+}
+
+export function fileClient(client?: HgvsClient): NativeClientHandle {
+  if (client === undefined) return getModuleClient().ensureOpen();
+  if (!(client instanceof ClientImpl)) throw new TypeError("Use a client from createClient().");
+  return client.ensureOpen();
 }
 
 export function createClient(options?: ClientOptions): HgvsClient {

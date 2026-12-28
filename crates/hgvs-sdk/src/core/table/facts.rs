@@ -20,6 +20,8 @@ pub(super) enum Fact {
     Place = 1 << 2,
     /// A protein change with its `p.` or in three letters.
     Protein = 1 << 4,
+    /// An address without its build could be an identifier.
+    Unlabelled = 1 << 3,
     /// The same, also with a hidden sign that nobody can read.
     MarkedProtein = 1 << 5,
     /// The same, also as short as `G12D`.
@@ -51,10 +53,23 @@ impl Facts {
             changes: u8::try_from(found.len()).unwrap_or(u8::MAX),
             ..Self::default()
         };
-        let starts = |signs: &[char]| found.iter().any(|one| one.change.starts_with(signs));
+        let starts = |signs: &[char]| {
+            found
+                .iter()
+                .any(|one| one.address.is_none() && one.change.starts_with(signs))
+        };
         facts.set(Fact::Change, !found.is_empty());
+        facts.set(
+            Fact::Unlabelled,
+            found
+                .iter()
+                .any(|one| one.address.is_some_and(|a| a.build.is_none())),
+        );
         facts.set(Fact::Dna, starts(&['c', 'n']));
-        facts.set(Fact::Place, starts(&['g']));
+        facts.set(
+            Fact::Place,
+            starts(&['g']) || found.iter().any(|one| one.address.is_some()),
+        );
         let has_protein = |cell: &str, bare: bool| !proteins(cell, bare).is_empty();
         let has_own = has_protein(cell, false);
         facts.set(Fact::Protein, has_own);

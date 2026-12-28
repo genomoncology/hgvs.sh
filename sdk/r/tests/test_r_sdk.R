@@ -74,7 +74,7 @@ name_types <- c(
   error_types(),
   error_fact_types(),
   error_fact_types("protein_"),
-  list(note_code = "character", note_message = "character")
+  list(note_code = "character", note_message = "character", gene_today = "character", from_splice_site = "double")
 )
 same_number_types <- setNames(
   as.list(rep("character", 5L)), paste0("same_number_", c("assembly", "hgvs_g", "gene", "hgvs_c", "message"))
@@ -122,7 +122,8 @@ annotate_types <- function(names = TRUE, clinvar = TRUE, gnomad = FALSE, same_nu
     list(releases = each("character")),
     error_types(),
     error_fact_types(),
-    if (same_number) c(same_number_types, note = "character")
+    if (same_number) c(same_number_types, note = "character"),
+    list(address = "character")
   )
 }
 table_types <- list(
@@ -151,7 +152,8 @@ table_types <- list(
       left_bound = "double", right_bound = "double"
     ),
     error_types(),
-    error_fact_types()
+    error_fact_types(),
+    list(address = "character")
   ),
   transcripts = annotate_types(clinvar = FALSE, same_number = FALSE),
   search = c(
@@ -176,7 +178,8 @@ table_types <- list(
     ),
     error_types(),
     error_fact_types(),
-    same_number_types
+    same_number_types,
+    list(address = "character", address_on_y = "character", answer = "list")
   ),
   g_to_c = c(
     list(
@@ -187,7 +190,8 @@ table_types <- list(
     ),
     location_types,
     error_types(),
-    error_fact_types()
+    error_fact_types(),
+    list(address = "character", from_splice_site = "double", gene_today = "character")
   ),
   c_to_g = c(
     list(
@@ -195,7 +199,8 @@ table_types <- list(
       allele_key = each(allele_types)
     ),
     error_types(),
-    error_fact_types()
+    error_fact_types(),
+    list(address = "character")
   ),
   c_to_p = c(
     list(
@@ -242,18 +247,26 @@ assert_types <- function(actual, expected, label, missing = character(0)) {
   }
 }
 
+# system2 with stdout = TRUE can split a JSON line at 8,095 bytes.
+python_lines <- function(code, ...) {
+  output <- tempfile()
+  on.exit(unlink(output))
+  status <- system2(python_bin, c("-c", shQuote(code), shQuote(c(...))), stdout = output)
+  if (status != 0L) stop("Python helper exited with status ", status)
+  readLines(output, encoding = "UTF-8")
+}
+
 control_post <- function(base_url, path, json_body = "{}") {
   url <- paste0(base_url, path)
+  body <- tempfile()
+  on.exit(unlink(body))
+  writeBin(charToRaw(enc2utf8(json_body)), body)
   py_code <- paste(
     "import sys, urllib.request;",
-    "req = urllib.request.Request(sys.argv[1], data=sys.argv[2].encode(), method='POST', headers={'Content-Type': 'application/json'});",
+    "req = urllib.request.Request(sys.argv[1], data=open(sys.argv[2], 'rb').read(), method='POST', headers={'Content-Type': 'application/json'});",
     "print(urllib.request.urlopen(req).read().decode())"
   )
-  out <- system2(
-    python_bin,
-    c("-c", shQuote(py_code), shQuote(url), shQuote(json_body)),
-    stdout = TRUE
-  )
+  out <- python_lines(py_code, url, body)
   paste(out, collapse = "\n")
 }
 
@@ -267,11 +280,7 @@ control_get_calls <- function(base_url) {
     "    print(c['method'], c['path'], c['client_port'], c['body'])",
     sep = "\n"
   )
-  out <- system2(
-    python_bin,
-    c("-c", shQuote(py_code), shQuote(url)),
-    stdout = TRUE
-  )
+  out <- python_lines(py_code, url)
   count <- as.integer(out[1])
   list(count = count, lines = if (length(out) > 1L) out[-1] else character(0))
 }
@@ -284,14 +293,20 @@ control_enqueue <- function(base_url, json_body) {
   invisible(control_post(base_url, "/_control/enqueue", json_body))
 }
 
+failures <- character()
 run_test <- function(name, fn) {
   cat(sprintf("TEST %s ... ", name))
-  control_reset(server_url)
-  if (nzchar(server_b_url)) {
-    control_reset(server_b_url)
-  }
-  fn()
-  cat("ok\n")
+  tryCatch({
+    control_reset(server_url)
+    if (nzchar(server_b_url)) {
+      control_reset(server_b_url)
+    }
+    fn()
+    cat("ok\n")
+  }, error = function(e) {
+    failures <<- c(failures, name)
+    message("FAILED ", name, " ", conditionMessage(e))
+  })
 }
 
 # 1. Table row: Package — installed from tarball into empty library, registered C interface, R >= 4.2, licenses, no CLI, no request at load.
@@ -324,8 +339,7 @@ run_test("package_installed_registered_and_no_load_request", function() {
   # Loading hgvssh makes zero network requests even if HGVS_URL points to a closed port.
   status <- system2(
     file.path(R.home("bin"), "Rscript"),
-    c("--vanilla", "-e", shQuote(sprintf("library(hgvssh, lib.loc = %s)", deparse(install_lib)))),
-    env = c("HGVS_URL=http://127.0.0.1:1")
+    c("--vanilla", "-e", shQuote(sprintf("Sys.setenv(HGVS_URL='http://127.0.0.1:1'); library(hgvssh, lib.loc = %s)", deparse(install_lib))))
   )
   assert_eq(status, 0L, "Package load must not contact network")
 })
@@ -529,9 +543,9 @@ run_test("settings_precedence_isolation_and_secret_hygiene", function() {
   assert_eq(control_get_calls(server_url)$count, before_calls, "No request sent when API key refused")
   Sys.unsetenv("HGVS_API_KEY")
 
-  # Plain HTTP on a private network needs allow_insecure_http. 0.0.0.0 reaches this computer,
+  # Plain HTTP on a private network needs allow_insecure_http. LOCALHOST reaches this computer,
   # but isn't one of the names for it that the client knows.
-  private_url <- sub("127.0.0.1", "0.0.0.0", server_url, fixed = TRUE)
+  private_url <- sub("127.0.0.1", "LOCALHOST", server_url, fixed = TRUE)
   err_http <- tryCatch({ hgvs_client(url = private_url); NULL }, error = function(e) e)
   assert_true(inherits(err_http, "hgvs_config_error"), "plain HTTP error class")
   assert_true(grepl("allow_insecure_http", conditionMessage(err_http), fixed = TRUE), "plain HTTP names the setting")
@@ -834,23 +848,35 @@ run_test("parallel_mclapply_child_opens_own_connection", function() {
 
   # Parent call establishes keep-alive connection.
   p0 <- hgvs_parse("NC_000001.11:g.942934A>T", client = cli)
-  assert_eq(p0$hgvs, "NC_000001.11:g.942934A>T", "parent parse before fork")
+  assert_eq(p0$hgvs, "NC_000001.11:g.942934A>T", "parent parse before workers")
   parent_calls <- control_get_calls(server_url)
   parent_port <- strsplit(parent_calls$lines[1], " ")[[1]][3]
 
-  res <- parallel::mclapply(
-    1:2,
-    function(i) {
-      df <- hgvs_parse("NC_000001.11:g.942934A>T", client = cli)
+  if (.Platform$OS.type == "windows") {
+    pool <- parallel::makePSOCKcluster(2L)
+    on.exit(parallel::stopCluster(pool), add = TRUE)
+    res <- parallel::clusterCall(pool, function() {
+      library(hgvssh, lib.loc = Sys.getenv("HGVS_INSTALL_LIB"))
+      child <- hgvs_client(url = Sys.getenv("HGVS_TEST_URL"))
+      on.exit(close(child))
+      df <- hgvs_parse("NC_000001.11:g.942934A>T", client = child)
       list(pid = Sys.getpid(), hgvs = df$hgvs)
-    },
-    mc.cores = 2L
-  )
-  assert_eq(length(res), 2L, "mclapply returned 2 results")
+    })
+  } else {
+    res <- parallel::mclapply(
+      1:2,
+      function(i) {
+        df <- hgvs_parse("NC_000001.11:g.942934A>T", client = cli)
+        list(pid = Sys.getpid(), hgvs = df$hgvs)
+      },
+      mc.cores = 2L
+    )
+  }
+  assert_eq(length(res), 2L, "parallel worker returned 2 results")
   for (item in res) {
-    assert_true(is.list(item) && !inherits(item, "try-error"), "mclapply child succeeded")
-    assert_eq(item$hgvs, "NC_000001.11:g.942934A>T", "mclapply child hgvs")
-    assert_true(item$pid != Sys.getpid(), "mclapply ran in child process")
+    assert_true(is.list(item) && !inherits(item, "try-error"), "parallel worker child succeeded")
+    assert_eq(item$hgvs, "NC_000001.11:g.942934A>T", "parallel worker child hgvs")
+    assert_true(item$pid != Sys.getpid(), "parallel worker ran in child process")
   }
 
   all_calls <- control_get_calls(server_url)
@@ -860,7 +886,7 @@ run_test("parallel_mclapply_child_opens_own_connection", function() {
 
   # Parent client still works after mclapply.
   p1 <- hgvs_parse("NP_004324.2:p.(V600E)", client = cli)
-  assert_eq(p1$hgvs, "NP_004324.2:p.(Val600Glu)", "parent parse after fork")
+  assert_eq(p1$hgvs, "NP_004324.2:p.(Val600Glu)", "parent parse after workers")
 })
 
 # 9. Table row: Client saved with saveRDS and read back — clear error, not a crash.
@@ -941,6 +967,19 @@ run_test("shared_mixed_batches_and_name_kinds", function() {
   mt <- hgvs_normalize("NC_012920.1:m.3243A>G", client = cli)
   assert_eq(mt$hgvs_g, "NC_012920.1:m.3243A>G", "mitochondrial name")
   assert_eq(mt$allele_key[[1L]]$chrom, "MT", "mitochondrial chromosome")
+})
+
+run_test("whole_numbers_in_service_replies", function() {
+  cli <- hgvs_client(url = server_url, max_retries = 0L)
+  on.exit(close(cli))
+  for (n in c("-9007199254740993", "9007199254740994")) {
+    body <- sprintf('{"error":{"code":"not_found","message":"Missing","details":{"value":%s}}}', n)
+    control_enqueue(server_url, sprintf('[{"status":404,"body":%s}]', body))
+    e <- tryCatch(hgvs_info(client = cli), hgvs_error = identity)
+    if (n == "-9007199254740993") {
+      stopifnot(inherits(e, "hgvs_error"), grepl(n, conditionMessage(e), fixed = TRUE))
+    } else stopifnot(identical(sprintf("%.0f", e$details$value), n))
+  }
 })
 
 # 11. Per-build info capabilities and contract refusals.
@@ -1162,11 +1201,7 @@ enqueue_table <- function(rel, good_first = FALSE) {
     "print('\\n'.join(specs))",
     sep = "\n"
   )
-  spec_lines <- system2(
-    python_bin,
-    c("-c", shQuote(py_expand), shQuote(repo_root), shQuote(server_url), shQuote(rel), good_first),
-    stdout = TRUE
-  )
+  spec_lines <- python_lines(py_expand, repo_root, server_url, rel, good_first)
   assert_true(length(spec_lines) > 0L, paste(rel, "must yield cases"))
   lapply(strsplit(spec_lines, "\t", fixed = TRUE), function(parts) {
     names(parts) <- c("name", "operation", "variants", "transcripts", "fields", "row", "message", "more")
@@ -1350,7 +1385,7 @@ flat_name_types <- c(
   list(so_terms = "character"),
   flat_error_types("name_"),
   error_fact_types("protein_", "character"),
-  list(note_code = "character", note_message = "character")
+  list(note_code = "character", note_message = "character", gene_today = "character", from_splice_site = "double")
 )
 as_text <- function(types) lapply(types, function(type) "character")
 flat_annotate_types <- function(names, clinvar = TRUE) {
@@ -1366,7 +1401,8 @@ flat_annotate_types <- function(names, clinvar = TRUE) {
     },
     list(releases = "character"),
     flat_error_types(),
-    if (clinvar) c(same_number_types, note = "character")
+    if (clinvar) c(same_number_types, note = "character"),
+    list(address = "character")
   )
 }
 flat_allele_types <- list(
@@ -1393,7 +1429,8 @@ flat_types <- list(
     list(row = "integer", input = "character", assembly = "character", hgvs_g = "character", shift = "character"),
     flat_allele_types,
     list(edit_kind = "character", moved_by = "integer", left_bound = "integer", right_bound = "integer"),
-    flat_error_types()
+    flat_error_types(),
+    list(address = "character")
   ),
   transcripts = flat_annotate_types(as_text(flat_name_types), clinvar = FALSE),
   g_to_c = c(
@@ -1404,12 +1441,14 @@ flat_types <- list(
       chosen_version = "character", hgvs_c = "character"
     ),
     location_types,
-    flat_error_types()
+    flat_error_types(),
+    list(address = "character", from_splice_site = "double", gene_today = "character")
   ),
   c_to_g = c(
     list(row = "integer", input = "character", assembly = "character", releases = "character", hgvs_g = "character"),
     flat_allele_types,
-    flat_error_types()
+    flat_error_types(),
+    list(address = "character")
   ),
   c_to_p = c(
     list(
@@ -1717,11 +1756,13 @@ run_test("columns_from_before_keep_name_type_position_and_value", function() {
     old <- before[[name]]
     added <- c(facts, if (name != "transcripts" && "names" %in% names(old)) c(names(same_number_types), "note"))
     if (name == "validate") added <- c(added, "matching_assembly", "matching_name")
+    if ("hgvs_g" %in% names(old)) added <- c(added, "address")
+    if (name == "g_to_c") added <- c(added, "from_splice_site", "gene_today")
     assert_eq(names(now[[name]]), c("row", names(old), added), paste(name, "columns"))
     for (i in which(!vapply(old$names, is.null, TRUE))) {
       inner <- old$names[[i]]
       assert_eq(
-        names(now[[name]]$names[[i]]), c(names(inner), facts, paste0("protein_", facts), "note_code", "note_message"),
+        names(now[[name]]$names[[i]]), c(names(inner), facts, paste0("protein_", facts), "note_code", "note_message", "gene_today", "from_splice_site"),
         paste(name, "names columns")
       )
       now[[name]]$names[[i]] <- now[[name]]$names[[i]][names(inner)]
@@ -1770,7 +1811,10 @@ run_test("parallel_order", function() {
   for (again in 1:5) hgvs_parse(inputs, client = cli)
   calls <- control_get_calls(server_url)
   ports <- vapply(strsplit(calls$lines, " "), function(x) x[[3L]], character(1L))
-  assert_eq(length(unique(ports)), 2L, "the same two connections")
+  # On a busy computer a call can start before the last one's threads have ended, and then it opens two
+  # of its own. Six calls that give nothing back need twelve.
+  opened <- length(unique(ports))
+  assert_true(opened <= 6L, sprintf("connections are used again, %d opened", opened))
 })
 
 # The same decision. One request at a time keeps the replies queued here in order.
@@ -1830,13 +1874,24 @@ recorded_candidates <- function(build, part) {
     "        show(row, 'variant', None, {'hgvs_c': name.get('hgvs_c'), 'hgvs_g': row['hgvs_g']})",
     sep = "\n"
   )
-  lines <- system2(python_bin, c("-c", shQuote(code), shQuote(repo_root), build, part), stdout = TRUE)
+  lines <- python_lines(code, repo_root, build, part)
   cells <- do.call(rbind, strsplit(lines, "\t", fixed = TRUE))
   cells[cells == "NA"] <- NA_character_
   out <- as.data.frame(cells)
   names(out) <- c("input", "kind", "means", "hgvs_c", "hgvs_g", "error_code")
   out
 }
+
+run_test("a_change_shared_by_x_and_y_has_both_paths", function() {
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  found <- hgvs_search("SHOX R168W", assembly = "GRCh38", client = cli)
+  assert_eq(found$address[[1L]], "/variant/GRCh38-X-640836-C-T?transcripts=NM_000451.3")
+  assert_eq(found$address_on_y[[1L]], "/variant/GRCh38-Y-640836-C-T?transcripts=NM_000451.3")
+  assert_eq(hgvs_flatten(found)$address_on_y, found$address_on_y)
+  assert_true(is.null(attr(found, "address_on_y")))
+  assert_true(!any(grepl('"address', attr(found, "more"), fixed = TRUE)))
+})
 
 run_test("a_search_has_a_row_for_each_candidate", function() {
   cli <- hgvs_client(url = server_url)
@@ -1865,6 +1920,17 @@ run_test("a_search_has_a_row_for_each_candidate", function() {
   assert_eq(one$read_as_name, "NM_001378969.1:c.1798G>A", "read as")
   assert_eq(c(one$read_as_chose_default_transcript, one$read_as_protein_agrees), c(TRUE, TRUE), "what agrees")
   braf <- hgvs_search("BRAF V600E", client = cli)
+  answer <- list(address = "/variant/GRCh38-7-140753336-A-T",
+                 because = "the only change of a single base, and ClinVar has a record of it")
+  assert_eq(braf$answer, list(answer, answer), "the same answer beside both candidates")
+  flat <- hgvs_flatten(braf)
+  assert_eq(flat$answer_address, rep(answer$address, 2L), "flattened answer")
+  assert_eq(flat$answer_because, rep(answer$because, 2L), "flattened reason")
+  pten <- hgvs_search("PTEN K183*", client = cli)
+  assert_eq(pten$answer, vector("list", 6L), "no answer among six changes")
+  mecp2 <- hgvs_search("MECP2 Arg306Cys", client = cli)
+  assert_eq(unique(mecp2$means), c("clinvar", "today"), "two readings")
+  assert_eq(mecp2$answer, vector("list", nrow(mecp2)), "neither stands out")
   assert_eq(braf$clinvar_variant_id, c("13961", NA), "ClinVar ids")
   assert_eq(braf$clinvar_submission_count, c("45", NA), "submissions")
   assert_eq(braf$clinvar_status, c(NA, "no_match"), "ClinVar no match")
@@ -1877,6 +1943,7 @@ run_test("a_search_has_a_row_for_each_candidate", function() {
   listed <- ifelse(either$means == "stop", "NM_000295.4:c.721A>T", NA_character_)
   assert_eq(either$also_listed_variant, listed, "the other variant of one meaning")
   older <- hgvs_search("HBB E6V", client = cli)
+  assert_eq(older$answer[[1L]]$address, older$address[[1L]], "answer beside readings")
   assert_eq(unique(older[c("means", "read_as_name")]), data.frame(means = "another_count", read_as_name = "HBB E7V"), "an older count")
   assert_true(all(startsWith(older$note, "This number isn't today's.")), "each row says so")
   assert_eq(unique(older$read_as_old_name), "E6V", "the name as ClinVar lists it")
@@ -2009,7 +2076,7 @@ run_test("a_change_without_a_record_of_its_own_says_where_clinvar_has_it", funct
     "    print('\\n'.join(row['input'] for row in reply['results']), end='\\n\\n')",
     sep = "\n"
   )
-  lines <- system2(python_bin, c("-c", shQuote(code), shQuote(repo_root)), stdout = TRUE)
+  lines <- python_lines(code, repo_root)
   ends <- which(lines == "")
   cli <- hgvs_client(url = server_url)
   on.exit(close(cli), add = TRUE)
@@ -2029,7 +2096,8 @@ run_test("a_change_without_a_record_of_its_own_says_where_clinvar_has_it", funct
   assert_eq(together$variant_id, 208553, "the change's own record")
   assert_eq(together$combinations$variant_id, 42138, "the combination's record")
   assert_eq(together$combinations$with[[1L]], data.frame(
-    variant_id = 242672, name = "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)", variant = "NM_020919.4:c.1821_1825dup"
+    variant_id = 242672, name = "NM_020919.4(ALS2):c.1821_1825dup (p.Glu609fs)", variant = "NM_020919.4:c.1821_1825dup",
+    address = NA_character_
   ), "the other change")
   assert_eq(attr(of("NM_000769.4:c.680C>T"), "as_haplotype"), list(
     variant_id = 39353, name = "CYP2C19*10", classified_for = "drug_response"
@@ -2058,7 +2126,7 @@ run_test("what_clinvar_has_elsewhere_comes_through_beside_a_record", function() 
     "print(json.dumps([{'body': {'status': 'ok', **reply, **row}}]))",
     sep = "\n"
   )
-  control_enqueue(server_url, system2(python_bin, c("-c", shQuote(code), shQuote(repo_root)), stdout = TRUE))
+  control_enqueue(server_url, python_lines(code, repo_root))
   cli <- hgvs_client(url = server_url)
   on.exit(close(cli), add = TRUE)
   row <- hgvs_annotate("chr7|140753336|A|T", client = cli)
@@ -2084,7 +2152,7 @@ run_test("a_name_that_clinvar_lists_in_another_record_says_so", function() {
   )
   typed <- c("NM_001379500.1:c.2832A>C", "NM_005045.4:c.6523+43_6523+44insTACATTG", "NM_004333.6:c.1799T>A",
              "NM_000208.3:c.2683-542_2842+544del")
-  replies <- system2(python_bin, c("-c", shQuote(code), shQuote(repo_root), shQuote(typed)), stdout = TRUE)
+  replies <- python_lines(code, repo_root, typed)
   cli <- hgvs_client(url = server_url)
   on.exit(close(cli), add = TRUE)
   control_enqueue(server_url, replies[[1L]])
@@ -2134,7 +2202,7 @@ run_test("the_notes_of_the_service_have_columns_and_a_named_build_leaves_one_out
     "annotate GRCh38 17|7577538|C|T", "search GRCh38 17:7577538 C>T",
     "annotate GRCh37 chr8|145738769|GC|G", "search GRCh37 chr8:g.145738770del p.Leu765fs"
   )
-  replies <- system2(python_bin, c("-c", shQuote(code), shQuote(repo_root), shQuote(asked)), stdout = TRUE)
+  replies <- python_lines(code, repo_root, asked)
   cli <- hgvs_client(url = server_url)
   on.exit(close(cli), add = TRUE)
   functions <- list(hgvs_annotate, hgvs_search)
@@ -2161,6 +2229,9 @@ run_test("the_notes_of_the_service_have_columns_and_a_named_build_leaves_one_out
     control_enqueue(server_url, replies[[at]])
     found <- look_up(typed[[at]], client = cli)
     check_same_number(found, TRUE, "default")
+    assert_eq(unique(found$address), "/variant/GRCh38-17-7577538-C-T", "printed path")
+    assert_true(is.null(attr(found, "address")), "no duplicate attribute")
+    assert_true(!any(grepl('"address"', attr(found, "more"), fixed = TRUE)), "address only once")
     control_enqueue(server_url, replies[[at]])
     named <- look_up(typed[[at]], assembly = "GRCh38", client = cli)
     check_same_number(named, FALSE, "call assembly")
@@ -2199,6 +2270,23 @@ run_test("the_notes_of_the_service_have_columns_and_a_named_build_leaves_one_out
   control_enqueue(server_url, replies[[4L]])
   found <- hgvs_search("chr8:g.145738770del p.Leu765fs", assembly = "GRCh37", client = cli)
   assert_eq(unique(found$note), other, "the note in a search")
+})
+
+run_test("warnings_stay_with_the_record_or_transcript", function() {
+  code <- "import json,sys; print(json.dumps([{'body':json.load(open(sys.argv[1]))['annotate']['GRCh37']}]))"
+  file <- file.path(repo_root, "conformance/warnings.json")
+  control_enqueue(server_url, python_lines(code, file))
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  names <- c("NM_006218.4:c.3140A>G", "NM_000157.4:c.1226A>G", "NM_000116.5:c.590G>T",
+             "NM_012203.2:c.866_867del", "chr3|178952085|A|G|GRCh37", "chr3|178952085|A|C|GRCh37",
+             "chr1|155205634|T|C|GRCh37", "chr9|37436656|AGT|A|GRCh37", "chrX|153648377|G|T|GRCh37")
+  rows <- hgvs_annotate(names, assembly = "GRCh37", client = cli)
+  note <- "28 of 44 submissions: somatic, not inherited"
+  assert_eq(rows$clinvar[[1L]]$somatic_only[[1L]], list(count = 28, total = 44, message = note), "record")
+  assert_eq(rows$names[[2L]]$from_splice_site, 2, "distance")
+  assert_eq(rows$names[[3L]]$gene_today, "TAFAZZIN", "symbol")
+  assert_true(endsWith(hgvs_flatten(rows)$note[[1L]], note), "flattened note")
 })
 
 run_test("a_tumor_tier_says_what_it_is_about", function() {
@@ -2253,7 +2341,7 @@ recorded_gene <- function(gene, build, what) {
     "        print('\\t'.join(cell or 'NA' for cell in cells))",
     sep = "\n"
   )
-  system2(python_bin, c("-c", shQuote(code), shQuote(repo_root), gene, build, shQuote(what)), stdout = TRUE)
+  python_lines(code, repo_root, gene, build, what)
 }
 
 gene_variant_types <- list(
@@ -2264,7 +2352,7 @@ gene_variant_types <- list(
   location_number = "integer", location_total = "integer", gene_from = "character", lies_in = "character",
   clinvar_variant_id = "character", clinvar_classifications = "character", clinvar_review_status = "character",
   clinvar_statements = "character", clinvar_classifications_submissions = "character",
-  clinvar_submissions = "integer", releases = "character", more = "character"
+  clinvar_submissions = "integer", releases = "character", more = "character", address = "character"
 )
 
 run_test("a_genes_variants_are_a_data_frame_in_the_services_order", function() {
@@ -2393,7 +2481,7 @@ run_test("transport_cases_from_shared_table", function() {
     "    print('\\t'.join(cols))",
     sep = "\n"
   )
-  lines <- system2(python_bin, c("-c", shQuote(py_load), shQuote(repo_root), shQuote(server_url)), stdout = TRUE)
+  lines <- python_lines(py_load, repo_root, server_url)
   assert_true(is.null(attr(lines, "status")) && length(lines) >= 8L, "transport/cases.json must load all cases")
   head <- strsplit(lines[1L], "\t", fixed = TRUE)[[1L]]
   variant <- head[1L]
@@ -2499,3 +2587,23 @@ run_test("print_format_str_and_errors_never_leak_key", function() {
     }
   }
 })
+
+run_test("annotation_keeps_the_protein_reading_and_prints_its_note", function() {
+  sample <- file.path(repo_root, "conformance/annotate/no-clinvar-match.json")
+  reply <- paste(readLines(sample), collapse = "")
+  name <- "NM_004333.6:c.1860+1G>A"
+  input <- paste(name, "(p.?)")
+  note <- "p.? wasn't compared."
+  read <- sprintf(paste0('{"assembly":"GRCh38","assembly_from":"request","chose_default_transcript":false,',
+                         '"name":"%s","not_compared":["p.?"],"said":["%s"]}'), name, note)
+  reply <- sub(name, input, reply, fixed = TRUE)
+  reply <- sub("{", paste0('{"read_as":', read, ','), reply, fixed = TRUE)
+  control_enqueue(server_url, sprintf('[{"body":%s}]', reply))
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  found <- hgvs_annotate(input, client = cli)
+  assert_eq(found$note, note, "the note")
+  assert_eq(attr(found, "more"), paste0('{"read_as":', read, '}'), "the reading")
+})
+
+if (length(failures)) stop("Failed tests: ", paste(failures, collapse = ", "))

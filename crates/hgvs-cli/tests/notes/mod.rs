@@ -55,7 +55,7 @@ pub(super) fn answer(recorded: &Value, call: &Call) -> Reply {
     } else {
         &call.path[1..]
     };
-    let mut reply = recorded[part][asked["assembly"].as_str().unwrap()].clone();
+    let mut reply = recorded[part][asked["assembly"].as_str().unwrap_or("GRCh38")].clone();
     let rows = reply["results"].take();
     let row = |name: &Value| {
         let row = rows.as_array().unwrap().iter();
@@ -299,5 +299,206 @@ fn a_vcf_comes_out_as_it_did_before() {
                 assert!(!all.contains(never), "{never} in {all}");
             }
         }
+    }
+}
+
+#[test]
+fn printed_addresses_keep_their_own_build_and_order() {
+    use hgvs_loopback::serve;
+    use hgvs_sh::{BatchItem, Client};
+    const OLD: &str = "GRCh37-17-7577094-G-A";
+    const NEW: &str = "GRCh38-17-7577094-G-A";
+    const ALIAS: &str = "hg19–chr17–7577094–g–a";
+    const OLD_G: &str = "NC_000017.10:g.7577094G>A";
+    const NEW_G: &str = "NC_000017.11:g.7577094G>A";
+    let cases = [
+        (OLD, "GRCh37", OLD_G),
+        (NEW, "GRCh38", NEW_G),
+        ("17-7577094-G-A", "GRCh38", NEW_G),
+        (ALIAS, "GRCh37", OLD_G),
+        (OLD_G, "GRCh37", OLD_G),
+        (NEW_G, "GRCh38", NEW_G),
+        (OLD, "GRCh37", OLD_G),
+    ];
+    let reply = |call: &Call| {
+        let request: Value = serde_json::from_str(&call.body).unwrap();
+        let mut answer = json!({"releases":{"names":"1","clinvar":"1"}});
+        let mut row = |input: &Value| {
+            let (_, build, change) = cases.iter().find(|(name, _, _)| input == name).unwrap();
+            answer["assembly"] = json!(build);
+            json!({"status":"ok","input":input,"hgvs_g":change,"names":[],"names_available":0,"clinvar":{"status":"no_match"},"address":format!("/variant/{build}-17-7577094-G-A")})
+        };
+        if let Some(names) = request["variants"].as_array() {
+            let rows: Value = names.iter().map(row).collect();
+            answer["results"] = rows;
+        } else {
+            let one = row(&request["variant"]);
+            answer
+                .as_object_mut()
+                .unwrap()
+                .extend(one.as_object().unwrap().clone());
+        }
+        (200, answer.to_string(), Vec::new())
+    };
+    let ((), calls) = serve(reply, |url| {
+        let client = Client::new(url).unwrap();
+        let names = cases.map(|(name, _, _)| name);
+        let results: Vec<_> = client.annotate_batch(names).collect();
+        assert_eq!(results.len(), cases.len());
+        for ((name, build, change), item) in cases.into_iter().zip(results) {
+            let BatchItem::Ok { result } = item.unwrap() else {
+                panic!("refused {name}")
+            };
+            assert_eq!(result.input, name);
+            assert_eq!(result.assembly, build);
+            assert_eq!(result.hgvs_g, change);
+            assert!(result.unknown().is_empty(), "{result:?}");
+            let mut cli = command();
+            cli.args(["--url", url, "--json"]);
+            if name.starts_with("NC_") {
+                cli.arg("annotate");
+            }
+            let out = cli.arg(name).output()?;
+            assert!(out.status.success(), "{out:?}");
+            let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(row["assembly"], build);
+            assert_eq!(row["hgvs_g"], change);
+            assert_eq!(row["address"], format!("/variant/{build}-17-7577094-G-A"));
+        }
+        let invalid = command().args(["--url", url, "config", OLD]).output()?;
+        assert_eq!(invalid.status.code(), Some(2));
+        Ok(())
+    })
+    .unwrap();
+    for wrong_build in [false, true] {
+        let wrong = |call: &Call| {
+            let (status, text, headers) = reply(call);
+            let mut body: Value = serde_json::from_str(&text).unwrap();
+            if wrong_build {
+                body["assembly"] = json!("GRCh38");
+            } else {
+                body["results"][0]["input"] = json!(NEW);
+            }
+            (status, body.to_string(), headers)
+        };
+        serve(wrong, |url| {
+            let client = Client::new(url).unwrap();
+            let failure = client.annotate_batch([OLD]).next().unwrap().unwrap_err();
+            assert_eq!(failure.body.error.code, "invalid_response");
+            Ok(())
+        })
+        .unwrap();
+    }
+    for call in calls {
+        let request: Value = serde_json::from_str(&call.body).unwrap();
+        let name = request.get("variant").unwrap_or(&request["variants"][0]);
+        let label = match name.as_str().unwrap() {
+            OLD | ALIAS | OLD_G => Some("GRCh37"),
+            NEW => Some("GRCh38"),
+            _ => None,
+        };
+        assert_eq!(
+            request.get("assembly").and_then(Value::as_str),
+            label,
+            "{request}"
+        );
+    }
+}
+
+/// Give the same explanation beside different kinds of answer. Only the service knows what to say.
+#[test]
+fn protein_beside_a_name_is_explained_once_on_each_answer() {
+    const TITLE: &str = "NM_000518.5:c.118C>T (p.Gln40X)";
+    const STOP: &str = "X was read as a stop.";
+    const OTHER: &str = "p.V640E is what this change gives on NM_001374244.1.";
+    for (command, sample) in [
+        ("annotate", super::RESPONSE),
+        (
+            "transcripts",
+            include_str!("../../../../conformance/transcripts/overlap.json"),
+        ),
+        (
+            "validate",
+            include_str!("../../../../conformance/validate/mismatch.json"),
+        ),
+        (
+            "normalize",
+            include_str!("../../../../conformance/normalize/shift-3prime.json"),
+        ),
+        (
+            "c-to-p",
+            include_str!("../../../../conformance/map/protein.json"),
+        ),
+        (
+            "c-to-g",
+            include_str!("../../../../conformance/map/to-genome.json"),
+        ),
+        (
+            "g-to-c",
+            include_str!("../../../../conformance/map/to-transcript.json"),
+        ),
+    ] {
+        let mut answer: Value = serde_json::from_str(sample).unwrap();
+        let explained = |name: &str, sentence: &str| {
+            let mut row = answer.clone();
+            if command == "c-to-p" {
+                row["transcript"] = json!(name.split_once(':').unwrap().0);
+            }
+            row["input"] = json!(name);
+            row["read_as"] = json!({
+                "name": name, "assembly":"GRCh38", "assembly_from":"request",
+                "chose_default_transcript":false, "said":[sentence, " ", sentence]
+            });
+            row
+        };
+        let other = "NM_004333.6:c.1799T>A (p.V640E)";
+        let first = explained(TITLE, STOP);
+        let last = explained(other, OTHER);
+        let plain = answer["input"].as_str().unwrap().to_owned();
+        let batch = super::chunk(&[answer.clone(), last.clone(), answer.clone()]);
+        let run = |reply: &Value, args: &[&str], typed: &str| {
+            let (out, _) = ask(|_| (200, reply.to_string(), vec![]), args, typed);
+            assert_eq!(
+                out.status.code(),
+                Some(i32::from(command == "validate" && typed.is_empty())),
+                "{command}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            (
+                String::from_utf8(out.stdout).unwrap(),
+                String::from_utf8(out.stderr).unwrap(),
+            )
+        };
+        let typed = format!("{plain}\n{other}\n{plain}\n");
+        let (single, err) = run(&first, &[command, TITLE], "");
+        let (list, errors) = run(&batch, &[command, "-"], &typed);
+        let (tsv, diagnostic) = run(&first, &[command, TITLE, "--tsv"], "");
+        assert_eq!(diagnostic, "");
+        if matches!(command, "annotate" | "transcripts") {
+            assert_eq!(notes(&single), [STOP], "{command}: {single}");
+            assert_eq!(notes(&list), [OTHER], "{command}: {list}");
+            assert!(list.contains(&format!("{other}\tnote: {OTHER}\n")));
+            assert_eq!((err.as_str(), errors.as_str()), ("", ""));
+            assert_eq!(table(&tsv)[0]["note"], STOP);
+        } else {
+            assert_eq!(
+                list.lines().count(),
+                typed.lines().count(),
+                "{command}: {list}"
+            );
+            assert_eq!(err, format!("input 1 '{TITLE}': note: {STOP}\n"));
+            assert_eq!(errors, format!("input 2 '{other}': note: {OTHER}\n"));
+            let mut middle = last;
+            middle.as_object_mut().unwrap().remove("read_as");
+            let old = super::chunk(&[answer.clone(), middle, answer.clone()]);
+            assert_eq!(list, run(&old, &[command, "-"], &typed).0);
+            answer = first.clone();
+            answer.as_object_mut().unwrap().remove("read_as");
+            assert_eq!(single, run(&answer, &[command, TITLE], "").0);
+            assert_eq!(tsv, run(&answer, &[command, TITLE, "--tsv"], "").0);
+        }
+        let (json, diagnostic) = run(&first, &[command, TITLE, "--json"], "");
+        assert_eq!(diagnostic, "");
+        assert_eq!(serde_json::from_str::<Value>(&json).unwrap(), first);
     }
 }

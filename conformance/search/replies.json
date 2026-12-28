@@ -86,7 +86,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-140753336-A-T"
       },
       {
        "bases_changed": 2,
@@ -97,9 +98,14 @@
        "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-7-140753335-CA-TT"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "SHOX R168W": {
@@ -137,7 +143,9 @@
           "submission_count": 4
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-X-640836-C-T?transcripts=NM_000451.3",
+       "address_on_y": "/variant/GRCh38-Y-640836-C-T?transcripts=NM_000451.3"
       }
      ]
     }
@@ -190,7 +198,8 @@
           "submission_count": 7
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-17-7675053-C-T"
       },
       {
        "bases_changed": 2,
@@ -247,7 +256,11 @@
         "message": "This change sits between two exons, so it has no single place on the genome."
        }
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-17-7675053-C-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "APC R1450*": {
@@ -290,7 +303,8 @@
           "submission_count": 12
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-5-112839942-C-T"
       },
       {
        "bases_changed": 2,
@@ -301,7 +315,8 @@
        "hgvs_g": "NC_000005.10:g.112839942_112839943delinsTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-5-112839942-CG-TA"
       },
       {
        "bases_changed": 3,
@@ -312,9 +327,14 @@
        "hgvs_g": "NC_000005.10:g.112839942_112839944delinsTAG",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-5-112839942-CGA-TAG"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-5-112839942-C-T",
+      "because": "the only replacement of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "CFTR F508del": {
@@ -352,7 +372,8 @@
           "submission_count": 99
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-117559590-ATCT-A"
       },
       {
        "bases_changed": 3,
@@ -375,7 +396,8 @@
           "submission_count": 1
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-117559592-CTTT-C"
       }
      ]
     }
@@ -445,7 +467,8 @@
           "submission_count": 48
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245350-C-T"
       },
       {
        "bases_changed": 1,
@@ -492,7 +515,8 @@
           "submission_count": 20
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245350-C-A"
       },
       {
        "bases_changed": 1,
@@ -539,7 +563,8 @@
           "submission_count": 14
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245351-C-T"
       },
       {
        "bases_changed": 1,
@@ -580,7 +605,8 @@
           "submission_count": 13
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245351-C-A"
       },
       {
        "bases_changed": 1,
@@ -621,7 +647,8 @@
           "submission_count": 10
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245350-C-G"
       },
       {
        "bases_changed": 1,
@@ -649,7 +676,8 @@
           "submission_count": 8
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245351-C-G"
       },
       {
        "bases_changed": 2,
@@ -672,7 +700,8 @@
           "submission_count": 1
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-12-25245350-CC-AA"
       }
      ]
     }
@@ -746,7 +775,8 @@
             "submission_count": 48
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245350-C-T"
         },
         {
          "bases_changed": 1,
@@ -793,7 +823,8 @@
             "submission_count": 20
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245350-C-A"
         },
         {
          "bases_changed": 1,
@@ -840,7 +871,8 @@
             "submission_count": 14
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245351-C-T"
         },
         {
          "bases_changed": 1,
@@ -881,7 +913,8 @@
             "submission_count": 13
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245351-C-A"
         },
         {
          "bases_changed": 1,
@@ -922,7 +955,8 @@
             "submission_count": 10
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245350-C-G"
         },
         {
          "bases_changed": 1,
@@ -950,7 +984,8 @@
             "submission_count": 8
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245351-C-G"
         },
         {
          "bases_changed": 2,
@@ -973,7 +1008,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-12-25245350-CC-AA"
         }
        ]
       },
@@ -992,7 +1028,8 @@
          "hgvs_g": "NC_000012.12:g.25245349_25245351delinsTCA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-12-25245349-ACC-TCA"
         },
         {
          "bases_changed": 3,
@@ -1003,7 +1040,8 @@
          "hgvs_g": "NC_000012.12:g.25245349_25245351delinsTTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-12-25245349-ACC-TTA"
         },
         {
          "bases_changed": 3,
@@ -1014,7 +1052,8 @@
          "hgvs_g": "NC_000012.12:g.25245349_25245351delinsCTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-12-25245349-ACC-CTA"
         }
        ]
       }
@@ -1060,7 +1099,8 @@
             "submission_count": 40
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23621362-C-T"
         },
         {
          "bases_changed": 1,
@@ -1083,7 +1123,8 @@
             "submission_count": 4
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23614091-C-T"
         },
         {
          "bases_changed": 2,
@@ -1125,7 +1166,8 @@
             "submission_count": 40
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23621362-C-T"
         },
         {
          "bases_changed": 1,
@@ -1148,7 +1190,8 @@
             "submission_count": 4
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23614091-C-T"
         },
         {
          "bases_changed": 1,
@@ -1171,7 +1214,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23621363-A-G"
         },
         {
          "bases_changed": 1,
@@ -1194,7 +1238,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23621362-C-G"
         },
         {
          "bases_changed": 1,
@@ -1217,7 +1262,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-16-23614091-C-A"
         },
         {
          "bases_changed": 1,
@@ -1228,7 +1274,8 @@
          "hgvs_g": "NC_000016.10:g.23621363A>T",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-16-23621363-A-T"
         },
         {
          "bases_changed": 1,
@@ -1239,7 +1286,8 @@
          "hgvs_g": "NC_000016.10:g.23621363A>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-16-23621363-A-C"
         },
         {
          "bases_changed": 1,
@@ -1250,7 +1298,8 @@
          "hgvs_g": "NC_000016.10:g.23621362C>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-16-23621362-C-A"
         },
         {
          "bases_changed": 1,
@@ -1261,7 +1310,8 @@
          "hgvs_g": "NC_000016.10:g.23614091C>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-16-23614091-C-G"
         }
        ]
       }
@@ -1343,7 +1393,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-140753336-A-T?transcripts=NM_001374258.1"
       },
       {
        "bases_changed": 2,
@@ -1354,7 +1405,8 @@
        "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-7-140753335-CA-TT?transcripts=NM_001374258.1"
       }
      ]
     }
@@ -1415,7 +1467,8 @@
           "submission_count": 2
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-G-C"
       },
       {
        "bases_changed": 1,
@@ -1426,7 +1479,8 @@
        "hgvs_g": "NC_000021.9:g.31667373G>T",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-G-T"
       },
       {
        "bases_changed": 2,
@@ -1437,7 +1491,8 @@
        "hgvs_g": "NC_000021.9:g.31667373_31667375delinsCTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-GTG-CTA"
       },
       {
        "bases_changed": 2,
@@ -1448,7 +1503,8 @@
        "hgvs_g": "NC_000021.9:g.31667373_31667375delinsCTC",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-GTG-CTC"
       },
       {
        "bases_changed": 2,
@@ -1459,7 +1515,8 @@
        "hgvs_g": "NC_000021.9:g.31667373_31667375delinsCTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-GTG-CTT"
       },
       {
        "bases_changed": 2,
@@ -1470,7 +1527,8 @@
        "hgvs_g": "NC_000021.9:g.31667373_31667375delinsTTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-21-31667373-GTG-TTA"
       }
      ]
     }
@@ -1516,7 +1574,8 @@
             "submission_count": 71
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-11-5227002-T-A"
         },
         {
          "bases_changed": 2,
@@ -1527,7 +1586,8 @@
          "hgvs_g": "NC_000011.10:g.5227001_5227002delinsTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-11-5227001-CT-TA"
         },
         {
          "bases_changed": 2,
@@ -1538,7 +1598,8 @@
          "hgvs_g": "NC_000011.10:g.5227001_5227002delinsGA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-11-5227001-CT-GA"
         },
         {
          "bases_changed": 2,
@@ -1549,11 +1610,16 @@
          "hgvs_g": "NC_000011.10:g.5227001_5227002delinsAA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-11-5227001-CT-AA"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-11-5227002-T-A",
+      "because": "read as HBB E7V: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "SOD1 V148I": {
@@ -1596,7 +1662,8 @@
             "submission_count": 2
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-21-31668558-G-A"
         },
         {
          "bases_changed": 2,
@@ -1607,7 +1674,8 @@
          "hgvs_g": "NC_000021.9:g.31668558_31668560delinsATC",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-21-31668558-GTA-ATC"
         },
         {
          "bases_changed": 2,
@@ -1618,11 +1686,16 @@
          "hgvs_g": "NC_000021.9:g.31668558_31668560delinsATT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-21-31668558-GTA-ATT"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-21-31668558-G-A",
+      "because": "read as SOD1 V149I: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "COL1A1 G85R": {
@@ -1665,7 +1738,8 @@
             "submission_count": 2
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-17-50197027-C-T"
         },
         {
          "bases_changed": 1,
@@ -1676,7 +1750,8 @@
          "hgvs_g": "NC_000017.11:g.50197027C>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-17-50197027-C-G"
         },
         {
          "bases_changed": 2,
@@ -1687,7 +1762,8 @@
          "hgvs_g": "NC_000017.11:g.50197025_50197027delinsCCT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-17-50197025-TCC-CCT"
         },
         {
          "bases_changed": 2,
@@ -1698,7 +1774,8 @@
          "hgvs_g": "NC_000017.11:g.50197025_50197027delinsGCG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-17-50197025-TCC-GCG"
         },
         {
          "bases_changed": 2,
@@ -1709,7 +1786,8 @@
          "hgvs_g": "NC_000017.11:g.50197025_50197027delinsCCG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-17-50197025-TCC-CCG"
         },
         {
          "bases_changed": 2,
@@ -1720,7 +1798,8 @@
          "hgvs_g": "NC_000017.11:g.50197025_50197027delinsACG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-17-50197025-TCC-ACG"
         }
        ]
       }
@@ -1768,7 +1847,8 @@
             "submission_count": 10
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh38-21-31659783-C-T"
         },
         {
          "bases_changed": 2,
@@ -1779,7 +1859,8 @@
          "hgvs_g": "NC_000021.9:g.31659783_31659784delinsTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-21-31659783-CC-TA"
         },
         {
          "bases_changed": 2,
@@ -1790,7 +1871,8 @@
          "hgvs_g": "NC_000021.9:g.31659783_31659784delinsTG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-21-31659783-CC-TG"
         },
         {
          "bases_changed": 2,
@@ -1801,11 +1883,16 @@
          "hgvs_g": "NC_000021.9:g.31659783_31659784delinsTT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-21-31659783-CC-TT"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-21-31659783-C-T",
+      "because": "read as SOD1 A5V: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "THBD A25T": {
@@ -1879,7 +1966,8 @@
           "submission_count": 31
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-1-169549811-C-T"
       },
       {
        "bases_changed": 2,
@@ -1890,9 +1978,14 @@
        "hgvs_g": "NC_000001.11:g.169549810_169549811delinsCT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-1-169549810-TC-CT"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-1-169549811-C-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "CRLF2 F232C": {
@@ -1919,7 +2012,9 @@
        "hgvs_g_on_y": "NC_000024.10:g.1196852A>C",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-X-1196852-A-C",
+       "address_on_y": "/variant/GRCh38-Y-1196852-A-C"
       },
       {
        "bases_changed": 2,
@@ -1931,7 +2026,9 @@
        "hgvs_g_on_y": "NC_000024.10:g.1196851_1196852delinsGC",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-X-1196851-AA-GC",
+       "address_on_y": "/variant/GRCh38-Y-1196851-AA-GC"
       }
      ]
     }
@@ -1994,7 +2091,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-1-111776247-C-T"
     }
    },
    "BRCA2 c.5946delT": {
@@ -2054,7 +2152,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-13-32340300-GT-G"
     }
    },
    "NM_004333.6:c.1799T > A (p.Val600Glu)": {
@@ -2151,7 +2250,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     }
    },
    "9:95458026:G:A": {
@@ -2211,7 +2311,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-9-95458026-G-A"
     }
    },
    "chr9:95458026 G>A (hg38)": {
@@ -2271,7 +2372,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-9-95458026-G-A"
     }
    },
    "7:140453136:A:T": {
@@ -2324,7 +2426,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-M-1555-A-G"
     }
    },
    "NM_004333.6:c.1799T>A": {
@@ -2420,7 +2523,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     }
    },
    "NC_000007.14:g.140753336A>T": {
@@ -2516,7 +2620,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     }
    },
    "chr7|140753336|A|T": {
@@ -2612,7 +2717,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     }
    },
    " BRAF V600E ": {
@@ -2686,7 +2792,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-140753336-A-T"
       },
       {
        "bases_changed": 2,
@@ -2697,9 +2804,14 @@
        "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-7-140753335-CA-TT"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "KCND3:c.1798G>A (p.Gly600Trp)": {
@@ -2816,7 +2928,8 @@
           "submission_count": 3
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-7-140753333-TTCA-T"
       }
      ]
     }
@@ -2950,7 +3063,8 @@
           "submission_count": 2
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh38-13-113118584-G-A"
       },
       {
        "bases_changed": 2,
@@ -2961,9 +3075,14 @@
        "hgvs_g": "NC_000013.11:g.113118584_113118585delinsAA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-13-113118584-GG-AA"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh38-13-113118584-G-A",
+      "because": "by today's numbers, the only change of a single base, and ClinVar has a record of it. ClinVar also lists R304Q as another name for F7 R342Q"
+     }
     }
    },
    "SERPINA1 K217X": {
@@ -3036,7 +3155,8 @@
          "hgvs_g": "NC_000014.9:g.94381139T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381139-T-A"
         },
         {
          "bases_changed": 2,
@@ -3047,7 +3167,8 @@
          "hgvs_g": "NC_000014.9:g.94381138_94381139delinsCA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381138-TT-CA"
         },
         {
          "bases_changed": 2,
@@ -3058,7 +3179,8 @@
          "hgvs_g": "NC_000014.9:g.94381137_94381139delinsCTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381137-TTT-CTA"
         }
        ]
       },
@@ -3083,7 +3205,8 @@
          "hgvs_g": "NC_000014.9:g.94381139T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381139-T-G"
         },
         {
          "bases_changed": 1,
@@ -3094,7 +3217,8 @@
          "hgvs_g": "NC_000014.9:g.94381139T>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381139-T-C"
         },
         {
          "bases_changed": 1,
@@ -3105,7 +3229,8 @@
          "hgvs_g": "NC_000014.9:g.94381139T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381139-T-A"
         },
         {
          "bases_changed": 1,
@@ -3116,7 +3241,8 @@
          "hgvs_g": "NC_000014.9:g.94381138T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381138-T-G"
         },
         {
          "bases_changed": 1,
@@ -3127,7 +3253,8 @@
          "hgvs_g": "NC_000014.9:g.94381138T>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381138-T-C"
         },
         {
          "bases_changed": 1,
@@ -3138,7 +3265,8 @@
          "hgvs_g": "NC_000014.9:g.94381138T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381138-T-A"
         },
         {
          "bases_changed": 1,
@@ -3149,7 +3277,8 @@
          "hgvs_g": "NC_000014.9:g.94381137T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381137-T-G"
         },
         {
          "bases_changed": 1,
@@ -3160,7 +3289,8 @@
          "hgvs_g": "NC_000014.9:g.94381137T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh38-14-94381137-T-A"
         }
        ]
       }
@@ -3246,7 +3376,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-13-32340526-AT-A"
     }
    },
    "BRCA2 6174delT": {
@@ -3308,7 +3439,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-13-32340300-GT-G"
     }
    },
    "NM_000083.2:c.352del": {
@@ -3359,7 +3491,8 @@
      "names_available": 4,
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/NM_000083.2:c.352del"
     }
    },
    "ATM c.5947dup": {
@@ -3422,7 +3555,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-11-108312438-G-GA"
     }
    },
    "LENG8 c.678_679del": {
@@ -3472,7 +3606,8 @@
      "names_available": 6,
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/GRCh38-19-54454680-AAC-A"
     }
    },
    "": {
@@ -3485,6 +3620,232 @@
       "message": "Send a gene and a protein change, such as `BRAF V600E` or `CFTR F508del`."
      },
      "status": "error"
+    }
+   },
+   "PTEN K183*": {
+    "http_status": 200,
+    "reply": {
+     "assembly": "GRCh38",
+     "releases": {
+      "clinvar": "2026_May",
+      "names": "2026-12-23"
+     },
+     "canonical_set": "mane",
+     "input": "PTEN K183*",
+     "status": "ok",
+     "gene": "PTEN",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 3,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsT",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952172_87952174delinsT",
+       "address": "/variant/GRCh38-10-87952172-AAG-T",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 189438,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "criteria provided, multiple submitters, no conflicts"
+           }
+          ],
+          "submission_count": 2
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.546_547insT",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952171_87952172insT",
+       "address": "/variant/GRCh38-10-87952171-A-AT",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 2674387,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "criteria provided, single submitter"
+           }
+          ],
+          "submission_count": 1
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.545_546dup",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952170_87952171dup",
+       "address": "/variant/GRCh38-10-87952169-T-TTA",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 2691233,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Likely pathogenic",
+            "review_status": "criteria provided, single submitter"
+           }
+          ],
+          "submission_count": 1
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547A>T",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952172A>T",
+       "address": "/variant/GRCh38-10-87952172-A-T",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsTAA",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952172_87952174delinsTAA",
+       "address": "/variant/GRCh38-10-87952172-AAG-TAA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 3,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsTGA",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.11:g.87952172_87952174delinsTGA",
+       "address": "/variant/GRCh38-10-87952172-AAG-TGA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    }
+   },
+   "MECP2 Arg306Cys": {
+    "http_status": 200,
+    "reply": {
+     "assembly": "GRCh38",
+     "releases": {
+      "clinvar": "2026_May",
+      "names": "2026-12-23"
+     },
+     "canonical_set": "mane",
+     "input": "MECP2 Arg306Cys",
+     "status": "ok",
+     "readings": [
+      {
+       "means": "clinvar",
+       "gene": "MECP2",
+       "variant": "NM_004992.4:c.916C>T",
+       "clinvar_lists": "p.R306C",
+       "changes": [
+        {
+         "bases_changed": 1,
+         "transcript": "NM_004992.4",
+         "canonical": false,
+         "hgvs_c": "NM_004992.4:c.916C>T",
+         "hgvs_p": "NP_004983.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.11:g.154030912G>A",
+         "address": "/variant/GRCh38-X-154030912-G-A",
+         "clinvar": {
+          "records": [
+           {
+            "variant_id": 11824,
+            "classifications": [
+             {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "reviewed by expert panel"
+             }
+            ],
+            "submission_count": 50
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "means": "today",
+       "variant": "NP_001104262.1:p.(Arg306Cys)",
+       "gene": "MECP2",
+       "fits_canonical": true,
+       "also_listed": [
+        {
+         "name": "p.R306C",
+         "variant": "NM_001110792.2:c.952C>T",
+         "protein": "p.Arg318Cys",
+         "clinvar": {
+          "records": [
+           {
+            "variant_id": 11824,
+            "classifications": [
+             {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "reviewed by expert panel"
+             }
+            ],
+            "submission_count": 50
+           }
+          ]
+         }
+        }
+       ],
+       "changes": [
+        {
+         "bases_changed": 2,
+         "transcript": "NM_001110792.2",
+         "canonical": true,
+         "hgvs_c": "NM_001110792.2:c.916_918delinsTGC",
+         "hgvs_p": "NP_001104262.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.11:g.154030946_154030948delinsGCA",
+         "address": "/variant/GRCh38-X-154030946-TCG-GCA",
+         "clinvar": {
+          "status": "no_match"
+         }
+        },
+        {
+         "bases_changed": 2,
+         "transcript": "NM_001110792.2",
+         "canonical": true,
+         "hgvs_c": "NM_001110792.2:c.916_918delinsTGT",
+         "hgvs_p": "NP_001104262.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.11:g.154030946_154030948delinsACA",
+         "address": "/variant/GRCh38-X-154030946-TCG-ACA",
+         "clinvar": {
+          "status": "no_match"
+         }
+        }
+       ]
+      }
+     ]
     }
    }
   },
@@ -3561,7 +3922,8 @@
            "submission_count": 45
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh38-7-140753336-A-T"
        },
        {
         "bases_changed": 2,
@@ -3572,9 +3934,14 @@
         "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh38-7-140753335-CA-TT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh38-7-140753336-A-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      },
      {
       "input": "KCND3:c.1798G>A (p.Gly600Arg)",
@@ -3626,7 +3993,8 @@
          ]
         }
        ]
-      }
+      },
+      "address": "/variant/GRCh38-1-111776247-C-T"
      },
      {
       "input": "CFTR F508del",
@@ -3655,7 +4023,8 @@
            "submission_count": 99
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh38-7-117559590-ATCT-A"
        },
        {
         "bases_changed": 3,
@@ -3678,7 +4047,8 @@
            "submission_count": 1
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh38-7-117559592-CTTT-C"
        }
       ]
      },
@@ -3741,7 +4111,8 @@
          ]
         }
        ]
-      }
+      },
+      "address": "/variant/GRCh38-13-32340300-GT-G"
      },
      {
       "input": "TP53 R175H",
@@ -3794,7 +4165,8 @@
            "submission_count": 46
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh38-17-7675088-C-T"
        },
        {
         "bases_changed": 2,
@@ -3805,9 +4177,14 @@
         "hgvs_g": "NC_000017.11:g.7675087_7675088delinsAT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh38-17-7675087-GC-AT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh38-17-7675088-C-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      },
      {
       "input": "KRAS G12X",
@@ -3870,7 +4247,8 @@
              "submission_count": 48
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245350-C-T"
          },
          {
           "bases_changed": 1,
@@ -3917,7 +4295,8 @@
              "submission_count": 20
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245350-C-A"
          },
          {
           "bases_changed": 1,
@@ -3964,7 +4343,8 @@
              "submission_count": 14
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245351-C-T"
          },
          {
           "bases_changed": 1,
@@ -4005,7 +4385,8 @@
              "submission_count": 13
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245351-C-A"
          },
          {
           "bases_changed": 1,
@@ -4046,7 +4427,8 @@
              "submission_count": 10
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245350-C-G"
          },
          {
           "bases_changed": 1,
@@ -4074,7 +4456,8 @@
              "submission_count": 8
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245351-C-G"
          },
          {
           "bases_changed": 2,
@@ -4097,7 +4480,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-12-25245350-CC-AA"
          }
         ]
        },
@@ -4116,7 +4500,8 @@
           "hgvs_g": "NC_000012.12:g.25245349_25245351delinsTCA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-12-25245349-ACC-TCA"
          },
          {
           "bases_changed": 3,
@@ -4127,7 +4512,8 @@
           "hgvs_g": "NC_000012.12:g.25245349_25245351delinsTTA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-12-25245349-ACC-TTA"
          },
          {
           "bases_changed": 3,
@@ -4138,7 +4524,8 @@
           "hgvs_g": "NC_000012.12:g.25245349_25245351delinsCTA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-12-25245349-ACC-CTA"
          }
         ]
        }
@@ -4185,7 +4572,8 @@
              "submission_count": 40
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23621362-C-T"
          },
          {
           "bases_changed": 1,
@@ -4208,7 +4596,8 @@
              "submission_count": 4
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23614091-C-T"
          },
          {
           "bases_changed": 2,
@@ -4250,7 +4639,8 @@
              "submission_count": 40
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23621362-C-T"
          },
          {
           "bases_changed": 1,
@@ -4273,7 +4663,8 @@
              "submission_count": 4
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23614091-C-T"
          },
          {
           "bases_changed": 1,
@@ -4296,7 +4687,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23621363-A-G"
          },
          {
           "bases_changed": 1,
@@ -4319,7 +4711,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23621362-C-G"
          },
          {
           "bases_changed": 1,
@@ -4342,7 +4735,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh38-16-23614091-C-A"
          },
          {
           "bases_changed": 1,
@@ -4353,7 +4747,8 @@
           "hgvs_g": "NC_000016.10:g.23621363A>T",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-16-23621363-A-T"
          },
          {
           "bases_changed": 1,
@@ -4364,7 +4759,8 @@
           "hgvs_g": "NC_000016.10:g.23621363A>C",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-16-23621363-A-C"
          },
          {
           "bases_changed": 1,
@@ -4375,7 +4771,8 @@
           "hgvs_g": "NC_000016.10:g.23621362C>A",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-16-23621362-C-A"
          },
          {
           "bases_changed": 1,
@@ -4386,7 +4783,8 @@
           "hgvs_g": "NC_000016.10:g.23614091C>G",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh38-16-23614091-C-G"
          }
         ]
        }
@@ -4455,7 +4853,8 @@
            "submission_count": 45
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh38-7-140753336-A-T"
        },
        {
         "bases_changed": 2,
@@ -4466,9 +4865,14 @@
         "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh38-7-140753335-CA-TT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh38-7-140753336-A-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      }
     ]
    }
@@ -4547,7 +4951,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-140453136-A-T"
       },
       {
        "bases_changed": 2,
@@ -4558,9 +4963,14 @@
        "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-7-140453135-CA-TT"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-7-140453136-A-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "SHOX R168W": {
@@ -4598,7 +5008,9 @@
           "submission_count": 4
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-X-601571-C-T?transcripts=NM_000451.3",
+       "address_on_y": "/variant/GRCh37-Y-551571-C-T?transcripts=NM_000451.3"
       }
      ]
     }
@@ -4651,7 +5063,8 @@
           "submission_count": 7
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-17-7578371-C-T"
       },
       {
        "bases_changed": 2,
@@ -4708,7 +5121,11 @@
         "message": "This change sits between two exons, so it has no single place on the genome."
        }
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-17-7578371-C-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "APC R1450*": {
@@ -4751,7 +5168,8 @@
           "submission_count": 12
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-5-112175639-C-T"
       },
       {
        "bases_changed": 2,
@@ -4762,7 +5180,8 @@
        "hgvs_g": "NC_000005.9:g.112175639_112175640delinsTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-5-112175639-CG-TA"
       },
       {
        "bases_changed": 3,
@@ -4773,9 +5192,14 @@
        "hgvs_g": "NC_000005.9:g.112175639_112175641delinsTAG",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-5-112175639-CGA-TAG"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-5-112175639-C-T",
+      "because": "the only replacement of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "CFTR F508del": {
@@ -4813,7 +5237,8 @@
           "submission_count": 99
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-117199644-ATCT-A"
       },
       {
        "bases_changed": 3,
@@ -4836,7 +5261,8 @@
           "submission_count": 1
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-117199646-CTTT-C"
       }
      ]
     }
@@ -4906,7 +5332,8 @@
           "submission_count": 48
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398284-C-T"
       },
       {
        "bases_changed": 1,
@@ -4953,7 +5380,8 @@
           "submission_count": 20
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398284-C-A"
       },
       {
        "bases_changed": 1,
@@ -5000,7 +5428,8 @@
           "submission_count": 14
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398285-C-T"
       },
       {
        "bases_changed": 1,
@@ -5041,7 +5470,8 @@
           "submission_count": 13
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398285-C-A"
       },
       {
        "bases_changed": 1,
@@ -5082,7 +5512,8 @@
           "submission_count": 10
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398284-C-G"
       },
       {
        "bases_changed": 1,
@@ -5110,7 +5541,8 @@
           "submission_count": 8
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398285-C-G"
       },
       {
        "bases_changed": 2,
@@ -5133,7 +5565,8 @@
           "submission_count": 1
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-12-25398284-CC-AA"
       }
      ]
     }
@@ -5207,7 +5640,8 @@
             "submission_count": 48
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398284-C-T"
         },
         {
          "bases_changed": 1,
@@ -5254,7 +5688,8 @@
             "submission_count": 20
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398284-C-A"
         },
         {
          "bases_changed": 1,
@@ -5301,7 +5736,8 @@
             "submission_count": 14
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398285-C-T"
         },
         {
          "bases_changed": 1,
@@ -5342,7 +5778,8 @@
             "submission_count": 13
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398285-C-A"
         },
         {
          "bases_changed": 1,
@@ -5383,7 +5820,8 @@
             "submission_count": 10
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398284-C-G"
         },
         {
          "bases_changed": 1,
@@ -5411,7 +5849,8 @@
             "submission_count": 8
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398285-C-G"
         },
         {
          "bases_changed": 2,
@@ -5434,7 +5873,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-12-25398284-CC-AA"
         }
        ]
       },
@@ -5453,7 +5893,8 @@
          "hgvs_g": "NC_000012.11:g.25398283_25398285delinsTCA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-12-25398283-ACC-TCA"
         },
         {
          "bases_changed": 3,
@@ -5464,7 +5905,8 @@
          "hgvs_g": "NC_000012.11:g.25398283_25398285delinsTTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-12-25398283-ACC-TTA"
         },
         {
          "bases_changed": 3,
@@ -5475,7 +5917,8 @@
          "hgvs_g": "NC_000012.11:g.25398283_25398285delinsCTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-12-25398283-ACC-CTA"
         }
        ]
       }
@@ -5521,7 +5964,8 @@
             "submission_count": 40
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23632683-C-T"
         },
         {
          "bases_changed": 1,
@@ -5544,7 +5988,8 @@
             "submission_count": 4
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23625412-C-T"
         },
         {
          "bases_changed": 2,
@@ -5586,7 +6031,8 @@
             "submission_count": 40
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23632683-C-T"
         },
         {
          "bases_changed": 1,
@@ -5609,7 +6055,8 @@
             "submission_count": 4
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23625412-C-T"
         },
         {
          "bases_changed": 1,
@@ -5632,7 +6079,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23632684-A-G"
         },
         {
          "bases_changed": 1,
@@ -5655,7 +6103,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23632683-C-G"
         },
         {
          "bases_changed": 1,
@@ -5678,7 +6127,8 @@
             "submission_count": 1
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-16-23625412-C-A"
         },
         {
          "bases_changed": 1,
@@ -5689,7 +6139,8 @@
          "hgvs_g": "NC_000016.9:g.23632684A>T",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-16-23632684-A-T"
         },
         {
          "bases_changed": 1,
@@ -5700,7 +6151,8 @@
          "hgvs_g": "NC_000016.9:g.23632684A>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-16-23632684-A-C"
         },
         {
          "bases_changed": 1,
@@ -5711,7 +6163,8 @@
          "hgvs_g": "NC_000016.9:g.23632683C>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-16-23632683-C-A"
         },
         {
          "bases_changed": 1,
@@ -5722,7 +6175,8 @@
          "hgvs_g": "NC_000016.9:g.23625412C>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-16-23625412-C-G"
         }
        ]
       }
@@ -5804,7 +6258,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-140453136-A-T?transcripts=NM_001374258.1"
       },
       {
        "bases_changed": 2,
@@ -5815,7 +6270,8 @@
        "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-7-140453135-CA-TT?transcripts=NM_001374258.1"
       }
      ]
     }
@@ -5876,7 +6332,8 @@
           "submission_count": 2
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-G-C"
       },
       {
        "bases_changed": 1,
@@ -5887,7 +6344,8 @@
        "hgvs_g": "NC_000021.8:g.33039686G>T",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-G-T"
       },
       {
        "bases_changed": 2,
@@ -5898,7 +6356,8 @@
        "hgvs_g": "NC_000021.8:g.33039686_33039688delinsCTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-GTG-CTA"
       },
       {
        "bases_changed": 2,
@@ -5909,7 +6368,8 @@
        "hgvs_g": "NC_000021.8:g.33039686_33039688delinsCTC",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-GTG-CTC"
       },
       {
        "bases_changed": 2,
@@ -5920,7 +6380,8 @@
        "hgvs_g": "NC_000021.8:g.33039686_33039688delinsCTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-GTG-CTT"
       },
       {
        "bases_changed": 2,
@@ -5931,7 +6392,8 @@
        "hgvs_g": "NC_000021.8:g.33039686_33039688delinsTTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-21-33039686-GTG-TTA"
       }
      ]
     }
@@ -5977,7 +6439,8 @@
             "submission_count": 71
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-11-5248232-T-A"
         },
         {
          "bases_changed": 2,
@@ -5988,7 +6451,8 @@
          "hgvs_g": "NC_000011.9:g.5248231_5248232delinsTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-11-5248231-CT-TA"
         },
         {
          "bases_changed": 2,
@@ -5999,7 +6463,8 @@
          "hgvs_g": "NC_000011.9:g.5248231_5248232delinsGA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-11-5248231-CT-GA"
         },
         {
          "bases_changed": 2,
@@ -6010,11 +6475,16 @@
          "hgvs_g": "NC_000011.9:g.5248231_5248232delinsAA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-11-5248231-CT-AA"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-11-5248232-T-A",
+      "because": "read as HBB E7V: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "SOD1 V148I": {
@@ -6057,7 +6527,8 @@
             "submission_count": 2
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-21-33040871-G-A"
         },
         {
          "bases_changed": 2,
@@ -6068,7 +6539,8 @@
          "hgvs_g": "NC_000021.8:g.33040871_33040873delinsATC",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-21-33040871-GTA-ATC"
         },
         {
          "bases_changed": 2,
@@ -6079,11 +6551,16 @@
          "hgvs_g": "NC_000021.8:g.33040871_33040873delinsATT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-21-33040871-GTA-ATT"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-21-33040871-G-A",
+      "because": "read as SOD1 V149I: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "COL1A1 G85R": {
@@ -6126,7 +6603,8 @@
             "submission_count": 2
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-17-48274388-C-T"
         },
         {
          "bases_changed": 1,
@@ -6137,7 +6615,8 @@
          "hgvs_g": "NC_000017.10:g.48274388C>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-17-48274388-C-G"
         },
         {
          "bases_changed": 2,
@@ -6148,7 +6627,8 @@
          "hgvs_g": "NC_000017.10:g.48274386_48274388delinsCCT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-17-48274386-TCC-CCT"
         },
         {
          "bases_changed": 2,
@@ -6159,7 +6639,8 @@
          "hgvs_g": "NC_000017.10:g.48274386_48274388delinsGCG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-17-48274386-TCC-GCG"
         },
         {
          "bases_changed": 2,
@@ -6170,7 +6651,8 @@
          "hgvs_g": "NC_000017.10:g.48274386_48274388delinsCCG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-17-48274386-TCC-CCG"
         },
         {
          "bases_changed": 2,
@@ -6181,7 +6663,8 @@
          "hgvs_g": "NC_000017.10:g.48274386_48274388delinsACG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-17-48274386-TCC-ACG"
         }
        ]
       }
@@ -6229,7 +6712,8 @@
             "submission_count": 10
            }
           ]
-         }
+         },
+         "address": "/variant/GRCh37-21-33032096-C-T"
         },
         {
          "bases_changed": 2,
@@ -6240,7 +6724,8 @@
          "hgvs_g": "NC_000021.8:g.33032096_33032097delinsTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-21-33032096-CC-TA"
         },
         {
          "bases_changed": 2,
@@ -6251,7 +6736,8 @@
          "hgvs_g": "NC_000021.8:g.33032096_33032097delinsTG",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-21-33032096-CC-TG"
         },
         {
          "bases_changed": 2,
@@ -6262,11 +6748,16 @@
          "hgvs_g": "NC_000021.8:g.33032096_33032097delinsTT",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-21-33032096-CC-TT"
         }
        ]
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-21-33032096-C-T",
+      "because": "read as SOD1 A5V: the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "THBD A25T": {
@@ -6326,7 +6817,8 @@
        "hgvs_c": "NM_000130.5:c.1601G>A",
        "hgvs_p": "NP_000121.2:p.(Arg534Gln)",
        "hgvs_g": "NC_000001.10:g.169519049=",
-       "bases_in_reference": 1
+       "bases_in_reference": 1,
+       "address": "/variant/NM_000130.5:c.1601G%3EA?assembly=GRCh37"
       },
       {
        "bases_changed": 2,
@@ -6335,7 +6827,8 @@
        "hgvs_c": "NM_000130.5:c.1601_1602delinsAG",
        "hgvs_p": "NP_000121.2:p.(Arg534Gln)",
        "hgvs_g": "NC_000001.10:g.169519048T>C",
-       "bases_in_reference": 1
+       "bases_in_reference": 1,
+       "address": "/variant/NM_000130.5:c.1601_1602delinsAG?assembly=GRCh37"
       }
      ]
     }
@@ -6413,7 +6906,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-1-112318869-C-T"
     }
    },
    "BRCA2 c.5946delT": {
@@ -6473,7 +6967,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-13-32914437-GT-G"
     }
    },
    "NM_004333.6:c.1799T > A (p.Val600Glu)": {
@@ -6570,7 +7065,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     }
    },
    "9:95458026:G:A": {
@@ -6698,7 +7194,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     }
    },
    "m.1555A>G": {
@@ -6734,7 +7231,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-M-1555-A-G"
     }
    },
    "NM_004333.6:c.1799T>A": {
@@ -6830,7 +7328,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     }
    },
    "NC_000007.14:g.140753336A>T": {
@@ -6936,7 +7435,8 @@
           "submission_count": 45
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-140453136-A-T"
       },
       {
        "bases_changed": 2,
@@ -6947,9 +7447,14 @@
        "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-7-140453135-CA-TT"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-7-140453136-A-T",
+      "because": "the only change of a single base, and ClinVar has a record of it"
+     }
     }
    },
    "KCND3:c.1798G>A (p.Gly600Trp)": {
@@ -7066,7 +7571,8 @@
           "submission_count": 3
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-7-140453133-TTCA-T"
       }
      ]
     }
@@ -7200,7 +7706,8 @@
           "submission_count": 2
          }
         ]
-       }
+       },
+       "address": "/variant/GRCh37-13-113772898-G-A"
       },
       {
        "bases_changed": 2,
@@ -7211,9 +7718,14 @@
        "hgvs_g": "NC_000013.10:g.113772898_113772899delinsAA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-13-113772898-GG-AA"
       }
-     ]
+     ],
+     "answer": {
+      "address": "/variant/GRCh37-13-113772898-G-A",
+      "because": "by today's numbers, the only change of a single base, and ClinVar has a record of it. ClinVar also lists R304Q as another name for F7 R342Q"
+     }
     }
    },
    "SERPINA1 K217X": {
@@ -7286,7 +7798,8 @@
          "hgvs_g": "NC_000014.8:g.94847476T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847476-T-A"
         },
         {
          "bases_changed": 2,
@@ -7297,7 +7810,8 @@
          "hgvs_g": "NC_000014.8:g.94847475_94847476delinsCA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847475-TT-CA"
         },
         {
          "bases_changed": 2,
@@ -7308,7 +7822,8 @@
          "hgvs_g": "NC_000014.8:g.94847474_94847476delinsCTA",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847474-TTT-CTA"
         }
        ]
       },
@@ -7333,7 +7848,8 @@
          "hgvs_g": "NC_000014.8:g.94847476T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847476-T-G"
         },
         {
          "bases_changed": 1,
@@ -7344,7 +7860,8 @@
          "hgvs_g": "NC_000014.8:g.94847476T>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847476-T-C"
         },
         {
          "bases_changed": 1,
@@ -7355,7 +7872,8 @@
          "hgvs_g": "NC_000014.8:g.94847476T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847476-T-A"
         },
         {
          "bases_changed": 1,
@@ -7366,7 +7884,8 @@
          "hgvs_g": "NC_000014.8:g.94847475T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847475-T-G"
         },
         {
          "bases_changed": 1,
@@ -7377,7 +7896,8 @@
          "hgvs_g": "NC_000014.8:g.94847475T>C",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847475-T-C"
         },
         {
          "bases_changed": 1,
@@ -7388,7 +7908,8 @@
          "hgvs_g": "NC_000014.8:g.94847475T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847475-T-A"
         },
         {
          "bases_changed": 1,
@@ -7399,7 +7920,8 @@
          "hgvs_g": "NC_000014.8:g.94847474T>G",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847474-T-G"
         },
         {
          "bases_changed": 1,
@@ -7410,7 +7932,8 @@
          "hgvs_g": "NC_000014.8:g.94847474T>A",
          "clinvar": {
           "status": "no_match"
-         }
+         },
+         "address": "/variant/GRCh37-14-94847474-T-A"
         }
        ]
       }
@@ -7496,7 +8019,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-13-32914663-AT-A"
     }
    },
    "BRCA2 6174delT": {
@@ -7558,7 +8082,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-13-32914437-GT-G"
     }
    },
    "NM_000083.2:c.352del": {
@@ -7609,7 +8134,8 @@
      "names_available": 4,
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/NM_000083.2:c.352del?assembly=GRCh37"
     }
    },
    "ATM c.5947dup": {
@@ -7676,7 +8202,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000051.4:c.5947dup?assembly=GRCh37"
     }
    },
    "LENG8 c.678_679del": {
@@ -7704,6 +8231,232 @@
       "message": "Send a gene and a protein change, such as `BRAF V600E` or `CFTR F508del`."
      },
      "status": "error"
+    }
+   },
+   "PTEN K183*": {
+    "http_status": 200,
+    "reply": {
+     "assembly": "GRCh37",
+     "releases": {
+      "clinvar": "2026_May",
+      "names": "2026-12-23"
+     },
+     "canonical_set": "mane",
+     "input": "PTEN K183*",
+     "status": "ok",
+     "gene": "PTEN",
+     "fits_canonical": true,
+     "changes": [
+      {
+       "bases_changed": 3,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsT",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711929_89711931delinsT",
+       "address": "/variant/GRCh37-10-89711929-AAG-T",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 189438,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "criteria provided, multiple submitters, no conflicts"
+           }
+          ],
+          "submission_count": 2
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.546_547insT",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711928_89711929insT",
+       "address": "/variant/GRCh37-10-89711928-A-AT",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 2674387,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Pathogenic",
+            "review_status": "criteria provided, single submitter"
+           }
+          ],
+          "submission_count": 1
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.545_546dup",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711927_89711928dup",
+       "address": "/variant/GRCh37-10-89711926-T-TTA",
+       "clinvar": {
+        "records": [
+         {
+          "variant_id": 2691233,
+          "classifications": [
+           {
+            "kind": "germline",
+            "text": "Likely pathogenic",
+            "review_status": "criteria provided, single submitter"
+           }
+          ],
+          "submission_count": 1
+         }
+        ]
+       }
+      },
+      {
+       "bases_changed": 1,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547A>T",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711929A>T",
+       "address": "/variant/GRCh37-10-89711929-A-T",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 2,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsTAA",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711929_89711931delinsTAA",
+       "address": "/variant/GRCh37-10-89711929-AAG-TAA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      },
+      {
+       "bases_changed": 3,
+       "transcript": "NM_000314.8",
+       "canonical": true,
+       "hgvs_c": "NM_000314.8:c.547_549delinsTGA",
+       "hgvs_p": "NP_000305.3:p.(Lys183Ter)",
+       "hgvs_g": "NC_000010.10:g.89711929_89711931delinsTGA",
+       "address": "/variant/GRCh37-10-89711929-AAG-TGA",
+       "clinvar": {
+        "status": "no_match"
+       }
+      }
+     ]
+    }
+   },
+   "MECP2 Arg306Cys": {
+    "http_status": 200,
+    "reply": {
+     "assembly": "GRCh37",
+     "releases": {
+      "clinvar": "2026_May",
+      "names": "2026-12-23"
+     },
+     "canonical_set": "mane",
+     "input": "MECP2 Arg306Cys",
+     "status": "ok",
+     "readings": [
+      {
+       "means": "clinvar",
+       "gene": "MECP2",
+       "variant": "NM_004992.4:c.916C>T",
+       "clinvar_lists": "p.R306C",
+       "changes": [
+        {
+         "bases_changed": 1,
+         "transcript": "NM_004992.4",
+         "canonical": false,
+         "hgvs_c": "NM_004992.4:c.916C>T",
+         "hgvs_p": "NP_004983.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.10:g.153296363G>A",
+         "address": "/variant/GRCh37-X-153296363-G-A",
+         "clinvar": {
+          "records": [
+           {
+            "variant_id": 11824,
+            "classifications": [
+             {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "reviewed by expert panel"
+             }
+            ],
+            "submission_count": 50
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "means": "today",
+       "variant": "NP_001104262.1:p.(Arg306Cys)",
+       "gene": "MECP2",
+       "fits_canonical": true,
+       "also_listed": [
+        {
+         "name": "p.R306C",
+         "variant": "NM_001110792.2:c.952C>T",
+         "protein": "p.Arg318Cys",
+         "clinvar": {
+          "records": [
+           {
+            "variant_id": 11824,
+            "classifications": [
+             {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "reviewed by expert panel"
+             }
+            ],
+            "submission_count": 50
+           }
+          ]
+         }
+        }
+       ],
+       "changes": [
+        {
+         "bases_changed": 2,
+         "transcript": "NM_001110792.2",
+         "canonical": true,
+         "hgvs_c": "NM_001110792.2:c.916_918delinsTGC",
+         "hgvs_p": "NP_001104262.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.10:g.153296397_153296399delinsGCA",
+         "address": "/variant/GRCh37-X-153296397-TCG-GCA",
+         "clinvar": {
+          "status": "no_match"
+         }
+        },
+        {
+         "bases_changed": 2,
+         "transcript": "NM_001110792.2",
+         "canonical": true,
+         "hgvs_c": "NM_001110792.2:c.916_918delinsTGT",
+         "hgvs_p": "NP_001104262.1:p.(Arg306Cys)",
+         "hgvs_g": "NC_000023.10:g.153296397_153296399delinsACA",
+         "address": "/variant/GRCh37-X-153296397-TCG-ACA",
+         "clinvar": {
+          "status": "no_match"
+         }
+        }
+       ]
+      }
+     ]
     }
    }
   },
@@ -7780,7 +8533,8 @@
            "submission_count": 45
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh37-7-140453136-A-T"
        },
        {
         "bases_changed": 2,
@@ -7791,9 +8545,14 @@
         "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh37-7-140453135-CA-TT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh37-7-140453136-A-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      },
      {
       "input": "KCND3:c.1798G>A (p.Gly600Arg)",
@@ -7845,7 +8604,8 @@
          ]
         }
        ]
-      }
+      },
+      "address": "/variant/GRCh37-1-112318869-C-T"
      },
      {
       "input": "CFTR F508del",
@@ -7874,7 +8634,8 @@
            "submission_count": 99
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh37-7-117199644-ATCT-A"
        },
        {
         "bases_changed": 3,
@@ -7897,7 +8658,8 @@
            "submission_count": 1
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh37-7-117199646-CTTT-C"
        }
       ]
      },
@@ -7960,7 +8722,8 @@
          ]
         }
        ]
-      }
+      },
+      "address": "/variant/GRCh37-13-32914437-GT-G"
      },
      {
       "input": "TP53 R175H",
@@ -8013,7 +8776,8 @@
            "submission_count": 46
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh37-17-7578406-C-T"
        },
        {
         "bases_changed": 2,
@@ -8024,9 +8788,14 @@
         "hgvs_g": "NC_000017.10:g.7578405_7578406delinsAT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh37-17-7578405-GC-AT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh37-17-7578406-C-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      },
      {
       "input": "KRAS G12X",
@@ -8089,7 +8858,8 @@
              "submission_count": 48
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398284-C-T"
          },
          {
           "bases_changed": 1,
@@ -8136,7 +8906,8 @@
              "submission_count": 20
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398284-C-A"
          },
          {
           "bases_changed": 1,
@@ -8183,7 +8954,8 @@
              "submission_count": 14
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398285-C-T"
          },
          {
           "bases_changed": 1,
@@ -8224,7 +8996,8 @@
              "submission_count": 13
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398285-C-A"
          },
          {
           "bases_changed": 1,
@@ -8265,7 +9038,8 @@
              "submission_count": 10
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398284-C-G"
          },
          {
           "bases_changed": 1,
@@ -8293,7 +9067,8 @@
              "submission_count": 8
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398285-C-G"
          },
          {
           "bases_changed": 2,
@@ -8316,7 +9091,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-12-25398284-CC-AA"
          }
         ]
        },
@@ -8335,7 +9111,8 @@
           "hgvs_g": "NC_000012.11:g.25398283_25398285delinsTCA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-12-25398283-ACC-TCA"
          },
          {
           "bases_changed": 3,
@@ -8346,7 +9123,8 @@
           "hgvs_g": "NC_000012.11:g.25398283_25398285delinsTTA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-12-25398283-ACC-TTA"
          },
          {
           "bases_changed": 3,
@@ -8357,7 +9135,8 @@
           "hgvs_g": "NC_000012.11:g.25398283_25398285delinsCTA",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-12-25398283-ACC-CTA"
          }
         ]
        }
@@ -8404,7 +9183,8 @@
              "submission_count": 40
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23632683-C-T"
          },
          {
           "bases_changed": 1,
@@ -8427,7 +9207,8 @@
              "submission_count": 4
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23625412-C-T"
          },
          {
           "bases_changed": 2,
@@ -8469,7 +9250,8 @@
              "submission_count": 40
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23632683-C-T"
          },
          {
           "bases_changed": 1,
@@ -8492,7 +9274,8 @@
              "submission_count": 4
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23625412-C-T"
          },
          {
           "bases_changed": 1,
@@ -8515,7 +9298,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23632684-A-G"
          },
          {
           "bases_changed": 1,
@@ -8538,7 +9322,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23632683-C-G"
          },
          {
           "bases_changed": 1,
@@ -8561,7 +9346,8 @@
              "submission_count": 1
             }
            ]
-          }
+          },
+          "address": "/variant/GRCh37-16-23625412-C-A"
          },
          {
           "bases_changed": 1,
@@ -8572,7 +9358,8 @@
           "hgvs_g": "NC_000016.9:g.23632684A>T",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-16-23632684-A-T"
          },
          {
           "bases_changed": 1,
@@ -8583,7 +9370,8 @@
           "hgvs_g": "NC_000016.9:g.23632684A>C",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-16-23632684-A-C"
          },
          {
           "bases_changed": 1,
@@ -8594,7 +9382,8 @@
           "hgvs_g": "NC_000016.9:g.23632683C>A",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-16-23632683-C-A"
          },
          {
           "bases_changed": 1,
@@ -8605,7 +9394,8 @@
           "hgvs_g": "NC_000016.9:g.23625412C>G",
           "clinvar": {
            "status": "no_match"
-          }
+          },
+          "address": "/variant/GRCh37-16-23625412-C-G"
          }
         ]
        }
@@ -8674,7 +9464,8 @@
            "submission_count": 45
           }
          ]
-        }
+        },
+        "address": "/variant/GRCh37-7-140453136-A-T"
        },
        {
         "bases_changed": 2,
@@ -8685,9 +9476,14 @@
         "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
         "clinvar": {
          "status": "no_match"
-        }
+        },
+        "address": "/variant/GRCh37-7-140453135-CA-TT"
        }
-      ]
+      ],
+      "answer": {
+       "address": "/variant/GRCh37-7-140453136-A-T",
+       "because": "the only change of a single base, and ClinVar has a record of it"
+      }
      }
     ]
    }

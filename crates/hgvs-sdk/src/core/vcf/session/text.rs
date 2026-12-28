@@ -96,7 +96,7 @@ impl Places {
 #[derive(Debug)]
 pub(super) struct Passage {
     /// The rows still to find, in the order of the file.
-    wanted: VecDeque<usize>,
+    pub(super) wanted: VecDeque<usize>,
     text: Text,
     /// The next byte of the file.
     at: u64,

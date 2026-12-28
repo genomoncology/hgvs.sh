@@ -2,11 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 use vcf_core::filter::Simple;
+use vcf_core::vcf::session::view::{Action, Counts, View as Screen};
 use vcf_core::vcf::session::{
     Answered, Ask, ChoicesWish, CountsWish, DiagramKind, DiagramWho, Fault, Form, Named, Session,
     Step, View, Who, conditions, write as write_condition,
 };
-use vcf_core::vcf::{ListedColumn, Source, TableColumn, listed_columns};
+use vcf_core::vcf::{ListedColumn, Source, TableColumn, present};
 
 /// One question from the script.
 #[derive(Deserialize)]
@@ -67,9 +68,24 @@ enum Call {
         now: Option<u64>,
     },
     ToSave(Form),
-    Save(Form),
-    NextSaved,
-    StopSaving,
+    Save {
+        #[serde(default)]
+        save: u64,
+        #[serde(flatten)]
+        form: Form,
+    },
+    NextSaved {
+        #[serde(default)]
+        save: u64,
+    },
+    StopSaving {
+        #[serde(default)]
+        save: u64,
+    },
+    ConfirmSaved {
+        save: u64,
+        target: Option<u32>,
+    },
     LoseFile {
         message: String,
     },
@@ -88,6 +104,15 @@ enum Call {
     },
     WriteCondition {
         condition: Simple,
+    },
+    StepView {
+        view: Box<Screen>,
+        action: Action,
+        counts: Option<Counts>,
+    },
+    ViewerWords,
+    PresentVariant {
+        variant: present::Variant,
     },
     Columns,
 }
@@ -123,12 +148,12 @@ struct Listed {
 }
 
 fn columns() -> Vec<Listed> {
-    let columns = listed_columns().zip(TableColumn::all());
-    let listed = columns.map(|(column, found)| Listed {
-        column,
-        looks_up: !matches!(found.source(), Source::File),
-    });
-    listed.collect()
+    TableColumn::all()
+        .map(|column| Listed {
+            column: column.into(),
+            looks_up: !matches!(column.source(), Source::File),
+        })
+        .collect()
 }
 
 /// The one file that is open, if any, and what the script asks about it.
@@ -248,9 +273,12 @@ impl Calls {
             }
             Call::TryAgain { now } => write(self.session().map(|s| s.try_again(now))),
             Call::ToSave(form) => write(self.rows().and_then(|s| s.count_to_save(form))),
-            Call::Save(form) => write(self.rows().and_then(|s| s.save(form))),
-            Call::NextSaved => write(self.session().and_then(Session::next_saved)),
-            Call::StopSaving => write(self.session().map(Session::stop_saving)),
+            Call::Save { save, form } => write(self.rows().and_then(|s| s.save(save, form))),
+            Call::NextSaved { save } => write(self.session().and_then(|s| s.next_saved(save))),
+            Call::StopSaving { save } => write(self.session().map(|s| s.stop_saving(save))),
+            Call::ConfirmSaved { save, target } => {
+                write(self.session().and_then(|s| s.confirm_saved(save, target)))
+            }
             Call::LoseFile { message } => {
                 let lost = |session: &mut Session| Err::<(), _>(session.lose_file(&message));
                 write(self.session().and_then(lost))
@@ -266,6 +294,13 @@ impl Calls {
             }
             Call::ReadFilter { text } => write(conditions(&text)),
             Call::WriteCondition { condition } => write(write_condition(&condition)),
+            Call::StepView {
+                view,
+                action,
+                counts,
+            } => write(view.step(action, counts)),
+            Call::ViewerWords => write(Ok(present::words())),
+            Call::PresentVariant { variant } => write(Ok(variant.present())),
             Call::Columns => write(Ok(columns())),
         }
     }

@@ -2,6 +2,7 @@
 
 mod convert;
 mod errors;
+mod files;
 mod pool;
 
 use convert::{
@@ -628,17 +629,16 @@ fn start_validate(mut cx: FunctionContext) -> JsResult<JsObject> {
     let variant = cx.argument::<JsString>(1)?.value(&mut cx);
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let check_ref = cx.argument::<JsBoolean>(3)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_single(
         &mut cx,
         &client,
         move |c| {
             c.validate(
                 ValidationRequest::new(variant)
-                    .assembly(assembly)
+                    .assembly_if_named(assembly_arg.as_deref())
                     .check_ref(check_ref),
             )
             .map(|r| r.result)
@@ -652,10 +652,9 @@ fn start_validate_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let variants = arg_string_vec(&mut cx, 1)?;
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let check_ref = cx.argument::<JsBoolean>(3)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_batch(
         &mut cx,
         &client,
@@ -663,7 +662,7 @@ fn start_validate_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
             collect_batch(
                 c.validate_batch(
                     ValidationBatchRequest::new(variants)
-                        .assembly(assembly)
+                        .assembly_if_named(assembly_arg.as_deref())
                         .check_ref(check_ref),
                 ),
             )
@@ -677,10 +676,9 @@ fn start_normalize(mut cx: FunctionContext) -> JsResult<JsObject> {
     let variant = cx.argument::<JsString>(1)?.value(&mut cx);
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let shift_raw = cx.argument::<JsString>(3)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     let Ok(shift) = shift_raw.parse::<Shift>() else {
         return config_err_response(&mut cx, "Invalid shift. Choose 3prime or 5prime.");
     };
@@ -690,7 +688,7 @@ fn start_normalize(mut cx: FunctionContext) -> JsResult<JsObject> {
         move |c| {
             c.normalize(
                 NormalizeRequest::new(variant)
-                    .assembly(assembly)
+                    .assembly_if_named(assembly_arg.as_deref())
                     .shift(shift),
             )
             .map(|r| r.result)
@@ -704,10 +702,9 @@ fn start_normalize_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let variants = arg_string_vec(&mut cx, 1)?;
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let shift_raw = cx.argument::<JsString>(3)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     let Ok(shift) = shift_raw.parse::<Shift>() else {
         return config_err_response(&mut cx, "Invalid shift. Choose 3prime or 5prime.");
     };
@@ -718,7 +715,7 @@ fn start_normalize_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
             collect_batch(
                 c.normalize_batch(
                     NormalizeBatchRequest::new(variants)
-                        .assembly(assembly)
+                        .assembly_if_named(assembly_arg.as_deref())
                         .shift(shift),
                 ),
             )
@@ -768,16 +765,17 @@ fn start_transcripts(mut cx: FunctionContext) -> JsResult<JsObject> {
     let client = cx.argument::<JsBox<NativeClient>>(0)?;
     let variant = cx.argument::<JsString>(1)?.value(&mut cx);
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_single(
         &mut cx,
         &client,
         move |c| {
-            c.transcripts(TranscriptsRequest::new(variant).assembly(assembly))
-                .map(|r| r.result)
+            c.transcripts(
+                TranscriptsRequest::new(variant).assembly_if_named(assembly_arg.as_deref()),
+            )
+            .map(|r| r.result)
         },
         annotation_result_to_js,
     )
@@ -787,15 +785,15 @@ fn start_transcripts_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let client = cx.argument::<JsBox<NativeClient>>(0)?;
     let variants = arg_string_vec(&mut cx, 1)?;
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_batch(
         &mut cx,
         &client,
         move |c| {
-            let request = TranscriptsBatchRequest::new(variants).assembly(assembly);
+            let request =
+                TranscriptsBatchRequest::new(variants).assembly_if_named(assembly_arg.as_deref());
             collect_batch(c.transcripts_batch(request))
         },
         annotation_result_to_js,
@@ -808,16 +806,15 @@ fn start_g_to_c(mut cx: FunctionContext) -> JsResult<JsObject> {
     let transcript = arg_opt_string(&mut cx, 2)?;
     let assembly_arg = arg_opt_string(&mut cx, 3)?;
     let normalize = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_single(
         &mut cx,
         &client,
         move |c| {
             let mut req = GToCRequest::new(variant)
-                .assembly(assembly)
+                .assembly_if_named(assembly_arg.as_deref())
                 .normalize(normalize);
             if let Some(transcript) = transcript {
                 req = req.transcript(transcript);
@@ -834,16 +831,15 @@ fn start_g_to_c_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let transcript = arg_opt_string(&mut cx, 2)?;
     let assembly_arg = arg_opt_string(&mut cx, 3)?;
     let normalize = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_batch(
         &mut cx,
         &client,
         move |c| {
             let mut req = GToCBatchRequest::new(variants)
-                .assembly(assembly)
+                .assembly_if_named(assembly_arg.as_deref())
                 .normalize(normalize);
             if let Some(transcript) = transcript {
                 req = req.transcript(transcript);
@@ -860,10 +856,9 @@ fn start_c_to_g(mut cx: FunctionContext) -> JsResult<JsObject> {
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let in_par_arg = arg_opt_string(&mut cx, 3)?;
     let normalize = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     let in_par = match in_par_arg.as_deref() {
         Some(raw) => match raw.parse::<ParChromosome>() {
             Ok(v) => Some(v),
@@ -876,7 +871,7 @@ fn start_c_to_g(mut cx: FunctionContext) -> JsResult<JsObject> {
         &client,
         move |c| {
             let mut req = CToGRequest::new(variant)
-                .assembly(assembly)
+                .assembly_if_named(assembly_arg.as_deref())
                 .normalize(normalize);
             if let Some(par) = in_par {
                 req = req.in_par(par);
@@ -893,10 +888,9 @@ fn start_c_to_g_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let in_par_arg = arg_opt_string(&mut cx, 3)?;
     let normalize = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     let in_par = match in_par_arg.as_deref() {
         Some(raw) => match raw.parse::<ParChromosome>() {
             Ok(v) => Some(v),
@@ -909,7 +903,7 @@ fn start_c_to_g_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
         &client,
         move |c| {
             let mut req = CToGBatchRequest::new(variants)
-                .assembly(assembly)
+                .assembly_if_named(assembly_arg.as_deref())
                 .normalize(normalize);
             if let Some(par) = in_par {
                 req = req.in_par(par);
@@ -926,17 +920,16 @@ fn start_c_to_p(mut cx: FunctionContext) -> JsResult<JsObject> {
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let three_letter = cx.argument::<JsBoolean>(3)?.value(&mut cx);
     let predicted = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_single(
         &mut cx,
         &client,
         move |c| {
             c.c_to_p(
                 CToPRequest::new(variant)
-                    .assembly(assembly)
+                    .assembly_if_named(assembly_arg.as_deref())
                     .three_letter(three_letter)
                     .predicted(predicted),
             )
@@ -952,10 +945,9 @@ fn start_c_to_p_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
     let assembly_arg = arg_opt_string(&mut cx, 2)?;
     let three_letter = cx.argument::<JsBoolean>(3)?.value(&mut cx);
     let predicted = cx.argument::<JsBoolean>(4)?.value(&mut cx);
-    let assembly = match resolve_assembly(&client, assembly_arg.as_deref()) {
-        Ok(val) => val,
-        Err(err) => return failure_err_response(&mut cx, err),
-    };
+    if let Err(err) = resolve_assembly(&client, assembly_arg.as_deref()) {
+        return failure_err_response(&mut cx, err);
+    }
     start_batch(
         &mut cx,
         &client,
@@ -963,7 +955,7 @@ fn start_c_to_p_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
             collect_batch(
                 c.c_to_p_batch(
                     CToPBatchRequest::new(variants)
-                        .assembly(assembly)
+                        .assembly_if_named(assembly_arg.as_deref())
                         .three_letter(three_letter)
                         .predicted(predicted),
                 ),
@@ -1067,6 +1059,7 @@ fn clinvar_elsewhere(mut cx: FunctionContext) -> JsResult<JsValue> {
 
 #[neon::main]
 fn main(mut cx: ModuleContext) -> NeonResult<()> {
+    cx.export_function("fileHandle", files::handle)?;
     cx.export_function("classificationSummary", classification_summary)?;
     cx.export_function("clinvarElsewhere", clinvar_elsewhere)?;
     cx.export_function("createClient", create_client)?;

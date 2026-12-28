@@ -71,7 +71,7 @@ fn catalog_order_and_empty_answer() {
         assert_eq!(calls[0].path, "/transcripts");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            json!({"variant":input,"assembly":"GRCh38"})
+            json!({"variant":input})
         );
         assert_eq!(out.status.code(), Some(0));
         assert!(out.stderr.is_empty(), "unexpected diagnostic");
@@ -117,7 +117,7 @@ fn duplicate_and_empty_across_a_refusal() {
     assert_eq!(calls[0].path, "/transcripts");
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-        json!({"variants":inputs,"assembly":"GRCh38"})
+        json!({"variants":inputs})
     );
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(

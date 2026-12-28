@@ -1,16 +1,16 @@
 # hgvs-sh for Node.js
 
-**Look up genetic variants by any of their names, from JavaScript or TypeScript.**
+**Open a VCF or table and look up variants from JavaScript or TypeScript.**
 
 > **The service is currently unavailable, and this package isn't published yet.** Please come back later. Everything below shows how it works once they are.
 
 One variant has many names. A paper writes `BRAF V600E`, a lab report `NM_004333.6:c.1799T>A`, and with the numbers of a VCF file it is `chr7|140753336|A|T`. This package reads each of them and gives you the standard names, what ClinVar says and, if you ask for it, how common the variant is in gnomAD.
 
-You need no account and download no reference data. Every function sends the variants that you give it to `https://hgvs.sh`. The answers are for research, not for commercial or clinical use.
+You need no account and download no reference data. Name lookups send variants to the configured service. You can also open a VCF with `openVcf`, read it once with `streamVcf` or check a table with `openTable`. Use `{ lookup: false }` to work offline. By default, only coordinates and change names needed for lookups leave the computer. The answers are for research, not for commercial or clinical use.
 
 ## Install
 
-Needs Node.js 22 or later, on Linux or macOS. TypeScript types are included.
+Needs Node.js 22 or later, on Linux, macOS or Windows x64. TypeScript types are included.
 
 ```sh
 npm install hgvs-sh
@@ -79,7 +79,8 @@ Each is also a method of `createClient()`, for settings of its own.
 
 ## Good to know
 
-- **Positions are read as GRCh38** unless you say `{ assembly: "GRCh37" }`, also called hg19.
+- **An address carries its build.** Pass `GRCh37-17-7577094-G-A` alone or in a list. A conflicting assembly is refused. Look for the service’s paths in `address` and `addressOnY`. A search candidate can have both when it lies on X and Y. Older services may omit them.
+- **Positions without a build are read as GRCh38** unless you say `{ assembly: "GRCh37" }`, also called hg19.
 - **Several DNA changes can give one protein change.** A search returns them all, so don't just take the first.
 - **No record in ClinVar doesn't mean harmless.** It only means that ClinVar has none for this exact change.
 - **gnomAD comes when you ask for it,** with `{ fields: ["names", "clinvar", "gnomad"] }`.

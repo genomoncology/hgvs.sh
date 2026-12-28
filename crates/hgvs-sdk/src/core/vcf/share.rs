@@ -214,7 +214,7 @@ impl RowFilter {
         reply: Option<&AnnotationResult>,
         with_doubts: bool,
     ) -> (Answer, usize, Doubts) {
-        let reply = reply.map(Reply::new);
+        let reply = reply.map(|reply| self.reply(reply));
         let source = reply.as_ref().map_or(Source::Missing, Source::Reply);
         self.eval_source(allele, source, with_doubts)
     }

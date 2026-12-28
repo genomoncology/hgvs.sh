@@ -13,7 +13,7 @@ python3 sdk/r/scripts/build_tarball.py --out dist
 R CMD INSTALL dist/hgvssh_0.1.0.tar.gz
 ```
 
-The source tarball bundles the Rust SDK source and its vendored crates, so `R CMD INSTALL` needs only R and Rust and no network access or repository files. The package builds on macOS and Linux, and does not yet support Windows.
+The source tarball bundles the Rust SDK and its dependencies for offline installation. On Windows x64, use the matching [Rtools](https://cran.r-project.org/bin/windows/Rtools/), add the Rust target with `rustup target add x86_64-pc-windows-gnu` and use `python` for the build step. In PowerShell use `R.exe CMD INSTALL` because `R` can be an alias.
 
 ## Quick start
 
@@ -34,6 +34,21 @@ stopifnot(parsed$syntax == "hgvs.g")
 Requests start at 25 variants. A batch of 100 or more asks the service once for its limit and fills each request up to it. Use `hgvs_client(batch_size = 25L)` to choose the size yourself.
 
 Batch calls keep up to four requests in flight by default, or two when the service takes 500 or more variants in one. Use `hgvs_client(parallel = 2L)` to set the limit per call from 1 to 64. Set it to 1 to fetch one chunk at a time. Results stay in input order.
+
+## Files
+
+See the [R guide](guides/r.md) for a VCF you can try offline. The three openers resolve `client` once using the same settings as name lookups. A later `hgvs_configure()` affects new handles. Only variant coordinates and change names leave your computer. With `lookup = FALSE` nothing is sent. With the default `TRUE`, a stream looks up as it reads, an indexed VCF looks up for remote fields and saves, and a table sends names only on annotation.
+
+- `hgvs_open_vcf` reads plain or compressed VCFs. Set `ped`, `sample`, family or tumor roles, `transcripts` and `assembly` at open. Use `hgvs_vcf_count`, `hgvs_vcf_choices` and `hgvs_vcf_rows` for repeated questions. Rows accept `filter`, `columns` and `order`. See `?hgvs_vcf_columns` for field types. An integer outside R's integer range raises an error. A gap is a typed `NA` with the reason in a companion column such as `gene_state`.
+- `hgvs_family_counts`, `hgvs_tumor_normal_counts`, `hgvs_share_bars` and `hgvs_effect_bars` return lists of counts and the filters behind them. Use `within` for a subset.
+- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+- `hgvs_vcf_set_note` takes a one-based data row, alternate allele and note. Check `hgvs_vcf_notes` and `hgvs_vcf_note_counts` before closing. `hgvs_vcf_save` writes a new file. Only a successful save clears the unsaved count.
+- `hgvs_stream_vcf` accepts a path or `"-"` for standard input. Save before reading or use `hgvs_next_batch` until it returns `NULL`. Batches hold up to 65,536 records, including list columns for alternate alleles and filter matches. A stream delivers completed records before signalling the first unfinished row.
+- `hgvs_open_table` accepts a sheet, build, default gene or transcript, header row and column headings. Inspect `hgvs_table_plan` locally, use `hgvs_table_correct` or `hgvs_table_restore` on the one-based file row, then call `hgvs_table_annotate`. Read `hgvs_table_rows`, `hgvs_table_summary`, `hgvs_table_reasons` and `hgvs_table_differences` before `hgvs_table_save`. Lists preserve the reader's field names, including `toSend` in a plan.
+
+A value outside R's integer range in an integer column, or a whole number that would round in a double, raises an `hgvs_limit_error` naming the number. For example, a stream stops before a position above 2147483647 and reports its row in `first_unfinished`.
+
+Close files with `close()`. Inside a function, register `on.exit(close(vcf), add = TRUE)` after opening. Assignment shares a single handle. Copies and restored workspaces cannot restore a reader. Use fresh R processes for parallel file work. After an interrupt, reopen a stream or retry on the same indexed VCF or table. Inspect `hgvs_vcf_progress` for held requests and `hgvs_vcf_unreadable` for skipped records.
 
 ## All operations
 
@@ -119,7 +134,7 @@ stopifnot(joined$variant == joined$input)
 close(client)
 ```
 
-Several DNA changes can give one protein change. `hgvs_search()` lists them all, each with ClinVar's status, and never chooses. So it has a row for each candidate and can have more rows than `variants`. `row` says which of your `variants` a row answers, and `input` is the name as you typed it. To put the answers beside your own table, use `row` as above. `cbind()` alone would put them beside the wrong people. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change (`means` says which), `"variant"` for one variant, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`, as JSON. The `read_as_` columns say which transcript and build a name was read on, and `read_as_not_compared` lists the parts of it that nobody checked. `hgvs_annotate()` takes exact names only.
+Several DNA changes can give one protein change. `hgvs_search()` lists them all, each with ClinVar's status. Each candidate for the same input shares one `answer` list entry with `address` and `because`. Read the reason in `found$answer[[1]]$because` before deciding. If none stands out or the service predates this field, each entry is `NULL`. So it has a row for each candidate and can have more rows than `variants`. `row` says which of your `variants` a row answers, and `input` is the name as you typed it. To put the answers beside your own table, use `row` as above. `cbind()` alone would put them beside the wrong people. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change (`means` says which), `"variant"` for one variant, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`, as JSON. The `read_as_` columns say which transcript and build a name was read on, and `read_as_not_compared` lists the parts of it that nobody checked. `hgvs_annotate()` takes exact names only.
 
 **Don't just take the first row of a name.** The name may not mean what you think, and three columns say so. If `fits_canonical` is false, the name doesn't fit on the gene's default transcript, and the changes are on another one. If `older_count` is filled, the number may come from an older count, and it gives the name in today's count. `BRAF V640E` and `SOD1 V119L` are such names. If `also_listed_variant` is filled, ClinVar lists the same name for another variant too, and a paper may mean that one: `F7 R304Q` is a pathogenic change in many papers and another one by today's numbers. The columns that start with `also_listed_` say what ClinVar has for it.
 
@@ -224,6 +239,8 @@ Read a saved table with `colClasses = "character"`. Plain `read.csv()` turns a c
 
 A `clinvar` table has the list columns `conditions` and `submissions` only when you name `clinvar.records.conditions` or `clinvar.records.submissions`, which `clinvar` doesn't cover. Each entry is a table with one row per condition or submission. A submission's `conditions` are `NULL` when the service can't tell them.
 
+**The service path follows its row.** Read `answer$address` for a variant. A search candidate on both X and Y also has `answer$address_on_y`. Missing paths are `NA`. Subsetting and `hgvs_flatten()` keep the paths with the variant.
+
 **A position without its genome build can fit both builds.** `17|7577538|C|T` lies in another gene on GRCh38 than on GRCh37, where it is *TP53* R248Q. `same_number_message` then says so, and the other `same_number_` columns have that place, so look at them. Give `assembly`, in the call or in `hgvs_client()`, and they are `NA`. A build from `HGVS_ASSEMBLY` or a settings file keeps them. A `names` table has `note_code` and `note_message` where the genome has other bases than the transcript, so that a paper can have another name for the change. `note` has that sentence too.
 
 **`no_match` doesn't always mean that ClinVar lacks the change.** It has some only together with others, or as a haplotype. `clinvar_status` then says `Only together with others` or `As the haplotype CYP2C19*10`. The table in `clinvar` has no row, and its attribute `only_together` or `as_haplotype` has the numbers of the records and the other changes. ClinVar's classification there isn't about the change alone.
@@ -235,6 +252,10 @@ A `clinvar` table has the list columns `conditions` and `submissions` only when 
 Name `gnomad` in `fields` to add how common each variant is: `gnomad_status`, the counts such as `gnomad_frequency`, and the tables `gnomad_highest` and `gnomad_groups`. Check `gnomad_status` before you read a number: `not_covered` has none, and doesn't mean that the variant is rare. A count of 0 is not `NA`.
 
 ## Newer services
+
+In an annotation, `result$names[[1]]` gives `gene_today` and `from_splice_site` (bases) for each transcript. When the service warns about findings from tumors, `result$clinvar[[1]]$somatic_only[[1]]` gives the first record's `count`, `total` and `message`. Read the message with the germline classification. It also appears in `note`, including after flattening.
+
+For a protein beside an exact DNA name, `hgvs_annotate()` shows the service's sentences in `note`. Annotation, transcript, validation, normalization and mapping results keep the full reading in the JSON in `attr(result, "more")`. Look for `read_as.said` and `read_as.not_compared`, the names the service couldn't check.
 
 A field that this version doesn't know adds no column. `attr(result, "more")` has it as JSON text, one for each input and `NA` where there is none. `hgvs_search()` has several rows for one input, so its texts follow the inputs, not the rows. When the service sends `read_as.said`, `hgvs_search()` keeps that list there too beside the glued `note`. A result without such a field has no such attribute. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An error has the text in `more`. When one of several variants gets an unfamiliar value in a fixed list, such as a new `strand`, its row has the `error_code` `invalid_response` and the other rows keep their answers. For one variant it is an `hgvs_transport_error`.
 

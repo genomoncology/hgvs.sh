@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TableError",
+  "description": "An opening, planning, lookup or output failure.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "$comment": "A result from the local table reader.",
+  "required": [
+    "code",
+    "message"
+  ]
+}

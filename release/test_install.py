@@ -307,6 +307,22 @@ def test_https_happy_path_and_refusals() -> None:
                 assert not bad_dest.exists()
                 assert not http_srv.requests, f"HTTP server contacted in {label}: {http_srv.requests}"
                 assert_clean(tmp_dir, bad_dest, set())
+
+            # Plain http only for somebody who types the option, and the checksum counts there too.
+            allow = root / "bin-allowed"
+            args = ["--dir", str(allow), "--allow-insecure-http"]
+            res = run_install(args, home=home, tmp_dir=tmp_dir, env_extra={"HGVS_INSTALL_URL": f"{http_srv.url}/real"})
+            assert res.returncode == 0, f"allowed plain http failed: {res.stderr}"
+            before = (allow / "hgvs").read_bytes()
+            http_srv.files[f"/real/{name}"] = archive.read_bytes()[:-1] + b"x"
+            res = run_install(args, home=home, tmp_dir=tmp_dir, env_extra={"HGVS_INSTALL_URL": f"{http_srv.url}/real"})
+            assert res.returncode != 0 and "SHA-256 mismatch" in res.stderr, res
+            assert (allow / "hgvs").read_bytes() == before
+            # The option is about an address that says http. An https address still can't lead to one.
+            http_srv.requests.clear()
+            res = run_install(args, home=home, tmp_dir=tmp_dir,
+                              env_extra={"HGVS_INSTALL_URL": f"{https_srv.url}/redir-http", "CURL_CA_BUNDLE": str(cert)})
+            assert res.returncode != 0 and not http_srv.requests, res
         finally:
             https_srv.close()
             http_srv.close()

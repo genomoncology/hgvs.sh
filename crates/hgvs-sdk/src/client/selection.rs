@@ -714,6 +714,8 @@ fn load_config(
             None => return Ok((ConfigFile::default(), None, SettingOrigin::Default)),
         },
     };
+    #[cfg(windows)]
+    super::disk_path(&path).map_err(|err| invalid(&err.to_string()))?;
     match fs::read_to_string(&path) {
         Ok(contents) => Ok((parse_toml_config(&contents, &path)?, Some(path), origin)),
         Err(err) if !required && err.kind() == io::ErrorKind::NotFound => {
@@ -1239,7 +1241,8 @@ impl ResolvedSettings {
     /// service's own limit.
     pub fn apply_to(&self, client: Client) -> Result<Client, Failure> {
         let mut client = client.with_defaults(ClientDefaults {
-            assembly: self.assembly.clone(),
+            assembly: (self.assembly_origin != SettingOrigin::Default)
+                .then(|| self.assembly.clone()),
             names_build: matches!(
                 self.assembly_origin,
                 SettingOrigin::Flag | SettingOrigin::Session

@@ -60,9 +60,54 @@ fn command() -> Command {
         std::env::var_os("HGVS_TEST_BINARY").unwrap_or_else(|| env!("CARGO_BIN_EXE_hgvs").into());
     let mut cmd = Command::new(binary);
     cmd.env_clear().env("HGVS_API_KEY", "");
+    #[cfg(windows)]
+    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE"] {
+        if let Some(value) = std::env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
     cmd
 }
 
+fn unwritable_stdout() -> std::io::Result<Stdio> {
+    // On Unix Rust deliberately ignores EBADF on stdout.
+    #[cfg(unix)]
+    {
+        use std::os::{fd::OwnedFd, unix::net::UnixDatagram};
+        Ok(Stdio::from(OwnedFd::from(UnixDatagram::unbound()?)))
+    }
+    #[cfg(windows)]
+    // Pass a read-only handle to a real file. A write must fail without a broken pipe.
+    std::fs::File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).map(Stdio::from)
+}
+
+#[cfg(windows)]
+fn close_after_one_line(
+    args: &[&str],
+    first: &[u8],
+    rest: &[u8],
+) -> std::io::Result<(String, String)> {
+    let mut child = command()
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().unwrap();
+    input.write_all(first)?;
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap()).read_line(&mut line)?;
+    drop(input.write_all(rest));
+    drop(input);
+    let out = child.wait_with_output()?;
+    let code = out.status.code().unwrap();
+    Ok((
+        line,
+        format!("{}exit {code}\n", String::from_utf8_lossy(&out.stderr)),
+    ))
+}
+
+#[cfg(unix)]
 /// Runs `hgvs ARGS | head -n 1` and sends `rest` only after the reader has closed.
 /// Returns the line and everything on stderr, which ends with the exit code of `hgvs`.
 ///
@@ -296,7 +341,7 @@ mod parse;
 mod pipes;
 #[cfg(test)]
 mod profiles;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod progress;
 #[cfg(test)]
 mod readme;
@@ -324,3 +369,7 @@ mod usability;
 mod validate;
 #[cfg(test)]
 mod vcf;
+#[cfg(test)]
+mod view;
+#[cfg(test)]
+mod warnings;

@@ -41,6 +41,18 @@ macro_rules! wire_enum {
     };
 }
 
+// Bindings validate overrides before scheduling a lookup. Preserve an absent override.
+macro_rules! assembly_if_named {
+    () => {
+        /// Use this assembly if supplied, otherwise keep the client's settings.
+        #[doc(hidden)]
+        pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
+            self.assembly = assembly.map(str::to_owned);
+            self
+        }
+    };
+}
+
 macro_rules! single_request_from {
     ($ty:ident) => {
         impl From<&str> for $ty {
@@ -262,11 +274,15 @@ macro_rules! flat_result_and_batch {
 #[macro_use]
 mod parts;
 pub mod cells;
+#[cfg(feature = "excel")]
+#[doc(hidden)]
+pub mod excel;
 pub mod filter;
 pub mod limits;
 pub(crate) mod other_build;
 pub mod table;
 pub mod vcf;
+pub(crate) mod xlsx;
 pub use other_build::{Misfits, OtherAssembly, WrongBases};
 pub(crate) mod words;
 pub use words::{excerpt, shown_path};
@@ -278,11 +294,12 @@ pub use annotate::{
     TranscriptName, Transcripts, VALID_FIELDS, wants_path,
 };
 mod asides;
-pub use asides::{NameNote, SameNumber};
+pub use asides::{NameNote, SameNumber, SomaticOnly};
 pub(crate) mod defaults;
 mod gene;
 mod gnomad;
 mod together;
+pub use together::grouped;
 mod tumor;
 pub use gene::{
     Gene, GeneClassification, GeneCount, GeneGroup, GeneLocation, GeneNeighbors, GeneOrigins,
@@ -323,7 +340,7 @@ pub(crate) mod search;
 pub use search::{
     AlsoListed, CanonicalHas, DnaChange, OlderCount, ReadAs, Reading, SearchBatchItem,
     SearchBatchRequest, SearchBatchResponse, SearchKind, SearchRequest, SearchResponse,
-    SearchResult,
+    SearchResult, StandsOut,
 };
 mod search_table;
 pub use search_table::Candidates;
@@ -608,21 +625,21 @@ pub enum BatchItem<T = AnnotationResult> {
 // Which fields of an answer hold parts, whose unknown fields have to be found.
 parts! {
     AlleleKey; AsHaplotype; AssemblyInfo; CanonicalHas; ClinVarCondition; ClinVarPartner;
-    ClinVarStatement; GToCResult location; GeneLocation; GeneNeighbors; GeneOrigins; GeneProtein;
+    ClinVarStatement; GToCResult location read_as; GeneLocation; GeneNeighbors; GeneOrigins; GeneProtein;
     GeneReason; GeneStatement; GeneTranscript; GeneUse; GnomadGroup; ListedByName; NameLocation;
-    NameNote; ParseResult; Problem; ProjectedProtein; SameNumber; ServiceLimits;
+    NameNote; ParseResult; Problem; ProjectedProtein; SameNumber; SomaticOnly; ServiceLimits; StandsOut;
 
     AlsoListed clinvar; OlderCount clinvar; DnaChange clinvar error; GeneVariant name clinvar;
     ClinVarClassification statements; ClinVarSubmission classifications; OnlyTogether combinations;
-    ClinVarRecord classifications conditions submissions; ClinVarCombination with;
-    GeneClassification statements; GeneRecord classifications; GeneCount uses; GeneGroup counts top;
+    ClinVarRecord classifications conditions submissions somatic_only; ClinVarCombination with;
+    GeneClassification statements; GeneRecord classifications somatic_only listed_by_name; GeneCount uses; GeneGroup counts top;
     Gene gene_from in_other_genes inherited tumor not_listed without_gene transcripts;
     TranscriptName error note protein location; GeneVariantName protein location;
     ProteinPrediction error; ErrorEnvelope error; ServiceInfo assemblies limits; ReadAs also_listed;
-    ValidationResult issues; Gnomad highest groups; ProteinProjectionResult protein location;
-    AnnotationResult names clinvar gnomad same_number_on_other_build;
-    NormalizeResult allele_key; CToGResult allele_key;
+    ValidationResult issues read_as; Gnomad highest groups; ProteinProjectionResult protein location read_as;
+    AnnotationResult names clinvar gnomad same_number_on_other_build read_as;
+    NormalizeResult allele_key read_as; CToGResult allele_key read_as;
     Reading canonical_has older_count also_listed changes;
-    SearchResult canonical_has older_count also_listed changes readings read_as names clinvar
+    SearchResult answer canonical_has older_count also_listed changes readings read_as names clinvar
         same_number_on_other_build;
 }

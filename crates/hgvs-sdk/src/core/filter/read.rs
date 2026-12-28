@@ -2,6 +2,7 @@
 
 use super::super::NEW_TERM;
 use super::super::words::{excerpt, nearest_match};
+use super::next::{Next, Wants};
 use super::owned::owned;
 use super::step::{Comparison, Simple, Step};
 use super::{
@@ -59,6 +60,7 @@ impl Spot {
 struct Reader<'a, F: 'static> {
     line: &'a str,
     fields: &'static [Field<F>],
+    positive_only: fn(F) -> bool,
     /// The token before `next`, for a message about a line that ends too early.
     last: Spot,
     next: Spot,
@@ -67,6 +69,7 @@ struct Reader<'a, F: 'static> {
     implied: Vec<(usize, char)>,
     /// The parts that the outermost `and` joins.
     steps: Vec<Step>,
+    parts: Vec<(String, bool)>,
     /// The values of the condition that is being read, as the field spells them.
     values: Vec<String>,
     /// What was read last, if it is one condition without brackets around it.
@@ -75,30 +78,43 @@ struct Reader<'a, F: 'static> {
     owner: Option<&'static Owner<F>>,
     /// Each field in the line, and the bytes it covers.
     named: Vec<(F, usize, usize)>,
+    /// What can stand where the reading is.
+    wants: Option<Wants<F>>,
+}
+
+/// What can come next at the end of a line that somebody still types. None after a mistake.
+pub(super) fn next<F: Copy>(line: &str, fields: &'static [Field<F>]) -> Option<Next<F>> {
+    let mut reader = Reader::new(line, fields, |_| false);
+    let from = loop {
+        let end = reader.next.end;
+        match reader.step() {
+            Ok(()) if reader.next.token != Token::End => {}
+            // A word may go on, and a sign or a quoted text is whole.
+            Ok(()) if matches!(reader.last.token, Token::Word(_)) && end == line.len() => {
+                break reader.last.start;
+            }
+            Ok(()) => break line.len(),
+            // Only a quote that nobody has closed yet.
+            Err(_) => {
+                let rest = line.get(end..)?.trim_start();
+                rest.starts_with(['"', '\'']).then_some(())?;
+                break line.len() - rest.len();
+            }
+        }
+    };
+    let mut reader = Reader::new(line.get(..from)?, fields, |_| false);
+    reader.step().ok()?;
+    let _ = reader.any();
+    let wants = reader.wants.filter(|_| reader.next.token == Token::End)?;
+    Some(Next { from, wants })
 }
 
 pub(super) fn line<F: Copy>(
     line: &str,
     fields: &'static [Field<F>],
+    positive_only: fn(F) -> bool,
 ) -> Result<Filter<F>, FilterError> {
-    let start = Spot {
-        token: Token::End,
-        start: 0,
-        end: 0,
-    };
-    let mut reader = Reader {
-        line,
-        fields,
-        last: start.clone(),
-        next: start,
-        depth: 0,
-        implied: Vec::new(),
-        steps: Vec::new(),
-        values: Vec::new(),
-        owner: None,
-        simple: None,
-        named: Vec::new(),
-    };
+    let mut reader = Reader::new(line, fields, positive_only);
     let count = line.chars().count();
     if count > MAX_CHARACTERS {
         let message =
@@ -124,23 +140,48 @@ pub(super) fn line<F: Copy>(
     Ok(Filter {
         root,
         steps: reader.steps,
+        parts: reader.parts,
         reading: (!reader.implied.is_empty()).then_some(reading),
         named: reader.named,
     })
 }
 
-impl<F: Copy> Reader<'_, F> {
+impl<'a, F: Copy> Reader<'a, F> {
+    fn new(line: &'a str, fields: &'static [Field<F>], positive_only: fn(F) -> bool) -> Self {
+        let start = Spot {
+            token: Token::End,
+            start: 0,
+            end: 0,
+        };
+        Self {
+            line,
+            fields,
+            positive_only,
+            last: start.clone(),
+            next: start,
+            depth: 0,
+            implied: Vec::new(),
+            steps: Vec::new(),
+            parts: Vec::new(),
+            values: Vec::new(),
+            owner: None,
+            simple: None,
+            named: Vec::new(),
+            wants: None,
+        }
+    }
+
     fn any(&mut self) -> Result<Node<F>, FilterError> {
         let (mut nodes, mut groups) = (Vec::new(), Vec::new());
         let first = self.next.start;
         loop {
             let start = self.next.start;
-            let mut parts = vec![self.one()?];
+            let mut parts = vec![self.part()?];
             let mut steps = vec![self.step_from(start)];
             while self.next.is_keyword("and") {
                 self.step()?;
                 let start = self.next.start;
-                parts.push(self.one()?);
+                parts.push(self.part()?);
                 steps.push(self.step_from(start));
             }
             if self.depth == 0 {
@@ -173,6 +214,30 @@ impl<F: Copy> Reader<'_, F> {
             position: self.character(start),
             simple: self.simple.take(),
         }
+    }
+
+    /// One of the parts that `and` and `or` join.
+    fn part(&mut self) -> Result<Node<F>, FilterError> {
+        let start = self.next.start;
+        let group = self.next.is_sign("(");
+        let negated = self.next.is_keyword("not");
+        let before = self.parts.len();
+        let part = self.one()?;
+        if !group {
+            // A negation is removed as a whole, including any bracketed expression.
+            self.parts.truncate(before);
+            self.parts.push((
+                self.line
+                    .get(start..self.last.end)
+                    .unwrap_or_default()
+                    .to_owned(),
+                negated,
+            ));
+        }
+        self.wants = Some(Wants::Join {
+            closes: self.depth > 0,
+        });
+        Ok(part)
     }
 
     fn one(&mut self) -> Result<Node<F>, FilterError> {
@@ -222,17 +287,20 @@ impl<F: Copy> Reader<'_, F> {
 
     fn condition(&mut self) -> Result<Node<F>, FilterError> {
         let field = self.field()?;
+        self.wants = Some(Wants::Test(field, self.owner));
         self.values.clear();
         let sign = self.next.clone();
         if field.kind == Kind::Flag {
             return match sign.token {
                 Token::Sign(sign @ ("=" | "!=" | "<" | "<=" | ">" | ">=")) => {
                     let name = field.name;
-                    let misfit = self.misfit(
-                        &format!("'{name}' stands alone, so "),
-                        " doesn't fit",
-                        &format!("Write {name} or not {name}."),
-                    );
+                    let fix = if (self.positive_only)(field.id) {
+                        format!("Write {name}.")
+                    } else {
+                        format!("Write {name} or not {name}.")
+                    };
+                    let misfit =
+                        self.misfit(&format!("'{name}' stands alone, so "), " doesn't fit", &fix);
                     let fits = matches!(sign, "=" | "!=")
                         && self.step().is_ok()
                         && self.next.is_keyword(MISSING);
@@ -388,6 +456,7 @@ impl<F: Copy> Reader<'_, F> {
     }
 
     fn field(&mut self) -> Result<&'static Field<F>, FilterError> {
+        self.wants = Some(Wants::Field);
         let word = match &self.next.token {
             Token::Word(word) if !self.next.is_any_keyword() => word.clone(),
             _ => return Err(self.expected("a field", "")),
@@ -423,6 +492,7 @@ impl<F: Copy> Reader<'_, F> {
         let opening = self.next.clone();
         if !opening.is_sign("(") {
             if field.kind != Kind::Number {
+                self.wants = Some(Wants::List);
                 let missing = self.expected("a list in brackets", "");
                 self.step()?;
                 let range = self.next.is_sign("..");
@@ -433,6 +503,8 @@ impl<F: Copy> Reader<'_, F> {
                 });
             }
             let low = self.value(field)?;
+            // The sentence says how a range goes on.
+            self.wants = None;
             if !self.next.is_sign("..") {
                 let hint = " Write a range such as 10..20 or a list in brackets.";
                 return Err(self.expected("..", hint));
@@ -465,6 +537,7 @@ impl<F: Copy> Reader<'_, F> {
         let mut tests = Vec::new();
         loop {
             tests.push(entry(self, field)?);
+            self.wants = Some(Wants::More);
             if !self.next.is_sign(",") {
                 break;
             }
@@ -499,6 +572,7 @@ impl<F: Copy> Reader<'_, F> {
     }
 
     fn value(&mut self, field: &'static Field<F>) -> Result<Test, FilterError> {
+        self.wants = Some(Wants::Value(field, self.owner));
         let text = match &self.next.token {
             Token::Word(word) if !self.next.is_any_keyword() => word.clone(),
             Token::Quoted(text) => text.clone(),
@@ -524,7 +598,7 @@ impl<F: Copy> Reader<'_, F> {
                 let plain = (field.plain)(&text);
                 if !words.iter().any(|word| word.eq_ignore_ascii_case(plain)) {
                     return Err(match (field.covers)(&text) {
-                        [] => self.not_listed(field.name, &text, &text, words, ", "),
+                        [] => self.not_listed(field.name, &text, &text, words.to_vec(), ", "),
                         [word] => self.unknown(field.name, &text, Some(word), String::new),
                         covered => self.too_wide(field.name, &text, covered),
                     });
@@ -539,12 +613,17 @@ impl<F: Copy> Reader<'_, F> {
                 }
             }
             Kind::Terms(known) => {
-                let terms = self.combined(field.name, &text, known)?;
-                spelling = known_spelling(&text, &terms, known);
-                Test::Terms {
-                    terms,
-                    text: spelling.clone(),
-                    known,
+                if let Some(word) = reason(&text, field) {
+                    word.clone_into(&mut spelling);
+                    Test::Without(word)
+                } else {
+                    let terms = self.combined(field, &text, known)?;
+                    spelling = known_spelling(&text, &terms, known);
+                    Test::Terms {
+                        terms,
+                        text: spelling.clone(),
+                        known,
+                    }
                 }
             }
             Kind::Flag | Kind::Text => {
@@ -560,32 +639,41 @@ impl<F: Copy> Reader<'_, F> {
     /// The terms that the text combines, if its source could write it so.
     fn combined(
         &self,
-        field: &str,
+        field: &Field<F>,
         text: &str,
         known: &'static [&'static str],
     ) -> Result<Vec<String>, FilterError> {
         if let Some(found) = known_terms(text, known) {
             return Ok(found);
         }
-        if let Some(items) = comma_list(text, known) {
+        let is_right =
+            |part: &str| known_terms(part, known).is_some() || reason(part, field).is_some();
+        // A word that says why there is no value stands beside no term.
+        let joined = || {
+            let parts: Vec<_> = terms(text).map(spelled).collect();
+            parts.iter().all(|part| is_right(part)).then_some(parts)
+        };
+        if let Some(items) = comma_list(text, &is_right).or_else(joined) {
             let at = self.character(self.next.start);
             let message = format!(
-                "'{}' at character {at} is more than one value for {field}. Write each one in its own quotes: (\"{}\").",
+                "'{}' at character {at} is more than one value for {}. Write each one in its own quotes: (\"{}\").",
                 excerpt(text),
+                field.name,
                 items.join("\", \"")
             );
             return Err(self.error(message, (self.next.start, self.next.end)));
         }
-        let is_wrong = |part: &&str| known_terms(part, known).is_none();
+        let listed = [known, field.without].concat();
+        let is_wrong = |part: &&str| !is_right(part);
         let part = terms(text).find(is_wrong).unwrap_or(text);
         // The comma may belong to a term that is only misspelled.
-        let part = if nearest_match(&spelled(part), known).is_some() {
+        let part = if nearest_match(&spelled(part), &listed).is_some() {
             part
         } else {
             let mut pieces = part.split(',').map(str::trim);
             pieces.find(is_wrong).unwrap_or(part)
         };
-        let mut error = self.not_listed(field, part, &spelled(part), known, "; ");
+        let mut error = self.not_listed(field.name, part, &spelled(part), listed, "; ");
         error.message.push(' ');
         error.message.push_str(NEW_TERM);
         Err(error)
@@ -597,13 +685,14 @@ impl<F: Copy> Reader<'_, F> {
         field: &str,
         word: &str,
         plain: &str,
-        listed: &'static [&'static str],
+        mut listed: Vec<&'static str>,
         mark: &str,
     ) -> FilterError {
-        let known: Vec<_> = listed.iter().copied().chain([MISSING]).collect();
-        let suggestion = nearest_match(plain, &known);
+        let all = listed.join(mark);
+        listed.push(MISSING);
+        let suggestion = nearest_match(plain, &listed);
         self.unknown(field, word, suggestion, || {
-            format!("Use {} or {MISSING}.", listed.join(mark))
+            format!("Use {all} or {MISSING}.")
         })
     }
 
@@ -831,15 +920,22 @@ fn known_terms(text: &str, known: &[&str]) -> Option<Vec<String>> {
     (is_one || found.iter().all(is_known)).then_some(found)
 }
 
+/// The field's word for why there is no value, if the text is one.
+fn reason<F>(text: &str, field: &Field<F>) -> Option<&'static str> {
+    let text = spelled(text);
+    let mut words = field.without.iter().copied();
+    words.find(|word| word.eq_ignore_ascii_case(&text))
+}
+
 /// The texts in a list with commas that was written as one text. A term may hold a comma too.
-fn comma_list(text: &str, known: &[&str]) -> Option<Vec<String>> {
+fn comma_list(text: &str, is_right: &impl Fn(&str) -> bool) -> Option<Vec<String>> {
     let pieces: Vec<_> = text.split(',').collect();
     let mut rest = pieces.as_slice();
     let mut items = Vec::new();
     while !rest.is_empty() {
         let (item, length) = [2, 1].into_iter().find_map(|length| {
             let item = rest.get(..length)?.join(",");
-            known_terms(&item, known).map(|_| (item, length))
+            is_right(&item).then_some((item, length))
         })?;
         items.push(spelled(item.trim()));
         rest = rest.get(length..).unwrap_or_default();

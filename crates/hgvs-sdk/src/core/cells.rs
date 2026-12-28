@@ -62,10 +62,15 @@ pub fn sanitize(value: &str) -> String {
     value.replace("\r\n", " ").replace(char::is_control, " ")
 }
 
+/// The text a saved cell holds before escaping it for a spreadsheet.
+pub(super) fn unquoted(value: &str) -> String {
+    sanitize(value).replace(is_unsafe, " ")
+}
+
 /// A text from a file as one cell. It can't run as a formula in a spreadsheet, and a quote at its
 /// start can't take the cells behind it along. A number stays one.
 pub fn inert(value: &str) -> String {
-    let mut cell = sanitize(value).replace(is_unsafe, " ");
+    let mut cell = unquoted(value);
     let is_number = cell.parse::<f64>().is_ok() || matches!(cell.as_str(), "+" | "-");
     if cell.starts_with(['=', '+', '-', '@', '"']) && !is_number {
         cell.insert(0, '\'');

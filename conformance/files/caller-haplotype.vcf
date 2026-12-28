@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##source=Mutect2
+##source=HaplotypeCaller
+##normal_sample=B
+##tumor_sample=A
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B
+1	10	.	A	C	.	PASS	.	GT	0/1	0/0

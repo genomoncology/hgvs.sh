@@ -21,6 +21,7 @@
         ],
         "unsettled": {"count": 0, "filter": "genotype = any and (child.genotype = missing or father.genotype = missing or mother.genotype = missing)"},
         "none": {"count": 1, "filter": "genotype = any and child.genotype = ref and father.genotype = ref and mother.genotype = ref"},
+        "twoHitsOmitted": "two_hits needs gene names from the service, so ask for the two_hits filter first.",
         "questions": [
           {
             "id": "new_in_child",

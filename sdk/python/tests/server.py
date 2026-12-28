@@ -217,7 +217,7 @@ def conformance_handler(call: RecordedCall) -> ScriptedReply:
     if call.method == "GET":
         return recorded_gene(call.path)
 
-    payload = call.json_body
+    payload = {"assembly": "GRCh38", **call.json_body}
     if call.path == "/parse":
         genomic = load_conformance("parse/genomic.json")
         protein = load_conformance("parse/protein.json")
@@ -441,3 +441,62 @@ def conformance_handler(call: RecordedCall) -> ScriptedReply:
         return ScriptedReply(200, single)
 
     return ScriptedReply(404, {"error": {"code": "not_found", "message": "Unknown route"}})
+
+
+FILES = repo_root() / "conformance/files"
+
+SERVICE = json.loads((FILES / "service.json").read_bytes())
+
+
+def replies(path, transcripts=None):
+    data = json.loads(path.read_bytes())
+
+    spec = SERVICE["vcf"]
+
+    def serve(call):
+        if (call.method, call.path) == ("GET", "/info"):
+            return ScriptedReply(200, json.loads((FILES / spec["info"]).read_bytes()))
+        assert (call.method, call.path) == (spec["method"], spec["path"])
+        body = call.json_body
+        assert body["assembly"] == spec["assembly"]
+        assert body["transcripts"] == (transcripts or spec["transcripts"])
+        releases = spec["releases"].copy()
+        for key, version in spec["whenRequested"].items():
+            if any(f.startswith(key) for f in body["fields"]):
+                releases[key] = version
+        results = []
+        for name in body["variants"]:
+            row = dict(data[name.removesuffix(spec["optionalSuffix"])], input=name)
+            for key in spec["whenRequested"].keys() - releases.keys():
+                row.pop(key, None)
+            results.append(row)
+        return ScriptedReply(200, dict(assembly=spec["assembly"], releases=releases, results=results))
+    return serve
+
+
+def table_server(case=None):
+    def answer(call):
+        for route in SERVICE["tables"]:
+            if (call.method, call.path) == (route["method"], route["path"]):
+                expected = (case or {}).get("requests", {}).get(call.path, route.get("body"))
+                assert (call.json_body if call.body else None) == expected
+                return ScriptedReply(200, route["response"])
+        raise AssertionError(call.path)
+    return answer
+
+
+def saved(path):
+    import csv
+    if path.suffix == ".xlsx":
+        from xml.etree import ElementTree
+        from zipfile import ZipFile
+        with ZipFile(path) as book:
+            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        headers, row = [{cell.attrib["r"][:-1]: "".join(cell.itertext()) for cell in r.findall("{*}c")}
+                        for r in sheet.iterfind(".//{*}row")]
+        return {key: row.get(col, "") for col, key in headers.items()}
+    if path.suffix == ".jsonl":
+        return json.loads(path.read_bytes())
+    with path.open(newline="") as handle:
+        row, = csv.DictReader(handle, delimiter="," if path.suffix == ".csv" else "\t")
+        return row

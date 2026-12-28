@@ -7,7 +7,7 @@ use super::super::{
 use super::{
     HEADINGS,
     beside::{self, AboutColumn},
-    cut::shown,
+    cut::whole,
     genes::is_gene,
     lookup::{Replies, View},
     note::{Note, Reason},
@@ -35,6 +35,8 @@ const LISTED: usize = 5;
 /// How many rows came to what.
 #[derive(Clone, Debug, Default)]
 pub struct Tally {
+    /// Frequency coverage on the builds actually used by the rows.
+    pub(super) frequencies: BTreeMap<String, bool>,
     /// Rows below the headings.
     pub rows_in: usize,
     /// The same, counted in the finished table.
@@ -96,6 +98,19 @@ pub enum Status {
 }
 
 impl Status {
+    /// Each of them, in the order in which a person reads them.
+    pub const ALL: [Self; 4] = [Self::Ok, Self::Check, Self::NotRead, Self::NoVariant];
+
+    /// The word for it on a screen.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NoVariant => "Without a variant",
+            Self::Ok => "OK",
+            Self::Check => "To check",
+            Self::NotRead => "Not read",
+        }
+    }
+
     /// The word for it in the table.
     pub fn code(self) -> &'static str {
         match self {
@@ -117,6 +132,7 @@ struct Line {
     hgvs_c: String,
     hgvs_p: String,
     hgvs_g: String,
+    address: String,
     clinvar: [String; 3],
     differs: Verdict,
     frequency: String,
@@ -161,7 +177,7 @@ impl Line {
         }
     }
 
-    fn cells(self) -> [String; 12] {
+    fn cells(self) -> [String; 13] {
         let status = self.status().code();
         let notes: Vec<_> = self.notes.iter().map(|note| note.text.as_str()).collect();
         let notes = notes.join(" ");
@@ -179,6 +195,7 @@ impl Line {
             stars,
             self.differs.text().to_owned(),
             self.frequency,
+            self.address,
         ]
     }
 }
@@ -308,7 +325,7 @@ pub(super) fn on_others(name: &str, result: &SearchResult, answers: &View<'_>) -
 /// Whether ClinVar has it, in a record of its own or in another. A name of it in the record of another
 /// change says nothing.
 fn is_known(result: &SearchResult) -> bool {
-    result.clinvar.as_ref().is_some_and(|found| match found {
+    result.clinvar.as_deref().is_some_and(|found| match found {
         ClinVar::Records { records, .. } => !records.is_empty(),
         ClinVar::Empty {
             only_together,
@@ -634,7 +651,7 @@ fn say_elsewhere(result: &SearchResult, line: &mut Line) {
         line.says(Reason::OtherProtein, format!("{said}."));
     }
     let release = result.releases.get("clinvar").map(String::as_str);
-    let clinvar = result.clinvar.as_ref();
+    let clinvar = result.clinvar.as_deref();
     if let Some(said) = clinvar.and_then(|found| found.elsewhere_in_full(release)) {
         line.says(Reason::NoOwnRecord, said);
     }
@@ -681,20 +698,37 @@ fn say_other_bases(names: &[&TranscriptName], line: &mut Line) {
     }
 }
 
+fn say_qualifications(clinvar: Option<&ClinVar>, names: &[&TranscriptName], line: &mut Line) {
+    for note in clinvar.into_iter().flat_map(ClinVar::tumor_notes) {
+        line.says(Reason::Qualification, note);
+    }
+    for name in names {
+        for note in name.warnings() {
+            line.says(
+                Reason::Qualification,
+                format!("{}: {note}", name.transcript),
+            );
+        }
+    }
+}
+
 fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Builds) -> Line {
     let names = names_for(result, asked);
+    let clinvar = result.clinvar.as_deref();
     let place = result.hgvs_g.clone().unwrap_or_default();
     let mut line = Line {
         notes: asked.notes.clone(),
         gene: joined(&names, |name| Some(&name.gene)),
         hgvs_c: joined(&names, |name| name.hgvs_c.as_deref()),
         hgvs_p: joined(&names, |name| name.protein.as_ref()?.hgvs_p.as_deref()),
-        clinvar: verdict::cells(result.clinvar.as_ref()),
-        differs: verdict::compare(&asked.class, asked.shares_class, result.clinvar.as_ref()),
+        clinvar: verdict::cells(clinvar),
+        differs: verdict::compare(&asked.class, asked.shares_class, clinvar),
         hgvs_g: place,
+        address: result.address.clone().unwrap_or_default(),
         ..Line::default()
     };
     write_frequency(answers, &mut line);
+    say_qualifications(clinvar, &names, &mut line);
     let Some(read) = &result.read_as else {
         line.check(
             Reason::NewerService,
@@ -731,7 +765,7 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         );
     }
     say_elsewhere(result, &mut line);
-    say_listed_by_name(&read.name, result.clinvar.as_ref(), &mut line);
+    say_listed_by_name(&read.name, clinvar, &mut line);
     let is_confirmed = read.protein_agrees == Some(true);
     compare_listed(read.also_listed.as_deref(), is_confirmed, &mut line);
     if let Some(other) = &read.also_fits {
@@ -764,6 +798,7 @@ fn say_meaning(meaning: &Candidates<'_>, line: &mut Line) {
         // The caller says these for all meanings together.
         older_count: _,
         gene: _,
+        gene_today: _,
         fits_canonical: _,
         canonical_has: _,
         changes: _,
@@ -775,9 +810,46 @@ fn say_meaning(meaning: &Candidates<'_>, line: &mut Line) {
     compare_listed(Some(also_listed), false, line);
 }
 
+/// A list of substitutions gives no reason to prefer one of them, even if only one has a codon.
+fn alternatives(meanings: &[Candidates<'_>]) -> Option<String> {
+    if meanings.len() < 2
+        || !meanings
+            .iter()
+            .all(|m| matches!(m.means, "substitution" | "no_codon"))
+    {
+        return None;
+    }
+    let (last, rest) = meanings.split_last()?;
+    let names = rest
+        .iter()
+        .map(|m| cells::sanitize(m.variant))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut note = format!(
+        "This name lists {names} and {}.",
+        cells::sanitize(last.variant)
+    );
+    for meaning in meanings.iter().filter(|m| m.means == "no_codon") {
+        note += &format!(" No codon gives {}.", cells::sanitize(meaning.variant));
+    }
+    Some(note)
+}
+
+fn say_candidates(meanings: &[Candidates<'_>], line: &mut Line) {
+    for note in meanings.iter().filter_map(Candidates::rename) {
+        line.says(Reason::Qualification, note);
+    }
+    for change in meanings.iter().flat_map(|m| m.changes).take(LISTED) {
+        for note in change.warnings() {
+            line.says(Reason::Qualification, format!("{}: {note}", change.hgvs_c));
+        }
+    }
+}
+
 /// What a protein change can mean. One of several DNA changes is never the answer.
 fn protein(asked: &Asked, result: &SearchResult) -> Line {
     let meanings = result.meanings();
+    let alternatives = alternatives(&meanings);
     let changes: Vec<_> = meanings
         .iter()
         .flat_map(|meaning| meaning.changes)
@@ -785,7 +857,9 @@ fn protein(asked: &Asked, result: &SearchResult) -> Line {
     if changes.is_empty() {
         return Line::refused(
             Reason::OnlyProtein,
-            "No DNA change was found that gives this protein change.",
+            alternatives.unwrap_or_else(|| {
+                "No DNA change was found that gives this protein change.".to_owned()
+            }),
         );
     }
     let mut proteins: Vec<_> = changes
@@ -801,18 +875,13 @@ fn protein(asked: &Asked, result: &SearchResult) -> Line {
     if changes.len() > LISTED {
         listed.push("and others");
     }
-    let can = if changes.len() == 1 {
-        "one DNA change can give it".to_owned()
-    } else {
-        format!("{} DNA changes can give it", changes.len())
-    };
     let mut line = Line {
         notes: asked.notes.clone(),
         gene: meanings
             .first()
             .map(|meaning| meaning.gene.to_owned())
             .unwrap_or_default(),
-        hgvs_p: if proteins.len() == 1 {
+        hgvs_p: if alternatives.is_none() && proteins.len() == 1 {
             proteins.concat()
         } else {
             String::new()
@@ -822,16 +891,30 @@ fn protein(asked: &Asked, result: &SearchResult) -> Line {
     if let Some(said) = Candidates::older_meanings(&meanings) {
         line.check(Reason::OldNumbers, said);
     }
-    for meaning in &meanings {
-        say_meaning(meaning, &mut line);
+    let listed = listed.join(", ");
+    if let Some(note) = alternatives {
+        for meaning in &meanings {
+            compare_listed(Some(meaning.also_listed), false, &mut line);
+        }
+        line.check(
+            Reason::OnlyProtein,
+            format!("{note} Possible DNA changes: {listed}."),
+        );
+    } else {
+        for meaning in &meanings {
+            say_meaning(meaning, &mut line);
+        }
+        let can = if changes.len() == 1 {
+            "one DNA change can give it".to_owned()
+        } else {
+            format!("{} DNA changes can give it", changes.len())
+        };
+        line.check(
+            Reason::OnlyProtein,
+            format!("The table gives only the protein change, and {can}: {listed}."),
+        );
     }
-    line.check(
-        Reason::OnlyProtein,
-        format!(
-            "The table gives only the protein change, and {can}: {}.",
-            listed.join(", ")
-        ),
-    );
+    say_candidates(&meanings, &mut line);
     if meanings
         .iter()
         .any(|meaning| meaning.fits_canonical == Some(false))
@@ -876,8 +959,10 @@ fn refusal(name: &str, error: &Problem, answers: &View<'_>) -> Line {
         message += &format!(" If the table is on {other}, {choose}.");
         reason = Reason::Build;
     } else if is_on("variant_assembly") {
-        let choose = answers.asker.choose(other, true);
-        message += &format!(" {choose} for such a table.");
+        if super::address(name).is_none() {
+            let choose = answers.asker.choose(other, true);
+            message += &format!(" {choose} for such a table.");
+        }
         reason = Reason::Build;
     }
     Line {
@@ -953,10 +1038,6 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
             .insert(0, Note::doubt(Reason::HiddenSign, note.as_str()));
     }
     tally.faults += usize::from(line.has_failed);
-    if let Some(text) = &asked.corrected {
-        let note = format!("Corrected by a person to '{}'.", shown(text));
-        line.notes.insert(0, Note::says(Reason::Corrected, note));
-    }
     line
 }
 
@@ -998,12 +1079,19 @@ pub struct Answer {
     pub cells: Vec<String>,
     /// Whether something about it wasn't asked yet.
     pub is_open: bool,
+    /// Whether the service answered for any of its names.
+    pub has_answer: bool,
     /// Whether ClinVar puts it into another group than the table does.
     pub differs: bool,
 }
 
+/// What a file says about a text that a person wrote for a row.
+pub(super) fn corrected(text: &str) -> String {
+    format!("Corrected by a person to '{}'.", whole(text))
+}
+
 /// The answer for a row: one for each of its changes, with `; ` between them.
-fn row(asked: &[Asked], of: Context<'_>, tally: &mut Tally) -> Answer {
+fn row(asked: &[Asked], of: Context<'_>, tally: &mut Tally, with_address: bool) -> Answer {
     if asked.is_empty() {
         let cells = [Status::NoVariant.code(), "The row names no variant."];
         return Answer {
@@ -1023,11 +1111,13 @@ fn row(asked: &[Asked], of: Context<'_>, tally: &mut Tally) -> Answer {
     tally.differ += usize::from(differs);
     let is_open = asked.iter().any(|one| of.is_open(one));
     tally.open += usize::from(is_open);
-    let notes: Vec<_> = lines.iter().flat_map(|line| line.notes.clone()).collect();
+    let mut names = asked.iter().filter_map(|one| one.name.as_ref());
+    let has_answer = names.any(|name| of.answers.name(name).is_some());
+    let mut notes: Vec<_> = lines.iter().flat_map(|line| line.notes.clone()).collect();
     tally.marks.see(of.table, notes.iter());
     let several = lines.len() > 1;
     let lines: Vec<_> = lines.into_iter().map(Line::cells).collect();
-    let mut cells: Vec<String> = (0..HEADINGS.len() - 1)
+    let mut cells: Vec<String> = (0..HEADINGS.len() - 1 + usize::from(with_address))
         .map(|at| {
             let parts: Vec<_> = lines.iter().filter_map(|line| line.get(at)).collect();
             if parts.iter().all(|part| part.is_empty()) {
@@ -1043,20 +1133,39 @@ fn row(asked: &[Asked], of: Context<'_>, tally: &mut Tally) -> Answer {
             parts.into_iter().map(part).collect::<Vec<_>>().join("; ")
         })
         .collect();
-    cells.push(of.answers.data());
+    cells.insert(HEADINGS.len() - 1, of.answers.data());
+    // A person's own text stands there once and as it is, because the file is the only place for it.
+    if let Some(text) = asked.iter().find_map(|one| one.corrected.as_ref()) {
+        let note = corrected(text);
+        if let Some(cell) = cells.get_mut(1) {
+            *cell = format!("{note} {cell}").trim_end().to_owned();
+        }
+        notes.insert(0, Note::says(Reason::Corrected, note));
+    }
     Answer {
         status,
         notes,
         cells,
         is_open,
+        has_answer,
         differs,
     }
 }
 
+pub(super) fn result_headings(with_address: bool) -> impl Iterator<Item = &'static str> {
+    HEADINGS
+        .into_iter()
+        .chain(with_address.then_some("hgvs_address"))
+}
+
 /// Our headings, with a number behind them if the table has some from an earlier run.
-fn headings(sheet: &Sheet, header: usize) -> Vec<String> {
+fn headings(sheet: &Sheet, header: usize, with_address: bool) -> Vec<String> {
     let there = sheet.row(header);
-    let with = |ending: &str| HEADINGS.map(|name| format!("{name}{ending}")).to_vec();
+    let with = |ending: &str| {
+        result_headings(with_address)
+            .map(|name| format!("{name}{ending}"))
+            .collect()
+    };
     let is_new = |names: &Vec<String>| {
         !names
             .iter()
@@ -1075,7 +1184,7 @@ pub struct Compared {
     /// How well the places of the tables on each genome build fit it.
     builds: BTreeMap<String, Builds>,
     /// What is so for the other columns of each table.
-    columns: Vec<beside::Columns>,
+    columns: Vec<BTreeMap<String, beside::Columns>>,
 }
 
 impl Questions {
@@ -1106,7 +1215,19 @@ impl Questions {
         let builds = builds.map(|build| (build.to_owned(), replies.on(build).builds(self)));
         let columns = self.tables.iter().map(|table| {
             let asked = self.changes_in(table.from..table.end);
-            table.others.compare(asked, &replies.on(&table.build))
+            let mut groups = BTreeMap::new();
+            groups.insert(table.build.clone(), Vec::new());
+            for one in asked {
+                let build = one.build.unwrap_or(&table.build);
+                groups.entry(build.to_owned()).or_default().push(one);
+            }
+            groups
+                .into_iter()
+                .map(|(build, group)| {
+                    let columns = table.others.compare(group.into_iter(), &replies.on(&build));
+                    (build, columns)
+                })
+                .collect()
         });
         Compared {
             builds: builds.collect(),
@@ -1120,10 +1241,11 @@ impl Questions {
         answers: &'a View<'a>,
     ) -> impl Iterator<Item = String> {
         let tables = self.tables.iter();
-        let tables = tables.filter(|table| table.build == answers.assembly);
         tables.flat_map(move |table| {
             let asked = self.changes_in(table.from..table.end);
-            let names = asked.filter_map(move |one| table.others.needs_there(one, answers));
+            let names = asked
+                .filter(move |one| one.build.unwrap_or(&table.build) == answers.assembly)
+                .filter_map(move |one| table.others.needs_there(one, answers));
             names.map(str::to_owned)
         })
     }
@@ -1140,9 +1262,11 @@ impl Questions {
         else {
             return Vec::new();
         };
-        let answers = replies.on(&of.build);
         let taken = (table, of.columns);
-        of.others.about(sheet, taken, columns, &answers)
+        columns
+            .iter()
+            .flat_map(|(build, group)| of.others.about(sheet, taken, group, &replies.on(build)))
+            .collect()
     }
 
     /// The answer for a row, counted from 0, if it is one below the headings of a table. What it
@@ -1159,18 +1283,25 @@ impl Questions {
         };
         let at = self.tables.partition_point(|table| table.end <= row);
         let table = self.tables.get(at)?;
+        // All changes in a row share its build.
+        let build = asked
+            .first()
+            .and_then(|one| one.build)
+            .unwrap_or(&table.build);
+        let answers = replies.on(build);
+        if !asked.is_empty() && !tally.frequencies.contains_key(build) {
+            tally
+                .frequencies
+                .insert(build.to_owned(), answers.has_gnomad());
+        }
         let of = Context {
-            answers: &replies.on(&table.build),
-            builds: compared
-                .builds
-                .get(&table.build)
-                .copied()
-                .unwrap_or_default(),
+            answers: &answers,
+            builds: compared.builds.get(build).copied().unwrap_or_default(),
             others: &table.others,
-            columns: compared.columns.get(at)?,
+            columns: compared.columns.get(at)?.get(build)?,
             table: at,
         };
-        Some(self::row(asked, of, tally))
+        Some(self::row(asked, of, tally, self.with_address))
     }
 }
 
@@ -1229,7 +1360,7 @@ impl Filling {
         for (row, kind) in questions.rows.iter().enumerate().skip(from).take(rows) {
             self.cells.push(match kind {
                 Row::Outside => Vec::new(),
-                Row::Headings => headings(sheet, row),
+                Row::Headings => headings(sheet, row, questions.with_address),
                 Row::Changes(_) => {
                     let answer = questions.answer(row, replies, &self.compared, &mut self.tally);
                     answer.unwrap_or_default().cells
@@ -1272,7 +1403,14 @@ impl Filled {
 
     /// The finished table as a text: the same one with our columns behind it.
     pub fn as_text(self, sheet: &Sheet) -> Finished {
-        let (bytes, rows) = sheet.with_columns(&self.cells, HEADINGS.len());
+        let (bytes, rows) = sheet.with_columns(
+            &self.cells,
+            self.cells
+                .iter()
+                .map(Vec::len)
+                .max()
+                .unwrap_or(HEADINGS.len()),
+        );
         self.as_book(bytes, rows)
     }
 }

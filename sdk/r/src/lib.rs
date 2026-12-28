@@ -3,6 +3,9 @@
 mod client;
 mod convert;
 mod errors;
+/// File operations registered with R.
+pub mod files;
+mod frames;
 
 use client::{
     CallOutcome, ClientInner, INITIAL_WAIT, PendingInner, PollResult, collect_batch, collect_gene,
@@ -131,6 +134,9 @@ fn opt_i64(opts: &ListSexp, key: &str) -> std::result::Result<Option<i64>, Failu
     };
     if sexp.is_null() {
         return Ok(None);
+    }
+    if sexp.get_class().is_some() || sexp.get_dim().is_some() {
+        return Err(config_failure(&format!("{key} must be a plain number.")));
     }
     if let Ok(ints) = IntegerSexp::try_from(sexp) {
         if ints.len() != 1 {
@@ -306,8 +312,8 @@ pub mod ffi {
         ValidationBatchRequest, ValidationRequest, build_client_options, call_outcome_to_owned,
         collect_batch, collect_gene, empty_or_na_outcome, error_envelope, execute_vector, fmt,
         gene_request, has_any_non_na, local_error_envelope, named_assembly, ok_extptr_envelope,
-        opt_bool, opt_string, opt_string_vec, opt_transcripts, parse_enum, read_variants,
-        resolve_assembly, savvy, start_or_finish,
+        opt_bool, opt_string, opt_string_vec, opt_transcripts, parse_enum, read_variants, savvy,
+        start_or_finish,
     };
 
     /// Opaque R external pointer wrapping a configured `hgvs-sh` client pool.
@@ -402,7 +408,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -425,14 +431,16 @@ pub mod ffi {
             let outcome = execute_vector(
                 inputs,
                 |variant| {
-                    let mut req = ValidationRequest::new(variant).assembly(&assembly);
+                    let mut req =
+                        ValidationRequest::new(variant).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = check_ref {
                         req = req.check_ref(flag);
                     }
                     c.validate(req).map(|r| r.result)
                 },
                 |batch| {
-                    let mut req = ValidationBatchRequest::new(batch).assembly(&assembly);
+                    let mut req =
+                        ValidationBatchRequest::new(batch).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = check_ref {
                         req = req.check_ref(flag);
                     }
@@ -451,7 +459,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -478,14 +486,16 @@ pub mod ffi {
             let outcome = execute_vector(
                 inputs,
                 |variant| {
-                    let mut req = NormalizeRequest::new(variant).assembly(&assembly);
+                    let mut req =
+                        NormalizeRequest::new(variant).assembly_if_named(assembly.as_deref());
                     if let Some(direction) = shift {
                         req = req.shift(direction);
                     }
                     c.normalize(req).map(|r| r.result)
                 },
                 |batch| {
-                    let mut req = NormalizeBatchRequest::new(batch).assembly(&assembly);
+                    let mut req =
+                        NormalizeBatchRequest::new(batch).assembly_if_named(assembly.as_deref());
                     if let Some(direction) = shift {
                         req = req.shift(direction);
                     }
@@ -573,7 +583,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -589,19 +599,20 @@ pub mod ffi {
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
         start_or_finish(http, move |c| {
-            let outcome =
-                execute_vector(
-                    inputs,
-                    |variant| {
-                        c.transcripts(TranscriptsRequest::new(variant).assembly(&assembly))
-                            .map(|r| r.result)
-                    },
-                    |batch| {
-                        collect_batch(c.transcripts_batch(
-                            TranscriptsBatchRequest::new(batch).assembly(&assembly),
-                        ))
-                    },
-                );
+            let outcome = execute_vector(
+                inputs,
+                |variant| {
+                    c.transcripts(
+                        TranscriptsRequest::new(variant).assembly_if_named(assembly.as_deref()),
+                    )
+                    .map(|r| r.result)
+                },
+                |batch| {
+                    collect_batch(c.transcripts_batch(
+                        TranscriptsBatchRequest::new(batch).assembly_if_named(assembly.as_deref()),
+                    ))
+                },
+            );
             CallOutcome::Transcripts(outcome)
         })?
         .into()
@@ -614,7 +625,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -639,7 +650,7 @@ pub mod ffi {
             let outcome = execute_vector(
                 inputs,
                 |variant| {
-                    let mut req = GToCRequest::new(variant).assembly(&assembly);
+                    let mut req = GToCRequest::new(variant).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = normalize {
                         req = req.normalize(flag);
                     }
@@ -649,7 +660,8 @@ pub mod ffi {
                     c.g_to_c(req).map(|r| r.result)
                 },
                 |batch| {
-                    let mut req = GToCBatchRequest::new(batch).assembly(&assembly);
+                    let mut req =
+                        GToCBatchRequest::new(batch).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = normalize {
                         req = req.normalize(flag);
                     }
@@ -671,7 +683,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -700,7 +712,7 @@ pub mod ffi {
             let outcome = execute_vector(
                 inputs,
                 |variant| {
-                    let mut req = CToGRequest::new(variant).assembly(&assembly);
+                    let mut req = CToGRequest::new(variant).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = normalize {
                         req = req.normalize(flag);
                     }
@@ -710,7 +722,8 @@ pub mod ffi {
                     c.c_to_g(req).map(|r| r.result)
                 },
                 |batch| {
-                    let mut req = CToGBatchRequest::new(batch).assembly(&assembly);
+                    let mut req =
+                        CToGBatchRequest::new(batch).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = normalize {
                         req = req.normalize(flag);
                     }
@@ -732,7 +745,7 @@ pub mod ffi {
         variants: StringSexp,
         opts: ListSexp,
     ) -> Result<Sexp> {
-        let assembly = match resolve_assembly(&client.inner, &opts) {
+        let assembly = match named_assembly(&client.inner, &opts) {
             Ok(val) => val,
             Err(failure) => return error_envelope(failure, None, None)?.into(),
         };
@@ -757,7 +770,7 @@ pub mod ffi {
             let outcome = execute_vector(
                 inputs,
                 |variant| {
-                    let mut req = CToPRequest::new(variant).assembly(&assembly);
+                    let mut req = CToPRequest::new(variant).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = three_letter {
                         req = req.three_letter(flag);
                     }
@@ -767,7 +780,8 @@ pub mod ffi {
                     c.c_to_p(req).map(|r| r.result)
                 },
                 |batch| {
-                    let mut req = CToPBatchRequest::new(batch).assembly(&assembly);
+                    let mut req =
+                        CToPBatchRequest::new(batch).assembly_if_named(assembly.as_deref());
                     if let Some(flag) = three_letter {
                         req = req.three_letter(flag);
                     }

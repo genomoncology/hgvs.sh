@@ -74,7 +74,7 @@ export function conformanceHandler(call) {
   }
   if (call.method === "GET") return recordedGene(call.path);
 
-  const payload = call.jsonBody;
+  const payload = { assembly: "GRCh38", ...call.jsonBody };
 
   if (call.path === "/parse") {
     const genomic = loadConformance("parse/genomic.json");

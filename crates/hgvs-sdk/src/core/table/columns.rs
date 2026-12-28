@@ -2,17 +2,17 @@
 
 use super::{
     super::vcf::NOTE_COLUMN,
-    Missing, Refusal,
+    Missing, Refusal, Use,
     beside::{Beside, Number},
     builds::{build_of, glued},
-    cut::{changes, is_date, proteins, symbols},
+    cut::{changes, is_date, proteins, shown, symbols},
     facts::{Fact, Facts},
     hidden::plain,
     place::{Place, is_chromosome, only_number, read},
     sheet::Sheet,
     verdict,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const NO_HEADINGS: &str =
     "The table has no headings above its first variant. Add a row with a heading for each column.";
@@ -34,19 +34,43 @@ pub struct Choice {
     pub class: Option<String>,
     /// Row of the headings, counted from 1.
     pub header_row: Option<usize>,
+    /// Columns by their number, counted from 1. No heading is ever taken for one, and they go before
+    /// those that are named above.
+    pub places: BTreeMap<Use, usize>,
 }
 
 impl Choice {
+    fn name(&self, of: Use) -> Option<&str> {
+        match of {
+            Use::Gene => &self.gene,
+            Use::Transcript => &self.transcript,
+            Use::Dna => &self.dna,
+            Use::Protein => &self.protein,
+            Use::Class => &self.class,
+        }
+        .as_deref()
+    }
+
+    /// Whether a person chose the column for it.
+    fn has(&self, of: Use) -> bool {
+        self.places.contains_key(&of) || self.name(of).is_some()
+    }
+
     /// Whether a person chose anything.
     pub(super) fn is_some(&self) -> bool {
-        let columns = [
-            &self.gene,
-            &self.transcript,
-            &self.dna,
-            &self.protein,
-            &self.class,
-        ];
-        self.header_row.is_some() || columns.iter().any(|column| column.is_some())
+        self.header_row.is_some() || Use::ALL.into_iter().any(|of| self.has(of))
+    }
+
+    /// The column that a person means.
+    fn find(&self, sheet: &Sheet, header: usize, of: Use) -> Result<Option<usize>, Refusal> {
+        if let Some(number) = self.places.get(&of) {
+            let column = number.checked_sub(1).filter(|at| *at < sheet.width());
+            let none = || Refusal::from(format!("The table has no column {number}."));
+            return column.map(Some).ok_or_else(none);
+        }
+        self.name(of)
+            .map(|wanted| named(sheet, header, wanted))
+            .transpose()
     }
 }
 
@@ -62,6 +86,8 @@ pub(super) struct Columns {
     /// Whether the column of the protein changes may write them without `p.`: its heading says that
     /// it holds them, or a person does.
     pub(super) bare_protein: bool,
+    /// The heading or a column choice allows addresses without a build.
+    pub(super) bare_address: bool,
     /// Another column that seems to hold genes. It wasn't read, so it can contradict what was.
     pub(super) other_gene: Option<usize>,
 }
@@ -102,6 +128,30 @@ fn has(heading: &str, wanted: &[&str]) -> bool {
     words(heading)
         .iter()
         .any(|word| wanted.contains(&word.as_str()))
+}
+
+/// An unlabelled address needs a variant heading. In "Variant ID" the ID
+/// is the variant's, whereas "Sample Variant ID" could still identify a sample.
+pub(super) fn says_address(heading: &str) -> bool {
+    let gnomad = has(&heading.to_ascii_lowercase(), &["gnomad"]);
+    (gnomad || says_dna(heading))
+        && !words(heading).iter().any(|word| {
+            let word = word.strip_suffix('s').unwrap_or(word);
+            matches!(
+                word.strip_suffix("id").unwrap_or(word),
+                "sample"
+                    | "case"
+                    | "order"
+                    | "patient"
+                    | "specimen"
+                    | "subject"
+                    | "participant"
+                    | "mrn"
+                    | "barcode"
+                    | "tube"
+                    | "pt"
+            )
+        })
 }
 
 fn says_gene(heading: &str) -> bool {
@@ -235,7 +285,7 @@ fn says_on_genome(heading: &str) -> bool {
 /// Whether the column is from an earlier run.
 fn is_ours(heading: &str) -> bool {
     let name = heading.trim_end_matches(|sign: char| sign.is_ascii_digit() || sign == '_');
-    super::HEADINGS.contains(&name)
+    name == "hgvs_address" || super::HEADINGS.contains(&name)
 }
 
 /// The column that a spreadsheet calls so, such as `AB`.
@@ -249,11 +299,26 @@ fn of_letters(name: &str) -> Option<usize> {
     Some(digits.fold(0, |column, digit| column * 26 + digit) - 1)
 }
 
+fn by_position(sheet: &Sheet, wanted: &str) -> Option<usize> {
+    let number = wanted
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .and_then(|number| number.checked_sub(1));
+    let column = number.or_else(|| of_letters(wanted.trim()));
+    column.filter(|at| *at < sheet.width())
+}
+
+fn heading_matches(wanted: &str) -> impl Fn(&String) -> bool {
+    let seen = |text: &str| plain(text).trim().to_lowercase();
+    let wanted = seen(wanted);
+    move |head| seen(head) == wanted
+}
+
 /// The column that a person means.
 fn named(sheet: &Sheet, header: usize, wanted: &str) -> Result<usize, Refusal> {
     let heads = sheet.row(header);
-    let seen = |text: &str| plain(text).trim().to_lowercase();
-    let is = |head: &String| seen(head) == seen(wanted);
+    let is = heading_matches(wanted);
     let mut found = heads
         .iter()
         .enumerate()
@@ -270,13 +335,7 @@ fn named(sheet: &Sheet, header: usize, wanted: &str) -> Result<usize, Refusal> {
         }
         (None, _) => {}
     }
-    let number = wanted
-        .trim()
-        .parse::<usize>()
-        .ok()
-        .and_then(|number| number.checked_sub(1));
-    let column = number.or_else(|| of_letters(wanted.trim()));
-    column.filter(|at| *at < sheet.width()).ok_or_else(|| {
+    by_position(sheet, wanted).ok_or_else(|| {
         let heads: Vec<_> = heads
             .iter()
             .map(|head| head.trim())
@@ -542,8 +601,12 @@ impl Held {
         let mut held = vec![Self::default(); sheet.width()];
         for row in header + 1..sheet.len() {
             let cells = sheet.facts(row).zip(sheet.row(row));
-            for ((held, protein), (facts, cell)) in held.iter_mut().zip(&bare).zip(cells) {
-                if facts.has(Fact::Nothing) {
+            for (column, ((held, protein), (facts, cell))) in
+                held.iter_mut().zip(&bare).zip(cells).enumerate()
+            {
+                if facts.has(Fact::Nothing)
+                    || facts.has(Fact::Unlabelled) && !says_address(sheet.cell(header, column))
+                {
                     continue;
                 }
                 let found = (!facts.has(Fact::Dna)).then(|| read(cell));
@@ -584,20 +647,26 @@ fn count(sheet: &Sheet, wanted: impl Fn(usize) -> Fact) -> Vec<usize> {
             *count += usize::from(facts.has(*wanted));
         }
     }
+    for (column, count) in counts.iter_mut().enumerate() {
+        if *count > 0 && heads(sheet, column, is_ours) {
+            *count = 0;
+        }
+    }
     counts
 }
 
 /// The headings of the columns above the first change. Several rows may stand there, so it is the
 /// one with the most words that we know, and the lowest of those. A protein change is no heading, and
 /// its row must not be taken for one: it would get no answer.
-fn find_header(sheet: &Sheet, first: usize, column: usize) -> Option<usize> {
+fn find_header(sheet: &Sheet, first: usize, column: usize, chosen: bool) -> Option<usize> {
     let is_heading = |row: &usize| {
         let cell = sheet.cell(*row, column);
         !cell.is_empty() && !sheet.has(*row, column, Fact::Protein)
     };
     let rows = (0..first).filter(is_heading);
-    // A row of variants whose change stands in another column is never the headings.
-    let is_variant = |row: usize| known(sheet, row) == 0 && holds_change(sheet, row);
+    // A chosen protein column may start late. A preceding c. change in
+    // another column can itself look like a heading because of the c.
+    let is_variant = |row: usize| (chosen || known(sheet, row) == 0) && holds_change(sheet, row);
     rows.max_by_key(|row| (!is_variant(*row), known(sheet, *row)))
 }
 
@@ -743,7 +812,12 @@ pub(super) fn elsewhere(
     };
     let is_change = |facts: Facts| facts.has(Fact::Change) || facts.has(Fact::Protein);
     let cells = sheet.row(row).iter().zip(sheet.facts(row)).enumerate();
-    let mut cells = cells.filter(|(at, (_, facts))| is_change(*facts) && is_free(*at));
+    let mut cells = cells.filter(|(at, (_, facts))| {
+        is_change(*facts)
+            && is_free(*at)
+            && (!facts.has(Fact::Unlabelled)
+                || columns.is_some_and(|of| says_address(sheet.cell(of.header, *at))))
+    });
     cells.find_map(|(at, (cell, _))| {
         let found = changes(cell).into_iter().next().map(|found| found.change);
         let found = found.or_else(|| proteins(cell, false).into_iter().next());
@@ -769,12 +843,20 @@ pub(super) fn no_changes() -> Refusal {
 fn check_side(sheet: &Sheet, counts: &[usize]) -> Result<(), Refusal> {
     // A row can only be too wide with more changes than any column has, and two are never too many.
     let enough = counts.iter().copied().max().unwrap_or_default().max(2);
+    let ours: Vec<_> = (0..sheet.width())
+        .map(|at| heads(sheet, at, is_ours))
+        .collect();
     let different = |row: usize| {
         let most = sheet.facts(row).map(Facts::most_changes);
         if most.fold(0, usize::saturating_add) <= enough {
             return 0;
         }
-        let all = sheet.row(row).iter().flat_map(|cell| changes(cell));
+        let all = sheet
+            .row(row)
+            .iter()
+            .zip(&ours)
+            .filter(|(_, ours)| !**ours)
+            .flat_map(|(cell, _)| changes(cell));
         let all = all.map(|found| found.change);
         all.collect::<BTreeSet<_>>().len()
     };
@@ -800,45 +882,84 @@ fn heads(sheet: &Sheet, column: usize, is: impl Fn(&str) -> bool) -> bool {
 
 /// How many DNA changes each column holds. Places on the genome count only where there is nothing
 /// else, and our own columns never do.
-fn count_dna(sheet: &Sheet) -> Vec<usize> {
-    let theirs = |mut counts: Vec<usize>| {
-        for (column, count) in counts.iter_mut().enumerate() {
-            if *count > 0 && heads(sheet, column, is_ours) {
-                *count = 0;
-            }
-        }
-        counts
-    };
-    let counts = theirs(count(sheet, |_| Fact::Dna));
+fn count_dna(sheet: &Sheet, explicit: bool, protein: bool) -> (Vec<usize>, bool) {
+    let counts = count(sheet, |_| Fact::Dna);
     if counts.iter().any(|count| *count > 0) {
-        return counts;
+        return (counts, false);
     }
-    theirs(count(sheet, |_| Fact::Change))
+    let mut changes = count(sheet, |_| Fact::Change);
+    if explicit {
+        return (changes, false);
+    }
+    let bare = count(sheet, |_| Fact::Unlabelled);
+    if !protein && changes == bare {
+        // Keep these candidates until the actual heading row is known.
+        return (changes, true);
+    }
+    for (all, bare) in changes.iter_mut().zip(bare) {
+        *all = all.saturating_sub(bare);
+    }
+    (changes, false)
 }
 
 /// The column with the changes, before the row of the headings is known.
 #[derive(Clone, Copy)]
 struct Guess {
+    only_bare: bool,
     dna: Option<usize>,
     protein: Option<usize>,
 }
 
 impl Guess {
-    fn new(sheet: &Sheet, dna: &[usize]) -> Self {
+    fn new(sheet: &Sheet, choice: &Choice) -> (Self, Vec<usize>) {
         let bare: Vec<_> = (0..sheet.width())
             .map(|column| heads(sheet, column, says_protein))
             .collect();
         let is_bare = |at: usize| bare.get(at).copied().unwrap_or_default();
         let proteins = count(sheet, |at| protein_change(is_bare(at)));
         let says = |cell: &str| says_dna(cell) && !Facts::of(cell).has(Fact::Dna);
-        Self {
-            dna: fullest(dna, |column| heads(sheet, column, says)),
-            protein: fullest(&proteins, |column| heads(sheet, column, says_protein)),
-        }
+        let protein = fullest(&proteins, |column| heads(sheet, column, says_protein));
+        let (counts, only_bare) = count_dna(
+            sheet,
+            choice.has(Use::Dna),
+            protein.is_some() || choice.has(Use::Protein),
+        );
+        let dna = fullest(&counts, |column| heads(sheet, column, says));
+        (
+            Self {
+                dna,
+                protein,
+                only_bare,
+            },
+            counts,
+        )
     }
 
     /// The row of the headings, above the first change.
-    fn header(self, sheet: &Sheet) -> Result<usize, Refusal> {
+    fn header(self, sheet: &Sheet, choice: &Choice) -> Result<usize, Refusal> {
+        // A chosen column may be the only evidence of a change. Resolve it again
+        // on the actual heading row to check for missing or duplicate headings.
+        for (of, fact) in [(Use::Dna, Fact::Change), (Use::Protein, Fact::BareProtein)] {
+            if !choice.has(of) {
+                continue;
+            }
+            let place = choice.places.get(&of);
+            let wanted = choice.name(of).filter(|_| place.is_none());
+            let mut column = place
+                .and_then(|number| number.checked_sub(1))
+                .or_else(|| by_position(sheet, wanted?));
+            let is = |head: &String| wanted.is_some_and(|wanted| heading_matches(wanted)(head));
+            for (row, cells) in sheet.cells().enumerate() {
+                if let Some(at) = column
+                    && sheet.has(row, at, fact)
+                {
+                    return find_header(sheet, row, at, true)
+                        .ok_or_else(|| NO_HEADINGS.to_owned().into());
+                }
+                // A heading takes precedence over a number or letter, as in named.
+                column = cells.iter().position(is).or(column);
+            }
+        }
         let Some(column) = self.dna.or(self.protein) else {
             return Err(no_changes());
         };
@@ -848,7 +969,7 @@ impl Guess {
             has(Fact::Change) || self.dna.is_none() && has(protein_change(bare))
         };
         let first = (0..sheet.len()).find(holds);
-        let header = first.and_then(|first| find_header(sheet, first, column));
+        let header = first.and_then(|first| find_header(sheet, first, column, false));
         header.ok_or_else(|| NO_HEADINGS.to_owned().into())
     }
 }
@@ -859,32 +980,46 @@ pub(super) fn find(
     choice: &Choice,
     build: &str,
 ) -> Result<(Columns, Beside), Refusal> {
-    let counts = count_dna(sheet);
-    if choice.dna.is_none() {
+    let (mut guess, mut counts) = Guess::new(sheet, choice);
+    if !choice.has(Use::Dna) {
         check_side(sheet, &counts)?;
     }
-    let guess = Guess::new(sheet, &counts);
     let header = match choice.header_row {
         Some(row) => {
             let found = row.checked_sub(1).filter(|row| *row < sheet.len());
             found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
         }
-        None => guess.header(sheet)?,
+        None => guess.header(sheet, choice)?,
     };
-    let given = |wanted: &Option<String>| {
-        let wanted = wanted.as_ref();
-        wanted
-            .map(|wanted| named(sheet, header, wanted))
-            .transpose()
-    };
+    if guess.only_bare
+        && let Some(first) = guess.dna
+    {
+        for (at, count) in counts.iter_mut().enumerate() {
+            if *count > 0 && !says_address(sheet.cell(header, at)) {
+                *count = 0;
+            }
+        }
+        guess.dna = fullest(&counts, |_| true);
+        if guess.dna.is_none() {
+            let title = shown(sheet.cell(header, first));
+            return Err(Refusal {
+                message: format!(
+                    "Column '{title}' could hold identifiers. Its heading doesn't say that these are variants."
+                ),
+                ..no_changes()
+            });
+        }
+    }
+    let given = |of| choice.find(sheet, header, of);
     let mut columns = Columns {
         header,
-        gene: given(&choice.gene)?,
-        transcript: given(&choice.transcript)?,
-        dna: given(&choice.dna)?.or(guess.dna),
-        protein: given(&choice.protein)?,
-        class: given(&choice.class)?,
-        bare_protein: choice.protein.is_some(),
+        gene: given(Use::Gene)?,
+        transcript: given(Use::Transcript)?,
+        dna: given(Use::Dna)?.or(guess.dna),
+        protein: given(Use::Protein)?,
+        class: given(Use::Class)?,
+        bare_protein: choice.has(Use::Protein),
+        bare_address: choice.has(Use::Dna),
         other_gene: None,
     };
     let full = columns.dna.or(columns.protein).or(guess.protein);
@@ -896,12 +1031,15 @@ pub(super) fn find(
         body: (header + 1..sheet.len()).filter(has_change).collect(),
     };
     let mut finder = finder;
-    if let (None, Some(guess)) = (&choice.dna, columns.dna) {
+    if let (false, Some(guess)) = (choice.has(Use::Dna), columns.dna) {
         let taken = finder.dna(guess, &counts);
         columns.dna = Some(taken);
         let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
         finder.body = (header + 1..sheet.len()).filter(has_change).collect();
     }
+    columns.bare_address |= columns
+        .dna
+        .is_some_and(|at| says_address(finder.heading(at)));
     columns.gene = columns.gene.or_else(|| finder.gene(columns));
     columns.transcript = columns.transcript.or_else(|| finder.transcript(columns));
     columns.protein = columns.protein.or_else(|| finder.protein(columns));

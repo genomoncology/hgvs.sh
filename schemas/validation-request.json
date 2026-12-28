@@ -21,7 +21,6 @@
   "additionalProperties": false,
   "required": [
     "variant",
-    "assembly",
     "check_ref"
   ]
 }

@@ -18,9 +18,10 @@ structure(list(row = 1L, input = "NC_000001.11:g.2000000C>T", assembly = "GRCh38
         NA_character_), error_details = list(NULL, NULL), error_docs_url = c(NA_character_,
         NA_character_), protein_error_details = list(NULL, NULL),
         protein_error_docs_url = c(NA_character_, NA_character_), note_code = c(NA_character_,
-        NA_character_), note_message = c(NA_character_, NA_character_)), class = "data.frame", row.names = c(NA,
+        NA_character_), note_message = c(NA_character_, NA_character_),
+        gene_today = c(NA_character_, NA_character_), from_splice_site = c(NA_real_, NA_real_)), class = "data.frame", row.names = c(NA,
     -2L))), names_available = 2, genes_without_canonical = list(
         NULL), releases = list(c(names = "2026-12-23")), error_code = NA_character_,
     error_message = NA_character_, error_request_id = NA_character_,
-    error_details = list(NULL), error_docs_url = NA_character_), class = "data.frame", row.names = c(NA,
+    error_details = list(NULL), error_docs_url = NA_character_, address = NA_character_), class = "data.frame", row.names = c(NA,
 -1L))

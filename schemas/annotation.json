@@ -4,6 +4,10 @@
   "description": "Successful response to a single POST /annotate call.",
   "type": "object",
   "properties": {
+    "address": {
+      "description": "Path to the variant on the service, when supplied.",
+      "type": "string"
+    },
     "assembly": {
       "description": "Reference assembly. Always present.",
       "type": "string"
@@ -49,6 +53,10 @@
       "format": "uint64",
       "minimum": 0
     },
+    "read_as": {
+      "description": "How the service read the protein beside a DNA name, when it needs an explanation.",
+      "$ref": "#/$defs/ReadAs"
+    },
     "releases": {
       "description": "Data releases keyed by part (`names`, `clinvar`, `gnomad`). Always present.",
       "type": "object",
@@ -75,6 +83,33 @@
     "hgvs_g"
   ],
   "$defs": {
+    "AlsoListed": {
+      "description": "Another variant that ClinVar lists under the name that was sent.",
+      "type": "object",
+      "properties": {
+        "clinvar": {
+          "description": "Its ClinVar records.",
+          "$ref": "#/$defs/ClinVar"
+        },
+        "name": {
+          "description": "The name, as ClinVar lists it.",
+          "type": "string"
+        },
+        "protein": {
+          "description": "Its protein change today, as ClinVar writes it.",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The exact name of today, ready to send.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "variant"
+      ]
+    },
     "AsHaplotype": {
       "description": "A named haplotype that is one change alone, such as CYP2C19*10. ClinVar classifies the haplotype\nand not the change.",
       "type": "object",
@@ -272,6 +307,10 @@
       "description": "Another change of a combination.",
       "type": "object",
       "properties": {
+        "address": {
+          "description": "Path to the variant on the service, when supplied.",
+          "type": "string"
+        },
         "name": {
           "description": "ClinVar's name for it.",
           "type": "string"
@@ -310,6 +349,10 @@
           "items": {
             "$ref": "#/$defs/ClinVarCondition"
           }
+        },
+        "somatic_only": {
+          "description": "Findings from tumors filed under inherited disease.",
+          "$ref": "#/$defs/SomaticOnly"
         },
         "submission_count": {
           "description": "How many submissions ClinVar has for the variant. Only a search gives it.",
@@ -765,6 +808,80 @@
         "prediction"
       ]
     },
+    "ReadAs": {
+      "description": "How a name from a paper was read, and what in it agrees or wasn't compared.",
+      "type": "object",
+      "properties": {
+        "also_fits": {
+          "description": "Another assembly on which the same position and bases fit.",
+          "type": "string"
+        },
+        "also_listed": {
+          "description": "Other variants that ClinVar lists under the text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AlsoListed"
+          }
+        },
+        "assembly": {
+          "description": "The reference assembly it was looked up on.",
+          "type": "string"
+        },
+        "assembly_from": {
+          "description": "Where the assembly comes from: `text` when the name states it, or `request`.",
+          "type": "string"
+        },
+        "by_todays_numbers": {
+          "description": "What an older name would mean by today's numbers: another variant than this one.",
+          "type": "string"
+        },
+        "chose_default_transcript": {
+          "description": "Whether the name states no transcript, so that the gene's default one was taken.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The exact name that was looked up.",
+          "type": "string"
+        },
+        "not_compared": {
+          "description": "Parts of the text that nobody compared with the variant.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "old_name": {
+          "description": "The text as ClinVar lists it, if it's an older name of this variant.",
+          "type": "string"
+        },
+        "protein_agrees": {
+          "description": "The protein change in the text agrees. A text whose protein change disagrees is refused.",
+          "type": "boolean"
+        },
+        "protein_agrees_on": {
+          "description": "A transcript on which the protein change agrees, when the gene's default one has another\nthere. Others can give it too.",
+          "type": "string"
+        },
+        "rsid_agrees": {
+          "description": "Whether ClinVar gives the rs number in the text.",
+          "type": "boolean"
+        },
+        "said": {
+          "description": "What the service says about this reading, in sentences for people.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "assembly",
+        "assembly_from",
+        "chose_default_transcript"
+      ]
+    },
     "Region": {
       "description": "Region containing the whole edit.",
       "oneOf": [
@@ -809,6 +926,34 @@
       "required": [
         "assembly",
         "hgvs_g",
+        "message"
+      ]
+    },
+    "SomaticOnly": {
+      "description": "Submissions filed under inherited disease with somatic as their only stated origin.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Submissions from tumors alone.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "The service's wording, including the counts.",
+          "type": "string"
+        },
+        "total": {
+          "description": "All submissions filed under inherited disease for this record.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count",
+        "total",
         "message"
       ]
     },
@@ -864,8 +1009,18 @@
           "description": "Per-transcript refusal when placement failed (`hgvs_c` is absent). Always present when placement failed.",
           "$ref": "#/$defs/Problem"
         },
+        "from_splice_site": {
+          "description": "Distance in bases when the service reports a nearby splice site.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "gene": {
           "description": "Gene symbol, e.g. `BRAF`. Always present on a `names` row.",
+          "type": "string"
+        },
+        "gene_today": {
+          "description": "Today's symbol when it differs from the transcript's gene.",
           "type": "string"
         },
         "hgvs_c": {

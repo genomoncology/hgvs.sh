@@ -185,6 +185,7 @@ class ValidationResult(_Part):
     observed_ref: str | None = None
     matching_assembly: str | None = None
     matching_name: str | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -211,6 +212,8 @@ class ValidationResult(_Part):
             out["matching_assembly"] = matching_assembly
         if (matching_name := self.matching_name) is not None:
             out["matching_name"] = matching_name
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -243,6 +246,8 @@ class NormalizeResult(_Part):
     moved_by: int
     left_bound: int
     right_bound: int
+    address: str | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -264,6 +269,10 @@ class NormalizeResult(_Part):
         out["moved_by"] = self.moved_by
         out["left_bound"] = self.left_bound
         out["right_bound"] = self.right_bound
+        if (address := self.address) is not None:
+            out["address"] = address
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -295,6 +304,10 @@ class GToCResult(_Part):
     mane_ensembl: str | None = None
     chosen_version: str | None = None
     location: NameLocation | None = None
+    address: str | None = None
+    from_splice_site: int | None = None
+    gene_today: str | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -327,6 +340,14 @@ class GToCResult(_Part):
             out["chosen_version"] = chosen_version
         if (location := self.location) is not None:
             out["location"] = location.to_dict()
+        if (address := self.address) is not None:
+            out["address"] = address
+        if (from_splice_site := self.from_splice_site) is not None:
+            out["from_splice_site"] = from_splice_site
+        if (gene_today := self.gene_today) is not None:
+            out["gene_today"] = gene_today
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -342,6 +363,8 @@ class CToGResult(_Part):
     releases: dict[str, str]
     hgvs_g: str
     allele_key: AlleleKey
+    address: str | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -359,6 +382,10 @@ class CToGResult(_Part):
         out["releases"] = deepcopy(self.releases)
         out["hgvs_g"] = self.hgvs_g
         out["allele_key"] = self.allele_key.to_dict()
+        if (address := self.address) is not None:
+            out["address"] = address
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -383,6 +410,7 @@ class ProteinProjectionResult(_Part):
     so_terms: list[str]
     codon: int | None = None
     location: NameLocation | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -406,6 +434,8 @@ class ProteinProjectionResult(_Part):
             out["codon"] = codon
         if (location := self.location) is not None:
             out["location"] = location.to_dict()
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -487,6 +517,8 @@ class TranscriptName(_Part):
     consequence: str | None = None
     so_terms: list[str] | None = None
     note: NameNote | None = None
+    from_splice_site: int | None = None
+    gene_today: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -517,6 +549,10 @@ class TranscriptName(_Part):
             out["so_terms"] = list(so_terms)
         if (location := self.location) is not None:
             out["location"] = location.to_dict()
+        if (from_splice_site := self.from_splice_site) is not None:
+            out["from_splice_site"] = from_splice_site
+        if (gene_today := self.gene_today) is not None:
+            out["gene_today"] = gene_today
         return self._newer(out) if self.more else out
 
 
@@ -610,6 +646,40 @@ class ClinVarSubmission(_Part):
         return self._newer(out) if self.more else out
 
 
+class _Open(_Part):
+    """A part of an answer about a gene, read from its JSON."""
+
+    _parts: ClassVar[dict[str, type[_Open]]] = {}
+
+    @classmethod
+    def _read(cls, said: dict[str, Any]) -> Any:
+        known = {one.name for one in fields(cls)} - {"more"}  # type: ignore[arg-type]
+        given: dict[str, Any] = {}
+        more: dict[str, Any] = {}
+        for name, value in said.items():
+            part = cls._parts.get(name)
+            if name not in known:
+                more[name] = value
+            elif part is None or value is None:
+                given[name] = value
+            elif isinstance(value, list):
+                given[name] = [part._read(one) for one in value]
+            else:
+                given[name] = part._read(value)
+        if more:
+            given["more"] = more
+        return cls(**given)
+
+
+@dataclass(frozen=True)
+class SomaticOnly(_Open):
+    """Tumor findings among submissions filed as inherited disease, with the service's explanation."""
+
+    count: int
+    total: int
+    message: str
+
+
 @dataclass(frozen=True)
 class ClinVarRecord(_Part):
     """One exact ClinVar VariationID and the lists that were asked for."""
@@ -619,6 +689,7 @@ class ClinVarRecord(_Part):
     conditions: list[ClinVarCondition] | None = None
     submissions: list[ClinVarSubmission] | None = None
     submission_count: int | None = None
+    somatic_only: SomaticOnly | None = None
 
 
 @dataclass(frozen=True)
@@ -628,6 +699,7 @@ class ClinVarPartner(_Part):
     variant_id: int
     name: str
     variant: str | None = None
+    address: str | None = None
 
 
 @dataclass(frozen=True)
@@ -670,7 +742,7 @@ class AsHaplotype(_Part):
 
 
 @dataclass(frozen=True)
-class ListedByName(_Part):
+class ListedByName(_Open):
     """A record that ClinVar lists under a name of the variant, and that isn't the variant's own.
 
     ``name`` is the name in ClinVar, and ``change`` what the record is about. That is another change,
@@ -801,6 +873,8 @@ class AnnotationResult(_Part):
     clinvar: ClinVar | None = None
     gnomad: Gnomad | None = None
     same_number_on_other_build: SameNumber | None = None
+    address: str | None = None
+    read_as: ReadAs | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -838,6 +912,10 @@ class AnnotationResult(_Part):
             out["gnomad"] = gnomad.to_dict()
         if (same_number_on_other_build := self.same_number_on_other_build) is not None:
             out["same_number_on_other_build"] = same_number_on_other_build.to_dict()
+        if (address := self.address) is not None:
+            out["address"] = address
+        if (read_as := self.read_as) is not None:
+            out["read_as"] = read_as.to_dict()
         return self._newer(out) if self.more else out
 
 
@@ -883,6 +961,9 @@ class DnaChange(_Part):
     bases_in_reference: int | None = None
     clinvar: ClinVar | None = None
     error: Problem | None = None
+    address: str | None = None
+    address_on_y: str | None = None
+    from_splice_site: int | None = None
 
 
 @dataclass(frozen=True)
@@ -952,7 +1033,8 @@ class ReadAs(_Part):
     other variants that ClinVar lists under the text. ``protein_agrees_on`` is a transcript on
     which the protein change agrees when the gene's default one has another there, so don't say
     only that it agrees. Others can agree too. ``said`` is what the service says about the reading,
-    in sentences for people, or ``None`` if it sends none.
+    in sentences for people, or ``None`` if it sends none. For a protein beside a DNA name,
+    ``not_compared`` lists what nobody checked.
     """
 
     name: str
@@ -971,6 +1053,14 @@ class ReadAs(_Part):
 
 
 @dataclass(frozen=True)
+class StandsOut(_Part):
+    """The address of the change that stands out and why, in the service's words."""
+
+    address: str
+    because: str
+
+
+@dataclass(frozen=True)
 class SearchResult(_Part):
     """What a name can mean, returned by POST /search.
 
@@ -978,7 +1068,8 @@ class SearchResult(_Part):
     change, ``readings`` lists several meanings with their own changes, and ``variant`` is the
     one variant in ``hgvs_g``, ``names`` and ``clinvar``, with ``read_as`` beside it. An answer
     that is newer than this client is ``unknown``, and all its fields are in ``more``. In the
-    other kinds, ``more`` has the fields that are newer.
+    other kinds, ``more`` has the fields that are newer. If one change stands out among
+    ``changes`` or ``readings``, ``answer`` gives its address and the service's reason.
     """
 
     assembly: str
@@ -999,6 +1090,9 @@ class SearchResult(_Part):
     clinvar: ClinVar | None = None
     also_listed: list[AlsoListed] | None = None
     same_number_on_other_build: SameNumber | None = None
+    address: str | None = None
+    gene_today: str | None = None
+    answer: StandsOut | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -1018,31 +1112,6 @@ class SearchResult(_Part):
 
     def to_dict(self) -> dict[str, Any]:
         return {"status": "ok", **super().to_dict()}
-
-
-class _Open(_Part):
-    """A part of an answer about a gene, read from its JSON."""
-
-    _parts: ClassVar[dict[str, type[_Open]]] = {}
-
-    @classmethod
-    def _read(cls, said: dict[str, Any]) -> Any:
-        known = {one.name for one in fields(cls)} - {"more"}  # type: ignore[arg-type]
-        given: dict[str, Any] = {}
-        more: dict[str, Any] = {}
-        for name, value in said.items():
-            part = cls._parts.get(name)
-            if name not in known:
-                more[name] = value
-            elif part is None or value is None:
-                given[name] = value
-            elif isinstance(value, list):
-                given[name] = [part._read(one) for one in value]
-            else:
-                given[name] = part._read(value)
-        if more:
-            given["more"] = more
-        return cls(**given)
 
 
 @dataclass(frozen=True)
@@ -1090,11 +1159,13 @@ class GeneClassification(_Open):
 class GeneRecord(_Open):
     """ClinVar's record of one of a gene's variants."""
 
-    _parts = {"classifications": GeneClassification}
+    _parts = {"classifications": GeneClassification, "listed_by_name": ListedByName, "somatic_only": SomaticOnly}
 
     variant_id: int
     classifications: list[GeneClassification]
     submissions: int
+    listed_by_name: list[ListedByName] | None = None
+    somatic_only: SomaticOnly | None = None
 
 
 @dataclass(frozen=True)
@@ -1127,6 +1198,7 @@ class GeneVariantName(_Open):
     consequence: str | None = None
     so_terms: list[str] | None = None
     location: GeneLocation | None = None
+    from_splice_site: int | None = None
 
 
 @dataclass(frozen=True)

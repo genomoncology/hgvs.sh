@@ -215,7 +215,7 @@ export type Reason =
   | "no_gene" | "default_transcript" | "other_transcript" | "gene_column" | "columns" | "above_headings" | "build"
   | "no_transcript" | "unknown_gene" | "other_gene" | "no_change" | "hidden_sign" | "raised_text" | "unread_word"
   | "other_column" | "swapped" | "from_above" | "not_compared" | "other_place" | "only_protein" | "no_chromosome" | "wrong_bases"
-  | "refused" | "another_name" | "no_own_record" | "other_bases" | "other_protein" | "old_numbers"
+  | "refused" | "another_name" | "qualification" | "no_own_record" | "other_bases" | "other_protein" | "old_numbers"
   | "service_failed" | "newer_service" | "not_asked" | "corrected";
 
 /** The field of `TableChoice` that helps. */

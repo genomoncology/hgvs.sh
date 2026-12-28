@@ -28,39 +28,20 @@ use std::sync::LazyLock;
 static RECORDED: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("replies.json")).unwrap());
 
-pub(super) const TABLE_HEADS: [&str; 13] = [
-    "hgvs_status",
-    "hgvs_note",
-    "hgvs_read_as",
-    "hgvs_gene",
-    "hgvs_c",
-    "hgvs_p",
-    "hgvs_g",
-    "clinvar_id",
-    "clinvar_class",
-    "clinvar_stars",
-    "clinvar_differs",
-    "gnomad_frequency",
-    "hgvs_data",
-];
+static FILE_CASES: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../conformance/files/questions.json")).unwrap()
+});
 
-pub(super) const KRAS_G12S: [&str; 12] = [
-    "check",
-    "The table names no transcript, so this is on NM_004985.5, the gene's default one, and nothing confirms it.",
-    "NM_004985.5:c.34G>A",
-    "KRAS",
-    "NM_004985.5:c.34G>A",
-    "NP_004976.2:p.(Gly12Ser)",
-    "NC_000012.12:g.25245351C>T",
-    "12584",
-    "Pathogenic",
-    "2",
-    "",
-    "0.00000342331",
-];
+fn table_cells<const N: usize>(key: &str) -> [&'static str; N] {
+    std::array::from_fn(|i| FILE_CASES["tables"][key][i].as_str().unwrap())
+}
 
-pub(super) const DATA_PREFIX: &str =
-    "GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names 2026-12-23, asked ";
+pub(super) static TABLE_HEADS: LazyLock<[&str; 13]> = LazyLock::new(|| table_cells("added"));
+pub(super) static KRAS_G12S: LazyLock<[&str; 12]> = LazyLock::new(|| table_cells("expected"));
+
+pub(super) fn data_prefix() -> &'static str {
+    FILE_CASES["tables"]["releasePrefix"].as_str().unwrap()
+}
 
 /// An Excel file with one variant, for the examples of docs/details.md.
 pub(super) fn workbook() -> Vec<u8> {
@@ -76,7 +57,7 @@ pub(super) fn check_kras_sheet(xml: &str) -> Result<(), String> {
     let cols = 'A'..='O';
     for (col, want) in cols
         .clone()
-        .zip(["Gene", "cDNA"].into_iter().chain(TABLE_HEADS))
+        .zip(table_cells::<2>("header").into_iter().chain(*TABLE_HEADS))
     {
         let cell = format!("{col}1");
         let got = map.get(&cell).map(String::as_str).unwrap_or("");
@@ -84,7 +65,7 @@ pub(super) fn check_kras_sheet(xml: &str) -> Result<(), String> {
             return Err(format!("cell {cell}: got {got:?}, want {want:?}"));
         }
     }
-    for (col, want) in cols.zip(["KRAS", "c.34G>A"].into_iter().chain(KRAS_G12S)) {
+    for (col, want) in cols.zip(table_cells::<2>("row").into_iter().chain(*KRAS_G12S)) {
         let cell = format!("{col}2");
         let got = map.get(&cell).map(String::as_str).unwrap_or("");
         if got != want {
@@ -92,10 +73,9 @@ pub(super) fn check_kras_sheet(xml: &str) -> Result<(), String> {
         }
     }
     let data = map.get("O2").map(String::as_str).unwrap_or("");
-    if !data.starts_with(DATA_PREFIX) {
-        return Err(format!(
-            "cell O2: got {data:?}, want prefix {DATA_PREFIX:?}"
-        ));
+    let prefix = data_prefix();
+    if !data.starts_with(prefix) {
+        return Err(format!("cell O2: got {data:?}, want prefix {prefix:?}"));
     }
     Ok(())
 }
@@ -290,7 +270,7 @@ fn nothing_but_names_leaves_the_computer() {
     assert_eq!(
         bodies,
         [
-            json!({"assembly": "GRCh38", "variants": ["NM_004985.5:c.34G>A p.(Gly12Ser)", "NM_000059.4:c.68-7T>A", "KRAS c.34T>A"]}),
+            json!({"variants": ["NM_004985.5:c.34G>A p.(Gly12Ser)", "NM_000059.4:c.68-7T>A", "KRAS c.34T>A"]}),
             json!({"assembly": "GRCh38", "transcripts": "canonical", "fields": ["gnomad"], "variants": ["NC_000012.12:g.25245351C>T", "NC_000013.11:g.32319070T>A"]}),
         ]
     );
@@ -502,4 +482,468 @@ fn terminal_carriage_returns_in_cells_do_not_rewrite_the_row() {
         raw.replace("\r\n", "\n")
             .replace("first\rthen\nnext\tlast", "first then next last")
     );
+}
+
+#[test]
+fn only_a_whole_printed_address_goes_out_unchanged() {
+    let names = [
+        "GRCh37-17-7577094-G-A",
+        "7-140753336-A-T",
+        "grch38‐chr7‑140753336‒a–t",
+        "hg19—X―1196876−C-G",
+        "hg38-mt-1-g-c",
+        "chrM-1-GA-A",
+        "GRCh37-Y-2600000-T-A",
+        "b37-7-140453136-A-*",
+        "NCBI38-7-140753336-.-T",
+    ];
+    let typed = format!("Variant\n {} \n", names.join(" \n "));
+    for args in [
+        vec!["--dry-run", "-"],
+        vec!["--dry-run", "--dna-column", "Variant", "-"],
+    ] {
+        let (out, calls) = ask(recorded, &args, typed.as_bytes());
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let mut expected = String::from("row\tname\tnote\n");
+        for (i, name) in names.iter().enumerate() {
+            expected.push_str(&format!("{}\t{name}\t\n", i + 2));
+        }
+        assert_eq!(text(&out.stdout), expected);
+        assert!(calls.is_empty());
+    }
+    for other in [
+        "7-14-2025",
+        "2025-07-14",
+        "555-123-4567",
+        "HLA-A",
+        "NKX2-5",
+        "1-2-A-B",
+        "7-140753336-140753339",
+        "7-140753336-A--T",
+        "id GRCh37-17-7577094-G-A",
+        "7-140753336-A-T extra",
+    ] {
+        let typed = format!("Variant\n{other}\n");
+        let (out, calls) = ask(recorded, &["--dry-run", "-"], typed.as_bytes());
+        assert_eq!(out.status.code(), Some(2), "{other}: {}", text(&out.stdout));
+        assert!(calls.is_empty());
+    }
+}
+
+fn address_reply(call: &Call) -> Reply {
+    static REPLIES: LazyLock<Value> = LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../../conformance/notes/replies.json")).unwrap()
+    });
+    let replies = &*REPLIES;
+    if call.path == "/info" {
+        let mut info = replies["info"].clone();
+        for build in info["assemblies"].as_array_mut().unwrap() {
+            build["sources"] = json!(["names", "clinvar"]);
+            build["fields"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|f| !f.as_str().unwrap().starts_with("gnomad"));
+            build["releases"].as_object_mut().unwrap().remove("gnomad");
+        }
+        return (200, info.to_string(), vec![]);
+    }
+    assert_eq!(call.path, "/search");
+    let body: Value = serde_json::from_str(&call.body).unwrap();
+    if body["variants"] == json!(["NM_004333.6:c.1799T>A"]) {
+        assert_eq!(body, json!({"variants":["NM_004333.6:c.1799T>A"]}));
+        return recorded(call);
+    }
+    let name = body["variants"][0].as_str().unwrap();
+    let build = body["assembly"].as_str().unwrap_or("GRCh38");
+    match name {
+        "GRCh37-17-7577538-C-T" => assert_eq!(body, json!({"assembly":"GRCh37","variants":[name]})),
+        "GRCh38-17-7577538-C-T" => assert_eq!(body, json!({"assembly":"GRCh38","variants":[name]})),
+        "17-7577538-C-T" => assert_eq!(body["variants"], json!([name])),
+        _ => panic!("unexpected request {body}"),
+    }
+    let mut reply = replies["search"][build].clone();
+    let mut row = reply["results"][2].clone();
+    row["input"] = json!(name);
+    row.as_object_mut()
+        .unwrap()
+        .remove("same_number_on_other_build");
+    reply["results"] = json!([row]);
+    (200, reply.to_string(), vec![])
+}
+
+#[test]
+fn printed_addresses_in_a_column_keep_the_change_and_build() {
+    const OLD: &str = "GRCh37-17-7577538-C-T";
+    const NEW: &str = "GRCh38-17-7577538-C-T";
+    let mixed = format!("Variant\n{OLD}\nNM_004333.6:c.1799T>A\n");
+    let (out, _) = ask(address_reply, &["-"], mixed.as_bytes());
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(
+        rows(&out, '\t')
+            .iter()
+            .map(|r| &r["hgvs_g"])
+            .collect::<Vec<_>>(),
+        ["NC_000017.10:g.7577538C>T", "NC_000007.14:g.140753336A>T"]
+    );
+    let typed = format!("ID\tVariant\n1\t{OLD}\n2\t{NEW}\n3\t{OLD}\n");
+    for args in [vec!["-"], vec!["--address", "--dna-column", "Variant", "-"]] {
+        let (out, _) = ask(address_reply, &args, typed.as_bytes());
+        assert!(out.status.success(), "{}", text(&out.stderr));
+        let got = rows(&out, '\t');
+        for build in ["GRCh37", "GRCh38"] {
+            assert!(
+                text(&out.stderr).contains(&format!("no gnomAD frequencies for {build},")),
+                "{}",
+                text(&out.stderr)
+            );
+        }
+        assert_eq!(got.len(), 3);
+        for (at, (name, build, change)) in [
+            (OLD, "GRCh37", "NC_000017.10:g.7577538C>T"),
+            (NEW, "GRCh38", "NC_000017.11:g.7577538C>T"),
+            (OLD, "GRCh37", "NC_000017.10:g.7577538C>T"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let row = &got[at];
+            assert_eq!(row["ID"], (at + 1).to_string());
+            assert_eq!(row["Variant"], name);
+            assert_eq!(row["hgvs_g"], change);
+            assert_eq!(row["hgvs_data"].split(',').next(), Some(build));
+            let expected = args
+                .contains(&"--address")
+                .then(|| format!("/variant/{name}"));
+            assert_eq!(row.get("hgvs_address"), expected.as_ref());
+        }
+    }
+}
+
+#[test]
+fn sample_numbers_are_never_looked_up_by_guessing() {
+    let service = |call: &Call| {
+        for id in ["17-1234-A-T", "12-25245300-C-A"] {
+            assert!(
+                !call.body.contains(id) && !call.path.contains(id),
+                "{}",
+                call.body
+            );
+        }
+        recorded(call)
+    };
+    for (columns, fields, name) in [
+        ("Variant", "chr7:g.140753336A>T", "chr7:g.140753336A>T"),
+        ("Gene\tProtein", "BRAF\tp.Val600Glu", "BRAF p.Val600Glu"),
+    ] {
+        for heading in ["Sample ID", "Number"] {
+            let table =
+                format!("{heading}\t{columns}\n17-1234-A-T\t{fields}\n12-25245300-C-A\t{fields}\n");
+            let (out, calls) = ask(service, &["-"], table.as_bytes());
+            assert!(out.status.success(), "{}", text(&out.stderr));
+            assert_eq!(sent(&calls).first().unwrap(), name);
+            if heading == "Sample ID" {
+                assert!(!text(&out.stderr).contains("'Sample ID' holds places"));
+            }
+            if columns == "Variant" {
+                assert_eq!(
+                    rows(&out, '\t')
+                        .iter()
+                        .map(|r| &r["hgvs_g"])
+                        .collect::<Vec<_>>(),
+                    ["NC_000007.14:g.140753336A>T"; 2]
+                );
+            }
+        }
+    }
+    // Dashes in adjoining identifiers do not turn an accession into a printed row.
+    let extra = b"Variant\nSpecimen NC_000007.13:g.140453136A>T note-A-17-22-4\n";
+    let (out, _) = ask(recorded, &["--dry-run", "-"], extra);
+    let name = text(&out.stdout)
+        .lines()
+        .nth(1)
+        .unwrap()
+        .split('\t')
+        .nth(1)
+        .unwrap();
+    assert_eq!(name, "NC_000007.13:g.140453136A>T");
+    let typed = b"Sample ID\nNM_004333.6:c.1799T>A\n17-1234-A-T\n";
+    let (out, calls) = ask(service, &["-"], typed);
+    assert_eq!(sent(&calls), ["NM_004333.6:c.1799T>A"]);
+    let result = rows(&out, '\t');
+    assert_eq!(result[0]["hgvs_g"], "NC_000007.14:g.140753336A>T");
+    assert_eq!(result[1]["hgvs_status"], "not_read");
+    assert_eq!(result[1]["hgvs_g"], "");
+    for heading in [
+        "Sample",
+        "patientNumber",
+        "CASE",
+        "Order no.",
+        "ID",
+        "Study identifier",
+        "sampleid",
+        "PATIENTID",
+        "caseNo",
+    ] {
+        let table = format!("{heading}\n17-1234-A-T\n12-25245300-C-A\n");
+        refused(&["-"], table.as_bytes());
+        let (out, _) = ask(
+            recorded,
+            &["--dry-run", "--dna-column", heading, "-"],
+            table.as_bytes(),
+        );
+        assert_eq!(
+            text(&out.stdout),
+            "row\tname\tnote\n2\t17-1234-A-T\t\n3\t12-25245300-C-A\t\n"
+        );
+    }
+}
+
+#[test]
+fn a_bare_row_needs_a_variant_heading_or_a_choice() {
+    const BARE: &str = "17-7577538-C-T";
+    const LABELLED: &str = "GRCh38-17-7577538-C-T";
+    let looked_up = |heading: &str, name: &str, options: &[&str]| {
+        let table = format!("{heading}\n{name}\n");
+        let (out, calls) = ask(address_reply, options, table.as_bytes());
+        assert!(out.status.success(), "{heading} {}", text(&out.stderr));
+        assert_eq!(sent(&calls).first().unwrap(), name);
+        let result = rows(&out, '\t');
+        assert_eq!(result[0][heading], name);
+        assert_eq!(result[0]["hgvs_g"], "NC_000017.11:g.7577538C>T");
+    };
+    for heading in [
+        "Variant ID",
+        "variant_id",
+        "gnomAD ID",
+        "gnomad",
+        "DNA",
+        "HGVS",
+        "Mutation",
+    ] {
+        looked_up(heading, BARE, &["-"]);
+    }
+    for heading in [
+        "Barcode",
+        "Specimen",
+        "MRN",
+        "Subject",
+        "Participant",
+        "Accession",
+        "Lab number",
+        "Pt",
+        "Tube",
+        "Name",
+        "Notes",
+        "Position",
+        "Sample Variant ID",
+        "Patient DNA",
+        "Case Variant",
+        "Variant Order ID",
+        "Specimen Variant ID",
+        "ID",
+    ] {
+        let table = format!("{heading}\n17-1234-A-T\n");
+        for args in [vec!["-"], vec!["--dry-run", "-"]] {
+            let (out, calls) = ask(address_reply, &args, table.as_bytes());
+            assert!(calls.is_empty(), "{heading} sent {:?}", sent(&calls));
+            assert_eq!(out.status.code(), Some(2), "{heading}");
+            assert!(out.stdout.is_empty());
+            let message = text(&out.stderr);
+            assert!(
+                message.contains(heading) && message.contains("--dna-column"),
+                "{message}"
+            );
+        }
+        looked_up(heading, BARE, &["--dna-column", heading, "-"]);
+        looked_up(heading, LABELLED, &["-"]);
+    }
+}
+
+#[test]
+fn json_lines_preview_and_output_keep_the_objects() {
+    let help = command().args(["table", "--help"]).output().unwrap();
+    let help = text(&help.stdout);
+    for word in [
+        "JSON Lines",
+        ".jsonl",
+        ".ndjson",
+        "variants.jsonl --dry-run",
+    ] {
+        assert!(help.contains(word), "missing {word}");
+    }
+    for ext in ["jsonl", "ndjson"] {
+        let path = std::env::temp_dir().join(format!("table-{}.{}", std::process::id(), ext));
+        let original = r#"{"id":"001","Variant":"KRAS c.34G>A","other":[1.00,null]}"#;
+        std::fs::write(&path, original).unwrap();
+        let run = |args: &[&str]| {
+            serve(recorded, |url| {
+                command()
+                    .args(["--url", url, "table"])
+                    .arg(&path)
+                    .args(args)
+                    .output()
+            })
+            .unwrap()
+        };
+        let (preview, calls) = run(&["--dry-run"]);
+        assert!(calls.is_empty());
+        assert_eq!(
+            text(&preview.stdout),
+            "row\tname\tnote\n2\tKRAS c.34G>A\t\n"
+        );
+        let (out, calls) = run(&[]);
+        assert_eq!(sent(&calls), ["KRAS c.34G>A"]);
+        assert!(text(&out.stdout).starts_with(original.trim_end_matches('}')));
+        let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(row["hgvs_g"], "NC_000012.12:g.25245351C>T");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
+fn json_lines_explains_the_broken_line_and_checks_output_first() {
+    let file = std::env::temp_dir().join(format!("broken-table-{}.jsonl", std::process::id()));
+    for bad in ["{", "[]", "", r#"{"id":1,"id":2}"#] {
+        std::fs::write(&file, format!("{{\"Variant\":\"KRAS c.34G>A\"}}\n{bad}\n")).unwrap();
+        let (out, calls) = serve(recorded, |url| {
+            command().args(["--url", url, "table"]).arg(&file).output()
+        })
+        .unwrap();
+        assert!(calls.is_empty());
+        assert_eq!(out.status.code(), Some(2));
+        let message = text(&out.stderr);
+        assert!(
+            message.contains("line 2")
+                && message.contains("one object")
+                && !message.contains("line 1"),
+            "{message}"
+        );
+        if bad.contains("id") {
+            assert!(message.contains("duplicate"), "{message}");
+        }
+    }
+    std::fs::remove_file(file).unwrap();
+    for ext in ["csv", "ndjson"] {
+        let file = std::env::temp_dir().join(format!("empty-table-{}.{}", std::process::id(), ext));
+        std::fs::write(&file, "").unwrap();
+        let out = command()
+            .arg("table")
+            .arg(&file)
+            .args(["-o", "checked.xlsx"])
+            .output()
+            .unwrap();
+        assert!(
+            text(&out.stderr).contains("can't become an Excel file"),
+            "{}",
+            text(&out.stderr)
+        );
+        std::fs::remove_file(file).unwrap();
+    }
+}
+
+#[test]
+fn output_name_is_checked_before_reading_the_chosen_sheet() {
+    let run = |bytes: &[u8]| {
+        let mut child = command()
+            .args(["table", "-", "--sheet", "absent", "-o", "checked.xlsm"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(bytes).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        text(&out.stderr).to_owned()
+    };
+    assert!(run(&workbook()).contains("name it .xlsx"));
+    assert!(run(b"").contains("Only an Excel file has sheets"));
+}
+
+#[test]
+fn shared_file_tables() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/files");
+    let temp = std::env::temp_dir().join(format!("tables-{}", std::process::id()));
+    std::fs::create_dir_all(&temp).unwrap();
+    let routes: Value =
+        serde_json::from_str(include_str!("../../../../conformance/files/service.json")).unwrap();
+    let answer = |call: &Call| {
+        let route = routes["tables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["path"] == call.path)
+            .unwrap();
+        let body = if call.body.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_str(&call.body).unwrap()
+        };
+        assert_eq!(route["body"], body);
+        (200, route["response"].to_string(), vec![])
+    };
+    serve(answer, |url| {
+        let client = hgvs_sh::Client::new(url).unwrap();
+        for format in FILE_CASES["tables"]["formats"].as_array().unwrap() {
+            let ext = format.as_str().unwrap();
+            let from = root.join(format!("variants.{ext}"));
+            let to = temp.join(format!("checked.{ext}"));
+            let mut table = hgvs_sh::Table::open(&from).unwrap();
+            table.plan().unwrap();
+            table.annotate(&client).unwrap().save(&to).unwrap();
+            let native = std::fs::read(&to)?;
+            let cli = temp.join(format!("command.{ext}"));
+            let out = command()
+                .args(["--url", url, "table"])
+                .arg(&from)
+                .arg("-o")
+                .arg(&cli)
+                .output()?;
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let made = std::fs::read(cli)?;
+            if ext == "xlsx" {
+                for bytes in [native, made] {
+                    check_kras_workbook(&bytes).unwrap();
+                }
+            } else {
+                assert_eq!(native, made);
+                check_saved_cells(ext, native);
+            }
+        }
+        std::fs::remove_dir_all(temp)?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn check_saved_cells(ext: &str, bytes: Vec<u8>) {
+    let case = &FILE_CASES["tables"];
+    let strings = |key: &str| serde_json::from_value::<Vec<String>>(case[key].clone()).unwrap();
+    let headers = [strings("header"), strings("added")].concat();
+    let expected = [strings("row"), strings("expected")].concat();
+    let cells = if ext == "jsonl" {
+        let record: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(record.as_object().unwrap().len(), headers.len());
+        headers
+            .iter()
+            .map(|key| match record.get(key).unwrap() {
+                Value::Null => String::new(),
+                Value::String(s) => s.clone(),
+                v => v.to_string(),
+            })
+            .collect::<Vec<_>>()
+    } else {
+        let sheet =
+            hgvs_sh::table::Sheet::read(bytes, if ext == "csv" { b',' } else { b'\t' }).unwrap();
+        assert_eq!(sheet.cells().count(), 2);
+        assert_eq!(sheet.row(0), headers);
+        sheet.row(1).to_vec()
+    };
+    let (release, values) = cells.split_last().unwrap();
+    assert_eq!(values, expected, "{ext}");
+    assert!(release.starts_with(case["releasePrefix"].as_str().unwrap()));
 }

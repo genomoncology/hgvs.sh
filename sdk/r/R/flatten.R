@@ -11,7 +11,7 @@
   error_code = "character", error_message = "character", error_request_id = "character",
   error_details = "list", error_docs_url = "character",
   protein_error_details = "list", protein_error_docs_url = "character",
-  note_code = "character", note_message = "character"
+  note_code = "character", note_message = "character", gene_today = "character", from_splice_site = "double"
 )
 
 # Whole numbers arrive as doubles, and write.csv() would save 100000000 as 1e+08.
@@ -87,6 +87,10 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
     genes_without_canonical = ,
     gnomad_warnings = ,
     so_terms = one(.hgvs_text(value, .hgvs_join, separator)),
+    answer = list(
+      answer_address = .hgvs_text(value, `[[`, "address"),
+      answer_because = .hgvs_text(value, `[[`, "because")
+    ),
     allele_key = list(
       allele_key_chrom = .hgvs_text(value, `[[`, "chrom"),
       allele_key_pos = .hgvs_whole(

@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##GATKCommandLine.MuTect2=<ID=MuTect2,Version=3.8>
+##SAMPLE=<ID=NORMAL,SampleName=B>
+##SAMPLE=<ID=TUMOR,SampleName=A>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	TUMOR	NORMAL
+1	10	.	A	C	.	PASS	.	GT	0/1	0/0
+1	20	.	A	G	.	alt_allele_in_normal;t_lod_fstar	.	GT	0/1	0/1

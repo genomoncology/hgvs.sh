@@ -9,7 +9,7 @@ use std::{
     collections::HashMap,
     io::{self, BufRead, BufReader, Read},
     num::NonZeroUsize,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{Mutex, mpsc},
     time::Duration,
 };
@@ -169,7 +169,7 @@ fn second_try(then: Action, stop: impl Fn(&Child) + Send) -> (Option<i32>, Strin
         vec![reply, then],
         move |call| arrived.send(call).unwrap(),
         move |url| {
-            let mut child = command()
+            let mut child = crate::signals::command()
                 .args(["--url", url, "--json", "parse", "a", "b", "c"])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -209,13 +209,10 @@ fn a_failure_on_the_second_try_follows_the_rows_before_it() {
     assert_eq!(error["first_unfinished"], 2);
 }
 
-#[cfg(unix)]
 #[test]
 fn ctrl_c_during_the_second_try_stops_at_once() {
     let (code, stdout, stderr, calls) = second_try(Action::Stall, |child| {
-        let pid = child.id().to_string();
-        let sent = Command::new("kill").args(["-INT", &pid]).status();
-        assert!(sent.unwrap().success());
+        crate::signals::send_sigint(child.id()).unwrap();
     });
     assert_eq!((code, calls), (Some(130), 2));
     let row: Value = serde_json::from_str(&stdout).unwrap();

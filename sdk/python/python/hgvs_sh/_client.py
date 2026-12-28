@@ -26,7 +26,7 @@ except ImportError as error:
         ) from error
     raise ImportError(
         f"hgvs-sh doesn't support this system ({sysconfig.get_platform()}). Use macOS 11 or later, or Linux with "
-        "glibc 2.28 or later, on x86-64 or arm64: WSL on Windows, and Debian instead of Alpine."
+        "glibc 2.28 or later, on x86-64 or arm64, or Windows on x64. Use Debian instead of Alpine."
     ) from error
 
 from ._types import (
@@ -61,6 +61,7 @@ _ENV_KEYS = (
     "HGVS_API_KEY",
     "XDG_CONFIG_HOME",
     "HOME",
+    *(("APPDATA",) if os.name == "nt" else ()),
 )
 
 # Longest that a stream's first item waits for others to share its request, in seconds.
@@ -343,7 +344,7 @@ class Client:
         """List what a gene and protein change, or the name in a paper, can mean.
 
         ``search("BRAF V600E")`` lists every DNA change that gives it, with ClinVar's status, and
-        never chooses between them. ``search("KCND3:c.1798G>A (p.Gly600Arg)")`` gives the one variant,
+        gives the service’s reason in ``answer.because`` when one stands out. ``search("KCND3:c.1798G>A (p.Gly600Arg)")`` gives the one variant,
         and ``read_as`` says how the name was read. The result's ``kind`` says which of these it is.
 
         One string returns one result, and raises ``HgvsError`` if the service refuses it.
@@ -660,7 +661,9 @@ class Client:
                 yield outcome
 
 
-def _get_module_client() -> Client:
+def _get_module_client(client: Client | None = None) -> Client:
+    if client is not None:
+        return client
     global _module_client, _module_env_snapshot
     with _module_lock:
         if _module_explicit and _module_client is not None:
@@ -846,7 +849,7 @@ def search(
     """List what a gene and protein change, or the name in a paper, can mean.
 
     ``search("BRAF V600E")`` lists every DNA change that gives it, with ClinVar's status, and
-    never chooses between them. ``search("KCND3:c.1798G>A (p.Gly600Arg)")`` gives the one variant,
+    gives the service’s reason in ``answer.because`` when one stands out. ``search("KCND3:c.1798G>A (p.Gly600Arg)")`` gives the one variant,
     and ``read_as`` says how the name was read. The result's ``kind`` says which of these it is.
 
     One string returns one result, and raises ``HgvsError`` if the service refuses it.

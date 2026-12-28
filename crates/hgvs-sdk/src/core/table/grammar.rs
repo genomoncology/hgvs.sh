@@ -525,6 +525,37 @@ pub(super) struct Protein {
     pub(super) key: String,
 }
 
+/// One whole protein cell such as Y537C/N/S or G12C, G12D. Keep the site once and
+/// send every replacement together. Different sites stay separate.
+pub(super) fn alternatives(cell: &str) -> Option<String> {
+    if !cell.contains([',', '/']) {
+        return None;
+    }
+    let mut parts = cell.split([',', '/']).map(str::trim);
+    let mut first = Text::new(parts.next()?);
+    first.drop("p.");
+    let site = first.site()?;
+    site.0?;
+    first.amino_acid()?;
+    if !first.rest.is_empty() {
+        return None;
+    }
+    for part in parts {
+        let mut next = Text::new(part);
+        next.drop("p.");
+        if next.maybe(|text| text.site() == Some(site)) {
+            next.out.clear();
+        }
+        next.amino_acid()?;
+        if !next.rest.is_empty() {
+            return None;
+        }
+        first.out.push('/');
+        first.out.push_str(&next.out);
+    }
+    Some(format!("p.{}", first.out))
+}
+
 /// Read one protein change, without its `p.` in front.
 pub(super) fn protein(change: &str) -> Option<Protein> {
     let inner = change.strip_prefix('(');

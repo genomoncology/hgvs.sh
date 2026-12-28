@@ -6,7 +6,7 @@ Look up variants from Rust, one at a time or as a list.
 
 ## Install
 
-You need Rust 1.95 or later. Run this in the folder of a Cargo project, which `cargo new` makes:
+Rust 1.95+ · [Your first answer](#your-first-answer). Run this inside a project created with `cargo new`.
 
 ```sh
 cargo add hgvs-sh
@@ -42,9 +42,9 @@ somatic - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to
 oncogenicity - Oncogenic
 ```
 
-`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Positions are GRCh38's. For GRCh37 (hg19), call `client.annotate(hgvs_sh::AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `client.annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), call `client.annotate(hgvs_sh::AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`.
 
-If you have only a gene and a protein change, use `client.search("BRAF V600E")`. Several DNA changes can give one protein change, so you get them all.
+For a protein change, try `client.search("BRAF V600E")`. You get all matching DNA changes. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
 
 ## A list of variants
 
@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text
 NM_004333.6:c.1799T>A - BRAF
 chr11|5227002|T|A - HBB
-NM_004333.6:c.1799G>A - You wrote G. The reference here is T.
+NM_004333.6:c.1799G>A - You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.
 ```
 
 A refused variant is a `BatchItem::Error` in its place in the list. `result.clinvar` has what ClinVar says.
@@ -112,6 +112,86 @@ NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 
 `variants.gene()` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the last item is an error, so without one the loop has seen every variant.
 
+## A VCF file
+
+Save these lines as `sample.vcf`. The second row has two alternate alleles, so the file has three variants.
+
+```text sample.vcf
+##fileformat=VCFv4.2
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	100	.	G	A	60	PASS	.
+chr1	200	.	C	A,T	12	LowQual	.
+```
+
+```rust
+use hgvs_sh::{Vcf, VcfStream};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut vcf = Vcf::open("sample.vcf")?;
+    println!("{} variants, {} passed", vcf.count(None)?, vcf.count(Some("pass"))?);
+    vcf.save("findings.xlsx")?;
+    VcfStream::open("sample.vcf")?.filter("pass").save("passed.xlsx")?;
+    Ok(())
+}
+```
+
+```text
+3 variants, 1 passed
+```
+
+Ask the same file again with `vcf.rows().filter("pass").collect()?`. Use a `Vcf` from one thread because questions share its file cursor and cache. `vcf.choices("chromosome")?` covers the whole file, even after a filter. Check `vcf.unreadable()` for skipped lines.
+
+With lookups on, request `gnomad_any_group_af` for the highest frequency across all gnomAD groups with at least 2,000 alleles. For a positive frequency, `gnomad_any_group` names the group. This includes the three groups that `rare` leaves out.
+
+For your trio and pedigree, use `let client = hgvs_sh::Client::from_env()?;` and `let vcf = Vcf::open("family.vcf.gz")?.ped("family.ped")?.with_client(&client);`. To find changes on opposite copies of one gene in the child, send coordinates with `vcf.rows().filter("two_hits").collect()?`. Each entry in `row.partners` gives the other change and its original data row, starting at one. Then `vcf.choices("two_hits")?.missing` counts undecided alleles separately from no.
+
+To require both to pass, use `vcf.family_counts(Some("pass and two_hits"))?`. Read `count` and `unknown` on the last entry in `questions` in `DiagramData::Circles`. Each pair counts as two alleles. Only `whole` and `total` keep their filters with `two_hits`. Other conditions would retest both partners. A missing gene counts as undecided. Without the filter, the family counts and choices explain what `two_hits` needs.
+
+For your tumor and normal pair, use `let vcf = Vcf::open("pair.vcf.gz")?.roles(hgvs_sh::Roles { tumor: Some("T1".into()), normal: Some("N1".into()), ..Default::default() });`. Count somatic calls with `vcf.count(Some("caller_somatic"))?`. `caller_somatic = missing` finds undecided calls.
+
+The first workbook includes notes. The stream saves only passing alleles. For either reader, use `.tsv` for the same table as text or `.vcf`, `.vcf.gz` or `.vcf.bgz` for VCF. A name without an extension also writes VCF. Attach a client with `with_client` to include annotations. Excel holds up to 1,048,575 data rows. A failure leaves any previous file intact.
+
+Save the stream’s return value as `summary`. Check `summary.refused()`, `summary.faults()` and `summary.row_counts()` for unanswered questions. If the header omits the INFO declaration for a note that belongs in the table, the stream stops with the first affected data row. Use `Vcf::save` to keep the note or add the declaration given in the error.
+
+To stop during opening, pass a cloned `Cancel` to `open_with_cancel` or `read_with_cancel`. After stopping a question or save, attach a fresh token with `vcf.with_cancel(hgvs_sh::Cancel::new())` and repeat the call. The index and notes stay available. Reopen a stopped stream. For one pass through a large file, iterate over `VcfStream::open("sample.vcf")?`. It stops at the first broken row.
+
+Both readers work offline until you attach a client with `.with_client(&hgvs_sh::Client::from_env()?)`. Lookups send variant coordinates and alleles with the genome build. IDs, sample names and notes stay on your computer. If a lookup fails, repeat the question on the same `Vcf` to retry immediately. Local questions still work offline.
+
+## A table
+
+Save this as `variants.csv`. The ID stays on your computer.
+
+```text variants.csv
+ID,Variant
+001,NM_004333.6:c.1799T>A
+```
+
+```rust
+use hgvs_sh::Table;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut table = Table::open("variants.csv")?;
+    let plan = table.plan()?;
+    for name in &plan.to_send.names {
+        println!("{name}");
+    }
+    Ok(())
+}
+```
+
+```text
+NM_004333.6:c.1799T>A
+```
+
+The same calls work with TSV, JSON Lines and Excel. For JSON Lines use a .jsonl or .ndjson file with one object per line. Its keys form row 1, so the first object is row 2. A table stays in memory. The default features include the table reader.
+
+To look up the names and write a copy, add `let client = hgvs_sh::Client::from_env()?;` and `table.annotate(&client)?.save("checked.csv")?;` before returning. Use a new file name with the same extension to keep an Excel workbook. The plan’s `to_send.later` bounds follow-up questions about frequencies, other transcripts and the same names on the other build, with `at_most` set to `None` (JSON `null`) when only the replies can tell how many transcripts there are. The plan counts logical questions, so splitting or retrying a request can send the same text twice. See `not_sent` on each table for columns kept local.
+
+Inspect `table.rows()?`, `table.reasons()?`, `table.differences()?` and `table.summary()?` locally. Use `table.correct(2, "NM_004333.6:c.1798_1799delinsAA")?;` to change how row 2 is read. Check the plan and annotate again with the same client. Only outstanding questions are sent. The saved file keeps the original cell beside the new answers. Use `table.restore(2)?;` to undo the correction.
+
+When switching clients or using a configured build, preview with `table.plan_for(&client)?`. A new client, build or cancellation token clears previous answers. Replacing a stopped token keeps completed annotations so you can retry a save. If the names or follow-up questions would exceed the preview, the lookup stops with `plan_changed`. Check the new plan before retrying. A failed request leaves local questions available. Retry with `annotate` to continue with the unanswered names. After a stop, use `table.with_cancel(Cancel::new())` first. Reopen the file after `file_changed`. The table uses the bytes read at opening, so an in-place edit preserving size and modification time can go undetected.
+
 ## Before you rely on an answer
 
 - **No record in ClinVar, `ClinVar::Empty { .. }`, doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name()` says if it lists your name for another change.
@@ -141,7 +221,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 ```text
-You wrote G. The reference here is T.
+You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.
 ```
 
 **More:** [all the details](../rust.md)

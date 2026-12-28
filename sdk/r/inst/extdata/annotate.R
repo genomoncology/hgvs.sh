@@ -12,7 +12,7 @@ NA), canonical_set = c("mane", NA), names = list(structure(list(
     error_request_id = NA_character_, error_details = list(NULL),
     error_docs_url = NA_character_, protein_error_details = list(NULL),
     protein_error_docs_url = NA_character_, note_code = NA_character_,
-    note_message = NA_character_), class = "data.frame", row.names = c(NA,
+    note_message = NA_character_, gene_today = NA_character_, from_splice_site = NA_real_), class = "data.frame", row.names = c(NA,
 -1L)), NULL), names_available = c(17, NA), genes_without_canonical = list(
     NULL, NULL), clinvar_status = c(NA_character_, NA_character_
 ), clinvar = list(structure(list(variant_id = 13961, classifications = list(
@@ -38,5 +38,5 @@ NA), canonical_set = c("mane", NA), names = list(structure(list(
 "https://hgvs.sh/docs/errors#reference_mismatch"), same_number_assembly = c(NA_character_, NA_character_),
 same_number_hgvs_g = c(NA_character_, NA_character_), same_number_gene = c(NA_character_, NA_character_),
 same_number_hgvs_c = c(NA_character_, NA_character_), same_number_message = c(NA_character_, NA_character_),
-note = c(NA_character_, NA_character_)
+note = c(NA_character_, NA_character_), address = c(NA_character_, NA_character_)
 ), class = "data.frame", row.names = c(NA, -2L))

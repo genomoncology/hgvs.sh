@@ -21,7 +21,15 @@ fi
 
 EXTRA_LIBS=""
 EXTRA_ENV="true"
-case "$(uname -s)" in
+TARGET=""
+MAKEVARS=src/Makevars
+case "${1:-$(uname -s)}" in
+    windows)
+        TARGET=x86_64-pc-windows-gnu/
+        MAKEVARS=src/Makevars.win
+        EXTRA_ENV="export CARGO_BUILD_TARGET=x86_64-pc-windows-gnu"
+        EXTRA_LIBS="-lbcrypt -ladvapi32 -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp"
+        ;;
     Darwin)
         EXTRA_LIBS="-framework Security -framework CoreFoundation"
         if [ -z "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
@@ -36,4 +44,5 @@ esac
 sed \
     -e "s|@EXTRA_LIBS@|${EXTRA_LIBS}|g" \
     -e "s|@EXTRA_ENV@|${EXTRA_ENV}|g" \
-    src/Makevars.in > src/Makevars
+    -e "s|@TARGET@|${TARGET}|g" \
+    src/Makevars.in > "$MAKEVARS"

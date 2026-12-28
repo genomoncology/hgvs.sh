@@ -2,7 +2,7 @@
 fn allele_key_to_owned(key: &AlleleKey) -> Result<OwnedListSexp> {
     let mut out = OwnedListSexp::new(4, true)?;
     out.set_name_and_value(0, "chrom", OwnedStringSexp::try_from_scalar(&key.chrom)?)?;
-    out.set_name_and_value(1, "pos", OwnedRealSexp::try_from_scalar(u64_to_f64(key.pos))?)?;
+    out.set_name_and_value(1, "pos", OwnedRealSexp::try_from_scalar(exact_double(key.pos)?)?)?;
     out.set_name_and_value(2, "ref", OwnedStringSexp::try_from_scalar(&key.reference)?)?;
     out.set_name_and_value(3, "alt", OwnedStringSexp::try_from_scalar(&key.alt)?)?;
     Ok(out)
@@ -10,14 +10,14 @@ fn allele_key_to_owned(key: &AlleleKey) -> Result<OwnedListSexp> {
 
 fn service_info_to_owned(info: ServiceInfo) -> Result<OwnedListSexp> {
     let mut limits = OwnedListSexp::new(6, true)?;
-    limits.set_name_and_value(0, "max_batch_size", OwnedRealSexp::try_from_scalar(u64_to_f64(info.limits.max_batch_size.get()))?)?;
-    limits.set_name_and_value(1, "max_hgvs_len", OwnedRealSexp::try_from_scalar(u64_to_f64(info.limits.max_hgvs_len.get()))?)?;
-    limits.set_name_and_value(2, "max_indel_span", OwnedRealSexp::try_from_scalar(u64_to_f64(info.limits.max_indel_span.get()))?)?;
-    limits.set_name_and_value(3, "max_literal_insert_len", OwnedRealSexp::try_from_scalar(u64_to_f64(info.limits.max_literal_insert_len.get()))?)?;
-    limits.set_name_and_value(4, "max_body_bytes", OwnedRealSexp::try_from_scalar(u64_to_f64(info.limits.max_body_bytes.get()))?)?;
+    limits.set_name_and_value(0, "max_batch_size", OwnedRealSexp::try_from_scalar(exact_double(info.limits.max_batch_size.get())?)?)?;
+    limits.set_name_and_value(1, "max_hgvs_len", OwnedRealSexp::try_from_scalar(exact_double(info.limits.max_hgvs_len.get())?)?)?;
+    limits.set_name_and_value(2, "max_indel_span", OwnedRealSexp::try_from_scalar(exact_double(info.limits.max_indel_span.get())?)?)?;
+    limits.set_name_and_value(3, "max_literal_insert_len", OwnedRealSexp::try_from_scalar(exact_double(info.limits.max_literal_insert_len.get())?)?)?;
+    limits.set_name_and_value(4, "max_body_bytes", OwnedRealSexp::try_from_scalar(exact_double(info.limits.max_body_bytes.get())?)?)?;
     let mut max_transcripts = OwnedRealSexp::new(1)?;
     match info.limits.max_transcripts {
-        Some(limit) => max_transcripts.set_elt(0, u64_to_f64(limit.get()))?,
+        Some(limit) => max_transcripts.set_elt(0, exact_double(limit.get())?)?,
         None => max_transcripts.set_na(0)?,
     }
     limits.set_name_and_value(5, "max_transcripts", max_transcripts)?;
@@ -27,6 +27,29 @@ fn service_info_to_owned(info: ServiceInfo) -> Result<OwnedListSexp> {
     out.set_name_and_value(1, "assemblies", assemblies_to_df(&info.assemblies)?)?;
     out.set_name_and_value(2, "transports", str_vec_to_owned(&info.transports)?)?;
     out.set_name_and_value(3, "limits", limits)?;
+    Ok(out)
+}
+
+fn somatic_only_to_owned(found: &SomaticOnly) -> Result<OwnedListSexp> {
+    let mut out = OwnedListSexp::new(3, true)?;
+    out.set_name_and_value(0, "count", OwnedRealSexp::try_from_scalar(exact_double(found.count)?)?)?;
+    out.set_name_and_value(1, "total", OwnedRealSexp::try_from_scalar(exact_double(found.total)?)?)?;
+    out.set_name_and_value(2, "message", OwnedStringSexp::try_from_scalar(&found.message)?)?;
+    Ok(out)
+}
+
+fn only_together_to_owned(found: &OnlyTogether) -> Result<OwnedListSexp> {
+    let mut out = OwnedListSexp::new(2, true)?;
+    out.set_name_and_value(0, "variant_id", OwnedRealSexp::try_from_scalar(exact_double(found.variant_id.get())?)?)?;
+    out.set_name_and_value(1, "combinations", combinations_to_df(&found.combinations)?)?;
+    Ok(out)
+}
+
+fn as_haplotype_to_owned(found: &AsHaplotype) -> Result<OwnedListSexp> {
+    let mut out = OwnedListSexp::new(3, true)?;
+    out.set_name_and_value(0, "variant_id", OwnedRealSexp::try_from_scalar(exact_double(found.variant_id.get())?)?)?;
+    out.set_name_and_value(1, "name", OwnedStringSexp::try_from_scalar(&found.name)?)?;
+    out.set_name_and_value(2, "classified_for", one_text(found.classified_for.as_deref())?)?;
     Ok(out)
 }
 
@@ -182,6 +205,7 @@ fn normalize_rows_to_df(rows: Vec<RowOutcome<NormalizeResult>>) -> Result<OwnedL
     let mut moved_by = OwnedRealSexp::new(n)?;
     let mut left_bound = OwnedRealSexp::new(n)?;
     let mut right_bound = OwnedRealSexp::new(n)?;
+    let mut address = OwnedStringSexp::new(n)?;
     let mut errors = ErrorColumns::new(n)?;
 
     for (i, row) in rows.into_iter().enumerate() {
@@ -193,9 +217,10 @@ fn normalize_rows_to_df(rows: Vec<RowOutcome<NormalizeResult>>) -> Result<OwnedL
                 shift.set_elt(i, &res.shift.to_string())?;
                 allele_key.set_value(i, allele_key_to_owned(&res.allele_key)?)?;
                 edit_kind.set_elt(i, &res.edit_kind.to_string())?;
-                moved_by.set_elt(i, i64_to_f64(res.moved_by))?;
-                left_bound.set_elt(i, u64_to_f64(res.left_bound))?;
-                right_bound.set_elt(i, u64_to_f64(res.right_bound))?;
+                moved_by.set_elt(i, exact_double(res.moved_by)?)?;
+                left_bound.set_elt(i, exact_double(res.left_bound)?)?;
+                right_bound.set_elt(i, exact_double(res.right_bound)?)?;
+                set_opt_str(&mut address, i, res.address.as_deref())?;
                 errors.set(i, None)?;
             }
             RowOutcome::Refused { input: raw, error, .. } => {
@@ -207,12 +232,13 @@ fn normalize_rows_to_df(rows: Vec<RowOutcome<NormalizeResult>>) -> Result<OwnedL
                 moved_by.set_na(i)?;
                 left_bound.set_na(i)?;
                 right_bound.set_na(i)?;
+                address.set_na(i)?;
                 errors.set(i, Some(&error))?;
             }
         }
     }
 
-    let mut df = OwnedListSexp::new(14, true)?;
+    let mut df = OwnedListSexp::new(15, true)?;
     df.set_name_and_value(0, "input", input)?;
     df.set_name_and_value(1, "assembly", assembly)?;
     df.set_name_and_value(2, "hgvs_g", hgvs_g)?;
@@ -223,6 +249,7 @@ fn normalize_rows_to_df(rows: Vec<RowOutcome<NormalizeResult>>) -> Result<OwnedL
     df.set_name_and_value(7, "left_bound", left_bound)?;
     df.set_name_and_value(8, "right_bound", right_bound)?;
     errors.insert(&mut df, 9, 12, "")?;
+    df.set_name_and_value(14, "address", address)?;
     make_data_frame(df, n)
 }
 
@@ -243,6 +270,9 @@ fn g_to_c_rows_to_df(rows: Vec<RowOutcome<GToCResult>>) -> Result<OwnedListSexp>
     let mut chosen_version = OwnedStringSexp::new(n)?;
     let mut hgvs_c = OwnedStringSexp::new(n)?;
     let mut location = LocationColumns::new(n)?;
+    let mut address = OwnedStringSexp::new(n)?;
+    let mut from_splice_site = OwnedRealSexp::new(n)?;
+    let mut gene_today = OwnedStringSexp::new(n)?;
     let mut errors = ErrorColumns::new(n)?;
 
     for (i, row) in rows.into_iter().enumerate() {
@@ -263,6 +293,9 @@ fn g_to_c_rows_to_df(rows: Vec<RowOutcome<GToCResult>>) -> Result<OwnedListSexp>
                 set_opt_str(&mut chosen_version, i, res.chosen_version.as_deref())?;
                 hgvs_c.set_elt(i, &res.hgvs_c)?;
                 location.set(i, res.location.as_ref())?;
+                set_opt_str(&mut address, i, res.address.as_deref())?;
+                set_opt_number(&mut from_splice_site, i, res.from_splice_site.map(exact_double).transpose()?)?;
+                set_opt_str(&mut gene_today, i, res.gene_today.as_deref())?;
                 errors.set(i, None)?;
             }
             RowOutcome::Refused { input: raw, error, .. } => {
@@ -280,12 +313,15 @@ fn g_to_c_rows_to_df(rows: Vec<RowOutcome<GToCResult>>) -> Result<OwnedListSexp>
                 chosen_version.set_na(i)?;
                 hgvs_c.set_na(i)?;
                 location.set(i, None)?;
+                address.set_na(i)?;
+                from_splice_site.set_na(i)?;
+                gene_today.set_na(i)?;
                 errors.set(i, Some(&error))?;
             }
         }
     }
 
-    let mut df = OwnedListSexp::new(22, true)?;
+    let mut df = OwnedListSexp::new(25, true)?;
     df.set_name_and_value(0, "input", input)?;
     df.set_name_and_value(1, "assembly", assembly)?;
     df.set_name_and_value(2, "canonical_set", canonical_set)?;
@@ -302,6 +338,9 @@ fn g_to_c_rows_to_df(rows: Vec<RowOutcome<GToCResult>>) -> Result<OwnedListSexp>
     df.set_name_and_value(13, "hgvs_c", hgvs_c)?;
     location.insert(&mut df, 14)?;
     errors.insert(&mut df, 17, 20, "")?;
+    df.set_name_and_value(22, "address", address)?;
+    df.set_name_and_value(23, "from_splice_site", from_splice_site)?;
+    df.set_name_and_value(24, "gene_today", gene_today)?;
     make_data_frame(df, n)
 }
 
@@ -312,6 +351,7 @@ fn c_to_g_rows_to_df(rows: Vec<RowOutcome<CToGResult>>) -> Result<OwnedListSexp>
     let mut releases = OwnedListSexp::new(n, false)?;
     let mut hgvs_g = OwnedStringSexp::new(n)?;
     let mut allele_key = OwnedListSexp::new(n, false)?;
+    let mut address = OwnedStringSexp::new(n)?;
     let mut errors = ErrorColumns::new(n)?;
 
     for (i, row) in rows.into_iter().enumerate() {
@@ -322,24 +362,27 @@ fn c_to_g_rows_to_df(rows: Vec<RowOutcome<CToGResult>>) -> Result<OwnedListSexp>
                 releases.set_value(i, named_str_map_to_owned(&res.releases)?)?;
                 hgvs_g.set_elt(i, &res.hgvs_g)?;
                 allele_key.set_value(i, allele_key_to_owned(&res.allele_key)?)?;
+                set_opt_str(&mut address, i, res.address.as_deref())?;
                 errors.set(i, None)?;
             }
             RowOutcome::Refused { input: raw, error, .. } => {
                 set_opt_str(&mut input, i, raw.as_deref())?;
                 assembly.set_na(i)?;
                 hgvs_g.set_na(i)?;
+                address.set_na(i)?;
                 errors.set(i, Some(&error))?;
             }
         }
     }
 
-    let mut df = OwnedListSexp::new(10, true)?;
+    let mut df = OwnedListSexp::new(11, true)?;
     df.set_name_and_value(0, "input", input)?;
     df.set_name_and_value(1, "assembly", assembly)?;
     df.set_name_and_value(2, "releases", releases)?;
     df.set_name_and_value(3, "hgvs_g", hgvs_g)?;
     df.set_name_and_value(4, "allele_key", allele_key)?;
     errors.insert(&mut df, 5, 8, "")?;
+    df.set_name_and_value(10, "address", address)?;
     make_data_frame(df, n)
 }
 
@@ -401,21 +444,39 @@ fn c_to_p_rows_to_df(rows: Vec<RowOutcome<ProteinProjectionResult>>) -> Result<O
     make_data_frame(df, n)
 }
 
+fn combinations_to_df(rows: &[ClinVarCombination]) -> Result<OwnedListSexp> {
+    let n = rows.len();
+    let mut variant_id = OwnedRealSexp::new(n)?;
+    let mut with = OwnedListSexp::new(n, false)?;
+    for (i, res) in rows.iter().enumerate() {
+        variant_id.set_elt(i, exact_double(res.variant_id.get())?)?;
+        with.set_value(i, partners_to_df(&res.with)?)?;
+    }
+
+    let mut df = OwnedListSexp::new(2, true)?;
+    df.set_name_and_value(0, "variant_id", variant_id)?;
+    df.set_name_and_value(1, "with", with)?;
+    make_data_frame(df, n)
+}
+
 fn partners_to_df(rows: &[ClinVarPartner]) -> Result<OwnedListSexp> {
     let n = rows.len();
     let mut variant_id = OwnedRealSexp::new(n)?;
     let mut name = OwnedStringSexp::new(n)?;
     let mut variant = OwnedStringSexp::new(n)?;
+    let mut address = OwnedStringSexp::new(n)?;
     for (i, res) in rows.iter().enumerate() {
-        variant_id.set_elt(i, u64_to_f64(res.variant_id.get()))?;
+        variant_id.set_elt(i, exact_double(res.variant_id.get())?)?;
         name.set_elt(i, &res.name)?;
         set_opt_str(&mut variant, i, res.variant.as_deref())?;
+        set_opt_str(&mut address, i, res.address.as_deref())?;
     }
 
-    let mut df = OwnedListSexp::new(3, true)?;
+    let mut df = OwnedListSexp::new(4, true)?;
     df.set_name_and_value(0, "variant_id", variant_id)?;
     df.set_name_and_value(1, "name", name)?;
     df.set_name_and_value(2, "variant", variant)?;
+    df.set_name_and_value(3, "address", address)?;
     make_data_frame(df, n)
 }
 
@@ -427,11 +488,11 @@ fn listed_by_name_to_df(rows: &[ListedByName]) -> Result<OwnedListSexp> {
     let mut place = OwnedStringSexp::new(n)?;
     let mut bases = OwnedRealSexp::new(n)?;
     for (i, res) in rows.iter().enumerate() {
-        variant_id.set_elt(i, u64_to_f64(res.variant_id.get()))?;
+        variant_id.set_elt(i, exact_double(res.variant_id.get())?)?;
         name.set_elt(i, &res.name)?;
         set_opt_str(&mut change, i, res.change.as_deref())?;
         set_opt_str(&mut place, i, res.place.as_deref())?;
-        set_opt_number(&mut bases, i, res.bases.map(u64_to_f64))?;
+        set_opt_number(&mut bases, i, res.bases.map(exact_double).transpose()?)?;
     }
 
     let mut df = OwnedListSexp::new(5, true)?;
@@ -526,7 +587,7 @@ fn statements_to_df(rows: &[ClinVarStatement]) -> Result<OwnedListSexp> {
         set_opt_str(&mut text, i, res.text.as_deref())?;
         set_opt_str(&mut assertion_type, i, res.assertion_type.as_deref())?;
         set_opt_str(&mut clinical_significance, i, res.clinical_significance.as_deref())?;
-        submissions.set_elt(i, f64::from(res.submissions))?;
+        submissions.set_elt(i, exact_double(res.submissions)?)?;
     }
 
     let mut df = OwnedListSexp::new(4, true)?;
@@ -534,5 +595,32 @@ fn statements_to_df(rows: &[ClinVarStatement]) -> Result<OwnedListSexp> {
     df.set_name_and_value(1, "assertion_type", assertion_type)?;
     df.set_name_and_value(2, "clinical_significance", clinical_significance)?;
     df.set_name_and_value(3, "submissions", submissions)?;
+    make_data_frame(df, n)
+}
+
+fn gnomad_groups_to_df(rows: &[GnomadGroup]) -> Result<OwnedListSexp> {
+    let n = rows.len();
+    let mut group = OwnedStringSexp::new(n)?;
+    let mut allele_count = OwnedRealSexp::new(n)?;
+    let mut allele_number = OwnedRealSexp::new(n)?;
+    let mut frequency = OwnedRealSexp::new(n)?;
+    let mut homozygotes = OwnedRealSexp::new(n)?;
+    let mut hemizygotes = OwnedRealSexp::new(n)?;
+    for (i, res) in rows.iter().enumerate() {
+        group.set_elt(i, &res.group)?;
+        allele_count.set_elt(i, exact_double(res.allele_count)?)?;
+        allele_number.set_elt(i, exact_double(res.allele_number)?)?;
+        set_opt_number(&mut frequency, i, res.frequency)?;
+        set_opt_number(&mut homozygotes, i, res.homozygotes.map(exact_double).transpose()?)?;
+        set_opt_number(&mut hemizygotes, i, res.hemizygotes.map(exact_double).transpose()?)?;
+    }
+
+    let mut df = OwnedListSexp::new(6, true)?;
+    df.set_name_and_value(0, "group", group)?;
+    df.set_name_and_value(1, "allele_count", allele_count)?;
+    df.set_name_and_value(2, "allele_number", allele_number)?;
+    df.set_name_and_value(3, "frequency", frequency)?;
+    df.set_name_and_value(4, "homozygotes", homozygotes)?;
+    df.set_name_and_value(5, "hemizygotes", hemizygotes)?;
     make_data_frame(df, n)
 }

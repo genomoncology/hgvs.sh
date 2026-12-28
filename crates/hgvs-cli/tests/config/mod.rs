@@ -351,10 +351,11 @@ fn assembly_precedence_ladder_matches_config_show_and_requests() {
         assert_eq!(calls.len(), 1, "expected 1 transcripts call");
         assert_eq!(
             serde_json::from_str::<Value>(&calls[0].body).unwrap(),
-            json!({
-                "variant": GENOMIC,
-                "assembly": exp_asm,
-            }),
+            if exp_asm_origin == "default" {
+                json!({"variant":GENOMIC})
+            } else {
+                json!({"variant":GENOMIC, "assembly":exp_asm})
+            },
             "transcripts request body mismatch for {flags:?} {envs:?}"
         );
     }
@@ -491,7 +492,6 @@ fn check_retry_case(case: &RetryCase<'_>) -> io::Result<()> {
         body,
         json!({
             "variant": CODING,
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": case.fields
         }),
@@ -576,6 +576,18 @@ fn fields_retries_and_timeout_precedence_matches_config_show_and_requests() {
     for case in &cases {
         check_retry_case(case).unwrap();
     }
+}
+
+#[test]
+fn missing_configuration_folder_names_the_platform_setting() {
+    let out = command().args(["config", "path"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(5));
+    let message = String::from_utf8(out.stderr).unwrap();
+    let folder = if cfg!(windows) { "APPDATA" } else { "HOME" };
+    assert!(
+        message.contains(&format!("XDG_CONFIG_HOME or {folder} to an absolute path")),
+        "{message}"
+    );
 }
 
 #[test]
@@ -790,11 +802,8 @@ fn config_init_leaves_no_partial_file_when_write_fails() {
     assert_template_valid(&fs::read_to_string(&expected_path).unwrap());
 }
 
-#[cfg(unix)]
 #[test]
-fn config_init_refuses_existing_file_symlink_and_dangling_symlink() {
-    use std::os::unix::fs::symlink;
-
+fn config_init_refuses_existing_file() {
     // 1. Existing regular file.
     let dir = TempDir::new("config-init-existing").unwrap();
     let cfg = dir.write("xdg/hgvs/config.toml", "# existing\n").unwrap();
@@ -807,6 +816,12 @@ fn config_init_refuses_existing_file_symlink_and_dangling_symlink() {
     assert!(out.stdout.is_empty());
     assert!(String::from_utf8_lossy(&out.stderr).contains("already exists"));
     assert_eq!(fs::read_to_string(&cfg).unwrap(), "# existing\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn config_init_refuses_live_and_dangling_symlinks() {
+    use std::os::unix::fs::symlink;
 
     // 2. Live symlink pointing to an existing file.
     let live_dir = TempDir::new("config-init-symlink").unwrap();
@@ -897,6 +912,7 @@ fn a_line_break_in_the_name_of_a_file_does_not_break_the_message() {
 }
 
 /// Escape codes, line breaks, signs that turn the text and signs that nobody sees.
+#[cfg(unix)]
 const HARMFUL: &[char] = &[
     '\n',
     '\r',

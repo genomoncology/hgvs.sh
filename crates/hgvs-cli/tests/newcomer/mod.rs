@@ -53,10 +53,10 @@ fn repo_file(name: &str) -> String {
     .unwrap()
 }
 
-/// 0.0.0.0 reaches this computer without being one of the names for it that the client knows,
+/// LOCALHOST reaches this computer without being one of the names for it that the client knows,
 /// so it stands for an address on a private network.
 fn as_private(url: &str) -> String {
-    url.replace("127.0.0.1", "0.0.0.0")
+    url.replace("127.0.0.1", "LOCALHOST")
 }
 
 #[test]
@@ -402,6 +402,7 @@ fn is_example_prose(line: &str) -> bool {
         "Contacts ",
         "Reads ",
         "Finds ",
+        "Lists ",
         "Compares ",
         "Shows ",
         "Gives ",
@@ -504,7 +505,7 @@ fn parse_details_examples() -> Vec<DocExample> {
     }
     assert_eq!(
         examples.len(),
-        57,
+        64,
         "the number of commands in docs/details.md changed"
     );
     examples
@@ -580,7 +581,7 @@ fn parse_reference_examples() -> Vec<DocExample> {
     }
     assert_eq!(
         examples.len(),
-        60,
+        71,
         "docs/commands.md example command count changed"
     );
     let counts = examples.iter().fold([0usize; 5], |mut acc, ex| {
@@ -596,7 +597,7 @@ fn parse_reference_examples() -> Vec<DocExample> {
     });
     assert_eq!(
         counts,
-        [16, 4, 2, 18, 20],
+        [16, 4, 2, 27, 22],
         "docs/commands.md example form counts [exact, excerpt, prompt, described, plain] changed"
     );
     examples
@@ -687,11 +688,18 @@ fn check_json_command(example: &str, stdout: &str, err: &str) -> Option<String> 
     let Ok(vals) = parsed else {
         return Some(format!("{example}\ninvalid JSON stdout:\n{stdout}"));
     };
+    if example.contains("--filter 'pass and two_hits'") {
+        // The example family has just one change. It has a gene, but no partner.
+        let decided = serde_json::from_str::<Value>(err).is_ok_and(|v| {
+            v["rows_read"] == 1 && v["alleles_matched"] == 0 && v["alleles_unknown"] == 0
+        });
+        return (!(vals.is_empty() && decided)).then(|| format!("{example}\n{stdout}\n{err}"));
+    }
     if vals.is_empty() {
         return Some(format!("{example}\nempty JSON stdout"));
     }
     let ok = if example.contains(" info") {
-        vals.len() == 1 && vals[0]["limits"]["max_batch_size"] == 25
+        vals.len() == 1 && vals[0]["limits"]["max_batch_size"] == 500
     } else if example.contains(" parse ") {
         vals.len() == 3
             && vals[0]["hgvs"] == "NC_000001.11:g.942934A>T"
@@ -780,6 +788,32 @@ fn check_written_file(example: &str, dir: &Path) -> Option<Option<String>> {
             s.lines().count() > 1 && s.contains("H3-3A")
         }));
     }
+    if example.ends_with("-o findings.xlsx") {
+        let rows = std::fs::read(dir.join("findings.xlsx"))
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| {
+                hgvs_sh::excel::Workbook::open(bytes)
+                    .and_then(|book| book.read(0))
+                    .map_err(|e| e.to_string())
+            });
+        return Some(match rows {
+            Ok(sheet)
+                if sheet.rows.len() == 2
+                    && sheet.rows[0]
+                        == ["gene", "position", "id", "depth", "clinvar", "releases"]
+                    && sheet.rows[1].starts_with(&[
+                        "BRAF".into(),
+                        "140753336".into(),
+                        ".".into(),
+                        "42".into(),
+                    ]) =>
+            {
+                None
+            }
+            Ok(sheet) => Some(format!("{example} gave {:?}", sheet.rows)),
+            Err(e) => Some(format!("{example} failed: {e}")),
+        });
+    }
     if example.contains("-o checked.") {
         return check_table_written_file(example, dir);
     }
@@ -818,7 +852,7 @@ fn check_table_written_file(example: &str, dir: &Path) -> Option<Option<String>>
                     "KRAS,c.34G>A,check,\"{}\",{},\"{}",
                     super::check_table::KRAS_G12S[1],
                     super::check_table::KRAS_G12S[2..].join(","),
-                    super::check_table::DATA_PREFIX
+                    super::check_table::data_prefix()
                 );
                 if lines.len() == 2 && lines[0] == want_head && lines[1].starts_with(&want_row) {
                     Ok(())
@@ -858,7 +892,7 @@ fn check_table_written_file(example: &str, dir: &Path) -> Option<Option<String>>
                     && lines[0] == want_head
                     && cells.len() == 15
                     && cells[..14] == want_row
-                    && cells[14].starts_with(super::check_table::DATA_PREFIX)
+                    && cells[14].starts_with(super::check_table::data_prefix())
                 {
                     Ok(())
                 } else {
@@ -983,6 +1017,11 @@ fn check_other_command_output(
     } else if example.ends_with("config init") {
         let written = Path::new(stdout.trim());
         written.is_file() || dir.join(written).is_file()
+    } else if example.contains(" --why ") {
+        stdout == "Row 1, chr7:140753336 A>T, is listed.\n"
+    } else if example.contains("--filter 'caller_somatic'") {
+        serde_json::from_str::<Value>(stdout)
+            .is_ok_and(|row| row["matched"] == serde_json::json!(["T"]))
     } else if example.starts_with("hgvs vcf ") {
         stdout
             .lines()
@@ -1033,11 +1072,19 @@ fn write_example_workspace(dir: &TempDir, settings: &str) -> std::io::Result<()>
         )
     };
     let values = "0/1:42:99:20,22\t0/0:40:99:40,0";
-    dir.write("pair.vcf", &of_several("T1\tN1", values));
+    let pair = of_several("T1\tN1", values).replace(
+        "#CHROM",
+        "##source=Mutect2\n##tumor_sample=T1\n##normal_sample=N1\n#CHROM",
+    );
+    dir.write("pair.vcf", &pair);
     let values = format!("{values}\t0/0:38:99:38,0");
     dir.write("family.vcf", &of_several("KID\tDAD\tMUM", &values));
     dir.write("family.ped", "FAM KID DAD MUM 2 2\n");
     dir.write("variants.csv", "Gene,cDNA\nKRAS,c.34G>A\n");
+    dir.write(
+        "variants.jsonl",
+        "{\"Gene\":\"KRAS\",\"cDNA\":\"c.34G>A\"}\n",
+    );
     dir.write("supplement.tsv", "cDNA\tProtein\nc.50C>T\tp.Ala17Val\n");
     std::fs::write(
         dir.0.join("supplement.xlsx"),
@@ -1050,6 +1097,21 @@ fn write_example_workspace(dir: &TempDir, settings: &str) -> std::io::Result<()>
     Ok(())
 }
 
+fn example_shell(dir: &TempDir) -> Command {
+    let mut shell = Command::new("sh");
+    shell.env_clear().env("HOME", &dir.0);
+    #[cfg(windows)]
+    {
+        for key in ["APPDATA", "LOCALAPPDATA", "USERPROFILE"] {
+            shell.env(key, &dir.0);
+        }
+        for key in ["SystemRoot", "TEMP", "TMP", "COMSPEC"] {
+            shell.env(key, env::var_os(key).unwrap());
+        }
+    }
+    shell
+}
+
 #[test]
 fn every_shell_example_in_the_details_and_help_runs_as_printed() {
     let settings = repo_file("docs/details.md");
@@ -1058,7 +1120,11 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
     let binary =
         env::var_os("HGVS_TEST_BINARY").unwrap_or_else(|| env!("CARGO_BIN_EXE_hgvs").into());
     let folder = Path::new(&binary).parent().unwrap().to_str().unwrap();
-    let path = format!("{folder}:{}", env::var("PATH").unwrap());
+    let path = env::join_paths(
+        std::iter::once(PathBuf::from(folder))
+            .chain(env::split_paths(&env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
 
     let mut all = parse_details_examples();
     all.extend(parse_reference_examples());
@@ -1083,15 +1149,13 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
                 DocForm::ShellPrompt { input, .. } => format!("{input}\n:quit\n"),
                 _ => String::new(),
             };
-            let mut child = Command::new("sh")
+            let mut child = example_shell(&dir)
                 .args([
                     "-ec",
                     &format!("gzip -k sample.vcf family.vcf pair.vcf\n{runs}"),
                 ])
                 .current_dir(&dir.0)
-                .env_clear()
                 .env("PATH", &path)
-                .env("HOME", &dir.0)
                 .env("HGVS_URL", url)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -1112,8 +1176,11 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
             let wants_one = (ex.command.contains("validate 'NC_000001.11:g.942934A>T'")
                 && !ex.command.contains("--no-check-ref"))
                 || ex.command.contains("--fail-on-item-error");
-            let want_code = if wants_one { 1 } else { 0 };
-            if out.status.code() != Some(want_code) {
+            // Nobody sits at a terminal here, and the viewer says that it needs one.
+            let is_view = ex.command.starts_with("hgvs view");
+            let want_code = if is_view { 2 } else { i32::from(wants_one) };
+            let is_told = !is_view || stderr(&out).contains("hgvs view needs a terminal");
+            if out.status.code() != Some(want_code) || !is_told {
                 failed.push(format!(
                     "{}\nexpected exit {want_code}, got {:?}\n{}",
                     ex.command,
@@ -1122,13 +1189,15 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
                 ));
             } else {
                 tally[base + 1] += 1;
-                if let Some(diff) = check_example_result(
-                    ex,
-                    url,
-                    &String::from_utf8_lossy(&out.stdout),
-                    &stderr(&out),
-                    &dir.0,
-                ) {
+                if !is_view
+                    && let Some(diff) = check_example_result(
+                        ex,
+                        url,
+                        &String::from_utf8_lossy(&out.stdout),
+                        &stderr(&out),
+                        &dir.0,
+                    )
+                {
                     failed.push(diff);
                 }
             }
@@ -1143,7 +1212,7 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
     let totals = [t1[0] + t2[0], t1[1] + t2[1], t1[2] + t2[2], t1[3] + t2[3]];
     assert_eq!(
         totals,
-        [57, 57, 60, 60],
-        "expected every docs/details.md (57) and docs/commands.md (60) example to run and check output"
+        [64, 64, 71, 71],
+        "expected every docs/details.md (64) and docs/commands.md (71) example to run and check output"
     );
 }

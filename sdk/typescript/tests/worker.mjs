@@ -1,11 +1,17 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { createClient } from "hgvs-sh";
+import { createClient, openVcf } from "hgvs-sh";
 
 const { url, mode, variant, count } = workerData;
-const client = createClient({ url, maxRetries: 0 });
+const client = mode === "file" ? null : createClient({ url, maxRetries: 0 });
 
 try {
-  if (mode === "batch") {
+  if (mode === "file") {
+    const v = await openVcf(workerData.path, { lookup: false });
+    const answer = await v.count();
+    if (workerData.running) v.rows();
+    parentPort.postMessage(answer);
+    if (workerData.hold) parentPort.on("message", () => v.close());
+  } else if (mode === "batch") {
     const out = [];
     for (let i = 0; i < count; i += 1) {
       const res = await client.parse(variant);
@@ -25,5 +31,5 @@ try {
     message: err?.message,
   });
 } finally {
-  client.close();
+  client?.close();
 }

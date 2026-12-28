@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Choices",
+  "description": "The answer.",
+  "type": "object",
+  "properties": {
+    "missing": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
+    "more": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "omitted": {
+      "description": "Why no counts are available for this question.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "range": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Range"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scope": {
+      "type": "string"
+    },
+    "unavailable": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Choice"
+      }
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "scope",
+    "values",
+    "more"
+  ],
+  "$defs": {
+    "Choice": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "terms": {
+          "description": "Those that `has` finds in it, for a field that combines terms.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "Range": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number",
+          "format": "double"
+        },
+        "to": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    }
+  }
+}

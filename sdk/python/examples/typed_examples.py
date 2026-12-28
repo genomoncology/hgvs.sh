@@ -58,6 +58,7 @@ def exercise_module_level(url: str) -> None:
     _pos: int = normalized.allele_key.pos
 
     found: SearchResult = hgvs.search("BRAF V600E")
+    _reason: str | None = found.answer.because if found.answer else None
     for change in found.changes or []:
         _change: str = change.hgvs_c
     searched: list[SearchResult | ItemError] = hgvs.search(["BRAF V600E", "KRAS G12X"])
@@ -115,3 +116,12 @@ def exercise_client(url: str) -> None:
             _status: int | None = exc.status
             _first: int | None = exc.first_unfinished
             _done: list[object] | None = exc.completed
+
+
+def read_file(client: hgvs.Client, path: str) -> int | None:
+    with hgvs.open_vcf(path, client=client, transcripts="all") as vcf:
+        rows: list[hgvs.VcfRecord] = vcf.rows(columns=["position", "father.genotype"])
+        for row in rows:
+            if row.get("father.genotype") == "het":
+                return row.get("position")
+    return None

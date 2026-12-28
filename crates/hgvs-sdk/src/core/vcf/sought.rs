@@ -2,7 +2,7 @@
 
 use super::super::{AnnotationResult, filter::Filter};
 use super::Column;
-use super::reply::no_overlap;
+use super::reply::overlapping;
 
 /// The genes and transcripts that a filter names and that no reply has held yet.
 ///
@@ -33,8 +33,7 @@ impl Sought {
     /// Cross off what this reply holds.
     pub fn see(&mut self, reply: &AnnotationResult) {
         self.has_seen = true;
-        let rows = reply.names.iter().flatten().filter(|row| !no_overlap(row));
-        for row in rows {
+        for row in overlapping(reply) {
             let accession = row.transcript.split('.').next().unwrap_or_default();
             cross_off(&mut self.genes, &row.gene);
             cross_off(&mut self.transcripts, &row.transcript);

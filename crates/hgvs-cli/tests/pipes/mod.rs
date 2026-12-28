@@ -481,15 +481,14 @@ fn quiet_validate_and_mapped_commands_work_from_pipes() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn closed_stderr_never_changes_exit_code() {
     use hgvs_loopback::{Action, serve_actions};
-    use std::{process::Command, sync::mpsc, time::Duration};
+    use std::{sync::mpsc, time::Duration};
 
     let run_closed_stderr = |args: &[&str], replies: &[(u16, &str)]| -> Option<i32> {
         scripted(replies, |url| {
-            let mut child = command()
+            let mut child = crate::signals::command()
                 .args(["--url", url])
                 .args(args)
                 .stdin(Stdio::null())
@@ -557,7 +556,7 @@ fn closed_stderr_never_changes_exit_code() {
             let _ = arrived.send(call);
         },
         move |url| {
-            let mut child = command()
+            let mut child = crate::signals::command()
                 .args(["--url", url, "gene", "H3-3A"])
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -567,9 +566,7 @@ fn closed_stderr_never_changes_exit_code() {
             arrivals
                 .recv_timeout(Duration::from_secs(15))
                 .map_err(io::Error::other)?;
-            let pid = child.id().to_string();
-            let sent = Command::new("kill").args(["-INT", &pid]).status()?;
-            assert!(sent.success());
+            crate::signals::send_sigint(child.id())?;
             Ok(child.wait_with_output()?.status.code())
         },
     )

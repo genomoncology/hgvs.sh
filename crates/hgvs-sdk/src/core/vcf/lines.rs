@@ -3,6 +3,7 @@
 use super::super::filter::{Answer, Filter};
 use super::super::{AnnotationResult, ClinVar, GnomadStatus, cells, wants_path};
 use super::select::reads_transcripts;
+use super::table::WARNINGS;
 use super::{
     COLUMNS, Column, NOTE_COLUMN, Outcome, Row, SortOrder, Source, TableColumn, TableColumns,
     field_text, frequency::cannot_say,
@@ -18,6 +19,7 @@ enum Cell {
     Usual(usize),
     /// The value of a field that such a line doesn't have.
     Field(Column),
+    Warnings,
     /// A person's own note.
     Note,
 }
@@ -30,6 +32,7 @@ pub struct Table {
     header: Vec<String>,
     cells: Vec<Cell>,
     sources: Vec<Source>,
+    pub(crate) numeric: Vec<bool>,
     sample: Option<usize>,
     is_filtered: bool,
     marks_lines: bool,
@@ -71,6 +74,7 @@ impl Table {
             header: Vec::new(),
             cells: Vec::new(),
             sources: Vec::new(),
+            numeric: Vec::new(),
             sample,
             is_filtered: filter.is_some(),
             is_usual: chosen.is_none(),
@@ -86,10 +90,11 @@ impl Table {
                     (None, TableColumn::Field(field)) => Cell::Field(field.id),
                     (None, TableColumn::Of(_, id)) => Cell::Field(id),
                     (None, TableColumn::Only(only)) if only.name == NOTE_COLUMN => Cell::Note,
+                    (None, TableColumn::Only(only)) if only.name == WARNINGS => Cell::Warnings,
                     // The checks before this leave none.
                     (None, TableColumn::Only(_)) => continue,
                 };
-                table.add(typed, cell, column.source());
+                table.add(typed, cell, Some(column));
             }
             return table;
         }
@@ -102,8 +107,7 @@ impl Table {
         };
         for (index, name) in usual.iter().enumerate() {
             let column = TableColumn::all().find(|column| column.header() == *name);
-            let source = column.map_or(Source::AnyReply, TableColumn::source);
-            table.add(name, Cell::Usual(index), source);
+            table.add(name, Cell::Usual(index), column);
         }
         for field in COLUMNS {
             let column = TableColumn::Field(field);
@@ -112,22 +116,25 @@ impl Table {
                 && column.source() == Source::File
                 && place(column).is_none()
             {
-                table.add(field.name, Cell::Field(id), Source::File);
+                table.add(field.name, Cell::Field(id), Some(column));
             }
             for owner in field.owners {
                 if let Some(id) = found_in(filter, owner.id) {
                     let name = format!("{}.{}", owner.name, field.name);
-                    table.add(&name, Cell::Field(id), Source::File);
+                    table.add(&name, Cell::Field(id), Some(column));
                 }
             }
+        }
+        if fields.is_some() {
+            table.add(WARNINGS, Cell::Warnings, None);
         }
         table
     }
 
-    /// Have a last column with a person's own notes, unless it is there.
+    /// Have a column with a person's own notes, unless it is there.
     pub fn show_notes(&mut self) {
         if !self.has_notes() {
-            self.add(NOTE_COLUMN, Cell::Note, Source::File);
+            self.add(NOTE_COLUMN, Cell::Note, None);
         }
     }
 
@@ -141,10 +148,21 @@ impl Table {
         self.cells.iter().any(|cell| matches!(cell, Cell::Note))
     }
 
-    fn add(&mut self, name: &str, cell: Cell, source: Source) {
-        self.header.push(name.to_owned());
-        self.cells.push(cell);
-        self.sources.push(source);
+    fn add(&mut self, name: &str, cell: Cell, column: Option<TableColumn>) {
+        let source = match cell {
+            Cell::Note => Source::File,
+            _ => column.map_or(Source::AnyReply, TableColumn::source),
+        };
+        // An imported note can arrive after the table's columns have been chosen.
+        let before_warnings = matches!(cell, Cell::Note) && self.is_usual && self.fields.is_some();
+        let at = self.header.len() - usize::from(before_warnings);
+        self.numeric.insert(
+            at,
+            column.map_or_else(|| TableColumn::usual_number(name), TableColumn::numeric),
+        );
+        self.header.insert(at, name.to_owned());
+        self.cells.insert(at, cell);
+        self.sources.insert(at, source);
     }
 
     /// The names of the columns.
@@ -167,6 +185,13 @@ impl Table {
     pub fn hides_answers(&self) -> bool {
         let is_answer = |cell: &Cell| matches!(cell, Cell::Usual(place) if *place == PLACE.len());
         self.marks_lines && !self.cells.iter().any(is_answer)
+    }
+
+    /// The columns someone chose when warnings about their values would be left out.
+    pub fn hides_warnings(&self) -> bool {
+        !self.says(&[WARNINGS]) && self.sources.iter().any(|source| {
+            matches!(source, Source::Reply(field) if field.starts_with("clinvar.") || matches!(*field, "names.gene" | "names.consequence"))
+        })
     }
 
     /// The parts of a reply that the table shows.
@@ -210,6 +235,11 @@ impl Table {
                     let reply = outcome.and_then(Outcome::reply);
                     cells::sanitize(&field_text(*column, row, place, self.sample, reply))
                 }
+                Cell::Warnings => outcome
+                    .and_then(Outcome::reply)
+                    .map_or_else(String::new, |reply| {
+                        cells::sanitize(&reply.allele_warnings())
+                    }),
                 Cell::Note => cells::sanitize(note),
             })
             .collect();
@@ -221,7 +251,7 @@ impl Table {
                 .iter()
                 .zip(&texts)
                 .map(|(cell, text)| match cell {
-                    Cell::Field(_) | Cell::Note => text.clone(),
+                    Cell::Field(_) | Cell::Note | Cell::Warnings => text.clone(),
                     Cell::Usual(place) => {
                         let after = place.checked_sub(start.len());
                         let cell = match after {
@@ -266,28 +296,40 @@ impl Table {
         self.is_usual || self.chosen.iter().any(|name| names.contains(name))
     }
 
+    /// Which fields a transcript refused, and which columns explain the refusal.
+    pub(super) fn refusal(
+        reply: &AnnotationResult,
+        line: usize,
+    ) -> Option<(&'static str, &'static [&'static str])> {
+        let name = reply.names.as_deref()?.get(line)?;
+        if name.error.is_some() {
+            Some(("names", &NAME_ERROR))
+        } else if name.protein.as_ref()?.error.is_some() {
+            Some(("names.protein", &["protein.prediction"]))
+        } else {
+            None
+        }
+    }
+
     /// Say in each empty cell of a transcript why it has no name, unless another column does.
     fn say_unnamed(&self, cells: &mut [String], reply: &AnnotationResult, line: usize) {
-        let name = reply.names.iter().flatten().nth(line);
-        let protein = name.and_then(|name| name.protein.as_ref());
-        let (word, prefix) = if name.is_some_and(|name| name.error.is_some()) {
-            if self.says(&NAME_ERROR) {
+        let (word, prefix, explanation) =
+            if let Some((prefix, columns)) = Self::refusal(reply, line) {
+                ("refused", prefix, columns)
+            } else if reply
+                .names
+                .as_deref()
+                .and_then(|names| names.get(line))
+                .is_none()
+                && reply.genes_without_canonical.iter().flatten().count() > 0
+            {
+                ("no default transcript", "names", NO_DEFAULT.as_slice())
+            } else {
                 return;
-            }
-            ("refused", "names")
-        } else if protein.is_some_and(|protein| protein.error.is_some()) {
-            if self.says(&["protein.prediction"]) {
-                return;
-            }
-            ("refused", "names.protein")
-        } else if name.is_none()
-            && reply.genes_without_canonical.iter().flatten().count() > 0
-            && !self.says(&NO_DEFAULT)
-        {
-            ("no default transcript", "names")
-        } else {
+            };
+        if self.says(explanation) {
             return;
-        };
+        }
         for (cell, source) in cells.iter_mut().zip(&self.sources) {
             let is_open = matches!(source, Source::Reply(field) if field.starts_with(prefix));
             if is_open && cell.is_empty() {

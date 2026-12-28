@@ -6,10 +6,6 @@
 //! it.
 
 mod calls;
-mod lookups;
-mod plan;
-mod results;
-mod session;
 
 pub use calls::Calls;
 use std::cell::RefCell;

@@ -20,6 +20,8 @@ npm --prefix sdk/typescript run build
 npm install ./sdk/typescript/hgvs-sh-0.1.0.tgz
 ```
 
+In Git Bash on Windows x64, use `hgvs_sh_node.dll` in place of `libhgvs_sh_node.dylib`.
+
 A plain `http://` address works only on this computer, unless you pass `allowInsecureHttp: true`. Others on the network can then read what you send.
 
 Import the package as an ES module:
@@ -127,9 +129,13 @@ try {
 }
 ```
 
-Several DNA changes can give one protein change. `search` lists them all, each with ClinVar's status, and never chooses. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change or for a number that isn't today's, `"variant"` for one variant with `readAs` beside it, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`. `readAs` says which transcript and build the name was read on, and `notCompared` lists the parts of it that nobody checked. `input` is the name as you typed it. `annotate` takes exact names only.
+Several DNA changes can give one protein change. `search` lists them all, each with ClinVar's status. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `undefined`. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change or for a number that isn't today's, `"variant"` for one variant with `readAs` beside it, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`. `readAs` says which transcript and build the name was read on, and `notCompared` lists the parts of it that nobody checked. `input` is the name as you typed it. `annotate` takes exact names only.
 
 **A number that isn't today's.** `SOD1 D90A` is D91A today. When the service knows exactly one change for such a name, `readings` has a single entry that `means` `"another_count"`. `variant` is today's name, `leftOut` how many amino acids the older count leaves out, and `clinvarLists` the name as ClinVar lists it. If `clinvarLists` is missing, ClinVar doesn't list the typed name. Unless today's number was typed beside it, only our count ties it to the change, and it can be a slip. Ask to check the number in the source. Show today's name with the changes, because they aren't those of the name that was typed.
+
+Read `somaticOnly` on a ClinVar record with its germline classification. Its `count` of `total` submissions came from tumors alone. Display its `message` with that record. A gene record can also have `listedByName`. A transcript can have `geneToday` and `fromSpliceSite` (bases). In a protein search, look on the result for the symbol and on each DNA change for its distance.
+
+For a protein beside an exact DNA name, annotation, transcript, validation, normalization and mapping results can also have `readAs`. Its `said` holds the service's sentences and `notCompared` lists what the service couldn't check.
 
 **Don't just take the first change.** The name may not mean what you think, and three fields say so. If `fitsCanonical` is false, the name doesn't fit on the gene's default transcript, and the changes are on another one. If `olderCount` is there, the number may come from an older count, and it gives the name in today's count. `BRAF V640E` and `SOD1 V119L` are such names. If `alsoListed` is there, ClinVar lists the same name for another variant too, and a paper may mean that one: `F7 R304Q` is a pathogenic change in many papers and another one by today's numbers. For a DNA change such as `BRCA2 c.6174delT`, it's in `readAs.alsoListed`. Each of the `readings` has its own three fields.
 
@@ -215,7 +221,7 @@ In an annotation, `protein.prediction` can also be `"refused"`, with details in 
 
 ## Newer services
 
-A field that this version doesn't know stands in `more`, an object with the service's names, on the part of the answer that has it. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An error has the new fields of the whole reply in `more`. Without such a field there is no `more`. Whole numbers beyond 2^53 are rounded, as with any JSON in Node. A batch row with an unfamiliar value in a fixed list, such as a new `prediction`, comes back with `ok: false` and the code `invalid_response`, and the other rows keep their answers. In a single lookup it rejects with `TransportError`.
+A field that this version doesn't know stands in `more`, an object with the service's names, on the part of the answer that has it. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An error has the new fields of the whole reply in `more`. Without such a field there is no `more`. For name lookups, whole numbers beyond 2^53 are rounded, as with any JSON in Node. A batch row with an unfamiliar value in a fixed list, such as a new `prediction`, comes back with `ok: false` and the code `invalid_response`, and the other rows keep their answers. In a single lookup it rejects with `TransportError`.
 
 ## Event loop, cancellation, and workers
 
@@ -247,3 +253,17 @@ try {
   client.close();
 }
 ```
+
+## VCFs and tables
+
+Start with [a small VCF](guides/node.md). Each opener accepts a path and options. Set `lookup: false` for offline work. By default a question that needs annotations, a VCF stream or an annotated VCF save sends the variant coordinates and changes to the service. A table sends names only during `annotate()`. Headers, samples, paths, unrelated cells and notes stay local. The opener keeps the service chosen by `client` from `createClient`, then `configure`, then the same settings as a name lookup. The client currently rejects nonempty API keys.
+
+- `await openVcf(path, options)` builds an index. Options include `assembly`, `sample`, `ped`, `roles` (child, father, mother, sex, tumor, normal and overrule) and `transcripts` (canonical, all or a list). Ask `count({ filter })`, `rows({ filter, columns, order })`, `choices(field)`, `unreadable()` for skipped rows or `progress()` for held requests. Repeat a question to retry. Get the diagram counts and their filter lines with `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars`. All four take `{ within }` and the bars also take `who` (child or tumor).
+- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+- `setNote(row, alt, text)` changes a note on one allele. The first data row is 1. Empty text removes the note. Inspect `notes()` and `noteCounts()`. Save to another path with `save(path)`. A failed write keeps pending edits. Closing with unsaved edits issues a warning.
+- `streamVcf(path, { filter, assembly })` accepts a file or `"-"` for standard input. Read with `for await` or call `save(path)` before starting the loop. Only one loop can read a stream. A stream closes on completion or error. Check `done` when using `next()` directly. A finished result has `value: undefined`. Reopen for another pass. A broken record raises `InvalidVcfError`. A service outage raises `TransportError`. Check `firstUnfinished` for the first unfinished row.
+- `await openTable(path, options)` reads CSV, TSV, JSON Lines and Excel. Choose `sheet` by number or name, `assembly`, `on`, `headerRow`, `geneColumn`, `transcriptColumn`, `dnaColumn`, `proteinColumn` and `classColumn`. Inspect `plan()` before `annotate()`. Use `correct(row, text)` and `restore(row)` with one-based file rows. Read `rows()`, `summary()`, `reasons()` and `differences()` from ClinVar. Write a copy with `save(path)`.
+
+Await each operation before starting the next on the same file. Pass `{ signal }` in the options of the call to stop. On a stream the opening signal covers the whole pass. An abort rejects with the signal's reason, normally an `AbortError`. You can keep using an index or table. A queued call that you cancel never runs. If Rust already committed a correction, restoration, note or save, the call reports success. Use `await file.close()` in `finally`, or use `Symbol.asyncDispose` where supported. A closed or busy handle raises `UsageError`. Open a separate reader in each worker.
+
+File results keep the reader's field names. `VCF_COLUMNS` lists types and meanings. Each requested column has a value or `null`. For any column with gaps, a second column ending in `_state` gives the reason, such as `missing`, `unknown` or `refused`. File operations reject unsafe integers with `RangeError`. The digits of an identifier returned as text stay as written.

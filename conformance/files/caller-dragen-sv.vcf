@@ -1,0 +1,6 @@
+##fileformat=VCFv4.2
+##source=DRAGEN_SV
+##DRAGENVersion=<ID=dragen,Version="SW: 07.021.732.4.2.4, HW: 07.021.732">
+##FORMAT=<ID=SQ,Number=1,Type=Float,Description="Somatic quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	B	A
+1	10	.	A	C	.	PASS	.	SQ	9.8	40.1

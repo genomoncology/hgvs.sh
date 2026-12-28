@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##source=Mutect2
+##normal_sample=B
+##tumor_sample=A
+##source=VarDict_v1.8.3
+##INFO=<ID=STATUS,Number=1,Type=String,Description="Somatic or germline status">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	B	A
+1	10	.	A	C	.	PASS	STATUS=StrongSomatic	GT	0/0	0/1

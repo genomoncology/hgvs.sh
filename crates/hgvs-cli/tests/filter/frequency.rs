@@ -34,7 +34,7 @@ pub(super) fn service(call: &Call) -> Reply {
 }
 
 /// The same with someone else's names and ClinVar records.
-fn with_gnomad(call: &Call, others: in_a_page::Service<'_>) -> Reply {
+pub(super) fn with_gnomad(call: &Call, others: in_a_page::Service<'_>) -> Reply {
     if call.path.ends_with("/info") {
         return (200, info().to_string(), Vec::new());
     }
@@ -245,6 +245,29 @@ fn a_common_variant_is_never_rare_because_gnomads_highest_group_is_tiny() {
 
 /// 264 copies in 14,748 alleles, and 14,558 of those are Finnish. The six groups that gnomAD
 /// compares have 102 alleles together and no copy.
+#[test]
+fn any_group_sorts_and_filters_on_the_number_before_rounding() {
+    let columns = "id,gnomad_any_group_af,gnomad_any_group";
+    let (out, _) = run(
+        HARDLY_READ,
+        &[
+            "--columns",
+            columns,
+            "--filter",
+            "gnomad_any_group_af > 0.018",
+            "--sort",
+            "gnomad_any_group_af desc",
+        ],
+    );
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "id\tgnomad_any_group_af\tgnomad_any_group\n\
+         ROW_ON_X\t0.020498\teas\nROW_LEFT_OUT\t0.0180657\tfin\n"
+    );
+    assert_eq!(kept(HARDLY_READ, "gnomad_any_group = fin"), "ROW_LEFT_OUT");
+    assert_eq!(kept(HARDLY_READ, "gnomad_any_group_af > 0.03"), "");
+}
+
 #[test]
 fn no_copy_among_almost_nobody_is_no_frequency() {
     let columns = "id,gnomad,gnomad_max_af,gnomad_max_group,gnomad_max_an,gnomad_af,gnomad_hom,gnomad_left_out_af";
@@ -725,6 +748,8 @@ fn a_build_without_gnomad_stops_with_the_reason() {
     for question in [
         &["--filter", RARE][..],
         &["--sort", "gnomad_max_af", "--fields", "names"],
+        &["--filter", "gnomad_any_group_af = missing"],
+        &["--filter", "gnomad_any_group = fin"],
         &["--fields", "gnomad"],
     ] {
         let out = with(question);
@@ -875,6 +900,8 @@ fn gnomad_is_named_among_the_fields() {
             "gnomad_max_af",
             "gnomad_max_group",
             "gnomad_max_an",
+            "gnomad_any_group_af",
+            "gnomad_any_group",
             "gnomad_af",
             "gnomad_hom",
             "gnomad_hemi",

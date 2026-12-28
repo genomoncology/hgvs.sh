@@ -3,8 +3,8 @@
 use super::tumor::ClinVarStatement;
 use super::{
     AsHaplotype, Gnomad, ListedByName, NameNote, NoMatch, OnlyTogether, Problem, Region,
-    SameNumber, Strand, Success, defaults, info::known_releases, object, objects, optional,
-    together::is_safe, transcripts::versioned,
+    SameNumber, SomaticOnly, Strand, Success, defaults, info::known_releases, object, objects,
+    optional, together::is_safe, transcripts::versioned,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -21,6 +21,8 @@ pub const VALID_FIELDS: &[&str] = &[
     "names.transcript",
     "names.catalog",
     "names.gene",
+    "names.gene_today",
+    "names.from_splice_site",
     "names.strand",
     "names.canonical",
     "names.label",
@@ -43,6 +45,8 @@ pub const VALID_FIELDS: &[&str] = &[
     "clinvar.records.classifications.kind",
     "clinvar.records.classifications.text",
     "clinvar.records.classifications.review_status",
+    "clinvar.records.somatic_only",
+    "clinvar.listed_by_name",
     CONDITIONS,
     SUBMISSIONS,
     "gnomad",
@@ -193,6 +197,13 @@ pub(super) fn nullable_string<'de, D: Deserializer<'de>>(
     Option::<String>::deserialize(decoder)
 }
 
+/// The text of a classification. An empty one or one of spaces is none, for everybody who reads it.
+pub(super) fn classification_text<'de, D: Deserializer<'de>>(
+    decoder: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(nullable_string(decoder)?.filter(|text| !text.trim().is_empty()))
+}
+
 fn nullable_strings<'de, D: Deserializer<'de>>(
     decoder: D,
 ) -> Result<Option<Vec<String>>, D::Error> {
@@ -338,7 +349,9 @@ pub(crate) struct WireAnnotationRequest<'a> {
     /// Input as entered by the caller.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Transcript scope: canonical, all, or specific accessions.
     pub(crate) transcripts: &'a Transcripts,
     /// Reply paths to return, e.g. `names`, `clinvar`, `names.protein.hgvs_p`.
@@ -371,12 +384,7 @@ impl AnnotationRequest {
         self
     }
 
-    /// The same for a caller who may have named none. Then the client's own stays.
-    #[doc(hidden)]
-    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
-        self.assembly = assembly.map(str::to_owned);
-        self
-    }
+    assembly_if_named!();
 
     /// Override which transcripts to include (`canonical`, `all`, or an accession list).
     pub fn transcripts(mut self, transcripts: Transcripts) -> Self {
@@ -404,7 +412,7 @@ impl Serialize for AnnotationRequest {
             defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
         WireAnnotationRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             transcripts: &self.transcripts,
             fields: self.fields.as_deref().unwrap_or(&default_fields),
         }
@@ -420,7 +428,9 @@ pub(crate) struct WireBatchRequest<'a> {
     /// Input positions, including any duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly for all inputs.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
     /// Transcript scope: canonical, all, or specific accessions.
     pub(crate) transcripts: &'a Transcripts,
     /// Reply paths shared by all inputs.
@@ -457,12 +467,7 @@ where
         self
     }
 
-    /// The same for a caller who may have named none. Then the client's own stays.
-    #[doc(hidden)]
-    pub fn assembly_if_named(mut self, assembly: Option<&str>) -> Self {
-        self.assembly = assembly.map(str::to_owned);
-        self
-    }
+    assembly_if_named!();
 
     /// Override which transcripts to include for every variant in this batch.
     pub fn transcripts(mut self, transcripts: Transcripts) -> Self {
@@ -490,7 +495,7 @@ impl Serialize for BatchRequest<Vec<String>> {
             defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
         WireBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
             transcripts: &self.transcripts,
             fields: self.fields.as_deref().unwrap_or(&default_fields),
         }
@@ -631,6 +636,22 @@ pub struct TranscriptName {
     pub catalog: Option<String>,
     /// Gene symbol, e.g. `BRAF`. Always present on a `names` row.
     pub gene: String,
+    /// Today's symbol when it differs from the transcript's gene.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub gene_today: Option<String>,
+    /// Distance in bases when the service reports a nearby splice site.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "u64")]
+    pub from_splice_site: Option<u64>,
     /// Transcript orientation on the reference. Present only when requested.
     #[serde(
         default,
@@ -729,6 +750,12 @@ pub struct TranscriptName {
 impl TranscriptName {
     fn keep_only(&mut self, fields: &[String]) {
         let unless = |path: &str| !wants_path(fields, path);
+        if unless("names.from_splice_site")
+            && unless("names.consequence")
+            && unless("names.protein")
+        {
+            self.from_splice_site = None;
+        }
         if unless("names.catalog") {
             self.catalog = None;
         }
@@ -833,7 +860,7 @@ pub struct ClinVarClassification {
     /// Classification kind as sent by the service, e.g. `germline`. Always present inside a classification.
     pub kind: String,
     /// Classification text as sent by the service, or `null` when missing. Always present inside a classification.
-    #[serde(deserialize_with = "nullable_string")]
+    #[serde(deserialize_with = "classification_text")]
     #[schemars(with = "Nullable<String>")]
     pub text: Option<String>,
     /// Review status as sent by the service. Present only when requested and available.
@@ -937,6 +964,14 @@ impl ClinVarSubmission {
 /// One ClinVar record in ascending VariationID order. Always carries `variant_id`; each list appears only when requested.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClinVarRecord {
+    /// Findings from tumors filed under inherited disease.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "SomaticOnly")]
+    pub somatic_only: Option<SomaticOnly>,
     /// Positive ClinVar VariationID. Always present on a ClinVar record.
     pub variant_id: NonZeroU64,
     /// Classifications in service order. Present only when requested.
@@ -1185,6 +1220,10 @@ flat_result_and_batch! {
         input: String,
         /// Normalized genomic HGVS description (`g.` for nuclear chromosomes and `m.` for the mitochondrial genome). Always present on an `ok` row.
         hgvs_g: String,
+        /// Path to the variant on the service, when supplied.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        address: Option<String>,
         /// Transcript placements. Present when any `names` path is requested.
         #[serde(
             default,
@@ -1233,6 +1272,10 @@ flat_result_and_batch! {
         )]
         #[schemars(with = "SameNumber")]
         same_number_on_other_build: Option<Box<SameNumber>>,
+        /// How the service read the protein beside a DNA name, when it needs an explanation.
+        #[serde(default, deserialize_with = "super::annotate::optional_object", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "super::ReadAs")]
+        read_as: Option<Box<super::ReadAs>>,
     }
 }
 
@@ -1350,6 +1393,9 @@ impl AnnotationResult {
             for record in records {
                 if !wants("clinvar.records.classifications") {
                     record.classifications = None;
+                    if !wants("clinvar.records.somatic_only") {
+                        record.somatic_only = None;
+                    }
                 }
                 for entry in record.classifications.iter_mut().flatten() {
                     entry.review_status = entry

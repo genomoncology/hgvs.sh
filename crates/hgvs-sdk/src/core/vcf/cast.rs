@@ -5,7 +5,9 @@ use super::people::{People, Person, Role, Source};
 use super::people_fault::PeopleFault;
 use super::samples::samples;
 use super::share::Share;
-use super::{Column, FamilyTally, FamilyWord, Header, SortOrder, TableColumn, TableColumns, Trio};
+use super::{
+    Caller, Column, FamilyTally, FamilyWord, Header, SortOrder, TableColumn, TableColumns, Trio,
+};
 
 /// The lines of a question that may name a person's values.
 #[derive(Clone, Copy, Debug, Default)]
@@ -54,6 +56,8 @@ pub struct Cast {
     trio: Option<Trio>,
     family: Option<FamilyTally>,
     shares: Vec<String>,
+    pub(super) caller: Option<Caller>,
+    pub(super) caller_note: Option<&'static str>,
 }
 
 impl Cast {
@@ -69,7 +73,8 @@ impl Cast {
         assembly: Option<&str>,
     ) -> Result<Self, CastFault> {
         let mut named = Vec::new();
-        for role in reads.roles() {
+        let words = reads.words();
+        for role in reads.roles(people, &words) {
             let found = people.need(role).map_err(|why| CastFault::Role {
                 message: people.how_to_fill(role, &why),
                 role,
@@ -103,7 +108,6 @@ impl Cast {
                 person.note(if is_own { &plain } else { &[] })
             })
             .collect();
-        let words = reads.words();
         let trio = (!words.is_empty()).then(|| {
             let place = |role| {
                 let mut found = used.iter().filter(|person| person.role == role);
@@ -111,6 +115,7 @@ impl Cast {
                 place.filter(|place| samples.first() != Some(place))
             };
             Trio {
+                absent: [Role::Father, Role::Mother].map(|role| people.get(role).is_none()),
                 child: place(Role::Child),
                 father: place(Role::Father),
                 mother: place(Role::Mother),
@@ -128,7 +133,10 @@ impl Cast {
                 reads.lacks_well_read(),
             )
         });
+        let caller = header.caller();
         let mut cast = Self {
+            caller: caller.ok(),
+            caller_note: reads.caller_note(caller),
             trio,
             family,
             shares: Vec::new(),
@@ -206,8 +214,9 @@ impl Cast {
         columns.map(&|column| self.column(column))
     }
 
-    fn column(&self, column: Column) -> Column {
+    pub(super) fn column(&self, column: Column) -> Column {
         let (role, reading) = match (column, self.trio) {
+            (Column::CallerSomatic, _) => return self.caller.map_or(column, Column::Somatic),
             (Column::Family(word), Some(trio)) => return Column::Trio(word, trio),
             (Column::Of(role, reading), _) => (role, reading),
             _ => return column,
@@ -247,7 +256,7 @@ pub(super) fn own<'a>(
 
 impl Reads<'_> {
     /// The roles that stand in front of a field, in order.
-    fn roles(self) -> Vec<Role> {
+    fn roles(self, people: &People, words: &[FamilyWord]) -> Vec<Role> {
         let filter = self.filter.into_iter().flat_map(Filter::fields);
         let columns = self.columns.into_iter().flat_map(TableColumns::iter);
         let columns = columns.filter_map(|(_, column)| match column {
@@ -261,23 +270,39 @@ impl Reads<'_> {
                 _ => None,
             })
             .collect();
-        if !self.words().is_empty() {
-            roles.extend([Role::Child, Role::Father, Role::Mother]);
+        if !words.is_empty() {
+            roles.push(Role::Child);
+            let required = words.iter().any(|word| *word != FamilyWord::TwoHits);
+            roles.extend(
+                [Role::Father, Role::Mother]
+                    .into_iter()
+                    .filter(|parent| required || people.get(*parent).is_some()),
+            );
         }
         roles.sort_unstable();
         roles.dedup();
         roles
     }
 
-    /// The words about a child and its parents, in the filter or in the table.
-    fn words(self) -> Vec<FamilyWord> {
+    fn caller_note(self, caller: Result<Caller, &'static str>) -> Option<&'static str> {
+        self.fields()
+            .any(|c| c == Column::CallerSomatic)
+            .then(|| caller.map_or_else(|why| why, Caller::note))
+    }
+
+    fn fields(self) -> impl Iterator<Item = Column> {
         let filter = self.filter.into_iter().flat_map(Filter::fields);
         let columns = self.columns.into_iter().flat_map(TableColumns::iter);
         let columns = columns.filter_map(|(_, column)| match column {
             TableColumn::Field(field) => Some(field.id),
             _ => None,
         });
-        let words = filter.chain(columns).filter_map(|column| match column {
+        filter.chain(columns)
+    }
+
+    /// The words about a child and its parents, in the filter or in the table.
+    fn words(self) -> Vec<FamilyWord> {
+        let words = self.fields().filter_map(|column| match column {
             Column::Family(word) => Some(word),
             _ => None,
         });

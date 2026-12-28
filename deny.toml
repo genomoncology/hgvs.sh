@@ -20,6 +20,11 @@ allow = [
     "Unlicense",
 ]
 
+# Ratatui's maps need it. The license is as permissive as MIT.
+[[licenses.exceptions]]
+crate = "foldhash"
+allow = ["Zlib"]
+
 [licenses.private]
 ignore = true
 

@@ -132,6 +132,10 @@ pub(crate) fn validation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Validatio
         let value = cx.string(x);
         obj.set(cx, "matchingName", value)?;
     }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
+    }
     Ok(obj)
 }
 
@@ -171,6 +175,14 @@ pub(crate) fn normalize_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::NormalizeR
     obj.set(cx, "leftBound", value)?;
     let value = cx.number(v.right_bound as f64);
     obj.set(cx, "rightBound", value)?;
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
+    }
     Ok(obj)
 }
 
@@ -218,6 +230,22 @@ pub(crate) fn g_to_c_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::GToCResult)
         let value = cx.string(x);
         obj.set(cx, "canonicalSet", value)?;
     }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.from_splice_site {
+        let value = cx.number(x as f64);
+        obj.set(cx, "fromSpliceSite", value)?;
+    }
+    if let Some(x) = v.gene_today {
+        let value = cx.string(x);
+        obj.set(cx, "geneToday", value)?;
+    }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
+    }
     Ok(obj)
 }
 
@@ -235,6 +263,14 @@ pub(crate) fn c_to_g_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::CToGResult)
     obj.set(cx, "hgvsG", value)?;
     let value = allele_key_to_js(cx, v.allele_key)?;
     obj.set(cx, "alleleKey", value)?;
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
+    }
     Ok(obj)
 }
 
@@ -263,6 +299,10 @@ pub(crate) fn c_to_p_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ProteinProjec
     if let Some(x) = v.location {
         let value = name_location_to_js(cx, x)?;
         obj.set(cx, "location", value)?;
+    }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
     }
     Ok(obj)
 }
@@ -380,6 +420,14 @@ fn transcript_name_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::TranscriptName)
         let value = name_location_to_js(cx, x)?;
         obj.set(cx, "location", value)?;
     }
+    if let Some(x) = v.from_splice_site {
+        let value = cx.number(x as f64);
+        obj.set(cx, "fromSpliceSite", value)?;
+    }
+    if let Some(x) = v.gene_today {
+        let value = cx.string(x);
+        obj.set(cx, "geneToday", value)?;
+    }
     Ok(obj)
 }
 
@@ -465,6 +513,18 @@ fn clin_var_submission_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ClinVarSubmission)
     Ok(obj)
 }
 
+fn somatic_only_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SomaticOnly)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.number(v.count as f64);
+    obj.set(cx, "count", value)?;
+    let value = cx.number(v.total as f64);
+    obj.set(cx, "total", value)?;
+    let value = cx.string(v.message);
+    obj.set(cx, "message", value)?;
+    Ok(obj)
+}
+
 fn clin_var_record_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ClinVarRecord)
     -> JsResult<'a, JsObject> {
     let obj = part(cx, v.more)?;
@@ -486,6 +546,10 @@ fn clin_var_record_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ClinVarRecord)
         let value = cx.number(x as f64);
         obj.set(cx, "submissionCount", value)?;
     }
+    if let Some(x) = v.somatic_only {
+        let value = somatic_only_to_js(cx, x)?;
+        obj.set(cx, "somaticOnly", value)?;
+    }
     Ok(obj)
 }
 
@@ -499,6 +563,10 @@ fn clin_var_partner_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ClinVarPartner)
     if let Some(x) = v.variant {
         let value = cx.string(x);
         obj.set(cx, "variant", value)?;
+    }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
     }
     Ok(obj)
 }
@@ -692,6 +760,14 @@ pub(crate) fn annotation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Annotatio
         let value = same_number_to_js(cx, *x)?;
         obj.set(cx, "sameNumberOnOtherBuild", value)?;
     }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.read_as {
+        let value = read_as_to_js(cx, *x)?;
+        obj.set(cx, "readAs", value)?;
+    }
     Ok(obj)
 }
 
@@ -727,6 +803,18 @@ fn dna_change_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::DnaChange)
     if let Some(x) = v.error {
         let value = problem_to_js(cx, x)?;
         obj.set(cx, "error", value)?;
+    }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.address_on_y {
+        let value = cx.string(x);
+        obj.set(cx, "addressOnY", value)?;
+    }
+    if let Some(x) = v.from_splice_site {
+        let value = cx.number(x as f64);
+        obj.set(cx, "fromSpliceSite", value)?;
     }
     Ok(obj)
 }
@@ -865,6 +953,16 @@ fn read_as_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ReadAs)
     Ok(obj)
 }
 
+fn stands_out_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::StandsOut)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.string(v.address);
+    obj.set(cx, "address", value)?;
+    let value = cx.string(v.because);
+    obj.set(cx, "because", value)?;
+    Ok(obj)
+}
+
 pub(crate) fn search_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SearchResult)
     -> JsResult<'a, JsObject> {
     let kind = cx.string(v.kind().to_string());
@@ -930,12 +1028,24 @@ pub(crate) fn search_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SearchResult)
         obj.set(cx, "genesWithoutCanonical", value)?;
     }
     if let Some(x) = v.clinvar {
-        let value = clin_var_to_js(cx, x)?;
+        let value = clin_var_to_js(cx, *x)?;
         obj.set(cx, "clinvar", value)?;
     }
     if let Some(x) = v.same_number_on_other_build {
         let value = same_number_to_js(cx, *x)?;
         obj.set(cx, "sameNumberOnOtherBuild", value)?;
+    }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.answer {
+        let value = stands_out_to_js(cx, *x)?;
+        obj.set(cx, "answer", value)?;
+    }
+    if let Some(x) = v.gene_today {
+        let value = cx.string(x);
+        obj.set(cx, "geneToday", value)?;
     }
     Ok(obj)
 }

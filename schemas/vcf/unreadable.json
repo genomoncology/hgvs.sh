@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Unreadables",
+  "description": "The lines that can't be read.",
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "first": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Unreadable"
+      }
+    }
+  },
+  "$comment": "A result from the local VCF reader.",
+  "required": [
+    "count",
+    "first"
+  ],
+  "$defs": {
+    "Unreadable": {
+      "description": "A line that can't be read.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "description": "Its place in the text of the file, counting from 1.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "reason"
+      ]
+    }
+  }
+}

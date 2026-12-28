@@ -315,7 +315,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -365,7 +366,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-3-15645186-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -405,7 +407,8 @@
         "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-103545078-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -445,7 +448,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-6-129192639-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -479,7 +483,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -512,7 +517,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.10:g.7131614_7132859del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -529,7 +535,8 @@
         "place": "not_exact"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000003.12:g.5349869_5396688del"
     },
     {
      "input": "NM_005235.2:c.83-200865_83-194068del",
@@ -568,7 +575,8 @@
         "place": "other_build"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.12:g.212318971_212325768del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -610,7 +618,8 @@
         "change": "NC_000012.12:g.1839550_1875410del"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.12:g.1839550_1875411delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -691,7 +700,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",
@@ -748,7 +758,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-4-3074911-A-C"
     },
     {
      "input": "NC_000021.9:g.45504520A>C",
@@ -800,7 +811,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     }
    ]
   },
@@ -872,7 +884,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-21-46924434-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -922,7 +935,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-3-15686693-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -962,7 +976,8 @@
         "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-103185525-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -1002,7 +1017,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-6-129513784-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -1036,7 +1052,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del?assembly=GRCh37"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -1069,7 +1086,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.9:g.7131625_7132870del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -1124,7 +1142,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.11:g.213183696_213190493del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -1167,7 +1186,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-2-10282454-T-C?transcripts=NM_182626.2"
     },
     {
      "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
@@ -1200,7 +1220,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.11:g.1948716_1984577delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -1281,7 +1302,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",
@@ -1343,7 +1365,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-4-3074911-A-C"
     },
     {
      "input": "NM_001379500.1:c.2832A>C",
@@ -1369,7 +1392,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -1395,7 +1419,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-3-15645186-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -1410,7 +1435,8 @@
         "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-103545078-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -1425,7 +1451,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-6-129192639-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -1440,7 +1467,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -1456,7 +1484,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.10:g.7131614_7132859del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -1471,7 +1500,8 @@
         "place": "not_exact"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000003.12:g.5349869_5396688del"
     },
     {
      "input": "NM_005235.2:c.83-200865_83-194068del",
@@ -1487,7 +1517,8 @@
         "place": "other_build"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.12:g.212318971_212325768del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -1512,7 +1543,8 @@
         "change": "NC_000012.12:g.1839550_1875410del"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.12:g.1839550_1875411delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -1567,7 +1599,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",
@@ -1593,7 +1626,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-4-3074911-A-C"
     },
     {
      "input": "NC_000021.9:g.45504520A>C",
@@ -1619,7 +1653,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     }
    ]
   },
@@ -1653,7 +1688,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-4-3076638-A-C"
     },
     {
      "input": "NM_001379500.1:c.2832A>C",
@@ -1679,7 +1715,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-21-46924434-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -1705,7 +1742,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-3-15686693-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -1720,7 +1758,8 @@
         "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-103185525-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -1735,7 +1774,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-6-129513784-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -1750,7 +1790,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del?assembly=GRCh37"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -1766,7 +1807,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.9:g.7131625_7132870del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -1798,7 +1840,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.11:g.213183696_213190493del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -1813,7 +1856,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-2-10282454-T-C?transcripts=NM_182626.2"
     },
     {
      "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
@@ -1829,7 +1873,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.11:g.1948716_1984577delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -1884,7 +1929,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",
@@ -1990,7 +2036,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -2046,7 +2093,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-3-15645186-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -2092,7 +2140,8 @@
         "change": "NC_000007.14:g.103545081_103545082insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-103545078-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -2138,7 +2187,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-6-129192639-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -2178,7 +2228,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -2217,7 +2268,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.10:g.7131614_7132859del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -2240,7 +2292,8 @@
         "place": "not_exact"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000003.12:g.5349869_5396688del"
     },
     {
      "input": "NM_005235.2:c.83-200865_83-194068del",
@@ -2285,7 +2338,8 @@
         "place": "other_build"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.12:g.212318971_212325768del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -2333,7 +2387,8 @@
         "change": "NC_000012.12:g.1839550_1875410del"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.12:g.1839550_1875411delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -2420,7 +2475,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",
@@ -2483,7 +2539,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-4-3074911-A-C"
     },
     {
      "input": "NC_000021.9:g.45504520A>C",
@@ -2541,7 +2598,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-21-45504520-A-C"
     }
    ]
   },
@@ -2619,7 +2677,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-21-46924434-A-C"
     },
     {
      "input": "NM_000060.4:c.1330G>C",
@@ -2675,7 +2734,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-3-15686693-G-C?transcripts=NM_000060.4"
     },
     {
      "input": "NM_005045.4:c.6523+43_6523+44insTACATTG",
@@ -2721,7 +2781,8 @@
         "change": "NC_000007.13:g.103185528_103185529insCAATGTA"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-103185525-A-ATACAATG"
     },
     {
      "input": "NM_000426.4:c.1609-41=",
@@ -2767,7 +2828,8 @@
         "place": "no_change"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-6-129513784-T-T"
     },
     {
      "input": "NM_000059.3:c.8633_8755del",
@@ -2807,7 +2869,8 @@
         "place": "none"
        }
       ]
-     }
+     },
+     "address": "/variant/NM_000059.3:c.8633_8755del?assembly=GRCh37"
     },
     {
      "input": "NM_000208.3:c.2683-542_2842+544del",
@@ -2846,7 +2909,8 @@
         "bases": 1226
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000019.9:g.7131625_7132870del?transcripts=NM_000208.3"
     },
     {
      "input": "NC_000003.12:g.5349869_5396688del",
@@ -2907,7 +2971,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000002.11:g.213183696_213190493del?transcripts=NM_005235.2"
     },
     {
      "input": "NM_182626.2:c.145T>C",
@@ -2956,7 +3021,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-2-10282454-T-C?transcripts=NM_182626.2"
     },
     {
      "input": "NM_172364.4:c.1720-74_2551+1189delinsTG",
@@ -2995,7 +3061,8 @@
         "place": "not_compared"
        }
       ]
-     }
+     },
+     "address": "/variant/NC_000012.11:g.1948716_1984577delinsCA?transcripts=NM_172364.4"
     },
     {
      "input": "NM_004333.6:c.1799T>A",
@@ -3082,7 +3149,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     },
     {
      "input": "NC_000004.12:g.3074911A>C",

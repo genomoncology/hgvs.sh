@@ -12,6 +12,8 @@ pub struct Held {
     pub numbers: Vec<f64>,
     /// Nobody can find out, so even whether there is a value is unknown.
     pub is_unknown: bool,
+    /// The word that says why there is no value, for a field that has such words.
+    pub without: Option<String>,
 }
 
 impl Held {
@@ -23,14 +25,15 @@ impl Held {
     }
 
     /// From an allele's reply, for a field that needs one.
-    pub fn in_reply(column: Column, reply: &AnnotationResult) -> Self {
+    /// `has_names` as for [`RowFilter::with_names`](super::RowFilter::with_names).
+    pub fn in_reply(column: Column, reply: &AnnotationResult, has_names: bool) -> Self {
         // A filter knows these by more than one name.
         let most = match column {
             Column::Transcript | Column::Protein => 1,
             _ => usize::MAX,
         };
         let mut held = Self::default();
-        for value in Reply::new(reply).values(column) {
+        for value in Reply::new(reply, has_names).values(column) {
             held.add(value, most);
         }
         if !held.texts.is_empty() || !held.numbers.is_empty() {
@@ -53,6 +56,7 @@ impl Held {
         match value {
             Value::Missing => {}
             Value::Unknown => self.is_unknown = true,
+            Value::Without { word, .. } => self.without = Some(word.to_owned()),
             Value::Flag(met) => add(if met { "yes" } else { "no" }),
             Value::Number(number) => self.numbers.push(number),
             Value::Text(text) => add(text),

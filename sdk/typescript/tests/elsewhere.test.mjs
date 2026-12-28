@@ -10,7 +10,7 @@ const recorded = loadConformance("elsewhere/replies.json");
 
 const handler = (call) => {
   const { variants, assembly } = JSON.parse(call.body);
-  const reply = call.path === "/annotate" ? recorded.annotate : recorded.search[assembly];
+  const reply = call.path === "/annotate" ? recorded.annotate : recorded.search[assembly ?? "GRCh38"];
   const results = variants.map((name) => reply.results.find(({ input }) => input === name));
   return { status: 200, body: { ...reply, results } };
 };

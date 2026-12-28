@@ -1,6 +1,6 @@
 //! Searching for a variant, and messages that name something the caller can use.
 
-use super::{Client, Failure, typed};
+use super::{Client, Failure, request_build, typed};
 use crate::{
     BatchItem, Problem, SearchBatchRequest, SearchBatchResponse, SearchRequest, SearchResponse,
     SearchResult, ValidationIssue, ValidationResult,
@@ -131,16 +131,17 @@ impl Client {
     }
 
     /// List what a gene and protein change, or a paper's spelling of a variant, can mean.
-    /// It never chooses between several DNA changes.
+    /// The service lists every DNA change and gives its reason in `result.answer` when one stands out.
     pub fn search(&self, request: impl Into<SearchRequest>) -> Result<SearchResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireSearchRequest {
             variant: name,
             assembly,
         };
-        let valid = |answer: &SearchResponse| answer.result.matches(name, assembly);
+        let valid = |answer: &SearchResponse| answer.result.matches(name, expected);
         let mut answer = self
             .post(&self.search_endpoint, &wire, valid)
             .map_err(|failure| typed::refused(self.explain_missing(failure), &request.variant))?;
@@ -184,14 +185,19 @@ impl Client {
         let request = request.into();
         let names_build = self.names_build(request.assembly.as_deref());
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireSearchBatchRequest { variants, assembly };
-                let valid = |reply: &SearchBatchResponse| reply.matches(variants, assembly);
+                let valid = |reply: &SearchBatchResponse| reply.matches(variants, expected);
                 let reply = client
                     .post(&client.search_endpoint, &chunk, valid)
                     .map_err(|failure| client.explain_missing(failure))?;

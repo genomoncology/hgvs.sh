@@ -55,9 +55,11 @@ pub(super) fn root_after_help() -> String {
     }
     out
 }
-pub(super) const INFO: &str = "Examples
+pub(super) const INFO: &str = "Read the limit from your service.
+
+Examples
   hgvs info
-    Example limit: max_batch_size          25
+    Example limit: max_batch_size          500
   hgvs --json info
     Example transport list: \"transports\":[\"json\"]";
 pub(super) const GENE: &str = "Examples
@@ -111,14 +113,14 @@ pub(super) const TRANSCRIPTS: &str = "Examples
 pub(super) const SEARCH: &str = "Examples
   hgvs search 'BRAF V600E'
     ClinVar May 2026
-    BRAF V600E    BRAF    NM_004333.6:c.1799T>A    NP_004324.2:p.(Val600Glu)    NC_000007.14:g.140753336A>T    ClinVar 13961    [germline: ...]    45 submissions
+    BRAF V600E    BRAF    NM_004333.6:c.1799T>A    NP_004324.2:p.(Val600Glu)    NC_000007.14:g.140753336A>T    ClinVar 13961    [germline: ...]    15 of 21 submissions: somatic, not inherited    45 submissions    answer: the only change of a single base, and ClinVar has a record of it
     BRAF V600E    BRAF    NM_004333.6:c.1799_1800delinsAA    NP_004324.2:p.(Val600Glu)    NC_000007.14:g.140753335_140753336delinsTT    ClinVar no match
   hgvs search 'KCND3:c.1798G>A (p.Gly600Arg)'
     KCND3:c.1798G>A (p.Gly600Arg)    read as NM_001378969.1:c.1798G>A on GRCh38    the gene's default transcript, and the paper may mean another    the protein name agrees
   hgvs --tsv search -f names-from-a-paper.txt
-    Writes a row for each candidate, with the name as you typed it in every row.
+    Reads your file of names, one per line. Writes one row per candidate.
 
-Several DNA changes can give one protein change. A search lists those that we found and never chooses one. An X, as in KRAS G12X, can mean a stop or any change, and both are listed.
+Several DNA changes can give one protein change. A search lists them all. When one stands out, the service marks it with “answer” and says why. Read the reason before deciding. An X, as in KRAS G12X, can mean a stop or any change, and both are listed.
 A paper's spelling of one variant gives that variant, and says which transcript and assembly it was read on, and which parts of the text weren't compared.
 Annotate stays strict and takes exact names only.
 ClinVar no match means that ClinVar has nothing on this exact change in the month on the first line. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.";
@@ -126,7 +128,7 @@ pub(super) const ANNOTATE: &str = "Examples
   hgvs annotate 'chr7|140753336|A|T'
     ClinVar May 2026
     chr7|140753336|A|T    BRAF    NM_004333.6:c.1799T>A    NP_004324.2:p.(Val600Glu)    exon 15/18    [canonical, mane_select]    ENST00000646891.2
-    chr7|140753336|A|T    ClinVar 13961    [germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]
+    chr7|140753336|A|T    ClinVar 13961    [germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]    15 of 21 submissions: somatic, not inherited
   hgvs annotate 'chr7|140753336|A|T' --transcripts all --fields names
     Returns every overlapping transcript with protein predictions and exon/intron locations.
 
@@ -142,19 +144,25 @@ pub(super) const MAN: &str = "Examples
 pub(super) const COMPLETIONS: &str = "Examples
   hgvs completions bash > hgvs.bash
   hgvs completions zsh > _hgvs";
-pub(super) const VCF: &str = "Examples
+pub(super) const VCF: &str = "Use your own VCF, trio and matching pedigree, or tumor and normal pair. Replace the paths and sample names.
+
+Examples
   hgvs vcf sample.vcf.gz
-    {\"row\":1,\"chrom\":\"chr7\",\"pos\":140753336,\"id\":\".\",\"ref\":\"A\",\"alts\":[{\"alt\":\"T\",\"status\":\"ok\",\"result\":{...}}]}
+    {\"row\":1,\"chrom\":\"chr7\",\"pos\":140753336,\"id\":\".\",\"ref\":\"A\",\"alts\":[{\"alt\":\"T\",\"status\":\"ok\",\"result\":{...},\"warnings\":\"15 of 21 submissions: somatic, not inherited\"}]}
   hgvs vcf sample.vcf --out-format vcf -o annotated.vcf
     Writes the original header and rows with HGVS_status and requested INFO keys.
   hgvs vcf sample.vcf.gz --out-format vcf -o annotated.vcf.gz
     Writes the same as block gzip, which tabix and bcftools read, because the name ends in .gz.
   hgvs vcf --filter 'pass and depth >= 20 and gq >= 30' sample.vcf.gz
     Looks up only the rows that pass, and lists the alleles that did in \"matched\".
+  hgvs vcf --filter 'pass and depth >= 20' --why 'chr7:140,753,336 A>T' sample.vcf.gz
+    Shows what hides this variant, or what lies nearby. A gene search looks up the file. Add --no-lookup for a local question by row or place.
   hgvs vcf --filter 'gq >= 30 and clinvar has (\"Pathogenic\", \"Likely pathogenic\")' sample.vcf.gz
     Looks up the alleles that the sample carries on rows with a gq of at least 30, and returns those that ClinVar calls either, or both.
   hgvs vcf --filter 'genotype = hom and not chromosome in (X, Y)' --no-lookup --tsv sample.vcf.gz
     Contacts no service.
+  hgvs vcf sample.vcf.gz --columns gene,position,id,depth,clinvar,releases -o findings.xlsx
+    Writes an Excel table. Gene names and IDs stay text. Numbers that Excel would round stay text too.
   hgvs vcf --sort 'gene, quality desc' --tsv sample.vcf.gz
     Writes the table by gene, with the best quality first in each.
   hgvs vcf --filter 'gene in (BRAF, KRAS, TP53)' --sort 'gene, quality desc' --columns gene,hgvs_c,protein,clinvar,quality,depth,genotype --tsv sample.vcf.gz
@@ -163,23 +171,31 @@ pub(super) const VCF: &str = "Examples
     Reads the father's own genotype and quality. The first genotype is the child's.
   hgvs vcf --ped family.ped --filter 'new_in_child and well_read' --no-lookup family.vcf.gz
     Finds what the child has and neither parent does, where all three were read well.
+  hgvs vcf --ped family.ped --filter 'pass and two_hits' --json family.vcf.gz
+    Lists each matching allele's partners by original row number and change.
   hgvs vcf --tumor T1 --normal N1 --filter 'alt_reads >= 10 and normal.alt_reads = 0 and normal.depth >= 20' --no-lookup pair.vcf.gz
     Compares the tumor's reads with the normal's.
+  hgvs vcf --filter 'caller_somatic' --no-lookup pair.vcf.gz
+    Lists changes the caller passed as somatic in a tumor and normal pair. Use 'caller_somatic = missing' where the caller, pair or decision is unclear.
 
 A filter joins conditions with and, or, not and brackets. Not binds first, then and, then or. Compare with = != < <= > >=, a range such as position in 100..200, or a list such as chromosome in (17, X). Upper and lower case are the same. Put text with spaces or other signs in double quotes. Run hgvs filter-fields for the fields.
-Every condition must hold for the same alternate allele. An allele the filter rules out is never looked up. A value missing from the file, or a lookup that fails, makes a condition unknown. Such an allele is no match. The summary counts them and says why, and --keep-unknown returns them. Without that option an allele that no lookup could turn into a match isn't looked up, so their count can be an upper limit, and the summary says so. Any field = missing finds the gaps.
+Every condition must hold for the same alternate allele. An allele the filter rules out is never looked up. A value missing from the file, or a lookup that fails, makes a condition unknown. Such an allele is no match. The summary counts them and says why, and --keep-unknown returns them. Without that option an allele that no lookup could turn into a match isn't looked up, so their count can be an upper limit, and the summary says so. For single-row fields, = missing finds the gaps.
 A filter that asks about a gene, consequence, transcript, protein or ClinVar considers only the alleles that the sample carries, and the summary counts the others. Asking for genotype = ref, genotype = missing or genotype = any turns that off; another person's any, such as father.genotype = any, doesn't.
 Such a filter looks at the transcripts that --transcripts asks for, and at all of them for a gene that has no canonical one. A filter that names a transcript looks at every transcript. The output shows what --transcripts asks for either way.
 hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros.
 In a family's or a tumor's file, put child, father, mother, tumor or normal and a dot in front of depth, gq, genotype, allele_fraction, caller_fraction or alt_reads for that person's value. Without a name in front it is the child's or the tumor's, or that of --sample. Say who is who with --child, --father and --mother, with --tumor and --normal, or with --ped. Otherwise the file's header may say so: ##PEDIGREE, or the ##tumor_sample and ##normal_sample of Mutect2. Nothing is guessed from the order of the samples or from their names. Options, PED file and header must agree, and the summary says whose values were read and who said so.
-new_in_child, both_copies, x_from_mother and well_read ask about a child and both parents at once. They follow the child's sex on X and Y, so give it with --sex or --ped. Any of them = missing finds the rows where nobody can say. If one of them is in the question, the summary counts the places where the child's genotype can't come from these parents, says how many rows aren't well read, and what well_read means.
+new_in_child, both_copies, x_from_mother, two_hits and well_read ask about a child and both parents at once. They follow the child's sex on X and Y, so give it with --sex or --ped. Except for two_hits, adding = missing finds the rows where nobody can say. If one of them is in the question, the summary counts the places where the child's genotype can't come from these parents, says how many rows aren't well read, and what well_read means.
+two_hits finds two different changes in one gene on opposite copies in the child. It sends coordinates to the service for gene names. Use it alone or with and. Both changes must pass the other conditions. With --counts, two_hits.count counts matching alleles and two_hits.unknown counts those that could not be decided, including missing genes. With two_hits, only whole and total keep their filters because another condition would retest both partners.
 If no lookup finds a gene or transcript that the filter names, the summary says so. It may be misspelled, or have no variant among those looked up.
 A consequence also goes by its Sequence Ontology name, such as missense_variant or stop_gained. consequence = unknown finds refused, failed or skipped lookups (distinct from missing); a variant can match consequence = missense and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match, unlike a variant the filter couldn't judge (alleles_unknown).
 With = and in, write a ClinVar classification in full. With has, name one of its terms or a list of them: clinvar has Pathogenic also finds \"Pathogenic/Likely pathogenic\", \"Pathogenic; drug response\" and \"Pathogenic, low penetrance\". It never finds a conflicting classification or a risk allele alone. A word that ClinVar doesn't use is refused, and hgvs filter-fields lists its terms.
+clinvar = missing finds every variant without a classification of its own. clinvar = \"No record\", \"Only together with others\", \"As the haplotype\" and the other words that hgvs filter-fields lists for no value find those of one kind. If the service can't tell whether ClinVar has a variant in another record, the word is \"None found\", and whether it has \"No record\" is unknown.
+gnomad_any_group_af gives the highest frequency across all nine groups with at least 2,000 alleles each. gnomad_any_group names the group for a positive frequency. A tie favors a group that rare counts.
 rare is short for gnomad_max_af < 0.01 or gnomad_max_an < 2000, and unknown where neither is true and either is missing or unknown. Those two don't look at Finnish, Ashkenazi Jewish and remaining people; gnomad_left_out_af has theirs.
-With --tsv there is one line for each allele that matches, or one per transcript if it has several. --keep-unknown adds those that couldn't be judged. The matched column answers for its own line: yes, unknown, or no for a transcript that doesn't meet the filter itself. JSON and VCF output keep the whole row and answer for the whole allele.
+With --tsv or Excel output there is one line for each allele that matches, or one per transcript if it has several. --keep-unknown adds those that couldn't be judged. The matched column answers for its own line: yes, unknown, or no for a transcript that doesn't meet the filter itself. JSON and VCF output keep the whole row and answer for the whole allele.
 --sort takes fields with commas between them, each with asc (the default) or desc after it. The later ones settle ties, and then the file's order does. A missing value comes last either way. A table sorts its own lines. A JSON row with several alleles goes where the first of those that the filter kept belongs. VCF output keeps the file's order. The results wait in memory, and nothing is written until the whole file is read. A whole genome of 4 million rows takes about 1.2 GB as JSON with --no-lookup, and several times more with a lookup.
---columns names the columns of a table, with commas between them. It takes the fields of a filter and the headers of a full table, and the header is the name as you type it. Only what the columns, the filter and the sort need is looked up, and nothing at all if the file has it. Without --columns a table has every column, and then each field of the file that the filter or the sort names.
+--columns names the columns of a table, with commas between them. It takes the fields of a filter and the headers of a full table, and the header is the name as you type it. Only what the columns, the filter and the sort need is looked up, and nothing at all if the file has it. Without --columns a table includes the file fields that the filter or sort names. After a lookup the last column is warnings. With --columns, include warnings to see the service's sentences beside the values.
+An Excel sheet holds 1,048,575 data rows plus the heading. For more rows use --tsv. Save to a file with -o to keep the previous file until the whole workbook is ready.
 In VCF output HGVS_status is ok or not_looked_up for an allele, and a failed one reads HGVS_status=error:CODE.
 In VCF output the header line ##HGVS_clinvar_release names ClinVar's month, and HGVS_clinvar_status says where ClinVar has an allele that has no record of its own, such as Only%20together%20with%20others. Other alleles don't have it.
 In VCF output a filter adds HGVS_matched: 1 for an allele that meets it, 0 for one that doesn't, '.' for unknown.
@@ -187,7 +203,9 @@ Plain text, gzip and block gzip are detected from the first bytes. Pass '-' to r
 Mitochondrial rows are looked up only on NC_012920.1, which has 16,569 bases. If the header gives no length, GRCh37 looks up MT and skips M and chrM, because hg19 files use those names for an older sequence.
 In VCF output, '|' separates entries for one allele and '&' separates values within one entry (literal '|' is %7C, '&' is %26).
 The default selection asks for names and clinvar on canonical transcripts. Use -q to hide the stderr summary. What the result lacks is said all the same, such as how many rows nobody could judge.";
-pub(super) const TABLE: &str = "Examples
+pub(super) const TABLE: &str = "Replace the example paths with your own table or supplement.
+
+Examples
   hgvs table variants.csv -o checked.csv
     Writes the same table with thirteen columns behind it, from hgvs_status to hgvs_data.
   hgvs table supplement.xlsx -o checked.xlsx
@@ -196,6 +214,8 @@ pub(super) const TABLE: &str = "Examples
     Reads a table about one gene, which names the gene in its title only.
   hgvs table variants.csv --dry-run
     Shows the columns and the names, and sends nothing.
+  hgvs table variants.jsonl --dry-run
+    Reads JSON Lines (.jsonl or .ndjson), one object per line. The keys form row 1.
 
 Reads Excel (.xlsx and .xlsm), CSV and TSV, and tells them apart by content. Every row and every cell stays as it was. In an Excel file so do the other sheets, colors, widths, formulas, filters and comments: only cells are added, to the right of the table. Without -o, or into a .csv or .tsv file, an Excel table is written as text.
 An Excel file can have several sheets. The one with the most DNA changes is taken unless --sheet names another, and hidden rows are looked up too. A sheet name counts as a title, so of two sheets with places, hg19 and hg38, the one with the build that is asked for is taken. If a name stands in a cell with raised or lowered text, such as a footnote mark, its row is to check. A table that has no room for the new columns is refused before anything is sent. A merged gene counts for each of its rows. Links to other files are never followed.
@@ -214,6 +234,27 @@ pub(super) const FILTER_FIELDS: &str = "Examples
 
 The fields work with --filter and --columns, and most numbers, the chromosome and the gene with --sort. The names at the end work with --columns only.
 Works without a file or a connection.";
+pub(super) const VIEW: &str = "Use your own folder, VCF and pedigree in these examples.
+
+Examples
+  hgvs view
+    Shows the folders, VCF files and tables that are here.
+  hgvs view runs/2026-12
+  hgvs view family.vcf.gz
+  hgvs view --lookup family.vcf.gz
+    Looks up variants from the start.
+  hgvs view --ped family.ped family.vcf.gz
+    Shows who in the family carries what.
+  hgvs view supplement.xlsx
+    Shows which column is which, then what came of each row.
+
+It never changes the file that you open. Nothing leaves this computer until you say yes, with l and then y or with --lookup. Then the service gets the chromosome, position, bases and genome build of variants, and never names, genotypes or notes. A yes holds until you quit. Of a table it gets the genes, transcripts and changes, and never another cell. If you choose other columns or another build, a table asks again before anything new goes out.
+Keys: arrows, PgUp, PgDn, Home and End move, Enter opens, Esc leads back, / narrows a folder or finds a row, place or looked-up gene, ? shows all keys, q quits.
+If a filter hides a variant, / shows why. Enter removes the unmet conditions and Esc restores the filter.
+In a file: f filters, o sorts by the underlined column, c chooses columns, x clears the filter, l looks variants up, n writes a note, N lists only the rows with one, s saves the rows and the notes in a new file, and y shows the hgvs vcf command that finds the same rows and copies it.
+In a table (CSV, TSV, Excel or JSON Lines): the left and right arrows change which column is which and the genome build, x guesses again, and l says exactly which names go to the service and asks. Then n writes what a row should say and looks up only that row, x takes that back, c leads back to the columns, and s saves the table as hgvs table does.
+With a family, or a tumor and its normal: w says who is who, 1 to 9 choose a part of the circles, Tab leads to the questions and charts, v hides the circles, and Esc shows everybody again.
+Set NO_COLOR for a screen without colors. In a pipe, use hgvs vcf instead.";
 pub(super) const SHELL: &str = "Examples
   hgvs shell
     hgvs [GRCh38] > chr7|140753336|A|T
@@ -222,7 +263,7 @@ pub(super) const SHELL: &str = "Examples
 
 Type a variant to run the active verb (annotate by default), a lookup command such as c-to-p, or :help for session commands.
 With no selection override, annotate asks for names and clinvar on canonical transcripts.
-Variants can be sensitive: history stays in memory only unless --save-history is passed (mode 0600 in $XDG_STATE_HOME/hgvs/history).";
+Variants can be sensitive. History stays in memory unless you pass --save-history. New history files are private (mode 0600 on Unix).";
 pub(super) const CONFIG: &str = "Examples
   hgvs config show
   hgvs --json config show

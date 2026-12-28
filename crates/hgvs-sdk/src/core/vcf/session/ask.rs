@@ -19,21 +19,25 @@ const FIELDS: [&str; 2] = ["names", "clinvar"];
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct Ask {
-    filter: Option<String>,
+    capabilities: Option<Capabilities>,
+    #[serde(skip)]
+    pub(crate) combinations: bool,
+    pub(crate) filter: Option<String>,
     left_out_by_share: bool,
-    sort: Option<String>,
-    sample: Option<String>,
+    pub(crate) sort: Option<String>,
+    pub(crate) sample: Option<String>,
+    first_sample: bool,
     /// The text of a PED file.
-    ped: Option<String>,
-    roles: Roles,
-    keep_unknown: bool,
+    pub(crate) ped: Option<String>,
+    pub(crate) roles: Roles,
+    pub(crate) keep_unknown: bool,
     transcripts: Option<Scope>,
-    columns: Option<Vec<String>>,
+    pub(crate) columns: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
-enum Scope {
+pub(super) enum Scope {
     Word(String),
     List(Vec<String>),
 }
@@ -41,8 +45,8 @@ enum Scope {
 /// Why something can't be done, in the words of the command.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Fault {
-    pub(super) code: String,
-    pub(super) message: String,
+    pub code: String,
+    pub message: String,
     #[serde(flatten)]
     place: Option<FilterError>,
     #[serde(flatten)]
@@ -114,8 +118,78 @@ pub fn write(condition: &Simple) -> Result<String, Fault> {
     line.map_err(|error| Fault::at("invalid_filter", error))
 }
 
-fn read_sort(line: &str) -> Result<SortOrder, Fault> {
+pub(super) fn read_sort(line: &str) -> Result<SortOrder, Fault> {
     SortOrder::parse(line).map_err(|error| Fault::at("invalid_sort", error))
+}
+
+/// What the service offers for the build being read. Without this answer nothing is presumed absent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Capabilities {
+    pub assembly: String,
+    pub gnomad: bool,
+    pub hemizygotes: bool,
+    /// Whether it has ClinVar's list of names. A page that doesn't know leaves it out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub combinations: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub over_header: bool,
+}
+
+fn check_build(build: &str) -> Result<(), Fault> {
+    if BUILDS.contains(&build) {
+        Ok(())
+    } else {
+        Err(Fault::new(
+            "usage",
+            &format!("The build is one of {}.", BUILDS.join(" and ")),
+        ))
+    }
+}
+
+native_only! {
+    impl Capabilities {
+        /// Only the build is known.
+        pub(crate) fn of(assembly: String) -> Self {
+            Self { assembly, gnomad: true, hemizygotes: true, combinations: false, over_header: false }
+        }
+    }
+}
+
+impl Capabilities {
+    pub(super) fn check(
+        &self,
+        filter: Option<&Filter<Column>>,
+        sort: Option<&SortOrder>,
+    ) -> Result<(), Fault> {
+        check_build(&self.assembly)?;
+        for field in COLUMNS {
+            let column = field.id;
+            if !column.is_frequency()
+                || self.gnomad && (column != Column::GnomadHemi || self.hemizygotes)
+            {
+                continue;
+            }
+            let same = |c| c == column;
+            let code = if filter.is_some_and(|f| f.names(&same)) {
+                "invalid_filter"
+            } else if sort.is_some_and(|o| o.names(&same)) {
+                "invalid_sort"
+            } else {
+                continue;
+            };
+            let name = if column == Column::Rare {
+                "population frequencies"
+            } else {
+                field.name
+            };
+            return Err(Fault::new(
+                code,
+                &format!("This service has no {name} for {} files.", self.assembly),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// Somebody whose role is known.
@@ -123,7 +197,7 @@ fn read_sort(line: &str) -> Result<SortOrder, Fault> {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Known {
     #[serde(flatten)]
-    person: Person,
+    pub(super) person: Person,
     /// The PED file marks the person as affected.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     affected: bool,
@@ -135,6 +209,7 @@ pub(super) struct Known {
 #[derive(Debug, Default)]
 pub(super) struct Crew {
     pub(super) cast: Cast,
+    pairs: bool,
     pub(super) people: Vec<Known>,
     /// Whoever could be the child.
     pub(super) children: Vec<Child>,
@@ -167,7 +242,17 @@ impl Crew {
         others.sort_unstable();
         others.dedup();
         others.retain(|place| Some(*place) != own);
-        Keep { own, others }
+        let phase = self
+            .cast
+            .trio()
+            .filter(|_| self.pairs)
+            .and_then(|trio| trio.child_place(own));
+        Keep {
+            own,
+            others,
+            phase,
+            caller: self.cast.caller,
+        }
     }
 
     pub(super) fn who(&self) -> Who<'_> {
@@ -193,10 +278,10 @@ pub struct Named {
 pub(super) struct Plans {
     ask: Ask,
     pub(super) named: Named,
-    filter: Option<Filter<Column>>,
+    pub(super) filter: Option<Filter<Column>>,
     order: Option<SortOrder>,
     columns: Option<TableColumns>,
-    sample: Option<String>,
+    pub(super) sample: Option<String>,
     ped: Option<Ped>,
     keep_unknown: bool,
     transcripts: Transcripts,
@@ -235,21 +320,19 @@ impl Plans {
         if named.over_header && named.assembly.is_none() {
             return Err(usage("overHeader needs an assembly."));
         }
-        if let Some(build) = &named.assembly
-            && !BUILDS.contains(&build.as_str())
-        {
-            return Err(usage(&format!(
-                "The build is one of {}.",
-                BUILDS.join(" and ")
-            )));
+        if let Some(build) = &named.assembly {
+            check_build(build)?;
         }
         let filter = ask.filter.as_deref().map(read_filter).transpose()?;
         let order = ask.sort.as_deref().map(read_sort).transpose()?;
         let columns = ask.columns.map(|names| names.join(","));
         let columns = columns.as_deref().map(TableColumns::parse).transpose();
         let columns = columns.map_err(|error| Fault::at("invalid_columns", error))?;
-        if filter.is_none() && ask.left_out_by_share {
-            return Err(usage("leftOutByShare needs a filter."));
+        if ask.left_out_by_share {
+            let line = filter
+                .as_ref()
+                .ok_or_else(|| usage("leftOutByShare needs a filter."))?;
+            super::super::check_share_filter(line).map_err(usage)?;
         }
         if filter.is_none() && columns.as_ref().is_some_and(TableColumns::needs_filter) {
             return Err(usage(NOTHING_MATCHED));
@@ -341,8 +424,39 @@ impl Plans {
         })
     }
 
+    /// Resolve a new question once. Counts and saves inherit the same explicit sample.
+    pub(super) fn resolve(&mut self, header: &Header) -> Result<(Plan, Crew), Fault> {
+        let first = std::mem::take(&mut self.ask.first_sample);
+        let mut crew = self.crew(header);
+        if first
+            && let Err(fault) = &crew
+            && let Some(PeopleFault::SeveralSamples { .. }) =
+                fault.people.as_ref().and_then(|p| p.why.as_ref())
+            && let Some((_, name)) = header.first_sample()
+        {
+            self.sample = Some(name.clone());
+            self.ask.sample.clone_from(&self.sample);
+            crew = self.crew(header);
+        }
+        let crew = crew?;
+        Ok((self.plan(header, &crew.cast)?, crew))
+    }
+
     /// Whose values to read in the file with this header.
     pub(super) fn crew(&self, header: &Header) -> Result<Crew, Fault> {
+        if let Some(service) = &self.ask.capabilities {
+            let actual = self.build(header)?;
+            if service.assembly != actual {
+                return Err(Fault::new(
+                    "assembly_conflict",
+                    &format!(
+                        "The service information is for {}, but the reader uses {actual}.",
+                        service.assembly
+                    ),
+                ));
+            }
+            service.check(self.filter.as_ref(), self.order.as_ref())?;
+        }
         let people = self.people(header)?;
         let reads = Reads {
             filter: self.filter.as_ref(),
@@ -364,6 +478,10 @@ impl Plans {
             person: person.clone(),
         });
         Ok(Crew {
+            pairs: self
+                .filter
+                .as_ref()
+                .is_some_and(|filter| filter.names(&Column::two_hits)),
             people: known.collect(),
             children: people.children().to_vec(),
             unclear: people.unclear().to_vec(),
@@ -390,6 +508,7 @@ impl Plans {
         let selection = self.filter.clone().map(|filter| {
             let samples = cast.samples().to_vec();
             let mut rows = Selection::new(cast.filter(filter), samples, self.keep_unknown);
+            rows.filter = rows.filter.with_names(self.has_names());
             if self.ask.left_out_by_share {
                 rows = rows.left_out_by_share();
             }
@@ -421,6 +540,12 @@ impl Plans {
         })
     }
 
+    /// Whether the service has ClinVar's list of names, as far as the page said.
+    pub(super) fn has_names(&self) -> bool {
+        let service = self.ask.capabilities.as_ref();
+        self.ask.combinations || service.is_some_and(|service| service.combinations)
+    }
+
     /// Whether the filter or the sort names how common a variant is.
     fn reads_gnomad(&self) -> bool {
         let (filter, order) = (self.filter.as_ref(), self.order.as_ref());
@@ -435,7 +560,19 @@ impl Plans {
         header: &Header,
         cast: &Cast,
         column: Column,
-    ) -> Result<Plan, Fault> {
+        name: &str,
+    ) -> Result<(Plan, Column), Fault> {
+        // A menu can be the first question about a sample or the family. Resolve it
+        // like a count, but leave the condition itself out of the selection below.
+        let crew;
+        let cast = if column.is_sample() || matches!(column, Column::Family(_) | Column::Of(..)) {
+            let reads = format!("{name} = missing");
+            let within = self.ask.filter.as_deref().unwrap_or_default();
+            crew = self.counting(&reads, within)?.crew(header)?;
+            &crew.cast
+        } else {
+            cast
+        };
         let filter = self.filter.as_ref();
         let others = filter.map_or_else(Filter::everything, |filter| {
             if self.ask.left_out_by_share {
@@ -449,7 +586,8 @@ impl Plans {
         if self.ask.left_out_by_share {
             rows = rows.left_out_by_share();
         }
-        rows.filter = rows.filter.beside(column);
+        let column = cast.column(column);
+        rows.filter = rows.filter.with_names(self.has_names()).beside(column);
         let question = Question::new(
             self.fields(),
             self.transcripts.clone(),
@@ -457,7 +595,7 @@ impl Plans {
             None,
             true,
         );
-        Ok(Plan {
+        let plan = Plan {
             family: None,
             shares: Vec::new(),
             selection: Some(rows),
@@ -468,15 +606,25 @@ impl Plans {
                 Err(fault) if column.reply_field().is_some() => return Err(fault),
                 build => build.ok(),
             },
-        })
+        };
+        Ok((plan, column))
     }
 
-    /// The build of the file: the one that a person named, or else the one that its header shows.
     fn build(&self, header: &Header) -> Result<String, Fault> {
+        Ask::file_build(header, self.named.assembly.as_deref())
+    }
+}
+
+impl Ask {
+    /// Resolve a build from the VCF and the caller's explicit choice.
+    pub(crate) fn file_build(header: &Header, named: Option<&str>) -> Result<String, Fault> {
         let conflict = |message: String| Fault::new("assembly_conflict", &message);
         let fits = |build: &str, named| header.check_assembly(build, named);
-        if let Some(build) = &self.named.assembly {
-            return fits(build, true).map(|()| build.clone()).map_err(conflict);
+        if let Some(build) = named {
+            check_build(build)?;
+            return fits(build, true)
+                .map(|()| build.to_owned())
+                .map_err(conflict);
         }
         if let Some(build) = BUILDS.iter().find(|build| fits(build, false).is_ok()) {
             return Ok((*build).to_owned());
@@ -494,5 +642,34 @@ impl Plans {
             BUILDS.join(" or ")
         );
         Err(Fault::new("assembly_needed", &message))
+    }
+}
+
+native_only! {
+    impl Ask {
+        /// Refuse what the service doesn't have.
+        pub(crate) fn has(&mut self, service: Capabilities) {
+            self.capabilities = Some(service);
+        }
+
+        pub(crate) fn choose_transcripts(&mut self, transcripts: Transcripts) {
+            self.transcripts = Some(match transcripts {
+                Transcripts::List(names) => Scope::List(names),
+                other => Scope::Word(other.to_string()),
+            });
+        }
+        /// A view requiring only file fields, before any requests are allowed.
+        pub(crate) fn local(transcripts: &Transcripts) -> Self {
+            let mut ask = Self {
+                columns: Some(
+                    ["chromosome", "position", "ref", "alt"]
+                        .map(String::from)
+                        .to_vec(),
+                ),
+                ..Self::default()
+            };
+            ask.choose_transcripts(transcripts.clone());
+            ask
+        }
     }
 }

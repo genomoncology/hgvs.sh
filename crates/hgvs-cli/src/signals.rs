@@ -1,6 +1,12 @@
 //! Cooperative Ctrl-C handling and interruptible execution of blocking HTTP and stdin work.
 
 use hgvs_sh::Client;
+#[cfg(unix)]
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+#[cfg(unix)]
+use signal_hook::consts::{SIGCONT, SIGHUP, SIGTERM, SIGTSTP};
+#[cfg(unix)]
+use std::sync::Arc;
 use std::{
     io::{self, Read},
     sync::{
@@ -13,24 +19,25 @@ use std::{
 };
 
 const TICK_INTERVAL: Duration = Duration::from_millis(50);
-const STDIN_POLL_INTERVAL: Duration = Duration::from_millis(25);
-const STDIN_CHUNK_BYTES: usize = 64 * 1024;
-const STDIN_CHANNEL_CAP: usize = 4;
-const STDIN_THREAD_STACK_BYTES: usize = 256 * 1024;
-
 static INSTALL_ONCE: Once = Once::new();
 static SHELL_MODE: AtomicBool = AtomicBool::new(false);
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 static COMMAND_HITS: AtomicUsize = AtomicUsize::new(0);
-static ACTIVE: Mutex<Option<Client>> = Mutex::new(None);
+static ACTIVE: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
 
 pub(super) struct Active;
 
 pub(super) fn watch(client: &Client) -> Active {
-    *ACTIVE.lock().unwrap_or_else(PoisonError::into_inner) = Some(client.clone());
+    let client = client.clone();
+    on_interrupt(move || client.close())
+}
+
+pub(super) fn on_interrupt(stop: impl Fn() + Send + 'static) -> Active {
+    let mut active = ACTIVE.lock().unwrap_or_else(PoisonError::into_inner);
     if is_interrupted() {
-        client.close();
+        stop();
     }
+    *active = Some(Box::new(stop));
     Active
 }
 impl Drop for Active {
@@ -52,12 +59,12 @@ pub(super) fn install() {
                 }
             }
             INTERRUPTED.store(true, Ordering::Release);
-            if let Some(client) = ACTIVE
+            if let Some(stop) = ACTIVE
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
             {
-                client.close();
+                stop();
             }
         });
     });
@@ -107,143 +114,97 @@ pub(super) fn run_interruptible<T: Send + 'static>(
     }
 }
 
-enum StdinKind {
-    Channel {
-        data_rx: mpsc::Receiver<io::Result<(Vec<u8>, usize)>>,
-        free_tx: mpsc::SyncSender<Vec<u8>>,
-        current: Option<(Vec<u8>, usize, usize)>,
-        eof: bool,
-    },
-    Direct(io::StdinLock<'static>),
+pub(super) fn interruptible_stdin() -> impl Read {
+    hgvs_sh::vcf_stream::interruptible(io::stdin(), is_interrupted)
+        .unwrap_or_else(|_| Box::new(io::stdin().lock()))
 }
 
-/// Standard input reader that returns an error promptly after Ctrl-C instead of
-/// staying blocked inside an `SA_RESTART` read syscall.
-pub(super) struct InterruptibleStdin {
-    kind: StdinKind,
+/// What the system says to a program that has the whole terminal, beside Ctrl-C.
+pub(super) struct Told {
+    #[cfg(unix)]
+    ends: Vec<(u8, Arc<AtomicBool>)>,
+    #[cfg(unix)]
+    pauses: Arc<AtomicBool>,
+    #[cfg(unix)]
+    is_back: Arc<AtomicBool>,
 }
 
-fn interrupted_io_error() -> io::Error {
-    io::Error::other("interrupted by Ctrl-C")
-}
+#[cfg(unix)]
+impl Told {
+    pub(super) const CAN_PAUSE: bool = true;
 
-pub(super) fn interruptible_stdin() -> InterruptibleStdin {
-    let (data_tx, data_rx) = mpsc::sync_channel::<io::Result<(Vec<u8>, usize)>>(STDIN_CHANNEL_CAP);
-    let (free_tx, free_rx) = mpsc::sync_channel::<Vec<u8>>(STDIN_CHANNEL_CAP);
-    for _ in 0..STDIN_CHANNEL_CAP {
-        let _ = free_tx.try_send(vec![0u8; STDIN_CHUNK_BYTES]);
-    }
-    let spawned = thread::Builder::new()
-        .name("hgvs-stdin".into())
-        .stack_size(STDIN_THREAD_STACK_BYTES)
-        .spawn(move || read_stdin_loop(&free_rx, &data_tx));
-    match spawned {
-        Ok(_) => InterruptibleStdin {
-            kind: StdinKind::Channel {
-                data_rx,
-                free_tx,
-                current: None,
-                eof: false,
-            },
-        },
-        Err(_) => InterruptibleStdin {
-            kind: StdinKind::Direct(io::stdin().lock()),
-        },
-    }
-}
-
-fn read_stdin_loop(
-    free_rx: &mpsc::Receiver<Vec<u8>>,
-    data_tx: &mpsc::SyncSender<io::Result<(Vec<u8>, usize)>>,
-) {
-    let mut stdin = io::stdin().lock();
-    while let Ok(mut buf) = free_rx.recv() {
-        loop {
-            match stdin.read(&mut buf) {
-                Ok(0) => return,
-                Ok(n) => {
-                    if data_tx.send(Ok((buf, n))).is_err() {
-                        return;
-                    }
-                    break;
-                }
-                Err(err) if err.kind() == io::ErrorKind::Interrupted => {
-                    if is_interrupted() {
-                        return;
-                    }
-                }
-                Err(err) => {
-                    let _ = data_tx.send(Err(err));
-                    return;
+    pub(super) fn listen() -> io::Result<Self> {
+        let heard = |signal| {
+            let flag = Arc::new(AtomicBool::new(false));
+            signal_hook::flag::register(signal, flag.clone()).map(|_| flag)
+        };
+        // Crossterm reads a closed connection over and over and never comes back to say so.
+        thread::Builder::new().spawn(|| {
+            let (stdin, at_once) = (io::stdin(), Timespec::default());
+            // The last one is a terminal that macOS took away when its shell ended.
+            let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
+            loop {
+                thread::park_timeout(TICK_INTERVAL * 5);
+                // macOS says it only to somebody who asks for input.
+                let mut terminal = [PollFd::new(&stdin, PollFlags::IN)];
+                let is_told = poll(&mut terminal, Some(&at_once)).is_ok();
+                let is_gone = |one: &PollFd<'_>| one.revents().intersects(gone);
+                if is_told && terminal.iter().any(is_gone) {
+                    hgvs_sh::vcf_stream::exit_without_files(129);
                 }
             }
-        }
+        })?;
+        Ok(Self {
+            // The code is what a shell gives for a program that the signal ended.
+            ends: vec![(129, heard(SIGHUP)?), (143, heard(SIGTERM)?)],
+            pauses: heard(SIGTSTP)?,
+            is_back: heard(SIGCONT)?,
+        })
+    }
+
+    /// The code to end with, if somebody asked for the end.
+    pub(super) fn to_end(&self) -> Option<u8> {
+        let mut asked = self
+            .ends
+            .iter()
+            .filter(|(_, flag)| flag.load(Ordering::Acquire));
+        asked.next().map(|(code, _)| *code)
+    }
+
+    /// Whether somebody asked for a stop, once for each time.
+    pub(super) fn to_pause(&self) -> bool {
+        self.pauses.swap(false, Ordering::AcqRel)
+    }
+
+    /// Whether the program was stopped and goes on, once for each time.
+    pub(super) fn is_back(&self) -> bool {
+        self.is_back.swap(false, Ordering::AcqRel)
+    }
+
+    /// Stop here until somebody brings the program back.
+    pub(super) fn pause() -> io::Result<()> {
+        signal_hook::low_level::emulate_default_handler(SIGTSTP)
     }
 }
 
-fn copy_from_buf(buf: &[u8], start: usize, len: usize, out: &mut [u8]) -> usize {
-    let avail = len.saturating_sub(start);
-    let n = avail.min(out.len());
-    if let (Some(src), Some(dst)) = (buf.get(start..start + n), out.get_mut(..n)) {
-        dst.copy_from_slice(src);
-    }
-    n
-}
+#[cfg(not(unix))]
+impl Told {
+    pub(super) const CAN_PAUSE: bool = false;
 
-impl Read for InterruptibleStdin {
-    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
-        if is_interrupted() {
-            return Err(interrupted_io_error());
-        }
-        if out.is_empty() {
-            return Ok(0);
-        }
-        match &mut self.kind {
-            StdinKind::Direct(stdin) => stdin.read(out),
-            StdinKind::Channel {
-                data_rx,
-                free_tx,
-                current,
-                eof,
-            } => {
-                if *eof {
-                    return Ok(0);
-                }
-                if let Some((buf, pos, len)) = current.as_mut() {
-                    let n = copy_from_buf(buf, *pos, *len, out);
-                    *pos += n;
-                    if *pos >= *len
-                        && let Some((done, _, _)) = current.take()
-                    {
-                        let _ = free_tx.try_send(done);
-                    }
-                    return Ok(n);
-                }
-                // Yield to pending output when the producer stops writing.
-                match data_rx.recv_timeout(STDIN_POLL_INTERVAL) {
-                    Ok(Ok((buf, len))) => {
-                        if len == 0 {
-                            *eof = true;
-                            let _ = free_tx.try_send(buf);
-                            return Ok(0);
-                        }
-                        let n = copy_from_buf(&buf, 0, len, out);
-                        if n < len {
-                            *current = Some((buf, n, len));
-                        } else {
-                            let _ = free_tx.try_send(buf);
-                        }
-                        Ok(n)
-                    }
-                    Ok(Err(err)) => Err(err),
-                    Err(mpsc::RecvTimeoutError::Timeout) => Err(io::ErrorKind::WouldBlock.into()),
-                    Err(mpsc::RecvTimeoutError::Disconnected) => {
-                        *eof = true;
-                        Ok(0)
-                    }
-                }
-            }
-        }
+    pub(super) fn listen() -> io::Result<Self> {
+        Ok(Self {})
+    }
+    pub(super) fn to_end(&self) -> Option<u8> {
+        None
+    }
+    pub(super) fn to_pause(&self) -> bool {
+        false
+    }
+    pub(super) fn is_back(&self) -> bool {
+        false
+    }
+    pub(super) fn pause() -> io::Result<()> {
+        Ok(())
     }
 }
 

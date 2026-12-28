@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Build the Python wheels and the npm package for the command's four platforms.
+"""Build the packages for the command's platforms.
 
     python3 release/build_packages.py build --platform PLATFORM --out FOLDER
-    python3 release/build_packages.py join FOLDER
+    python3 release/build_packages.py join [--platform PLATFORM]... FOLDER
     python3 release/build_packages.py verify --platform PLATFORM FOLDER
 
 Run `build` once for each platform, as release/build.py says where, and copy all of it into one folder. `join`
 then makes the npm package, with the compiled file of each platform in it, and a wheel for every other system,
-whose import says in a sentence what to use instead. `verify` installs both in a clean environment without a
+whose import says in a sentence what to use instead. It also makes the packages of R and Rust, which are the same
+for every system, and puts install.sh beside them. It needs Node, R and Rust, and takes all platforms unless you name some. `verify` installs both in a clean environment without a
 network, and looks up a variant. Nothing here uploads anything. Run with Python 3.11+.
 """
 
@@ -32,13 +33,13 @@ if sys.version_info < (3, 11):
 
 from build import (
     DOCKER_SETUP_SCRIPT, PLATFORMS, REPO_ROOT, check_glibc_versions, check_macos_binary, check_no_build_paths,
-    docker_base_cmd, macos_build_env, run_in_build_container, workspace_version,
+    docker_base_cmd, native_build_env, read_records, record, run_in_build_container, source_commit, workspace_version,
 )
 
 MATURIN = "maturin==1.17.0"
 # What Node calls each platform.
-SYSTEMS = {"linux-x86_64": "linux-x64", "linux-aarch64": "linux-arm64", "darwin-arm64": "darwin-arm64", "darwin-x86_64": "darwin-x64"}
-WHEEL_TAGS = {"linux-x86_64": "manylinux_2_28_x86_64", "linux-aarch64": "manylinux_2_28_aarch64",
+SYSTEMS = {"windows-x86_64": "win32-x64", "linux-x86_64": "linux-x64", "linux-aarch64": "linux-arm64", "darwin-arm64": "darwin-arm64", "darwin-x86_64": "darwin-x64"}
+WHEEL_TAGS = {"windows-x86_64": "win_amd64", "linux-x86_64": "manylinux_2_28_x86_64", "linux-aarch64": "manylinux_2_28_aarch64",
               "darwin-arm64": "macosx_11_0_arm64", "darwin-x86_64": "macosx_11_0_x86_64"}
 REFUSED = "hgvs-sh doesn't support this system"
 
@@ -103,6 +104,7 @@ def check_wheel(wheel: Path, platform_name: str, staging: Path, folders: list[st
 
 def build(platform_name: str, out: Path) -> None:
     spec = PLATFORMS[platform_name]
+    commit = source_commit()
     with TemporaryDirectory() as raw:
         staging = Path(raw).resolve()
         if spec["os"] == "linux":
@@ -110,22 +112,33 @@ def build(platform_name: str, out: Path) -> None:
             folders = ["/tmp/cargo", "/tmp/rustup", "/tmp/target", "/root"]
             check_glibc_versions((staging / "readelf.txt").read_text(encoding="utf-8"))
         else:
-            env, folders = macos_build_env(platform_name, spec)
+            env, folders = native_build_env(platform_name, spec)
             target = spec["rust_target"]
             maturin = ["uv", "tool", "run", MATURIN, "build", "--release", "--locked", "--target", target,
                        "--manifest-path", str(REPO_ROOT / "sdk/python/Cargo.toml"), "--out", str(staging)]
             subprocess.run(maturin, cwd=REPO_ROOT, env=env, check=True)
             subprocess.run(["cargo", "build", "--locked", "--release", "--target", target, "-p", "hgvs-sh-node"],
                            cwd=REPO_ROOT, env=env, check=True)
-            shutil.copy2(Path(env["CARGO_TARGET_DIR"]) / target / "release/libhgvs_sh_node.dylib", staging / "hgvs_sh.node")
-            check_macos_binary(staging / "hgvs_sh.node", spec["macho_arch"], spec["deployment_target"])
+            library = "hgvs_sh_node.dll" if spec["os"] == "win32" else "libhgvs_sh_node.dylib"
+            shutil.copy2(Path(env["CARGO_TARGET_DIR"]) / target / "release" / library, staging / "hgvs_sh.node")
+            if spec["os"] == "darwin":
+                check_macos_binary(staging / "hgvs_sh.node", spec["macho_arch"], spec["deployment_target"])
         check_no_build_paths(staging / "hgvs_sh.node", folders)
         wheel = only(staging, "*.whl")
         check_wheel(wheel, platform_name, staging, folders)
         (out / "native").mkdir(parents=True, exist_ok=True)
         shutil.copy2(wheel, out / wheel.name)
-        shutil.copyfile(staging / "hgvs_sh.node", out / f"native/{SYSTEMS[platform_name]}.node")
+        native = out / f"native/{SYSTEMS[platform_name]}.node"
+        shutil.copyfile(staging / "hgvs_sh.node", native)
+        record(out, f"packages-{platform_name}", [out / wheel.name, native], commit)
     print(f"Built {wheel.name} and native/{SYSTEMS[platform_name]}.node in {out}")
+    if spec["os"] == "win32":
+        subprocess.run([sys.executable, str(REPO_ROOT / "sdk/r/scripts/build_tarball.py"), "--out", str(out)], check=True)
+        with TemporaryDirectory() as raw:
+            source = only(out, "hgvssh_*.tar.gz").resolve()
+            subprocess.run(["R.exe", "CMD", "INSTALL", "--build", "--no-multiarch", "-l", raw, str(source)],
+                           cwd=out, check=True, env=dict(os.environ, CARGO_NET_OFFLINE="true"))
+            only(out, f"hgvssh_{workspace_version()}.zip")
 
 
 def wheel_for_the_rest(wheel: Path, out: Path) -> Path:
@@ -148,25 +161,69 @@ def wheel_for_the_rest(wheel: Path, out: Path) -> Path:
     return made
 
 
-def join(out: Path) -> None:
-    version = workspace_version()
-    for tag in WHEEL_TAGS.values():
-        only(out, f"hgvs_sh-{version}-cp310-abi3-{tag}.whl")
-    natives = [out / f"native/{system}.node" for system in SYSTEMS.values()]
-    if missing := [path.name for path in natives if not path.is_file()]:
-        sys.exit(f"Missing in {out / 'native'}: {', '.join(missing)}")
-    wheel_for_the_rest(only(out, f"hgvs_sh-{version}-*{WHEEL_TAGS['linux-x86_64']}.whl"), out)
+def pack_node(natives: list[Path], destination: Path) -> None:
     with TemporaryDirectory() as raw:
         package = Path(raw) / "package"
         shutil.copytree(REPO_ROOT / "sdk/typescript", package, ignore=shutil.ignore_patterns("node_modules", "dist", "native", "*.tgz"))
         (package / "native").mkdir()
         for path in natives:
             shutil.copyfile(path, package / "native" / path.name)
-        for command in (["npm", "ci"], ["npm", "run", "build"], ["npm", "pack", "--pack-destination", str(out.resolve())]):
-            subprocess.run(command, cwd=package, check=True)
-    files = [only(out, f"hgvs-sh-{version}.tgz"), *sorted(out.glob("*.whl"))]
-    for path in files:
+        for command in (["npm", "ci"], ["npm", "run", "build"], ["npm", "pack", "--pack-destination", str(destination.resolve())]):
+            subprocess.run([shutil.which("npm") or "npm", *command[1:]], cwd=package, check=True)
+
+
+def pack_rust(out: Path) -> Path:
+    with TemporaryDirectory() as raw:
+        subprocess.run(["cargo", "package", "--locked", "--no-verify", "--allow-dirty", "-p", "hgvs-sh", "--target-dir", raw],
+                       cwd=REPO_ROOT, check=True)
+        return Path(shutil.copy2(only(Path(raw) / "package", "hgvs-sh-*.crate"), out))
+
+
+def join(out: Path, platforms: list[str]) -> None:
+    version = workspace_version()
+    # What an earlier join made is made again.
+    (out / "built-join.txt").unlink(missing_ok=True)
+    commit, there = read_records(out)
+    if commit != source_commit():
+        sys.exit(f"The pieces come from {commit}, and this checkout is {source_commit()}")
+    wheels = [out / f"hgvs_sh-{version}-cp310-abi3-{WHEEL_TAGS[name]}.whl" for name in platforms]
+    natives = [out / f"native/{SYSTEMS[name]}.node" for name in platforms]
+    if missing := [path.name for path in wheels + natives if path.relative_to(out).as_posix() not in there]:
+        sys.exit(f"Missing in {out}: {', '.join(missing)}")
+    pack_node(natives, out)
+    subprocess.run([sys.executable, str(REPO_ROOT / "sdk/r/scripts/build_tarball.py"), "--out", str(out)], check=True)
+    made = [only(out, f"hgvs-sh-{version}.tgz"), wheel_for_the_rest(wheels[0], out), only(out, f"hgvssh_{version}.tar.gz"),
+            pack_rust(out), Path(shutil.copy2(REPO_ROOT / "install.sh", out))]
+    record(out, "join", made, commit)
+    for path in [*made, *wheels]:
         print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}  {path.stat().st_size} bytes")
+
+
+def verify_windows(out: Path) -> None:
+    """Install the release wheel and Node file away from the checkout, before or after join."""
+    with TemporaryDirectory() as raw:
+        app = Path(raw)
+        env = dict(os.environ, HGVS_REPO_ROOT=str(REPO_ROOT), HGVS_SERVER_DIR=str(REPO_ROOT / "sdk/python/tests"),
+                   HGVS_NODE_SERVER=str(REPO_ROOT / "sdk/typescript/tests/server.mjs"))
+        subprocess.run([sys.executable, "-m", "venv", str(app / "venv")], check=True)
+        python = app / "venv/Scripts/python.exe"
+        wheel = only(out, "*-cp310-abi3-win_amd64.whl")
+        subprocess.run([python, "-m", "pip", "install", "--no-index", str(wheel.resolve())], check=True)
+        npm = shutil.which("npm") or "npm.cmd"
+        r_lib = app / "library"
+        r_lib.mkdir()
+        subprocess.run(["R.exe", "CMD", "INSTALL", "-l", str(r_lib), str(only(out, "hgvssh_*.zip").resolve())],
+                       cwd=app, check=True)
+        subprocess.run(["Rscript", "--vanilla", "-e", f"library(hgvssh, lib.loc={r_lib.as_posix()!r})"], cwd=app, check=True)
+        if not list(out.glob("hgvs-sh-*.tgz")):
+            pack_node([out / "native/win32-x64.node"], app)
+            out = app
+        subprocess.run([npm, "install", "--offline", "--no-audit", "--no-fund", str(only(out, "hgvs-sh-*.tgz").resolve())],
+                       cwd=app, check=True)
+        node = Path(shutil.which("node")).resolve()
+        env.update(PATH=os.environ["SystemRoot"] + r"\System32", HGVS_ABSENT="cargo rustc")
+        subprocess.run([python, "-c", PYTHON_CHECK], cwd=app, env=env, check=True)
+        subprocess.run([node, "--input-type=module", "-e", NODE_CHECK], cwd=app, env=env, check=True)
 
 
 def verify_linux(spec: dict[str, str], out: Path) -> None:
@@ -237,7 +294,9 @@ def main() -> None:
     one = steps.add_parser("build")
     one.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
     one.add_argument("--out", required=True, type=Path)
-    steps.add_parser("join").add_argument("folder", type=Path)
+    joined = steps.add_parser("join")
+    joined.add_argument("--platform", action="append", choices=sorted(PLATFORMS))
+    joined.add_argument("folder", type=Path)
     last = steps.add_parser("verify")
     last.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
     last.add_argument("folder", type=Path)
@@ -246,13 +305,15 @@ def main() -> None:
     if args.step == "build":
         build(args.platform, args.out)
     elif args.step == "join":
-        join(args.folder)
+        join(args.folder, args.platform or list(PLATFORMS))
     elif PLATFORMS[args.platform]["os"] == "linux":
         verify_linux(PLATFORMS[args.platform], args.folder)
+    elif args.platform == "windows-x86_64":
+        verify_windows(args.folder)
     else:
         verify_macos(args.platform, args.folder)
     if args.step == "verify":
-        print(f"Both packages install and answer on {args.platform}")
+        print(f"Package verification passed on {args.platform}")
 
 
 if __name__ == "__main__":

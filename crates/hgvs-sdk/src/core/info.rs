@@ -166,6 +166,12 @@ impl AssemblyInfo {
 }
 
 impl ServiceInfo {
+    /// Whether it can tell that ClinVar has a change only together with others.
+    #[doc(hidden)]
+    pub fn has_combinations(&self) -> bool {
+        self.more.get("clinvar_combinations") == Some(&Value::Bool(true))
+    }
+
     /// Check that the advertised assemblies, sources, fields and ranking agree.
     pub fn consistent(&self) -> bool {
         let mut seen = BTreeSet::new();

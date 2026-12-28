@@ -307,7 +307,11 @@ fn target_path(cli: &Options, structured: bool) -> Result<PathBuf, ExitCode> {
                 5,
                 &ErrorEnvelope::new(
                     "invalid_config",
-                    "Cannot locate the configuration file path. Pass --config, or set HGVS_CONFIG, XDG_CONFIG_HOME or HOME to an absolute path.",
+                    if cfg!(windows) {
+                        "Cannot locate the configuration file path. Pass --config, or set HGVS_CONFIG, XDG_CONFIG_HOME or APPDATA to an absolute path."
+                    } else {
+                        "Cannot locate the configuration file path. Pass --config, or set HGVS_CONFIG, XDG_CONFIG_HOME or HOME to an absolute path."
+                    },
                 ),
             )
         })
@@ -357,6 +361,14 @@ fn run_init(cli: &Options, flag_format: Option<OutputFormat>) -> io::Result<Exit
         Ok(path) => path,
         Err(code) => return Ok(code),
     };
+    #[cfg(windows)]
+    if let Err(err) = hgvs_sh::disk_path(&path) {
+        return Ok(report(
+            structured,
+            5,
+            &ErrorEnvelope::new("io_error", &err.to_string()),
+        ));
+    }
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty())
         && let Err(err) = ensure_private_dir(dir)
     {
@@ -409,9 +421,44 @@ fn open_new_private_file(path: &Path) -> io::Result<fs::File> {
         .open(path)
 }
 
+// Protect the empty file before writing. Pass the path as data, never as PowerShell source.
+#[cfg(windows)]
+pub(super) fn protect(path: &Path) -> io::Result<()> {
+    let system =
+        std::env::var_os("SystemRoot").ok_or_else(|| io::Error::other("Missing SystemRoot"))?;
+    let shell = PathBuf::from(system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let result = std::process::Command::new(shell)
+        .env("HGVS_PRIVATE_PATH", std::path::absolute(path)?)
+        .args(["-NoProfile", "-NonInteractive", "-Command", r#"
+$ErrorActionPreference = 'Stop'
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = New-Object Security.AccessControl.FileSecurity
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user,'FullControl','Allow'))
+[IO.File]::SetAccessControl($env:HGVS_PRIVATE_PATH, $acl)
+$actual = [IO.File]::GetAccessControl($env:HGVS_PRIVATE_PATH)
+$rules = $actual.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+if (!$actual.AreAccessRulesProtected -or $rules.Count -ne 1 -or $rules[0].IdentityReference -ne $user) { exit 1 }
+"#])
+        .output()?;
+    if result.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "Cannot make this file private. Choose a folder in your Windows profile.",
+        ))
+    }
+}
+
 #[cfg(not(unix))]
 fn open_new_private_file(path: &Path) -> io::Result<fs::File> {
-    OpenOptions::new().write(true).create_new(true).open(path)
+    let mut options = OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(0);
+    }
+    options.write(true).create_new(true).open(path)
 }
 
 fn write_new_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -422,6 +469,8 @@ fn write_new_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(fs::Permissions::from_mode(0o600))?;
         }
+        #[cfg(windows)]
+        protect(path)?;
         file.write_all(bytes)?;
         file.flush()
     })();

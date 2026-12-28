@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_OneReason",
+  "type": "array",
+  "$comment": "A result from the local table reader.",
+  "items": {
+    "$ref": "#/$defs/OneReason"
+  },
+  "$defs": {
+    "Example": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "row": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "row",
+        "names",
+        "text"
+      ]
+    },
+    "InTable": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "table": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "table",
+        "count"
+      ]
+    },
+    "OneReason": {
+      "description": "The rows with one reason to doubt.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Example"
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "settledBy": {
+          "description": "The choice for a whole table that can settle it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tables": {
+          "description": "How many of them each table has.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InTable"
+          }
+        }
+      },
+      "required": [
+        "reason",
+        "count",
+        "tables",
+        "examples"
+      ]
+    }
+  }
+}

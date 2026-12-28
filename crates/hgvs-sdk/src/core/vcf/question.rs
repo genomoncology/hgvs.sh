@@ -31,6 +31,11 @@ impl Question {
         let sorted = order.iter().flat_map(|order| order.reply_fields());
         let mut sorted = with_fields(fields.clone(), sorted);
         let read = || filter.iter().flat_map(|filter| filter.reply_fields());
+        if filter.is_some_and(|f| f.pairs.is_some() && f.needs_every_transcript())
+            && matches!(transcripts, Transcripts::List(_))
+        {
+            sorted = with_fields(sorted, ["names.gene"].into_iter());
+        }
         let asked = with_fields(sorted.clone(), read());
         if is_table && wants_path(&fields, "names") {
             // The filter answers for each line.

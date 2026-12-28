@@ -2,7 +2,7 @@
 //! doesn't know in `more`, because the service's replies about genes are new and will grow.
 
 use super::{
-    ClinVarClassification, ClinVarStatement, Success,
+    ClinVarClassification, ClinVarStatement, ListedByName, SomaticOnly, Success,
     annotate::{Nullable, nullable_string},
     cells,
     info::known_releases,
@@ -372,6 +372,14 @@ pub struct GeneVariant {
 /// A variant's name on a gene's transcript.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GeneVariantName {
+    /// Distance in bases when the service reports a nearby splice site.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "u64")]
+    pub from_splice_site: Option<u64>,
     /// Accession with its version.
     pub transcript: String,
     /// Whether it is the gene's default transcript.
@@ -468,6 +476,22 @@ pub struct GeneLocation {
 /// ClinVar's record of one of a gene's variants.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GeneRecord {
+    /// Findings from tumors filed under inherited disease.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "SomaticOnly")]
+    pub somatic_only: Option<SomaticOnly>,
+    /// Names that ClinVar lists for other records.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Vec<ListedByName>")]
+    pub listed_by_name: Option<Vec<ListedByName>>,
     /// ClinVar's Variation ID.
     pub variant_id: u64,
     /// Its classifications.
@@ -656,6 +680,16 @@ impl GeneClassification {
     }
 }
 
+impl GeneRecord {
+    /// Add the service's warning only to a germline entry, including in the inherited group.
+    pub fn qualify(&self, entry: &GeneClassification, text: String) -> String {
+        match &self.somatic_only {
+            Some(note) if entry.kind == "germline" => format!("{text} ({})", note.message),
+            _ => text,
+        }
+    }
+}
+
 impl GeneVariant {
     /// The headers of a table of variants.
     pub fn table_header() -> &'static [&'static str] {
@@ -667,7 +701,39 @@ impl GeneVariant {
         cells::unknown_text(self.unknown())
     }
 
-    /// The cells of this variant's row, with the fields that this version doesn't know in the last one.
+    /// The transcript distance and the other records listed under this name.
+    pub fn warnings(&self) -> impl Iterator<Item = String> {
+        let site = self.name.as_ref().and_then(|name| name.from_splice_site);
+        let listed = self.clinvar.listed_by_name.as_deref().unwrap_or_default();
+        site.map(super::asides::splice_site)
+            .into_iter()
+            .chain(ListedByName::sentences(listed))
+    }
+
+    // These fields were in the last column before they had types. Keep their paths there.
+    fn more_for_table(&self) -> String {
+        let mut more = self.unknown();
+        let mut keep = |part: &str, key: &str, value| {
+            if let Value::Object(fields) = more
+                .entry(part)
+                .or_insert_with(|| Value::Object(Map::new()))
+            {
+                fields.insert(key.to_owned(), value);
+            }
+        };
+        if let Some(n) = self.name.as_ref().and_then(|name| name.from_splice_site) {
+            keep("name", "from_splice_site", n.into());
+        }
+        if let Some(note) = &self.clinvar.somatic_only {
+            keep("clinvar", "somatic_only", serde_json::json!(note));
+        }
+        if let Some(found) = &self.clinvar.listed_by_name {
+            keep("clinvar", "listed_by_name", serde_json::json!(found));
+        }
+        cells::unknown_text(more)
+    }
+
+    /// The cells of this variant's row, with the fields that have no column in the last one.
     pub fn table_line(&self, all_releases: bool) -> Vec<String> {
         let text = |text: Option<&String>| text.cloned().unwrap_or_default();
         let number = |number: Option<u32>| number.map(|n| n.to_string()).unwrap_or_default();
@@ -721,7 +787,7 @@ impl GeneVariant {
             entries(&|one| number(one.submissions)),
             record.submissions.to_string(),
             releases.unwrap_or_default(),
-            self.unknown_text(),
+            self.more_for_table(),
         ];
         cells.iter().map(|cell| cells::sanitize(cell)).collect()
     }

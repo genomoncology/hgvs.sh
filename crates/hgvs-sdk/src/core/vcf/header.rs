@@ -174,6 +174,7 @@ pub struct Header {
     reference_grch37: Option<String>,
     reference_other: Option<String>,
     told: Told,
+    origin: super::caller::Origin,
     notes: NoteField,
     /// The build that a person says it is, or said when the file was saved. It counts more than
     /// the rest of the header.
@@ -231,9 +232,18 @@ impl Header {
         Ok(true)
     }
 
+    pub(super) fn caller(&self) -> Result<super::Caller, &'static str> {
+        self.origin.paired(self)
+    }
+
     /// The samples, in the order of their columns.
     pub fn samples(&self) -> &[String] {
         &self.samples
+    }
+
+    /// The default for viewers that need one sample and have no other choice.
+    pub(super) fn first_sample(&self) -> Option<(usize, &String)> {
+        self.samples.iter().enumerate().next()
     }
 
     /// What it says about who is who.
@@ -449,7 +459,9 @@ fn inspect_meta_line(line: &str, info: &mut Header) {
         .strip_prefix("##INFO=<")
         .and_then(|rest| rest.strip_suffix('>'))
     {
-        info.notes.declare(&meta_fields(inner));
+        let fields = meta_fields(inner);
+        info.notes.declare(&fields);
+        info.origin.info(&fields);
     } else if let Some(name) = line.strip_prefix("##tumor_sample=") {
         info.told.sample(Role::Tumor, name);
     } else if let Some(name) = line.strip_prefix("##normal_sample=") {
@@ -461,6 +473,8 @@ fn inspect_meta_line(line: &str, info: &mut Header) {
         let fields = meta_fields(inner).into_iter();
         let mut builds = fields.filter(|(key, _)| *key == "ID");
         info.read_as = builds.next().and_then(|(_, build)| named(build));
+    } else {
+        info.origin.read(line);
     }
 }
 

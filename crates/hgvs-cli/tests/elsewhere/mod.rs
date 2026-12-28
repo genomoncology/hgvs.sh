@@ -54,13 +54,13 @@ pub(super) fn recorded(call: &Call) -> Reply {
     let asked: Value = serde_json::from_str(&call.body).unwrap();
     let mut reply = match &*call.path {
         "/annotate" => RECORDED["annotate"].clone(),
-        "/search" => RECORDED["search"][asked["assembly"].as_str().unwrap()].clone(),
+        "/search" => RECORDED["search"][asked["assembly"].as_str().unwrap_or("GRCh38")].clone(),
         path => panic!("{path} isn't recorded"),
     };
     let rows = reply["results"].take();
     let rows = rows.as_array().unwrap();
     // The check of a table asks for a change by its place, after it has searched for the name.
-    let build = asked["assembly"].as_str().unwrap();
+    let build = asked["assembly"].as_str().unwrap_or("GRCh38");
     let searched = RECORDED["search"][build]["results"].as_array().unwrap();
     let row = |name: &Value| {
         let own = super::row_of(name.as_str().unwrap());
@@ -118,15 +118,20 @@ pub(super) fn leave_out(reply: &mut Value, fields: &[String]) {
         for name in names.into_iter().flatten() {
             name.as_object_mut().unwrap().retain(|key, _| {
                 let always = ["transcript", "gene", "canonical", "hgvs_c", "error", "note"];
-                always.contains(&key.as_str()) || wants(&format!("names.{key}"))
+                always.contains(&key.as_str())
+                    || key == "gene_today"
+                    || (key == "from_splice_site"
+                        && (wants("names.consequence") || wants("names.protein")))
+                    || wants(&format!("names.{key}"))
             });
         }
         let records = row.get_mut("clinvar").and_then(|of| of.get_mut("records"));
         for record in records.and_then(Value::as_array_mut).into_iter().flatten() {
-            record
-                .as_object_mut()
-                .unwrap()
-                .retain(|key, _| key == "variant_id" || wants(&format!("clinvar.records.{key}")));
+            record.as_object_mut().unwrap().retain(|key, _| {
+                key == "variant_id"
+                    || (key == "somatic_only" && wants("clinvar.records.classifications"))
+                    || wants(&format!("clinvar.records.{key}"))
+            });
             let entries = record.get_mut("classifications");
             for entry in entries.and_then(Value::as_array_mut).into_iter().flatten() {
                 entry.as_object_mut().unwrap().retain(|key, _| {

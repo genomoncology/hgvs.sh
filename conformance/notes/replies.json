@@ -352,7 +352,8 @@
       "gene": "TP53",
       "hgvs_c": "NM_000546.6:c.743G>A",
       "message": "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A."
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "17:7577538 C>T (GRCh38)",
@@ -427,7 +428,8 @@
      },
      "gnomad": {
       "status": "not_seen"
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "17:7674220 C>T",
@@ -525,7 +527,8 @@
       "gene": "TP53",
       "hgvs_c": "NM_000546.6:c.743G>A",
       "message": "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A."
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "chr17|7674220|C|T",
@@ -668,7 +671,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-17-7674220-C-T"
     },
     {
      "input": "chr7|140453136|A|T",
@@ -844,7 +848,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "chr17|7577538|A|T",
@@ -1152,7 +1157,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-9-133255801-C-T"
     },
     {
      "input": "chrMT|1555|A|G",
@@ -1177,7 +1183,8 @@
      "gnomad": {
       "status": "not_covered",
       "reason": "This service holds no gnomAD counts for this chromosome"
-     }
+     },
+     "address": "/variant/GRCh38-M-1555-A-G"
     },
     {
      "input": "chr17|7577538|C|T|GRCh38",
@@ -1236,7 +1243,8 @@
      },
      "gnomad": {
       "status": "not_seen"
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "chr17|7674220|C|T|GRCh38",
@@ -1379,7 +1387,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-17-7674220-C-T"
     },
     {
      "input": "chr7|140453136|A|T|GRCh38",
@@ -1553,7 +1562,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "chr17|7577538|A|T|GRCh38",
@@ -1861,7 +1871,8 @@
        }
       ],
       "warnings": []
-     }
+     },
+     "address": "/variant/GRCh38-9-133255801-C-T"
     },
     {
      "input": "chrMT|1555|A|G|GRCh38",
@@ -1886,7 +1897,8 @@
      "gnomad": {
       "status": "not_covered",
       "reason": "This service holds no gnomAD counts for this chromosome"
-     }
+     },
+     "address": "/variant/GRCh38-M-1555-A-G"
     }
    ]
   },
@@ -1998,7 +2010,8 @@
       "gene": "EIF4A1",
       "hgvs_c": "NM_001416.4:c.769-31C>T",
       "message": "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T."
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "17:7577538 C>T (GRCh38)",
@@ -2129,7 +2142,8 @@
       "gene": "EIF4A1",
       "hgvs_c": "NM_001416.4:c.769-31C>T",
       "message": "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T."
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "chr7|140453136|A|T",
@@ -2210,7 +2224,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     },
     {
      "input": "chr11|108183165|G|GA",
@@ -2328,7 +2343,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-11-108183165-G-GA"
     },
     {
      "input": "chr7|100371474|G|GT",
@@ -2382,7 +2398,8 @@
       "assembly": "GRCh38",
       "hgvs_g": "NC_000007.14:g.100371474_100371475insT",
       "message": "Read on GRCh37. On GRCh38 the same number is NC_000007.14:g.100371474_100371475insT."
-     }
+     },
+     "address": "/variant/GRCh37-7-100371474-G-GT"
     },
     {
      "input": "chr8|145738769|GC|G",
@@ -2430,7 +2447,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-8-145738769-GC-G"
     },
     {
      "input": "chr7|140753336|A|T",
@@ -2508,7 +2526,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "chr7|140453136|A|T|GRCh37",
@@ -2589,7 +2608,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     },
     {
      "input": "chr11|108183165|G|GA|GRCh37",
@@ -2707,7 +2727,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-11-108183165-G-GA"
     },
     {
      "input": "chr7|100371474|G|GT|GRCh37",
@@ -2756,7 +2777,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-100371474-G-GT"
     },
     {
      "input": "chr8|145738769|GC|G|GRCh37",
@@ -2804,7 +2826,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-8-145738769-GC-G"
     },
     {
      "input": "chr7|140753336|A|T|GRCh37",
@@ -2898,7 +2921,8 @@
       "gene": "TP53",
       "hgvs_c": "NM_000546.6:c.743G>A",
       "message": "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A."
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "chr17:g.7577538C>T",
@@ -2967,7 +2991,8 @@
       "gene": "TP53",
       "hgvs_c": "NM_000546.6:c.743G>A",
       "message": "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A."
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "17|7577538|C|T",
@@ -3036,7 +3061,8 @@
       "gene": "TP53",
       "hgvs_c": "NM_000546.6:c.743G>A",
       "message": "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A."
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "17:7577538 C>T (GRCh38)",
@@ -3098,7 +3124,8 @@
      ],
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "NC_000017.11:g.7577538C>T",
@@ -3160,7 +3187,8 @@
      ],
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/GRCh38-17-7577538-C-T"
     },
     {
      "input": "17:7674220 C>T",
@@ -3229,7 +3257,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-17-7674220-C-T"
     },
     {
      "input": "chr8:g.128000000del",
@@ -3274,7 +3303,8 @@
       "assembly": "GRCh37",
       "hgvs_g": "NC_000008.10:g.128000002del",
       "message": "Read on GRCh38. On GRCh37 the same number is NC_000008.10:g.128000002del."
-     }
+     },
+     "address": "/variant/GRCh38-8-127999999-TG-T"
     }
    ]
   },
@@ -3360,7 +3390,8 @@
       "gene": "EIF4A1",
       "hgvs_c": "NM_001416.4:c.769-31C>T",
       "message": "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T."
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "chr17:g.7577538C>T",
@@ -3436,7 +3467,8 @@
       "gene": "EIF4A1",
       "hgvs_c": "NM_001416.4:c.769-31C>T",
       "message": "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T."
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "17|7577538|C|T",
@@ -3512,7 +3544,8 @@
       "gene": "EIF4A1",
       "hgvs_c": "NM_001416.4:c.769-31C>T",
       "message": "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T."
-     }
+     },
+     "address": "/variant/GRCh37-17-7577538-C-T"
     },
     {
      "input": "17:7577538 C>T (GRCh38)",
@@ -3574,7 +3607,8 @@
       "assembly": "GRCh38",
       "hgvs_g": "NC_000008.11:g.128000000del",
       "message": "Read on GRCh37. On GRCh38 the same number is NC_000008.11:g.128000000del."
-     }
+     },
+     "address": "/variant/GRCh37-8-127999997-TA-T"
     },
     {
      "input": "chr8:g.145738770del p.Leu765fs",
@@ -3631,7 +3665,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-8-145738769-GC-G"
     },
     {
      "input": "NC_000007.13:g.100371475dup",
@@ -3686,7 +3721,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-100371474-G-GT"
     },
     {
      "input": "NC_000011.9:g.108183167dup",
@@ -3810,7 +3846,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-11-108183165-G-GA"
     },
     {
      "input": "7:140453136 A>T",
@@ -3897,7 +3934,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-7-140453136-A-T"
     }
    ]
   }

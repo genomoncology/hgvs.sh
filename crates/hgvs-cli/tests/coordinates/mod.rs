@@ -43,7 +43,7 @@ fn call(
 }
 
 fn mapping(input: &str) -> Value {
-    json!({"variant":input,"assembly":"GRCh38","normalize":true})
+    json!({"variant":input,"normalize":true})
 }
 fn noncoding() -> Value {
     json!({"status":"ok","input":G_N,"assembly":"GRCh38","canonical_set":"mane",
@@ -109,7 +109,7 @@ fn explicit_chromosomes_and_refusals() {
         (
             "c-to-g",
             &[y, "--in-par", "X"],
-            json!({"variant":y,"assembly":"GRCh38","normalize":true,"in_par":"X"}),
+            json!({"variant":y,"normalize":true,"in_par":"X"}),
             "invalid_input",
         ),
         (
@@ -121,7 +121,7 @@ fn explicit_chromosomes_and_refusals() {
         (
             "g-to-c",
             &[G, "--no-normalize"],
-            json!({"variant":G,"assembly":"GRCh38","normalize":false}),
+            json!({"variant":G,"normalize":false}),
             "source_unavailable",
         ),
     ] {
@@ -286,7 +286,7 @@ fn sdk_returns_original_key_and_normalized_repeat() {
     );
     assert_eq!(
         serde_json::from_str::<Value>(&calls[2].body).unwrap(),
-        json!({"variants":[G_N],"assembly":"GRCh38","normalize":true,"transcript":"NR_121638.1"})
+        json!({"variants":[G_N],"normalize":true,"transcript":"NR_121638.1"})
     );
     assert_eq!(serde_json::to_value(repeat.unwrap()).unwrap(), json!(rows));
 }

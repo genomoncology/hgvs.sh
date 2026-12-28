@@ -9,7 +9,7 @@ use super::{Header, listed};
 use serde::{Deserialize, Serialize};
 
 /// What somebody is in a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     /// The child whose parents may be there too.
@@ -90,28 +90,44 @@ pub enum Source {
 }
 
 /// What a person says about who is who.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Roles {
     /// The child's sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub child: Option<String>,
     /// The father's.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub father: Option<String>,
     /// The mother's.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mother: Option<String>,
     /// The tumor's.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tumor: Option<String>,
     /// The normal's.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub normal: Option<String>,
     /// The child's sex.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sex: Option<Sex>,
     /// All of this counts whatever a PED file and the header say. They still fill what it leaves
     /// open. Without this, what doesn't agree is a fault.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub overrule: bool,
 }
 
 impl Roles {
-    fn get(&self, role: Role) -> Option<&str> {
+    /// Use these samples for the tumor and its matched normal.
+    pub fn tumor_normal(tumor: &str, normal: &str) -> Self {
+        Self {
+            tumor: Some(tumor.into()),
+            normal: Some(normal.into()),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn get(&self, role: Role) -> Option<&str> {
         let sample = match role {
             Role::Child => &self.child,
             Role::Father => &self.father,
@@ -124,7 +140,7 @@ impl Roles {
 }
 
 /// One person and the parents, as a PED file or a header has them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Relative {
     name: String,
     father: Option<String>,
@@ -151,6 +167,12 @@ pub(super) struct Told {
 }
 
 impl Told {
+    /// Both declarations must still point at the two columns of this file.
+    pub(super) fn pair(&self, one: &str, two: &str) -> bool {
+        matches!((&self.tumors[..], &self.normals[..]), ([t], [n]) if
+            (t == one && n == two) || (t == two && n == one))
+    }
+
     /// `##PEDIGREE=<ID=KID,Father=DAD,Mother=MUM>`. Before VCF 4.3 the first key was `Child`. A line
     /// with `Original` says that one sample comes from another, but not that it is a tumor: the
     /// standard writes healthy tissue in the same way.
@@ -204,7 +226,7 @@ impl Told {
 /// A PED file: a line for each person, with the family, the person, the father, the mother, the sex
 /// and whether the person is affected. A line without the last could as well lack the family, and then everybody would count
 /// for somebody else.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Ped {
     people: Vec<Relative>,
     affected: Vec<String>,
@@ -262,20 +284,32 @@ impl Ped {
             if *affected == "2" {
                 ped.affected.push(name.clone());
             }
-            let person = Relative {
+            ped.people.push(Relative {
                 name,
                 father: named(father),
                 mother: named(mother),
                 sex: Sex::parse(sex),
-            };
-            if !ped.people.contains(&person) {
-                ped.people.push(person);
-            }
+            });
         }
+        // Of several equal lines the first counts.
+        let mut seen = std::collections::BTreeSet::new();
+        let is_first: Vec<_> = ped.people.iter().map(|one| seen.insert(one)).collect();
+        let mut is_first = is_first.into_iter();
+        ped.people.retain(|_| is_first.next().unwrap_or(true));
         if ped.people.is_empty() {
             return Err(PeopleFault::PedEmpty);
         }
         Ok(ped)
+    }
+
+    /// Whether it says who the father or the mother of one of these samples is, and that is
+    /// another of them.
+    pub fn has_family(&self, samples: &[String]) -> bool {
+        let is_here = |name: &String| samples.contains(name);
+        self.people.iter().any(|person| {
+            let mut parents = [&person.father, &person.mother].into_iter().flatten();
+            is_here(&person.name) && parents.any(is_here)
+        })
     }
 
     /// Somebody whom the lines of these samples name as a father and as a mother.
@@ -470,6 +504,20 @@ impl People {
     /// The person with this role, if it is known.
     pub fn get(&self, role: Role) -> Option<&Person> {
         self.persons.iter().find(|person| person.role == role)
+    }
+
+    /// Everybody whose role is known, as somebody would say it.
+    pub fn roles(&self) -> Roles {
+        let name = |role| self.get(role).map(|person| person.sample.clone());
+        Roles {
+            child: name(Role::Child),
+            father: name(Role::Father),
+            mother: name(Role::Mother),
+            tumor: name(Role::Tumor),
+            normal: name(Role::Normal),
+            sex: self.get(Role::Child).and_then(|person| person.sex),
+            overrule: false,
+        }
     }
 
     /// The person with this role, or why nobody has it.

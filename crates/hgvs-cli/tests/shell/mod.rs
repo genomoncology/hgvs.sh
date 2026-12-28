@@ -18,6 +18,7 @@ const CONFIG: &str = concat!(
 const PROTEIN_MAP: &str = include_str!("../../../../conformance/map/protein.json");
 
 const CODING: &str = "NM_004333.6:c.1799T>A";
+#[cfg(unix)]
 const CODING_TYPO: &str = "XM_004333.6:c.1799T>A";
 const CODING_TWO: &str = "NM_004333.6:c.1798G>A";
 const CODING_THREE: &str = "NM_004333.6:c.1797A>G";
@@ -458,7 +459,6 @@ fn default_selection_coding_and_genomic_and_connection_reuse() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variant": CODING,
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -470,7 +470,6 @@ fn default_selection_coding_and_genomic_and_connection_reuse() {
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
         json!({
             "variant": GENOMIC,
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -613,7 +612,6 @@ fn several_variants_on_one_line_run_as_one_batch_and_eof_exits_zero() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variants": [CODING, CODING_TWO],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -1190,7 +1188,6 @@ fn mixed_coding_and_genomic_line_runs_one_batch_with_default_fields() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variants": [BAD, CODING],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -1340,7 +1337,6 @@ fn pty_narrow_terminal_recall_edit_at_start() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variants": [CODING_TYPO, CODING_TWO],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -1350,7 +1346,6 @@ fn pty_narrow_terminal_recall_edit_at_start() {
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
         json!({
             "variants": [CODING, CODING_TWO],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),
@@ -1418,7 +1413,6 @@ fn pty_bracketed_paste_three_lines_runs_as_one_batch() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variants": [CODING, CODING_TWO, CODING_THREE],
-            "assembly": "GRCh38",
             "transcripts": "canonical",
             "fields": ["names", "clinvar"]
         }),

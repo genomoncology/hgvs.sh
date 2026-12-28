@@ -1,6 +1,6 @@
 //! One blocking operation per mapping request or chunk.
 
-use super::{Client, Failure, check_name, typed};
+use super::{Client, Failure, check_name, request_build, typed};
 use crate::{
     BatchItem, CToGBatchRequest, CToGBatchResponse, CToGRequest, CToGResponse, CToGResult,
     CToPBatchRequest, CToPBatchResponse, CToPRequest, CToPResponse, GToCBatchRequest,
@@ -16,7 +16,8 @@ impl Client {
     pub fn c_to_p(&self, request: impl Into<CToPRequest>) -> Result<CToPResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireCToPRequest {
             variant: name,
             assembly,
@@ -25,7 +26,7 @@ impl Client {
         };
         let mut answer = self
             .post(&self.c_to_p_endpoint, &wire, |answer: &CToPResponse| {
-                answer.result.matches(name, assembly, request.predicted)
+                answer.result.matches(name, expected, request.predicted)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -43,14 +44,19 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let three_letter = request.three_letter;
         let predicted = request.predicted;
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireCToPBatchRequest {
                     variants,
                     assembly,
@@ -60,7 +66,7 @@ impl Client {
                 let reply: CToPBatchResponse = client.post(
                     &client.c_to_p_endpoint,
                     &chunk,
-                    |answer: &CToPBatchResponse| answer.matches(variants, assembly, predicted),
+                    |answer: &CToPBatchResponse| answer.matches(variants, expected, predicted),
                 )?;
                 Ok(reply.into_items())
             },
@@ -71,7 +77,8 @@ impl Client {
     pub fn g_to_c(&self, request: impl Into<GToCRequest>) -> Result<GToCResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireGToCRequest {
             variant: name,
             assembly,
@@ -82,7 +89,7 @@ impl Client {
             .post(&self.g_to_c_endpoint, &wire, |answer: &GToCResponse| {
                 answer
                     .result
-                    .matches(name, assembly, request.transcript.as_deref())
+                    .matches(name, expected, request.transcript.as_deref())
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -100,14 +107,19 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let normalize = request.normalize;
         let transcript = request.transcript;
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireGToCBatchRequest {
                     variants,
                     assembly,
@@ -118,7 +130,7 @@ impl Client {
                     &client.g_to_c_endpoint,
                     &chunk,
                     |answer: &GToCBatchResponse| {
-                        answer.matches(variants, assembly, transcript.as_deref())
+                        answer.matches(variants, expected, transcript.as_deref())
                     },
                 )?;
                 Ok(reply.into_items())
@@ -130,7 +142,8 @@ impl Client {
     pub fn c_to_g(&self, request: impl Into<CToGRequest>) -> Result<CToGResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;
-        let assembly = self.resolve_assembly(request.assembly.as_deref())?;
+        let (assembly, expected) =
+            request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         let wire = WireCToGRequest {
             variant: name,
             assembly,
@@ -139,7 +152,7 @@ impl Client {
         };
         let mut answer = self
             .post(&self.c_to_g_endpoint, &wire, |answer: &CToGResponse| {
-                answer.result.matches(name, assembly, request.in_par)
+                answer.result.matches(name, expected, request.in_par)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -157,14 +170,19 @@ impl Client {
     {
         let request = request.into();
         let assembly = self
-            .resolve_assembly(request.assembly.as_deref())
-            .map(str::to_owned);
+            .requested_assembly(request.assembly.as_deref())
+            .map(|build| build.map(str::to_owned));
         let normalize = request.normalize;
         let in_par = request.in_par;
         self.chunks_with(
             request.variants,
+            request.assembly.is_none() && self.defaults.assembly.is_none(),
             assembly,
             move |client, assembly, variants| {
+                let (assembly, expected) = request_build(
+                    assembly.as_deref(),
+                    variants.first().map_or("", String::as_str),
+                );
                 let chunk = WireCToGBatchRequest {
                     variants,
                     assembly,
@@ -174,7 +192,7 @@ impl Client {
                 let reply: CToGBatchResponse = client.post(
                     &client.c_to_g_endpoint,
                     &chunk,
-                    |answer: &CToGBatchResponse| answer.matches(variants, assembly, in_par),
+                    |answer: &CToGBatchResponse| answer.matches(variants, expected, in_par),
                 )?;
                 Ok(reply.into_items())
             },

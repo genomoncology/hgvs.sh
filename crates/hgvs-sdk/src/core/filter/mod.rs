@@ -16,6 +16,7 @@
 //!     also: &["years"],
 //!     plain: |text| text,
 //!     covers: |_| &[],
+//!     without: &[],
 //!     owners: &[],
 //! }];
 //!
@@ -25,10 +26,12 @@
 //! # Ok::<(), hgvs_sh::filter::FilterError>(())
 //! ```
 
+mod next;
 pub(crate) mod owned;
 mod read;
 mod step;
 
+pub(crate) use next::{Next, Wants, next, written};
 pub use step::{Comparison, Simple, Step};
 
 use serde::Serialize;
@@ -321,6 +324,10 @@ pub struct Field<F: 'static> {
     /// is refused with them.
     #[serde(skip)]
     pub covers: fn(&str) -> &'static [&'static str],
+    /// For [`Kind::Terms`], words that say why there is no value. Each finds a part of what
+    /// `missing` finds, stands alone and is no term.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub without: &'static [&'static str],
     /// Those that a line can put in front of the name, each with a value of its own.
     #[serde(
         rename = "people",
@@ -360,6 +367,16 @@ pub enum Value<'a> {
     Text(&'a str),
     /// Any number of texts. A condition holds if it holds for any of them, so with none it is no.
     Texts(Vec<&'a str>),
+    /// There is no value, and a word of [`Field::without`] says why.
+    Without {
+        /// The word.
+        word: &'a str,
+        /// Whether a condition on a value is no, as for empty [`Texts`](Self::Texts), or unknown,
+        /// as for [`Missing`](Self::Missing).
+        is_answer: bool,
+        /// If another word may be true as well, because nobody can tell: the words that surely aren't.
+        surely_not: Option<&'a [&'a str]>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -380,6 +397,8 @@ enum Test {
     /// A text that holds one of the first, alone or with others. The field knows the second ones.
     Holds(Vec<String>, &'static [&'static str]),
     Number(Bound<f64>, Bound<f64>),
+    /// There is no value, for the reason that this word of the field gives.
+    Without(&'static str),
 }
 
 impl Test {
@@ -389,12 +408,27 @@ impl Test {
             (Self::Unknown, Value::Unknown) => Answer::Yes,
             (Self::Unknown, _) => Answer::No,
             (_, Value::Unknown) => Answer::Unknown,
+            (Self::Without(wanted), Value::Without { word, .. }) if wanted == word => Answer::Yes,
+            (
+                Self::Without(wanted),
+                Value::Without {
+                    surely_not: Some(not),
+                    ..
+                },
+            ) if !not.contains(wanted) => Answer::Unknown,
+            (Self::Without(_), _) => Answer::No,
             (Self::Missing, value) => match value {
-                Value::Missing => Answer::Yes,
+                Value::Missing | Value::Without { .. } => Answer::Yes,
                 Value::Texts(texts) => texts.is_empty().into(),
                 _ => Answer::No,
             },
-            (_, Value::Missing) => Answer::Unknown,
+            (
+                _,
+                Value::Missing
+                | Value::Without {
+                    is_answer: false, ..
+                },
+            ) => Answer::Unknown,
             (Self::Flag, Value::Flag(met)) => (*met).into(),
             (Self::Text(wanted), Value::Text(text)) => wanted.eq_ignore_ascii_case(text).into(),
             (Self::Text(wanted), Value::Texts(texts)) => texts
@@ -430,6 +464,8 @@ enum Node<F> {
 #[derive(Clone, Debug)]
 pub struct Filter<F> {
     root: Node<F>,
+    /// Original conditions in tree order, counting a negation as one.
+    parts: Vec<(String, bool)>,
     steps: Vec<Step>,
     reading: Option<String>,
     /// Each field in the line, and the bytes it covers.
@@ -480,7 +516,15 @@ impl<F: Copy> Filter<F> {
 
     /// Read a line that may name any of `fields`.
     pub fn parse(line: &str, fields: &'static [Field<F>]) -> Result<Self, FilterError> {
-        read::line(line, fields)
+        read::line(line, fields, |_| false)
+    }
+
+    pub(crate) fn with_positive_flags(
+        line: &str,
+        fields: &'static [Field<F>],
+        flag: fn(F) -> bool,
+    ) -> Result<Self, FilterError> {
+        read::line(line, fields, flag)
     }
 
     /// The steps of the line: the parts that `and` joins outside any brackets, or else the whole
@@ -528,6 +572,7 @@ impl<F: Copy> Filter<F> {
             steps: Vec::new(),
             reading: None,
             named: Vec::new(),
+            parts: Vec::new(),
         }
     }
 
@@ -556,6 +601,7 @@ impl<F: Copy> Filter<F> {
             steps,
             reading: None,
             named: Vec::new(),
+            parts: Vec::new(),
         }
     }
 
@@ -617,6 +663,40 @@ impl<F: Copy> Filter<F> {
         (whole, passed)
     }
 
+    /// A file-wide flag must stand alone or under conjunctions only.
+    pub(crate) fn misplaced(&self, flag: &impl Fn(F) -> bool) -> Option<std::ops::Range<usize>> {
+        fn valid<F: Copy>(node: &Node<F>, flag: &impl Fn(F) -> bool, seen: &mut usize) -> bool {
+            match node {
+                Node::All(nodes) => nodes.iter().all(|n| valid(n, flag, seen)),
+                Node::Condition(f, tests)
+                    if flag(*f) && matches!(tests.as_slice(), [Test::Flag]) =>
+                {
+                    *seen += 1;
+                    true
+                }
+                _ => !node.names(flag),
+            }
+        }
+        let mut seen = 0;
+        if valid(&self.root, flag, &mut seen) {
+            return None;
+        }
+        let (_, start, end) = self.named.iter().filter(|(f, ..)| flag(*f)).nth(seen)?;
+        Some(*start..*end)
+    }
+
+    /// Evaluate the other conditions first. Keep the step positions for counting.
+    pub(crate) fn defer(&mut self, flag: &impl Fn(F) -> bool) {
+        fn skip<F: Copy>(node: &mut Node<F>, flag: &impl Fn(F) -> bool) {
+            match node {
+                Node::All(nodes) => nodes.iter_mut().for_each(|n| skip(n, flag)),
+                Node::Condition(f, _) if flag(*f) => *node = Node::All(Vec::new()),
+                _ => {}
+            }
+        }
+        skip(&mut self.root, flag);
+    }
+
     /// Whether the line names a field that `wanted` picks.
     pub fn names(&self, wanted: &impl Fn(F) -> bool) -> bool {
         self.root.names(wanted)
@@ -640,6 +720,11 @@ impl<F: Copy> Filter<F> {
     /// `x != missing` do. A plain `x = missing` doesn't.
     pub fn wants_value(&self, wanted: &impl Fn(F) -> bool) -> bool {
         self.root.wants_value(wanted, false)
+    }
+
+    /// Whether the line asks why a field has no value, by a word of [`Field::without`].
+    pub fn asks_why(&self) -> bool {
+        self.root.asks_why()
     }
 
     /// The texts that the line compares with a field that `wanted` picks, each once.
@@ -707,6 +792,14 @@ impl<F: Copy> Filter<F> {
         });
         let whole: String = whole.collect();
         let mut listed: Vec<_> = terms.iter().map(|term| format!("\"{term}\"")).collect();
+        for test in &asked {
+            if let Test::Without(word) = test {
+                let word = format!("\"{word}\"");
+                if !listed.contains(&word) {
+                    listed.push(word);
+                }
+            }
+        }
         if asked.iter().any(|test| matches!(test, Test::Missing)) {
             listed.push(MISSING.to_owned());
         }
@@ -874,9 +967,17 @@ impl<F: Copy> Node<F> {
             Self::Condition(field, tests) => {
                 let has_word = tests
                     .iter()
-                    .any(|test| !matches!(test, Test::Missing | Test::Unknown));
+                    .any(|test| !matches!(test, Test::Missing | Test::Unknown | Test::Without(_)));
                 wanted(*field) && (negated || has_word)
             }
+        }
+    }
+
+    fn asks_why(&self) -> bool {
+        match self {
+            Self::All(nodes) | Self::Any(nodes) => nodes.iter().any(Self::asks_why),
+            Self::Not(node) => node.asks_why(),
+            Self::Condition(_, tests) => tests.iter().any(|test| matches!(test, Test::Without(_))),
         }
     }
 
@@ -917,6 +1018,7 @@ impl<F: Copy> Node<F> {
                     Test::Holds(wanted, known) => {
                         words.iter().any(|word| holds(word, wanted, known))
                     }
+                    Test::Without(word) => words.contains(word),
                     Test::Flag | Test::Number(..) => false,
                 };
                 !negated && wanted(*field) && tests.iter().any(named)
@@ -956,6 +1058,61 @@ pub(crate) fn number(text: &str) -> Option<f64> {
         .then(|| text.parse().ok())
         .flatten()
         .filter(|value: &f64| value.is_finite())
+}
+
+impl<F: Copy> Filter<F> {
+    /// Visit the unmet conditions of a parsed line. Keep a successful choice intact,
+    /// including its alternatives. The remaining text can be asked as a new question.
+    pub(crate) fn explain<'a>(
+        &self,
+        value: &impl Fn(F) -> Option<Value<'a>>,
+        mut unmet: impl FnMut(&str, bool, Vec<F>, Option<Answer>),
+    ) -> String {
+        self.root
+            .remaining(&mut self.parts.iter(), value, &mut unmet, true)
+    }
+}
+
+impl<F: Copy> Node<F> {
+    fn remaining<'a>(
+        &self,
+        parts: &mut std::slice::Iter<'_, (String, bool)>,
+        value: &impl Fn(F) -> Option<Value<'a>>,
+        unmet: &mut impl FnMut(&str, bool, Vec<F>, Option<Answer>),
+        check: bool,
+    ) -> String {
+        let answer = if check {
+            self.pairs(value, &|_| false).left().settled()
+        } else {
+            Some(Answer::Yes)
+        };
+        let failed = answer != Some(Answer::Yes);
+        match self {
+            Self::All(nodes) | Self::Any(nodes) => {
+                let choice = matches!(self, Self::Any(_));
+                let kept: Vec<_> = nodes
+                    .iter()
+                    .map(|node| node.remaining(parts, value, unmet, failed))
+                    .filter(|text| !text.is_empty())
+                    .collect();
+                if choice && kept.len() > 1 {
+                    format!("({})", kept.join(" or "))
+                } else {
+                    kept.join(" and ")
+                }
+            }
+            Self::Not(_) | Self::Condition(..) => {
+                let (text, negated) = parts.next().map_or(("", false), |(s, n)| (s.as_str(), *n));
+                if !failed {
+                    return text.to_owned();
+                }
+                let mut fields = Vec::new();
+                self.read_fields(&mut fields);
+                unmet(text, negated, fields, answer);
+                String::new()
+            }
+        }
+    }
 }
 
 #[cfg(test)]

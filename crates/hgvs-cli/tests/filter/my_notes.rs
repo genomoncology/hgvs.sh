@@ -64,6 +64,18 @@ fn save(page: &mut Page<'_>, format: &str) -> String {
     page.save_as(format, &Value::Null).unwrap()
 }
 
+/// A saved table can have columns after a person's own note.
+fn saved_notes(table: &str) -> impl Iterator<Item = &str> {
+    let mut lines = table.lines();
+    let column = lines
+        .next()
+        .unwrap()
+        .split('\t')
+        .position(|key| key == "hgvs_my_note")
+        .unwrap();
+    lines.map(move |line| line.split('\t').nth(column).unwrap())
+}
+
 /// The INFO column of each row.
 fn info(vcf: &str) -> Vec<&str> {
     let rows = vcf.lines().filter(|line| !line.starts_with('#'));
@@ -276,7 +288,10 @@ fn notes_outlive_a_program_that_changes_the_header() {
         ];
         assert_eq!(notes(&mut page), kept, "{head}");
         assert_eq!(counts(&mut page), (2, 0));
-        assert!(save(&mut page, "tsv").contains("\tAsk, again\n"), "{head}");
+        assert!(
+            saved_notes(&save(&mut page, "tsv")).any(|n| n == "Ask, again"),
+            "{head}"
+        );
         write(&mut page, 3, "C", "new");
         let saved = save(&mut page, "vcf");
         assert!(
@@ -379,8 +394,13 @@ fn a_note_on_a_row_that_the_filter_hides_is_told_and_can_be_saved() {
         assert!(row.contains("HGVS_my_note=hidden;HGVS_matched=0"), "{row}");
         assert_eq!(counts(&mut page), (2, 0));
         let table = page.save_with_hidden_notes("tsv").unwrap();
-        let row = table.lines().find(|line| line.contains("\t300\t")).unwrap();
-        assert!(row.contains("\tno\t") && row.ends_with("\thidden"), "{row}");
+        let row = table
+            .lines()
+            .skip(1)
+            .zip(saved_notes(&table))
+            .find(|(line, _)| line.contains("\t300\t"))
+            .unwrap();
+        assert!(row.0.contains("\tno\t") && row.1 == "hidden", "{row:?}");
         assert_eq!(
             table.lines().count(),
             all.len() + 2,
@@ -434,10 +454,7 @@ fn a_sorted_table_puts_hidden_notes_in_their_order() {
     let order: Vec<_> = listed(&mut page, true).into_iter().map(|it| it.0).collect();
     assert_eq!(order, [1, 4]);
     let table = page.save_with_hidden_notes("tsv").unwrap();
-    let notes = table
-        .lines()
-        .skip(1)
-        .map(|line| line.rsplit('\t').next().unwrap());
+    let notes = saved_notes(&table);
     assert_eq!(
         notes.collect::<Vec<_>>(),
         ["first", "", "", "third", "least"]
@@ -457,7 +474,24 @@ fn a_table_has_the_notes_in_a_column_and_none_runs_as_a_formula() {
     let chosen = page.save("tsv").unwrap();
     let wanted = "position\talt\thgvs_my_note\n100\tT\t'=1+1\n100\tC\ttwo lines and a tab\n200\tC\t'\"open\n300\tA\t'@SUM(A1)\n400\t<DEL>\t\n";
     assert_eq!(chosen, wanted);
-    assert_eq!(counts(&mut page), (4, 0), "this file holds them");
+    assert_eq!(
+        counts(&mut page),
+        (4, 1),
+        "the table lost the tab and newline"
+    );
+    let mine = page.ask(&json!({"do": "my_notes"})).unwrap();
+    let pending: Vec<_> = mine
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["saved"] == false)
+        .collect();
+    assert_eq!(
+        pending,
+        [
+            &json!({"row": 1, "chromosome": "chr1", "position": 100, "ref": "G", "alt": "C", "note": "two\nlines\tand a tab", "saved": false})
+        ]
+    );
     let table = save(&mut page, "tsv");
     let lines = table.lines().zip(usual.lines());
     let ends = [
@@ -469,8 +503,11 @@ fn a_table_has_the_notes_in_a_column_and_none_runs_as_a_formula() {
         "",
     ];
     for ((line, before), end) in lines.zip(ends) {
-        assert_eq!(line, format!("{before}\t{end}"));
+        let (prefix, warning) = before.rsplit_once('\t').unwrap();
+        assert_eq!(line, format!("{prefix}\t{end}\t{warning}"));
     }
+    write(&mut page, 1, "C", "two lines and a tab");
+    assert_eq!(counts(&mut page), (4, 0), "this file holds them");
     // A table without the column holds no note.
     write(&mut page, 1, "T", "new");
     page.save_as("tsv", &json!(["position"])).unwrap();
@@ -478,6 +515,95 @@ fn a_table_has_the_notes_in_a_column_and_none_runs_as_a_formula() {
     // The page itself shows what was typed.
     write(&mut page, 1, "T", "=1+1");
     assert_eq!(notes(&mut page)[0].2, "=1+1");
+}
+
+#[test]
+fn a_table_holds_one_space_for_an_imported_pair_of_line_break_characters() {
+    let vcf = format!(
+        "{START}{COLUMNS}chr1\t100\t.\tG\tT\t50\tPASS\tHGVS_my_note=left%0D%0Aright\tDP\t40\t5\n"
+    );
+    let mut page = open(&vcf, &json!({"columns": FILE_ONLY}));
+    assert_eq!(
+        page.save("tsv").unwrap(),
+        "position\talt\thgvs_my_note\n100\tT\tleft right\n"
+    );
+    for (text, saved) in [("left  right", false), ("left right", true)] {
+        write(&mut page, 1, "T", text);
+        assert_eq!(
+            page.ask(&json!({"do": "my_notes"})).unwrap(),
+            json!([{"row": 1, "chromosome": "chr1", "position": 100, "ref": "G", "alt": "T", "note": text, "saved": saved}])
+        );
+        assert_eq!(counts(&mut page), (1, u64::from(!saved)));
+    }
+}
+
+#[test]
+fn a_table_that_flattens_a_note_leaves_the_exact_copy_beside_it() {
+    let vcf = file();
+    let mut page = open(&vcf, &json!({"columns": FILE_ONLY}));
+    write(&mut page, 2, "C", "two\nlines");
+    page.save("tsv").unwrap();
+    assert_eq!(counts(&mut page), (1, 1), "only a table has it");
+    page.save("vcf").unwrap();
+    assert_eq!(counts(&mut page), (1, 0));
+    page.save("tsv").unwrap();
+    assert_eq!(counts(&mut page), (1, 0), "the VCF is still there");
+    write(&mut page, 2, "C", "another");
+    page.save("tsv").unwrap();
+    write(&mut page, 2, "C", "two\nlines");
+    assert_eq!(counts(&mut page), (1, 1), "a newer file says another text");
+}
+
+#[test]
+fn the_newest_file_covering_an_allele_decides_which_text_is_saved() {
+    let vcf = file();
+    let mut page = open(
+        &vcf,
+        &json!({"columns": FILE_ONLY, "filter": "position = 200"}),
+    );
+    write(&mut page, 2, "C", "first");
+    assert_eq!(
+        page.save("tsv").unwrap(),
+        "position\talt\thgvs_my_note\n200\tC\tfirst\n"
+    );
+    write(&mut page, 2, "C", "second");
+    assert_eq!(
+        page.save("tsv").unwrap(),
+        "position\talt\thgvs_my_note\n200\tC\tsecond\n"
+    );
+    for (text, saved) in [("second", true), ("first", false)] {
+        write(&mut page, 2, "C", text);
+        assert_eq!(
+            page.ask(&json!({"do": "my_notes"})).unwrap(),
+            json!([{"row": 2, "chromosome": "chr1", "position": 200, "ref": "A", "alt": "C", "note": text, "saved": saved}])
+        );
+        assert_eq!(counts(&mut page), (1, u64::from(!saved)));
+    }
+}
+
+#[test]
+fn a_saved_empty_cell_confirms_a_removal() {
+    let vcf = file();
+    let mut page = open(
+        &vcf,
+        &json!({"columns": FILE_ONLY, "filter": "position = 200"}),
+    );
+    write(&mut page, 2, "C", "before");
+    assert_eq!(
+        page.save("tsv").unwrap(),
+        "position\talt\thgvs_my_note\n200\tC\tbefore\n"
+    );
+    write(&mut page, 2, "C", "");
+    assert_eq!(
+        page.ask(&json!({"do": "my_notes"})).unwrap(),
+        json!([{"row": 2, "chromosome": "chr1", "position": 200, "ref": "A", "alt": "C", "note": "", "saved": false}])
+    );
+    assert_eq!(
+        page.save("tsv").unwrap(),
+        "position\talt\thgvs_my_note\n200\tC\t\n"
+    );
+    assert_eq!(page.ask(&json!({"do": "my_notes"})).unwrap(), json!([]));
+    assert_eq!(counts(&mut page), (0, 0));
 }
 
 #[test]
@@ -706,7 +832,9 @@ fn a_hidden_variant_keeps_every_line_when_a_table_is_sorted_by_gene() {
     let table = page.save_with_hidden_notes("tsv").unwrap();
     let hidden: Vec<_> = table
         .lines()
-        .filter(|line| line.ends_with("both genes"))
+        .skip(1)
+        .zip(saved_notes(&table))
+        .filter_map(|(line, note)| (note == "both genes").then_some(line))
         .collect();
     let has = |gene: &str| hidden.iter().any(|line| line.contains(gene));
     assert!(

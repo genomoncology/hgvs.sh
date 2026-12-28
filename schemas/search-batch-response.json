@@ -277,6 +277,10 @@
       "description": "Another change of a combination.",
       "type": "object",
       "properties": {
+        "address": {
+          "description": "Path to the variant on the service, when supplied.",
+          "type": "string"
+        },
         "name": {
           "description": "ClinVar's name for it.",
           "type": "string"
@@ -315,6 +319,10 @@
           "items": {
             "$ref": "#/$defs/ClinVarCondition"
           }
+        },
+        "somatic_only": {
+          "description": "Findings from tumors filed under inherited disease.",
+          "$ref": "#/$defs/SomaticOnly"
         },
         "submission_count": {
           "description": "How many submissions ClinVar has for the variant. Only a search gives it.",
@@ -423,6 +431,14 @@
       "description": "One DNA change that gives the protein change.",
       "type": "object",
       "properties": {
+        "address": {
+          "description": "Path to the variant on the service, when supplied.",
+          "type": "string"
+        },
+        "address_on_y": {
+          "description": "Path to the same change on Y when it lies on both X and Y.",
+          "type": "string"
+        },
         "bases_changed": {
           "description": "How many bases differ from the transcript.",
           "type": "integer",
@@ -446,6 +462,12 @@
         "error": {
           "description": "Why the change has no place on the genome.",
           "$ref": "#/$defs/Problem"
+        },
+        "from_splice_site": {
+          "description": "Distance in bases when the service reports a nearby splice site.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
         },
         "hgvs_c": {
           "description": "The change on the transcript.",
@@ -888,12 +910,20 @@
           "description": "A successful lookup outcome.",
           "type": "object",
           "properties": {
+            "address": {
+              "description": "Path to the variant on the service, when supplied.",
+              "type": "string"
+            },
             "also_listed": {
               "description": "Other variants that ClinVar lists under this name.",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/AlsoListed"
               }
+            },
+            "answer": {
+              "description": "The change the service singles out among `changes` or `readings`, if any.",
+              "$ref": "#/$defs/StandsOut"
             },
             "canonical_has": {
               "description": "What the default transcript has there, when the name doesn't fit on it.",
@@ -916,6 +946,10 @@
             },
             "gene": {
               "description": "Gene symbol of `changes`.",
+              "type": "string"
+            },
+            "gene_today": {
+              "description": "Today's symbol when it differs from the transcript's gene.",
               "type": "string"
             },
             "genes_without_canonical": {
@@ -1005,6 +1039,53 @@
         }
       ]
     },
+    "SomaticOnly": {
+      "description": "Submissions filed under inherited disease with somatic as their only stated origin.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Submissions from tumors alone.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "The service's wording, including the counts.",
+          "type": "string"
+        },
+        "total": {
+          "description": "All submissions filed under inherited disease for this record.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count",
+        "total",
+        "message"
+      ]
+    },
+    "StandsOut": {
+      "description": "The change the service singles out and its reason.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Path of the change in the list, including any transcript query.",
+          "type": "string"
+        },
+        "because": {
+          "description": "Why this change stands out, in the service's words.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "address",
+        "because"
+      ]
+    },
     "Strand": {
       "description": "Transcript orientation on the reference.",
       "oneOf": [
@@ -1047,8 +1128,18 @@
           "description": "Per-transcript refusal when placement failed (`hgvs_c` is absent). Always present when placement failed.",
           "$ref": "#/$defs/Problem"
         },
+        "from_splice_site": {
+          "description": "Distance in bases when the service reports a nearby splice site.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "gene": {
           "description": "Gene symbol, e.g. `BRAF`. Always present on a `names` row.",
+          "type": "string"
+        },
+        "gene_today": {
+          "description": "Today's symbol when it differs from the transcript's gene.",
           "type": "string"
         },
         "hgvs_c": {

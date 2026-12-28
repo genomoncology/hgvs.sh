@@ -110,7 +110,13 @@ impl Tally {
             };
             says(text, true, None);
         }
-        if !has_frequencies {
+        let fallback = (self.frequencies.is_empty() && !has_frequencies).then_some(build);
+        let missing = self
+            .frequencies
+            .iter()
+            .filter(|(_, has)| !**has)
+            .map(|(name, _)| name.as_str());
+        for build in missing.chain(fallback) {
             let text = format!(
                 "The service has no gnomAD frequencies for {build}, so that column says \"not available\"."
             );

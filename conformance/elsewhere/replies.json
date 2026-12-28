@@ -301,7 +301,8 @@
        }
       ]
      }
-    }
+    },
+    "address": "/variant/GRCh38-2-201723425-C-A"
    },
    {
     "input": "NM_020919.4:c.3529G>C",
@@ -335,7 +336,8 @@
     "names_available": 2,
     "clinvar": {
      "status": "no_match"
-    }
+    },
+    "address": "/variant/GRCh38-2-201723425-C-G"
    },
    {
     "input": "NM_000769.4:c.680C>T",
@@ -374,7 +376,8 @@
       "name": "CYP2C19*10",
       "classified_for": "drug_response"
      }
-    }
+    },
+    "address": "/variant/GRCh38-10-94781858-C-T"
    },
    {
     "input": "NM_002116.8:c.448C>T",
@@ -628,7 +631,8 @@
        }
       ]
      }
-    }
+    },
+    "address": "/variant/GRCh38-6-29943372-C-T"
    },
    {
     "input": "NM_000448.3:c.987del",
@@ -673,7 +677,8 @@
        ]
       }
      ]
-    }
+    },
+    "address": "/variant/GRCh38-11-36574288-TC-T"
    },
    {
     "input": "chr2|201723425|C|A",
@@ -722,7 +727,8 @@
        }
       ]
      }
-    }
+    },
+    "address": "/variant/GRCh38-2-201723425-C-A"
    },
    {
     "input": "chr2|201723425|C|G",
@@ -756,7 +762,8 @@
     "names_available": 2,
     "clinvar": {
      "status": "no_match"
-    }
+    },
+    "address": "/variant/GRCh38-2-201723425-C-G"
    },
    {
     "input": "chr7|140753336|A|T",
@@ -837,7 +844,8 @@
        ]
       }
      ]
-    }
+    },
+    "address": "/variant/GRCh38-7-140753336-A-T"
    },
    {
     "input": "chr9|133255801|C|T",
@@ -1032,7 +1040,8 @@
        }
       ]
      }
-    }
+    },
+    "address": "/variant/GRCh38-9-133255801-C-T"
    },
    {
     "input": "chr10|94781858|C|T",
@@ -1071,7 +1080,8 @@
       "name": "CYP2C19*10",
       "classified_for": "drug_response"
      }
-    }
+    },
+    "address": "/variant/GRCh38-10-94781858-C-T"
    }
   ]
  },
@@ -1137,7 +1147,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh38-2-201723425-C-A"
     },
     {
      "input": "NM_020919.4:c.3529G>T",
@@ -1192,7 +1203,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh38-2-201723425-C-A"
     },
     {
      "input": "NM_020919.4:c.3529G>C",
@@ -1232,7 +1244,8 @@
      "names_available": 2,
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/GRCh38-2-201723425-C-G"
     },
     {
      "input": "NM_000769.4:c.680C>T",
@@ -1277,7 +1290,8 @@
        "name": "CYP2C19*10",
        "classified_for": "drug_response"
       }
-     }
+     },
+     "address": "/variant/GRCh38-10-94781858-C-T"
     },
     {
      "input": "NM_002116.8:c.448C>T",
@@ -1537,7 +1551,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh38-6-29943372-C-T"
     },
     {
      "input": "NM_000448.3:c.987del",
@@ -1588,7 +1603,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-11-36574288-TC-T"
     },
     {
      "input": "chr9:g.133255801C>T",
@@ -1789,7 +1805,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh38-9-133255801-C-T"
     },
     {
      "input": "TTN E4739D",
@@ -1821,7 +1838,8 @@
           }
          ]
         }
-       }
+       },
+       "address": "/variant/GRCh38-2-178738236-T-G"
       },
       {
        "bases_changed": 1,
@@ -1832,7 +1850,8 @@
        "hgvs_g": "NC_000002.12:g.178738236T>A",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-2-178738236-T-A"
       }
      ]
     },
@@ -1851,7 +1870,8 @@
        "hgvs_g": "NC_000010.11:g.94852783T>C",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-10-94852783-T-C"
       },
       {
        "bases_changed": 1,
@@ -1862,7 +1882,8 @@
        "hgvs_g": "NC_000010.11:g.94852785C>A",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-10-94852785-C-A"
       },
       {
        "bases_changed": 1,
@@ -1878,7 +1899,8 @@
          "name": "CYP2C19*25",
          "classified_for": "drug_response"
         }
-       }
+       },
+       "address": "/variant/GRCh38-10-94852785-C-G"
       },
       {
        "bases_changed": 2,
@@ -1889,7 +1911,8 @@
        "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-10-94852783-TTC-CTA"
       },
       {
        "bases_changed": 2,
@@ -1900,7 +1923,8 @@
        "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTG",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-10-94852783-TTC-CTG"
       },
       {
        "bases_changed": 2,
@@ -1911,7 +1935,8 @@
        "hgvs_g": "NC_000010.11:g.94852783_94852785delinsCTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh38-10-94852783-TTC-CTT"
       }
      ]
     },
@@ -1965,7 +1990,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-1-11796321-G-A"
     },
     {
      "input": "MTHFR c.677C>T p.A222V",
@@ -2018,7 +2044,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-1-11796321-G-A"
     },
     {
      "input": "chr7:g.140753336A>T",
@@ -2105,7 +2132,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "chr7:g.140753336A>T p.V640E",
@@ -2194,7 +2222,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "chr7:g.140753336A>T p.V600E",
@@ -2282,7 +2311,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh38-7-140753336-A-T"
     },
     {
      "input": "chr8:g.145738770del",
@@ -2367,7 +2397,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh37-2-202588148-C-A"
     },
     {
      "input": "NM_020919.4:c.3529G>T",
@@ -2422,7 +2453,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh37-2-202588148-C-A"
     },
     {
      "input": "NM_020919.4:c.3529G>C",
@@ -2462,7 +2494,8 @@
      "names_available": 2,
      "clinvar": {
       "status": "no_match"
-     }
+     },
+     "address": "/variant/GRCh37-2-202588148-C-G"
     },
     {
      "input": "NM_000769.4:c.680C>T",
@@ -2507,7 +2540,8 @@
        "name": "CYP2C19*10",
        "classified_for": "drug_response"
       }
-     }
+     },
+     "address": "/variant/GRCh37-10-96541615-C-T"
     },
     {
      "input": "NM_002116.8:c.448C>T",
@@ -2767,7 +2801,8 @@
         }
        ]
       }
-     }
+     },
+     "address": "/variant/GRCh37-6-29911149-C-T"
     },
     {
      "input": "NM_000448.3:c.987del",
@@ -2818,7 +2853,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-11-36595838-TC-T"
     },
     {
      "input": "chr9:g.133255801C>T",
@@ -2865,7 +2901,8 @@
           }
          ]
         }
-       }
+       },
+       "address": "/variant/GRCh37-2-179602963-T-G"
       },
       {
        "bases_changed": 1,
@@ -2876,7 +2913,8 @@
        "hgvs_g": "NC_000002.11:g.179602963T>A",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-2-179602963-T-A"
       }
      ]
     },
@@ -2895,7 +2933,8 @@
        "hgvs_g": "NC_000010.10:g.96612540T>C",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-10-96612540-T-C"
       },
       {
        "bases_changed": 1,
@@ -2906,7 +2945,8 @@
        "hgvs_g": "NC_000010.10:g.96612542C>A",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-10-96612542-C-A"
       },
       {
        "bases_changed": 1,
@@ -2922,7 +2962,8 @@
          "name": "CYP2C19*25",
          "classified_for": "drug_response"
         }
-       }
+       },
+       "address": "/variant/GRCh37-10-96612542-C-G"
       },
       {
        "bases_changed": 2,
@@ -2933,7 +2974,8 @@
        "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTA",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-10-96612540-TTC-CTA"
       },
       {
        "bases_changed": 2,
@@ -2944,7 +2986,8 @@
        "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTG",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-10-96612540-TTC-CTG"
       },
       {
        "bases_changed": 2,
@@ -2955,7 +2998,8 @@
        "hgvs_g": "NC_000010.10:g.96612540_96612542delinsCTT",
        "clinvar": {
         "status": "no_match"
-       }
+       },
+       "address": "/variant/GRCh37-10-96612540-TTC-CTT"
       }
      ]
     },
@@ -3009,7 +3053,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-1-11856378-G-A"
     },
     {
      "input": "MTHFR c.677C>T p.A222V",
@@ -3062,7 +3107,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-1-11856378-G-A"
     },
     {
      "input": "chr7:g.140753336A>T",
@@ -3161,7 +3207,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-8-145738769-GC-G"
     },
     {
      "input": "chr8:g.145738770del p.Leu765fs",
@@ -3218,7 +3265,8 @@
         ]
        }
       ]
-     }
+     },
+     "address": "/variant/GRCh37-8-145738769-GC-G"
     }
    ]
   }

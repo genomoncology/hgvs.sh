@@ -4,6 +4,18 @@
 
 Typed Python client for the `hgvs.sh` HTTP API, built with PyO3 over the shared Rust SDK. No reference downloads, no subprocesses, and no requests at import.
 
+For files, see [the Python guide](guides/python.md). Use `open_vcf` for repeated questions and notes, `stream_vcf` for one pass and `open_table` to preview and annotate CSV, TSV, JSON Lines and Excel files. Set `lookup=False` for local work. Only `to_polars` and `to_pandas` need the respective data frame library.
+
+Each opener takes `client=hgvs.Client(...)`. Otherwise the reader keeps the module configuration or computer settings in effect at open. After a process has opened a file, start new processes with `spawn` or `forkserver`. Open a separate handle on each thread.
+
+`open_vcf` takes `transcripts` as for `annotate`. Use `vcf.rows(filter=..., columns=..., order=...)` for a list of `VcfRecord` dictionaries. The keys match `VCF_COLUMNS`. A column with gaps also has a key ending in `_state`. For example, a dot in ID gives `None` with state `missing`. A refused protein gives `None` with state `refused` even without the prediction column.
+
+With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+
+Use `vcf.rows(columns=["gene", "consequence", "clinvar", "warnings"])` to read the service's warnings alongside the original values. The same columns work in pandas and Polars. A successful lookup with no warnings gives `""`. A refused allele gives a null and `warnings_state` of `refused`. In `stream_vcf`, each successful ALT has a `warnings` string.
+
+`open_table` takes `sheet`, `header_row`, `assembly`, `on` and the column selectors in the guide. Use `correct(row, text)` or `restore(row)` before previewing the plan. Both return the revised row. After annotating, `reasons()` gives counts and examples and `differences()` lists disagreements with ClinVar.
+
 Moving existing code from Biocommons `hgvs`? Follow the [Biocommons migration guide](migrate-from-biocommons.md).
 
 ## Install
@@ -119,7 +131,7 @@ with hgvs.Client(url=url, assembly="GRCh38") as client:
     assert paper.hgvs_g == "NC_000001.11:g.111776247C>T"
 ```
 
-Several DNA changes can give one protein change. `search` lists them all, each with ClinVar's status, and never chooses. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change, `"variant"` for one variant with `read_as` beside it, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`. `read_as` says which transcript and build the name was read on, and `not_compared` lists the parts of it that nobody checked. `input` is the name as you typed it. `annotate` takes exact names only.
+Several DNA changes can give one protein change. `search` lists them all, each with ClinVar's status. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change, `"variant"` for one variant with `read_as` beside it, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`. `read_as` says which transcript and build the name was read on, and `not_compared` lists the parts of it that nobody checked. `input` is the name as you typed it. `annotate` takes exact names only.
 
 **Don't just take the first change.** The name may not mean what you think, and three fields say so. If `fits_canonical` is false, the name doesn't fit on the gene's default transcript, and the changes are on another one. If `older_count` is there, the number may come from an older count, and it gives the name in today's count with ClinVar's records of it. `BRAF V640E` and `SOD1 V119L` are such names. If `also_listed` is there, ClinVar lists the same name for another variant too, and a paper may mean that one: `F7 R304Q` is a pathogenic change in many papers and another one by today's numbers. For a DNA change such as `BRCA2 c.6174delT`, it's in `read_as.also_listed`. Each of the `readings` has its own three fields.
 

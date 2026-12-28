@@ -172,6 +172,17 @@ cases <- list(
       )
     }
   ),
+  file_frames = list(
+    setup = NULL,
+    run = function(c) {
+      path <- file.path(Sys.getenv("HGVS_REPO_ROOT"), "conformance/files/states.vcf")
+      v <- hgvs_open_vcf(path, lookup = FALSE)
+      s <- hgvs_stream_vcf(path, lookup = FALSE)
+      on.exit({close(s); close(v)})
+      list(hgvs_vcf_rows(v, columns = c("position", "chromosome", "pass", "quality")),
+           hgvs_next_batch(s), hgvs_vcf_unreadable(v))
+    }
+  ),
   slow_lookup_over_50ms = list(
     setup = function() {
       control_reset(server_url)

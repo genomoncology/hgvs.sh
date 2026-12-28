@@ -8,7 +8,7 @@ use std::{sync::PoisonError, time::Duration};
 
 /// The most in one request, however many the service takes. Decoded replies wait in memory
 /// for their turn. At 10,000 a job used about 70 MiB instead of 10, and was no faster.
-const LARGEST_BATCH: u64 = 1_000;
+pub(super) const LARGEST_BATCH: u64 = 1_000;
 
 /// A service that doesn't say its limit in this time costs a job no more than this.
 const LONGEST_QUESTION: Duration = Duration::from_secs(5);

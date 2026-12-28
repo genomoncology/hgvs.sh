@@ -175,6 +175,17 @@
             "$ref": "#/$defs/GeneClassification"
           }
         },
+        "listed_by_name": {
+          "description": "Names that ClinVar lists for other records.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListedByName"
+          }
+        },
+        "somatic_only": {
+          "description": "Findings from tumors filed under inherited disease.",
+          "$ref": "#/$defs/SomaticOnly"
+        },
         "submissions": {
           "description": "How many submissions the record has, of all kinds.",
           "type": "integer",
@@ -313,6 +324,12 @@
           "description": "What the change does, such as `missense`.",
           "type": "string"
         },
+        "from_splice_site": {
+          "description": "Distance in bases when the service reports a nearby splice site.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "hgvs_c": {
           "description": "The name, `c.` or `n.`.",
           "type": "string"
@@ -341,6 +358,69 @@
       "required": [
         "transcript",
         "canonical"
+      ]
+    },
+    "ListedByName": {
+      "description": "A record that ClinVar lists under a name of the variant, and that isn't the variant's own. Its\nclassification stays in the record, because it's about another change, or nothing shows that it's\nthis one.",
+      "type": "object",
+      "properties": {
+        "bases": {
+          "description": "How many bases ClinVar says the record changes, where it gives no exact place.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "change": {
+          "description": "The change that the record is about. It's another one, unless there is a `place`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name in ClinVar that means the variant.",
+          "type": "string"
+        },
+        "place": {
+          "description": "Why nothing says that it's another change: `none` if ClinVar gives the record no place on the\ngenome, `not_exact` if it gives no exact one, `other_build` if it gives one on the other build\nalone, `not_compared` if the service can't compare the two, and `no_change` if neither the name\nnor what the record is about changes the genome. A newer service can say more.",
+          "type": "string"
+        },
+        "variant_id": {
+          "description": "ClinVar's Variation ID of the record.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id",
+        "name"
+      ]
+    },
+    "SomaticOnly": {
+      "description": "Submissions filed under inherited disease with somatic as their only stated origin.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Submissions from tumors alone.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "The service's wording, including the counts.",
+          "type": "string"
+        },
+        "total": {
+          "description": "All submissions filed under inherited disease for this record.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count",
+        "total",
+        "message"
       ]
     },
     "Success": {

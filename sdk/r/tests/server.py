@@ -43,6 +43,7 @@ class RTestLoopbackServer:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.calls: list[RecordedCall] = []
+        self.file_handler = None
         self._queue: list[ScriptedReply] = []
         self._slow_started = threading.Event()
         self._slow_release = threading.Event()
@@ -65,7 +66,34 @@ class RTestLoopbackServer:
         self._slow_release.set()
 
     def _handle_control(self, method: str, path: str, body: bytes) -> ScriptedReply:
+        if path.startswith("/_control/files/"):
+            name, _, transcripts = path.removeprefix("/_control/files/").partition("?")
+            if name == "count":
+                return ScriptedReply(200, str(len(self.calls)) + "\n")
+            if name == "table":
+                self.file_handler = _PY_SERVER.table_server()
+            elif name == "choices":
+                questions = load_conformance("files/questions.json")
+                self.file_handler = _PY_SERVER.table_server(questions["tableChoices"])
+            elif name == "noGnomad":
+                q = load_conformance("files/questions.json")[name]
+                self.file_handler = lambda call: ScriptedReply(q["status"], q["reply"])
+            elif name == "outage":
+                q = load_conformance("files/questions.json")["outage"]
+                answer = _PY_SERVER.replies(_PY_SERVER.FILES / q["file"].replace(".vcf", ".json"))
+
+                def down(call):
+                    if call.path == "/annotate" and q["request"] in call.json_body["variants"][0]:
+                        return ScriptedReply(q["status"], q["reply"])
+                    return answer(call)
+                self.file_handler = down
+            else:
+                self.file_handler = _PY_SERVER.replies(_PY_SERVER.FILES / name, transcripts or None)
+            self.calls.clear()
+            return ScriptedReply(200, "ready\n")
+
         if method == "POST" and path == "/_control/reset":
+            self.file_handler = None
             with self._lock:
                 self.calls.clear()
                 self._queue.clear()
@@ -144,6 +172,8 @@ class RTestLoopbackServer:
             if self._queue:
                 return self._queue.pop(0)
 
+        if self.file_handler is not None:
+            return self.file_handler(call)
         if call.method == "GET" and call.path.startswith("/gene/BRCA1"):
             reply = _PY_SERVER.recorded_gene(call.path.replace("/gene/BRCA1", "/gene/H3-3A", 1))
             body = json.loads(json.dumps(reply.body).replace("H3-3A", "BRCA1"))

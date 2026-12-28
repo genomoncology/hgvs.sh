@@ -35,6 +35,8 @@ const TRANSCRIPT_ABOVE: &str = "The transcript is from a row above.";
 pub struct Asked {
     /// The name, as it is sent.
     pub name: Option<String>,
+    /// A printed label or a chromosome accession can put this row on another build.
+    pub(super) build: Option<&'static str>,
     /// Why nothing can be asked.
     pub(super) refused: Option<Note>,
     /// What to say about how the name was made.
@@ -117,6 +119,8 @@ pub(super) enum Row {
 /// The names to ask for a whole file.
 #[derive(Clone, Debug, Default)]
 pub struct Questions {
+    /// Include the service's address as the last column.
+    pub with_address: bool,
     pub(super) tables: Vec<Table>,
     pub(super) rows: Vec<Row>,
     /// Whether one table that can't be read stops the others, as in the command.
@@ -160,6 +164,10 @@ impl On {
 
 /// Whether the service can look a transcript up by this name.
 pub(super) fn is_transcript(name: &str) -> bool {
+    let name = match name.strip_suffix(')').and_then(|s| s.split_once('(')) {
+        Some((outer, inner)) if is_chromosome(outer) => inner,
+        _ => name,
+    };
     ["NM_", "NR_", "XM_", "XR_"]
         .iter()
         .any(|lead| name.starts_with(lead))
@@ -281,6 +289,7 @@ pub(super) struct Reader<'a> {
     pub(super) on: &'a On,
     pub(super) whose: Whose<'a>,
     pub(super) is_build_said: bool,
+    pub(super) configured: bool,
     pub(super) others: &'a Others,
 }
 
@@ -304,12 +313,26 @@ impl<'a> Reader<'a> {
             }
         }
         self.say_hidden(row, names, &mut asked);
-        self.note_others(row, &mut asked);
+        self.finish_row(row, &mut asked);
         asked
     }
 
-    /// Note what the columns that weren't taken say about these changes.
-    pub(super) fn note_others(&self, row: usize, asked: &mut [Asked]) {
+    /// A row has one data label. Read the build the same way for original and corrected cells.
+    pub(super) fn finish_row(&self, row: usize, asked: &mut [Asked]) {
+        let mut labels = asked.iter().filter_map(|one| {
+            one.build
+                .or_else(|| one.name.as_deref().and_then(super::Address::label))
+        });
+        if let Some(build) = labels.next() {
+            if labels.any(|other| other != build) {
+                let reason = "The changes in this row name different genome builds. Put them on separate rows.";
+                asked.fill(Asked::refused(Reason::Build, reason));
+                return;
+            }
+            for one in &mut *asked {
+                one.build = (!self.is_build_said && !self.configured).then_some(build);
+            }
+        }
         let header = self.columns.header;
         self.others.note(self.sheet, header, row, asked);
     }
@@ -360,7 +383,7 @@ impl<'a> Reader<'a> {
         } else {
             (dna, protein)
         };
-        let beside = read_proteins(protein, self.columns.bare_protein);
+        let mut beside = read_proteins(protein, self.columns.bare_protein);
         let own = read_changes(dna);
         if !own.found.is_empty() {
             let unread = own.unread.into_iter().chain(beside.unread).next();
@@ -391,6 +414,11 @@ impl<'a> Reader<'a> {
             return asked;
         }
         let only = if is_nothing(dna) {
+            if self.columns.bare_protein
+                && let Some(list) = grammar::alternatives(protein)
+            {
+                beside.found = vec![list];
+            }
             beside
         } else {
             read_proteins(dna, false)
@@ -481,6 +509,39 @@ impl<'a> Reader<'a> {
         })
     }
 
+    // An address must reach the service exactly as printed, even beside a protein.
+    fn printed(
+        &self,
+        mut asked: Asked,
+        one: &Found,
+        address: super::Address,
+        protein: Option<String>,
+    ) -> Asked {
+        if !self.columns.bare_address && address.build.is_none() {
+            let heading = shown(self.cell(self.columns.header, self.columns.dna));
+            asked.refused = Some(unreadable(format!(
+                "This could be an identifier in '{heading}'. Choose it with --dna-column to look it up."
+            )));
+            return asked;
+        }
+        asked.name = Some(one.change.clone());
+        asked.is_own = true;
+        asked.on_genome = Some(OnGenome {
+            has_bases: true,
+            is_said: self.is_build_said || address.build.is_some(),
+        });
+        if let Some(protein) = protein {
+            asked.doubt(
+                Reason::NotCompared,
+                format!(
+                    "The protein change '{}' beside the address wasn't compared.",
+                    shown(&protein)
+                ),
+            );
+        }
+        asked
+    }
+
     /// The name for one change, with the most exact place that the row gives. `beside` is the gene
     /// that stands with it.
     pub(super) fn ask(
@@ -497,23 +558,25 @@ impl<'a> Reader<'a> {
             ..Asked::default()
         };
         if asked.refused.is_some() {
+            // A malformed second change can still carry a conflicting reference.
+            asked.build = one.reference.as_deref().and_then(super::Address::reference);
             return asked;
         }
         let Ok(known) = protein_of(one, &mut asked) else {
             return asked;
         };
         let before = beside.map(str::to_owned);
-        let genes = columns::gene_of(if is_nothing(names.gene) {
-            ""
-        } else {
-            names.gene
-        });
+        let gene = names.gene;
+        let genes = columns::gene_of(if is_nothing(gene) { "" } else { gene });
         let table_gene = genes
             .as_ref()
             .ok()
             .and_then(|genes| share(genes, at, of))
             .cloned();
         asked.gene = table_gene.clone().or_else(|| before.clone());
+        if let Some(address) = one.address {
+            return self.printed(asked, one, address, known);
+        }
         let in_row = accessions(names.transcript);
         let in_gene = accessions(names.gene);
         let fits = |name: &&String| match one.change.chars().next() {
@@ -725,8 +788,10 @@ impl Questions {
 
     /// The changes of the tables on this genome build.
     pub(super) fn changes_on(&self, build: &str) -> impl Iterator<Item = &Asked> {
-        let tables = self.tables.iter().filter(move |table| table.build == build);
-        tables.flat_map(|table| self.changes_in(table.from..table.end))
+        self.tables.iter().flat_map(move |table| {
+            self.changes_in(table.from..table.end)
+                .filter(move |one| one.build.unwrap_or(&table.build) == build)
+        })
     }
 
     /// The genome builds of the tables, each once.
@@ -735,6 +800,11 @@ impl Questions {
         for table in &self.tables {
             if !builds.contains(&table.build.as_str()) {
                 builds.push(&table.build);
+            }
+        }
+        for build in self.changes().filter_map(|one| one.build) {
+            if !builds.contains(&build) {
+                builds.push(build);
             }
         }
         builds
@@ -757,6 +827,34 @@ impl Questions {
         rows.filter_map(|(row, asked)| match asked {
             Row::Changes(asked) => Some((row + 1, asked.as_slice())),
             _ => None,
+        })
+    }
+
+    /// The same questions for one row alone, counted from 1.
+    pub fn only(&self, row: usize) -> Self {
+        let rows = self.rows.iter().enumerate();
+        let rows = rows.map(|(at, of)| match of {
+            Row::Changes(_) if at + 1 != row => Row::Outside,
+            of => of.clone(),
+        });
+        Self {
+            with_address: self.with_address,
+            tables: self.tables.clone(),
+            rows: rows.collect(),
+            is_whole: self.is_whole,
+            corrected: BTreeMap::new(),
+        }
+    }
+
+    /// For each table: how many of its rows below the headings aren't empty, how many changes they
+    /// name, and whether a person or the file itself names its genome build.
+    pub fn about_tables(&self) -> impl Iterator<Item = (usize, usize, bool)> {
+        self.tables.iter().map(|table| {
+            let rows = self.rows.get(table.from..table.end).unwrap_or_default();
+            let rows = rows.iter().filter(|row| matches!(row, Row::Changes(_)));
+            let changes = self.changes_in(table.from..table.end);
+            let changes = changes.filter(|one| one.name.is_some()).count();
+            (rows.count(), changes, table.is_build_said)
         })
     }
 
@@ -889,7 +987,10 @@ fn needs_gene<'q>(asked: impl Iterator<Item = &'q Asked>) -> Option<Refusal> {
 }
 
 /// What a column is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
 pub enum Use {
     /// The gene.
     Gene,
@@ -904,6 +1005,15 @@ pub enum Use {
 }
 
 impl Use {
+    /// Each of them.
+    pub const ALL: [Self; 5] = [
+        Self::Gene,
+        Self::Transcript,
+        Self::Dna,
+        Self::Protein,
+        Self::Class,
+    ];
+
     /// What it is called in a sentence.
     pub fn name(self) -> &'static str {
         match self {

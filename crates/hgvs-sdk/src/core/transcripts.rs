@@ -1,6 +1,5 @@
 //! Transcript overlap requests reusing the one-call annotation record reply.
 
-use super::defaults;
 use schemars::JsonSchema;
 use serde::{Serialize, Serializer};
 
@@ -41,7 +40,9 @@ pub(crate) struct WireTranscriptsRequest<'a> {
     /// Original expression.
     pub(crate) variant: &'a str,
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
 }
 
 /// An ordered chunk sharing one assembly.
@@ -52,7 +53,9 @@ pub(crate) struct WireTranscriptsBatchRequest<'a> {
     /// Expressions including duplicates.
     pub(crate) variants: &'a [String],
     /// Reference assembly.
-    pub(crate) assembly: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
+    pub(crate) assembly: Option<&'a str>,
 }
 
 /// A single expression submitted to POST /transcripts.
@@ -76,6 +79,8 @@ impl TranscriptsRequest {
         self.assembly = Some(assembly.as_ref().to_owned());
         self
     }
+
+    assembly_if_named!();
 }
 
 single_request_from!(TranscriptsRequest);
@@ -85,7 +90,7 @@ impl Serialize for TranscriptsRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireTranscriptsRequest {
             variant: self.variant.trim(),
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
         }
         .serialize(serializer)
     }
@@ -116,6 +121,8 @@ where
         self.assembly = Some(assembly.as_ref().to_owned());
         self
     }
+
+    assembly_if_named!();
 }
 
 batch_request_from!(TranscriptsBatchRequest);
@@ -125,7 +132,7 @@ impl Serialize for TranscriptsBatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         WireTranscriptsBatchRequest {
             variants: &self.variants,
-            assembly: self.assembly.as_deref().unwrap_or(defaults::ASSEMBLY),
+            assembly: self.assembly.as_deref(),
         }
         .serialize(serializer)
     }

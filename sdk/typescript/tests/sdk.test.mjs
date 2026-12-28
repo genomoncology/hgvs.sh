@@ -229,8 +229,8 @@ test("plain HTTP on a private network needs allowInsecureHttp", async () => {
   const hgvs = await import("hgvs-sh");
   const variant = "NC_000001.11:g.942934G>T";
   await withServer({}, async (server) => {
-    // 0.0.0.0 reaches this computer, but isn't one of the names for it that the client knows.
-    const url = server.url.replace("127.0.0.1", "0.0.0.0");
+    // LOCALHOST reaches this computer, but isn't one of the names for it that the client knows.
+    const url = server.url.replace("127.0.0.1", "LOCALHOST");
     const isConfigError = (err) => err instanceof hgvs.ConfigError;
     assert.throws(
       () => hgvs.createClient({ url }),
@@ -2264,13 +2264,13 @@ test("a slow stream gives its answers within a quarter second of before", async 
 });
 
 test("an unsupported system gets a sentence that says what to use instead", () => {
-  // Node asks its own `process` what the system is, so this is what a person on Windows would see.
-  const code = `Object.defineProperty(process, "platform", { value: "win32" });
+  // Node asks its own `process` what the system is, so this is what a person on FreeBSD would see.
+  const code = `Object.defineProperty(process, "platform", { value: "freebsd" });
     import("hgvs-sh").catch((error) => console.log(error.message));`;
   const said = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" });
   assert.equal(
     said.stdout,
-    `hgvs-sh doesn't support this system (win32-${process.arch}). Use macOS 11 or later, or Linux with glibc 2.28 or later, on x64 or arm64: WSL on Windows, and Debian instead of Alpine.\n`,
+    `hgvs-sh doesn't support this system (freebsd-${process.arch}). Use macOS 11 or later, or Linux with glibc 2.28 or later, on x64 or arm64, or Windows on x64. Use Debian instead of Alpine.\n`,
     said.stderr,
   );
 });
