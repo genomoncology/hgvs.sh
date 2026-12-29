@@ -132,6 +132,11 @@ canonical <- function(x) {
   if (!is.null(names(x))) x <- x[order(names(x))]
   lapply(x, canonical)
 }
+service("pc.json")
+v <- hgvs_open_vcf(file.path(files, "pc.vcf"))
+same(lapply(hgvs_vcf_rows(v, "two_hits", "row")$partners, function(z) z[[1]]$gene), list("PC", "PC"))
+close(v)
+
 hits <- q$twoHits
 service(hits$replies)
 path <- file.path(files, hits$file)

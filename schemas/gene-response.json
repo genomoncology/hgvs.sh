@@ -122,7 +122,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "description": "`germline`, `somatic`, `oncogenicity` or `no_classification`.",
+          "description": "`germline`, `somatic_clinical_impact`, `oncogenicity` or `no_classification`.",
           "type": "string"
         },
         "review_status": {
@@ -161,7 +161,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "description": "`germline`, `somatic` or `oncogenicity`.",
+          "description": "`germline`, `somatic_clinical_impact` or `oncogenicity`.",
           "type": "string"
         },
         "text": {

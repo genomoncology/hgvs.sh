@@ -43,6 +43,10 @@ const COLUMNS: &[&str] = &[
     "read_as.assembly",
     "read_as.assembly_from",
     "read_as.chose_default_transcript",
+    "read_as.other_places.count",
+    "read_as.other_places.first.name",
+    "read_as.other_places.first.hgvs_g",
+    "read_as.other_places.first.classification",
     "read_as.protein_agrees",
     "read_as.rsid_agrees",
     "read_as.also_fits",
@@ -450,6 +454,8 @@ impl SearchResult {
             let parts = read.not_compared.as_deref().unwrap_or_default();
             let agrees = self.says_protein_on();
             let agrees = agrees.unwrap_or_else(|| said(read.protein_agrees));
+            let places = read.other_places.as_ref();
+            let first = places.and_then(|places| places.first.as_ref());
             line.0.extend([
                 ("read_as.name", read.name.clone()),
                 ("read_as.assembly", read.assembly.clone()),
@@ -457,6 +463,22 @@ impl SearchResult {
                 (
                     "read_as.chose_default_transcript",
                     read.chose_default_transcript.to_string(),
+                ),
+                (
+                    "read_as.other_places.count",
+                    places.map_or_else(String::new, |places| places.count.to_string()),
+                ),
+                (
+                    "read_as.other_places.first.name",
+                    text(first.map(|first| &first.name)),
+                ),
+                (
+                    "read_as.other_places.first.hgvs_g",
+                    text(first.map(|first| &first.hgvs_g)),
+                ),
+                (
+                    "read_as.other_places.first.classification",
+                    text(first.and_then(|first| first.classification.as_ref())),
                 ),
                 ("read_as.protein_agrees", agrees),
                 ("read_as.rsid_agrees", said(read.rsid_agrees)),

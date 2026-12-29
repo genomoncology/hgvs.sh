@@ -201,7 +201,7 @@ fn clin_var_to_py<'py>(
     module: &Bound<'py, PyModule>,
     value: ClinVar,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let (records, status, together, haplotype, listed, more) = match value {
+    let (records, status, together, haplotype, listed, place, more) = match value {
         ClinVar::Records {
             records,
             only_together,
@@ -214,9 +214,11 @@ fn clin_var_to_py<'py>(
             only_together,
             as_haplotype,
             listed_by_name,
+            None,
             more,
         ),
         ClinVar::Empty {
+            at_place,
             only_together,
             as_haplotype,
             listed_by_name,
@@ -228,9 +230,11 @@ fn clin_var_to_py<'py>(
             only_together,
             as_haplotype,
             listed_by_name,
+            at_place,
             more,
         ),
     };
+    let place = place.map(|v| at_place_to_py(py, module, *v)).transpose()?;
     let together = together
         .map(|v| only_together_to_py(py, module, *v))
         .transpose()?;
@@ -242,5 +246,5 @@ fn clin_var_to_py<'py>(
     } else {
         Some(list_to_py(py, module, listed, listed_by_name_to_py)?)
     };
-    part(module, "ClinVar", more)?.call1((records, status, together, haplotype, listed))
+    part(module, "ClinVar", more)?.call1((records, status, together, haplotype, listed, place))
 }

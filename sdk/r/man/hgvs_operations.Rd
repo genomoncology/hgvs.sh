@@ -9,6 +9,7 @@
 \alias{hgvs_c_to_g}
 \alias{hgvs_c_to_p}
 \alias{hgvs_annotate}
+\alias{hgvs_open_line}
 \alias{hgvs_canonical}
 \title{Query the hgvs.sh Service for Variant Operations}
 \description{
@@ -59,6 +60,8 @@ hgvs_annotate(
   client = NULL
 )
 
+hgvs_open_line(answer, line, client = NULL)
+
 hgvs_canonical(x)
 }
 \arguments{
@@ -79,7 +82,9 @@ protein change such as \code{BRAF V600E}, or the name that a paper gives a varia
 \item{three_letter}{Logical; whether to format amino acids with three-letter names.}
 \item{predicted}{Logical; whether to enclose known protein predictions in parentheses.}
 \item{transcripts}{Optional transcript scope: \code{"canonical"} (default), \code{"all"}, or a character vector of transcript accessions.}
-\item{fields}{Optional character vector of reply field paths (default \code{c("names", "clinvar")}). Name \code{"clinvar.records.conditions"} or \code{"clinvar.records.submissions"} to add that list column to each \code{clinvar} table, and \code{"gnomad"} for how common a variant is.}
+\item{fields}{Optional character vector of reply field paths (default \code{c("names", "clinvar")}). One variant without them has its \code{summary} too. Name \code{"summary"} to get it for several. Name \code{"clinvar.records.conditions"} or \code{"clinvar.records.submissions"} to add that list column to each \code{clinvar} table, and \code{"gnomad"} for how common a variant is.}
+\item{answer}{One row of an \code{hgvs_annotate()} result with a \code{summary}.}
+\item{line}{The number of the line to open: a row of \code{answer$summary[[1]]}.}
 \item{client}{Optional \code{\link{hgvs_client}} instance; defaults to the session client.}
 \item{x}{An \code{hgvs_annotate()} or \code{hgvs_transcripts()} result \code{data.frame} or a single \code{names} \code{data.frame}.}
 }
@@ -88,12 +93,25 @@ The \code{address} column holds the service path for each row. For search candid
 
 \code{hgvs_info()} returns a named list with \code{version}, \code{assemblies}
 (a \code{data.frame} with one row per reference build, default first),
-\code{transports}, and \code{limits}. \code{hgvs_canonical()} returns the single
+\code{transports}, \code{limits}, and \code{fields} with the meaning of each
+reply path, if the service says it. \code{hgvs_canonical()} returns the single
 canonical transcript row as a 1-row \code{data.frame}, or \code{NULL} when
 there is none or more than one (for multi-row results,
-a list of per-row results). All other functions return a \code{data.frame} with
-one row per element of \code{variants} and fixed columns and types suitable for
-\code{rbind()}.
+a list of per-row results). Variant calls return a \code{data.frame} with fixed columns and types for
+\code{rbind()}. Each input gives one row except that \code{hgvs_search()} can give
+several candidates. Join by \code{row}, as in \code{cbind(mine[found$row, ], found)}.
+
+The column \code{summary} of \code{hgvs_annotate()} says at a glance what a variant
+is. It holds a table for each variant, with a row for each kind of evidence.
+\code{about} says in one word what the row is about, and a new source brings a new
+word. \code{finding}, \code{warnings} and \code{rest} are for people, and
+\code{source} says who found it, and as of when. \code{status} is the word of
+\code{gnomad_status}, on the row about \code{frequency}. \code{open} has what to
+ask for the rest, and \code{hgvs_open_line()} asks for it. It returns a gene as
+\code{\link{hgvs_gene}()} does, and a variant as \code{hgvs_annotate()} does.
+\code{nothing_found} has the sources that were searched without a finding, and
+\code{not_held} what the service doesn't have. All three columns have a slot for
+each input, with \code{NULL} for a refusal or a list the service did not send.
 
 \code{row} is the position in \code{variants}, and \code{input} the name as
 typed. With your own table \code{mine}, \code{cbind(mine[found$row, ], found)}
@@ -162,6 +180,8 @@ row, and its attribute \code{only_together} or \code{as_haplotype} has the numbe
 ClinVar's records and the other changes, as in
 \code{attr(result$clinvar[[1L]], "only_together")$combinations}.
 
+On a miss, \code{attr(result$clinvar[[1L]], "at_place")} can explain why a record at the same genomic place may describe another change. Its \code{message} explains, \code{address} opens the place and \code{hgvs_c} names the change there when known.
+
 ClinVar lists some names for another change than the one that the name means. Then
 \code{note} begins with a sentence that has the record's number and address, and the
 table in \code{clinvar}, with or without rows, has the attribute \code{listed_by_name}: a
@@ -198,6 +218,9 @@ An entry of \code{character(0)} means no term matches.
 \dontrun{
 # These calls need the service.
 result <- hgvs_annotate(c("chr7|140753336|A|T", "NC_000001.11:g.942934A>T"))
+one <- hgvs_annotate("NM_004333.6:c.1799T>A")
+one$summary[[1L]][c("about", "finding")]
+hgvs_open_line(one, 1)$gnomad_frequency
 hgvs_normalize("NC_000001.11:g.12722688_12722689delTT")
 hgvs_c_to_g("NM_004333.6:c.1799T>A")
 mine <- data.frame(patient = c("P1", "P2"), variant = c("BRAF V600E", "CFTR F508del"))

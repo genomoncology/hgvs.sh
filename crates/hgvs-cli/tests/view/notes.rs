@@ -291,7 +291,7 @@ fn a_full_disk_keeps_the_notes() {
             {"wait":"50,000 variants"}, {"send":"n"}, {"wait":"Note on"}, {"send":"mine\r"},
             {"wait":"1 unsaved"}, {"send":"s"}, {"wait":"nothing that is looked up"}, {"send":"\r"},
             {"wait":"isn’t saved"}, {"send":"\u{1b}"}, {"wait":"1 unsaved note"},
-            {"send":"q"}, {"wait":"Stay here"}, {"send":"x"}
+            {"send":"q"}, {"wait":"stay here"}, {"send":"x"}
         ]}),
     );
     assert_eq!(end["code"], 0, "{end}");

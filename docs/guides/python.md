@@ -66,7 +66,7 @@ with gzip.open("out.vcf.gz", "rt") as saved:
 HGVS_status=ok
 ```
 
-Broken rows raise `InvalidVcfError`. After a `TransportError`, resume at `first_unfinished`. Ctrl+C raises `KeyboardInterrupt` and discards an unfinished save. Reopen a stream. With `open_vcf` or `open_table`, retry on the same open file. Pending notes and completed table annotations survive an interrupted save.
+Broken rows raise `InvalidVcfError`. After a `TransportError`, restart a save from the beginning. No partial file was saved. Resume an iterator at `first_unfinished` only if you kept all earlier results. Ctrl+C raises `KeyboardInterrupt` and discards an unfinished save. Reopen a stream. With `open_vcf` or `open_table`, retry on the same open file. Pending notes and completed table annotations survive an interrupted save.
 
 ## Ask again and save a note
 
@@ -181,7 +181,7 @@ print("ClinVar", answer.releases["clinvar"])
 ```text
 BRAF NM_004333.6:c.1799T>A NP_004324.2:p.(Val600Glu)
 germline - Conflicting classifications of pathogenicity
-somatic - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
+somatic_clinical_impact - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
 oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
@@ -209,8 +209,12 @@ for item in hgvs.annotate(variants):
         row["gene"] = ", ".join(name.gene for name in names)
         row["protein"] = ", ".join(name.protein.hgvs_p or "" for name in names if name.protein)
         if item.clinvar:
-            found = [c for record in item.clinvar.records or [] for c in record.classifications or []]
-            row["clinvar"] = "; ".join(f"{c.kind}: {c.summary()}" for c in found) or item.clinvar.elsewhere() or "no record"
+            records = item.clinvar.records or []
+            found = [c for record in records for c in record.classifications or []]
+            if records:
+                row["clinvar"] = "; ".join(f"{c.kind}: {c.summary()}" for c in found) or "No classification"
+            else:
+                row["clinvar"] = item.clinvar.elsewhere() or "no record"
             inherited = [part.strip() for c in found if c.kind == "germline" for part in (c.text or "").split(";")]
             row["pathogenic"] = any(part.startswith(("Pathogenic", "Likely pathogenic")) for part in inherited)
             listed = item.clinvar.listed_by_name or []
@@ -233,7 +237,7 @@ print(table[["gene", "pathogenic", "problem"]])
 
 A refused variant keeps its row. `pathogenic` is about inherited disease. Don't search the text for that word instead, because BRAF's "Conflicting classifications of pathogenicity" has it too.
 
-## All variants of a gene
+## List a gene’s variants
 
 This prints the variants of a gene that have a tumor tier:
 
@@ -244,7 +248,7 @@ gene = hgvs.gene("H3-3A")
 print(gene.variants, "variants")
 for variant in hgvs.gene_variants("H3-3A"):
     for classification in variant.clinvar.classifications:
-        if classification.kind == "somatic":
+        if classification.kind == "somatic_clinical_impact":
             name = variant.name.hgvs_c if variant.name and variant.name.hgvs_c else variant.hgvs_g
             print(name, "-", classification.summary())
 ```
@@ -257,13 +261,13 @@ NM_002107.7:c.103G>T - Tier I - Strong, for diagnosis (1)
 NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 ```
 
-`gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen every variant.
+`gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen everything the service can list.
 
 ## Before you rely on an answer
 
 - **No record in ClinVar doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name` says if it lists your name for another change.
 - **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `summary()` says it.
-- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+- **It's for research only,** not for commercial or clinical use. The default service, hgvs.sh, doesn't keep your variants. Other services have their own rules. Check the address in your program and the settings in `hgvs config show`.
 
 [What an answer means](../answers.md) has the rest in two minutes.
 

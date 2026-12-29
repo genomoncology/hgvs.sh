@@ -279,10 +279,18 @@ pub(super) fn gnomad_cell(gnomad: &Gnomad, path: &str) -> Option<String> {
     }
 }
 
+/// Every reply has an address, so a table shows it only to those who ask.
+fn asks_address(fields: &[String]) -> bool {
+    fields.iter().any(|field| field == "address")
+}
+
 impl AnnotationResult {
     /// The headers of the table for a request for these fields.
     pub fn table_header(fields: &[String]) -> Vec<&'static str> {
         let mut columns = vec!["input", "status", "assembly", "canonical_set", "hgvs_g"];
+        if asks_address(fields) {
+            columns.push("address");
+        }
         if wants_path(fields, "names") {
             columns.extend_from_slice(ANNOTATE_NAME_COLUMNS);
         }
@@ -344,6 +352,9 @@ impl AnnotationResult {
             canonical_set,
             &self.hgvs_g,
         ]);
+        if asks_address(fields) {
+            cells.push(self.address.as_deref().unwrap_or(""));
+        }
         if want_names {
             cells.extend_from_slice(&[
                 name.map_or("", |r| r.transcript.as_str()),

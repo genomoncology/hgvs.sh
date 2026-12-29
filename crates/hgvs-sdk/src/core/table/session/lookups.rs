@@ -3,12 +3,15 @@
 //! The shared rules say which questions are open. Here they are cut into requests, and what got no
 //! answer goes back to them. No answer that came is ever lost, whatever happens to a later one.
 
-use super::super::super::limits::{after_refusals, had_no_room, pause, smaller};
+use super::super::super::grouped;
+use super::super::super::limits::{after_refusals, had_no_room, open_requests, pause, smaller};
 use super::super::super::{
     AnnotationBatchResponse, BatchItem, ErrorEnvelope, Problem, SearchBatchResponse, ServiceInfo,
+    Transcripts,
 };
-use super::super::{GeneReply, Need, Questions, Replies, Stage};
+use super::super::{Need, Questions, Replies, Stage, lookup::GNOMAD};
 use super::Fault;
+use super::agreed::{Sends, not_agreed};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -75,6 +78,9 @@ pub struct Progress {
     #[serde(skip_serializing_if = "Option::is_none")]
     stage: Option<&'static str>,
     left: usize,
+    /// The same to tell a person, once the names are read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    says: Option<String>,
     /// Why nothing is sent at the moment.
     #[serde(skip_serializing_if = "Option::is_none")]
     waiting: Option<Waiting>,
@@ -130,7 +136,6 @@ fn word(stage: Stage) -> &'static str {
         Stage::Service => "service",
         Stage::Names => "names",
         Stage::Frequencies => "frequencies",
-        Stage::Transcripts | Stage::Genes | Stage::OtherTranscripts => "other_transcripts",
         Stage::OtherBuild => "other_build",
     }
 }
@@ -142,18 +147,8 @@ fn write(need: &Need) -> (&'static str, String, Option<String>) {
     };
     match need.stage {
         Stage::Service => ("GET", "/info".to_owned(), None),
-        Stage::Names | Stage::OtherTranscripts | Stage::OtherBuild => {
-            post("/search", serde_json::to_string(&need.search()))
-        }
-        Stage::Frequencies | Stage::Transcripts => {
-            post("/annotate", serde_json::to_string(&need.annotation()))
-        }
-        Stage::Genes => {
-            // Only names of genes that we know get here, and they hold no sign to write otherwise.
-            let gene = need.texts.concat();
-            let path = format!("/gene/{gene}?assembly={}", need.assembly);
-            ("GET", path, None)
-        }
+        Stage::Names | Stage::OtherBuild => post("/search", serde_json::to_string(&need.search())),
+        Stage::Frequencies => post("/annotate", serde_json::to_string(&need.annotation())),
     }
 }
 
@@ -181,23 +176,30 @@ impl Lookups {
         self.counted = None;
     }
 
-    /// Ask again where the service failed, and don't wait any longer.
-    pub(super) fn retry(&mut self) {
-        self.replies.forget_faults();
-        self.calm();
+    /// Ask again where the service failed. A wait goes on, because the service may have asked for it.
+    pub(super) fn retry(&mut self, questions: Option<&Questions>) {
+        if let Some(questions) = questions {
+            questions.retry(&mut self.replies);
+        }
+        self.failures = 0;
         self.changes = 0;
         self.fault = None;
         self.ask_anew();
     }
 
-    fn calm(&mut self) {
-        self.failures = 0;
-        self.waiting = None;
-    }
-
-    fn fill(&mut self, questions: &Questions) {
+    /// See what is open. It fails if that is something that nobody said yes to.
+    fn fill(&mut self, questions: &Questions, agreed: &Sends) -> Result<(), Fault> {
+        // Without a name there is no reason to ask what the service has.
+        let next = questions.next(&self.replies);
+        let next = next.filter(|_| questions.has_names());
+        if let Some(need) = &next
+            && !agreed.may_send(need, questions, &self.replies)
+        {
+            self.is_old = true;
+            return Err(not_agreed());
+        }
         self.is_old = false;
-        self.open = questions.next(&self.replies).and_then(|mut need| {
+        self.open = next.and_then(|mut need| {
             let sent = self.sent.values().filter(|sent| {
                 let same = (sent.need.stage, &sent.need.assembly) == (need.stage, &need.assembly);
                 same && sent.data == self.data
@@ -212,22 +214,24 @@ impl Lookups {
             let texts: VecDeque<_> = texts.filter(|text| !sent.contains(text)).collect();
             (!texts.is_empty()).then_some((need, texts))
         });
+        Ok(())
     }
 
     /// The next request with up to `most` texts. Times are the page's, in milliseconds.
     pub(super) fn next_request(
         &mut self,
         questions: &Questions,
+        agreed: &Sends,
         most: Option<usize>,
         now: u64,
     ) -> Result<Next, Fault> {
         if let Some(fault) = self.fault.take() {
-            self.calm();
+            self.failures = 0;
             self.changes = 0;
             return Err(fault);
         }
         if self.is_old || self.open.is_none() && self.sent.is_empty() {
-            self.fill(questions);
+            self.fill(questions, agreed)?;
         }
         let Some((need, texts)) = &mut self.open else {
             if !self.sent.is_empty() {
@@ -247,12 +251,12 @@ impl Lookups {
                 return Ok(Next::Busy);
             }
         }
-        let most = match need.stage {
-            Stage::Genes => 1,
-            _ => most
-                .unwrap_or(USUAL)
-                .clamp(1, self.most.unwrap_or(USUAL).max(1)),
-        };
+        let most = most
+            .unwrap_or(USUAL)
+            .clamp(1, self.most.unwrap_or(USUAL).max(1));
+        if self.sent.len() >= open_requests(most) {
+            return Ok(Next::Busy);
+        }
         let part = Need {
             texts: texts.drain(..most.min(texts.len())).collect(),
             ..Need::clone(need)
@@ -290,7 +294,12 @@ impl Lookups {
             return false;
         }
         match self.read(&sent, answered) {
-            Ok(()) => self.calm(),
+            // One that was sent before the last failure doesn't show that the service is back.
+            Ok(()) if id <= self.since => {}
+            Ok(()) => {
+                self.failures = 0;
+                self.waiting = None;
+            }
             Err(miss) => {
                 self.is_old = true;
                 match miss {
@@ -322,7 +331,6 @@ impl Lookups {
     }
 
     fn end(&mut self, message: &str) {
-        self.waiting = None;
         self.fault = Some(Fault::new("service_failed", message));
     }
 
@@ -332,13 +340,17 @@ impl Lookups {
             self.since = self.last;
         }
         let tries = self.failures.max(self.changes);
-        if tries >= MOST_FAILURES {
+        let own = if tries < MOST_FAILURES {
+            pause(tries, now)
+        } else {
             self.end(&message);
-            return;
+            0
+        };
+        let again = now.saturating_add(wait.unwrap_or_default().max(own));
+        // Of several failures, the longest wait counts.
+        if again > self.waiting.as_ref().map_or(now, |waiting| waiting.again) {
+            self.waiting = Some(Waiting { message, again });
         }
-        let wait = wait.unwrap_or_default().max(pause(tries, now));
-        let again = now.saturating_add(wait);
-        self.waiting = Some(Waiting { message, again });
     }
 
     /// Whether these answers are from the data that the service named. If not, all are asked for
@@ -366,10 +378,6 @@ impl Lookups {
             ..
         } = &sent.need;
         let body = answered.body;
-        if *stage == Stage::Genes && answered.status == 404 {
-            self.replies.listed(assembly, texts.concat(), None);
-            return Ok(());
-        }
         if answered.status != 200 {
             return self.refused(sent, answered);
         }
@@ -379,7 +387,7 @@ impl Lookups {
                 self.most = usize::try_from(info.limits.max_batch_size.get()).ok();
                 self.replies.hear(&info);
             }
-            Stage::Names | Stage::OtherTranscripts | Stage::OtherBuild => {
+            Stage::Names | Stage::OtherBuild => {
                 let reply: SearchBatchResponse = read(body)?;
                 if !reply.matches(texts, assembly) {
                     return Err(unreadable());
@@ -399,10 +407,10 @@ impl Lookups {
                     *done += answered;
                 }
             }
-            Stage::Frequencies | Stage::Transcripts => {
+            Stage::Frequencies => {
                 let reply: AnnotationBatchResponse = read(body)?;
-                let (transcripts, fields) = (sent.need.transcripts(), sent.need.fields());
-                if !reply.matches(texts, assembly, &transcripts, &fields) {
+                let fields = [GNOMAD.to_owned()];
+                if !reply.matches(texts, assembly, &Transcripts::Canonical, &fields) {
                     return Err(unreadable());
                 }
                 let items = reply.into_items();
@@ -412,16 +420,8 @@ impl Lookups {
                 });
                 self.check_data(assembly, releases)?;
                 self.keep(texts, items, |replies, text, item| {
-                    replies.placed(*stage, assembly, text, item);
+                    replies.placed(assembly, text, item);
                 });
-            }
-            Stage::Genes => {
-                let reply: GeneReply = read(body)?;
-                if !reply.is_on(assembly) {
-                    return Err(unreadable());
-                }
-                let transcripts = Some(reply.into_accessions());
-                self.replies.listed(assembly, texts.concat(), transcripts);
             }
         }
         Ok(())
@@ -482,16 +482,15 @@ impl Lookups {
         let input = text.to_owned();
         match stage {
             Stage::Service => {}
-            Stage::Genes => self.replies.listed(assembly, input, None),
-            Stage::Frequencies | Stage::Transcripts => {
+            Stage::Frequencies => {
                 let item = BatchItem::Error {
                     input: input.clone(),
                     error,
                     more: serde_json::Map::new(),
                 };
-                self.replies.placed(stage, assembly, input, item);
+                self.replies.placed(assembly, input, item);
             }
-            Stage::Names | Stage::OtherTranscripts | Stage::OtherBuild => {
+            Stage::Names | Stage::OtherBuild => {
                 let item = BatchItem::Error {
                     input: input.clone(),
                     error,
@@ -513,11 +512,14 @@ impl Lookups {
         let sent = self.sent.values().map(|sent| &sent.need);
         let of = open.map(|(need, _)| need).or(sent.clone().next());
         let sent: usize = sent.map(|need| need.texts.len()).sum();
+        let left = open.map_or(0, |(_, texts)| texts.len()) + sent;
+        let name = of.and_then(|need| need.stage.name());
         Progress {
             answered,
             all,
             stage: of.map(|need| word(need.stage)),
-            left: open.map_or(0, |(_, texts)| texts.len()) + sent,
+            left,
+            says: name.map(|name| format!("{name}: {} left", grouped(left as u64))),
             waiting: self.waiting.clone(),
             is_done: self.is_done,
         }

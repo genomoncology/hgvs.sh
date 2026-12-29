@@ -111,7 +111,7 @@ fn warnings_leave_the_original_vcf_values_alone() {
         plain,
         concat!(
             "gene\tconsequence\tclinvar\tclinvar.records.classifications\tclinvar.status\n",
-            "PIK3CA\tmissense\tPathogenic\tgermline:Pathogenic&somatic:Tier I - Strong&oncogenicity:Oncogenic\t\n",
+            "PIK3CA\tmissense\tPathogenic\tgermline:Pathogenic&somatic_clinical_impact:Tier I - Strong&oncogenicity:Oncogenic\t\n",
             "PIK3CA\tmissense\t\t\tno_match\n",
             "GBA\tmissense\tPathogenic/Likely pathogenic; risk factor\tgermline:Pathogenic/Likely pathogenic; risk factor\t\n",
             "GRHPR\tframeshift\tPathogenic\tgermline:Pathogenic\t\n",
@@ -302,7 +302,7 @@ fn warnings_in_a_protein_table_name_the_candidate_without_picking_it() {
     );
     let rows = table(&text);
     assert!(
-        rows[0]["hgvs_note"].contains(&format!("NM_006218.4:c.3140A>G: ClinVar 13652: {TUMOR}")),
+        rows[0]["hgvs_note"].contains(&format!("NM_006218.4:c.3140A>G: ClinVar 13652: {TUMOR}.")),
         "{text}"
     );
     assert_eq!(text.matches(TUMOR).count(), 1);
@@ -312,4 +312,229 @@ fn warnings_in_a_protein_table_name_the_candidate_without_picking_it() {
         assert_eq!(row["clinvar_class"], "");
         assert_eq!(row["hgvs_status"], "check");
     }
+}
+
+fn filtered(line: &str) -> String {
+    told(
+        &[
+            "--tsv",
+            "vcf",
+            "-",
+            "--columns",
+            "gene,consequence",
+            "--filter",
+            line,
+        ],
+        VCF,
+    )
+}
+
+#[test]
+fn both_gene_names_find_the_same_unchanged_rows() {
+    let rows = "gene\tconsequence\nGBA\tmissense\nTAZ\tmissense\n";
+    for line in [
+        "gene in (GBA, TAZ)",
+        "gene in (gba1, TAFAZZIN)",
+        "gene = GBA1 or gene = TAZ",
+    ] {
+        assert_eq!(filtered(line), rows, "{line}");
+    }
+    assert_eq!(
+        filtered("gene = GBA1 and gene != GBA"),
+        "gene\tconsequence\n"
+    );
+}
+
+#[test]
+fn only_absent_genes_are_reported() {
+    let (out, _) = ask(
+        recorded,
+        &[
+            "--json",
+            "vcf",
+            "-",
+            "--assembly",
+            "GRCh37",
+            "--filter",
+            "gene in (GBA, GBA1, TAFAZZIN, TP53)",
+        ],
+        VCF,
+    );
+    let summary: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(summary["genes_not_found"], serde_json::json!(["TP53"]));
+}
+
+#[test]
+fn why_finds_the_row_by_todays_name() {
+    let data: Value =
+        serde_json::from_str(&told(&["--json", "vcf", "-", "--why", "GBA1"], VCF)).unwrap();
+    assert_eq!(data["variants"][0]["row"], 2, "{data}");
+}
+
+#[test]
+fn the_gene_in_the_table_can_be_todays() {
+    let text = told(
+        &["table", "-"],
+        "Gene\tVariant\nGBA1\tNM_000157.4:c.1226A>G\nGBA\tNM_000157.4:c.1226A>G\nGBAP1\tNM_000157.4:c.1226A>G\n",
+    );
+    let rows = table(&text);
+    assert_eq!(rows[0]["hgvs_status"], "ok", "{text}");
+    assert_eq!(rows[0]["hgvs_note"], rows[1]["hgvs_note"]);
+    assert!(rows[0]["hgvs_note"].contains("GBA is GBA1 today."));
+    assert_eq!(rows[2]["hgvs_status"], "check");
+    assert!(rows[2]["hgvs_note"].contains("The table says GBAP1, but this is in GBA."));
+}
+
+#[test]
+fn a_second_effect_matches_by_word_name_and_code() {
+    for term in ["splice_region", "splice_region_variant", "SO:0001630"] {
+        assert_eq!(
+            filtered(&format!("consequence = \"{term}\"")),
+            "gene\tconsequence\nGBA\tmissense\nGRHPR\tframeshift\n"
+        );
+    }
+    assert_eq!(
+        filtered("consequence = splice_region and consequence = missense"),
+        "gene\tconsequence\nGBA\tmissense\n"
+    );
+}
+
+#[test]
+fn counts_use_the_main_effect_within_a_filter() {
+    let text = told(
+        &[
+            "--json",
+            "vcf",
+            "-",
+            "--counts",
+            "--filter",
+            "gene = GBA1 or consequence = splice_region",
+        ],
+        VCF,
+    );
+    let charts: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let counts: Vec<_> = charts
+        .iter()
+        .filter(|row| row["group"] == "effects")
+        .map(|row| {
+            (
+                row["part"].as_str().unwrap(),
+                row["count"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("total", 2),
+            ("missense", 1),
+            ("frameshift", 1),
+            ("nonsense", 0),
+            ("splice_site", 0),
+            ("synonymous", 0),
+            ("other", 0),
+            ("notCounted", 0),
+            ("unknown", 0)
+        ]
+    );
+}
+
+fn effects(terms: &[&str], retained: bool, expected: &str) {
+    let batch: Value =
+        serde_json::from_str(include_str!("../../../../conformance/effects.json")).unwrap();
+    let mut replies = serde_json::json!({"annotate":{"GRCh37": batch}});
+    let mut input = VCF.lines().take(3).collect::<Vec<_>>().join("\n");
+    input.push('\n');
+    for row in replies["annotate"]["GRCh37"]["results"]
+        .as_array_mut()
+        .unwrap()
+    {
+        let parts: Vec<_> = row["input"].as_str().unwrap().split('|').collect();
+        input += &format!(
+            "{}\t{}\t.\t{}\t{}\t.\t.\t.\n",
+            &parts[0][3..],
+            parts[1],
+            parts[2],
+            parts[3]
+        );
+        if retained && row["names"][0]["gene"] == "TP53" {
+            row["names"][0]["so_terms"] = serde_json::json!(["SO:0001567"]);
+        }
+    }
+    for term in terms {
+        let (out, _) = ask(
+            |call| notes::answer(&replies, call),
+            &[
+                "--tsv",
+                "vcf",
+                "-",
+                "--assembly",
+                "GRCh37",
+                "--columns",
+                "gene,consequence",
+                "--filter",
+                &format!("consequence = {term}"),
+            ],
+            &input,
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            format!("gene\tconsequence\n{expected}")
+        );
+    }
+}
+
+#[test]
+fn a_retained_stop_is_distinct_from_other_synonymous_changes() {
+    let terms = ["SO:0001567", "stop_retained_variant", "stop_retained"];
+    effects(&terms, true, "TP53\tsynonymous\n");
+    effects(&terms, false, "");
+    effects(
+        &["synonymous"],
+        true,
+        "TP53\tsynonymous\nBRAF\tsynonymous\n",
+    );
+}
+
+#[test]
+fn protein_altering_matches_only_an_explicit_term() {
+    effects(
+        &["protein_altering_variant", "SO:0001818"],
+        false,
+        "BRAF\tcomplex_insertion\n",
+    );
+}
+
+#[test]
+fn a_gene_elsewhere_on_the_row_can_be_todays() {
+    let text = told(
+        &["table", "-", "--on", "NM_000157.4"],
+        "cDNA\tComment\nc.1226A>G\tGBA1\nc.1226A>G\tTP53\n",
+    );
+    let rows = table(&text);
+    assert_eq!(rows[0]["hgvs_status"], "ok", "{text}");
+    assert_eq!(rows[1]["hgvs_status"], "check", "{text}");
+}
+
+#[test]
+fn the_viewers_count_both_gene_names_and_one_effect() {
+    use hgvs_sh::vcf::{Column, Held};
+    let batch = &RECORDED["annotate"]["GRCh37"];
+    let mut row = batch["results"][6].clone();
+    row["assembly"] = batch["assembly"].clone();
+    row["releases"] = batch["releases"].clone();
+    let reply = serde_json::from_value(row).unwrap();
+    assert_eq!(
+        Held::in_reply(Column::Gene, &reply, false).texts,
+        ["GBA", "GBA1"]
+    );
+    assert_eq!(
+        Held::in_reply(Column::Consequence, &reply, false).texts,
+        ["missense"]
+    );
 }

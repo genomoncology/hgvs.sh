@@ -29,7 +29,7 @@ test("a summary says what each tier is about", async () => {
       client.close();
     }
   });
-  const own = { kind: "somatic", text: "Tier I - Strong", assertionType: "therapeutic", clinicalSignificance: "toxicity" };
+  const own = { kind: "somatic_clinical_impact", text: "Tier I - Strong", assertionType: "therapeutic", clinicalSignificance: "toxicity" };
   assert.equal(hgvs.classificationSummary(own), "Tier I - Strong, for therapy, toxicity");
-  assert.equal(hgvs.classificationSummary({ kind: "somatic", text: "Tier I - Strong" }), "Tier I - Strong");
+  assert.equal(hgvs.classificationSummary({ kind: "somatic_clinical_impact", text: "Tier I - Strong" }), "Tier I - Strong");
 });

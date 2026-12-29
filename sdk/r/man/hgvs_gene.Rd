@@ -5,7 +5,7 @@
 \description{
 \code{hgvs_gene()} says what ClinVar holds for a gene: how many variants, how they
 are classified for inherited disease and for tumors, which to read first, and what
-isn't listed and why. \code{hgvs_gene_variants()} returns all of them.
+isn't listed and why. \code{hgvs_gene_variants()} returns the variants the service can list.
 }
 \usage{
 hgvs_gene(gene, assembly = NULL, client = NULL)

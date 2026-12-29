@@ -104,6 +104,26 @@ pub struct AsHaplotype {
     pub more: Map<String, Value>,
 }
 
+/// A record at this genomic place that may belong to another change on the typed transcript.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AtPlace {
+    /// The service's explanation.
+    pub message: String,
+    /// Path to the genomic place on the service.
+    pub address: String,
+    /// The change at this place on the typed transcript, when known.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_c: Option<String>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
 /// A record that ClinVar lists under a name of the variant, and that isn't the variant's own. Its
 /// classification stays in the record, because it's about another change, or nothing shows that it's
 /// this one.
@@ -171,6 +191,14 @@ type Beside<'a> = (
 );
 
 impl ClinVar {
+    /// Why a record at the same place may belong to another change on the typed transcript.
+    pub fn at_place(&self) -> Option<&AtPlace> {
+        match self {
+            Self::Empty { at_place, .. } => at_place.as_deref(),
+            Self::Records { .. } => None,
+        }
+    }
+
     /// The records that ClinVar lists under a name of the variant, and that aren't its own. They can
     /// stand beside the variant's own record.
     pub fn listed_by_name(&self) -> &[ListedByName] {
@@ -236,6 +264,9 @@ impl ClinVar {
     /// The same in full, with the numbers of ClinVar's records. Name the release where nothing else
     /// around it does.
     pub fn elsewhere_in_full(&self, release: Option<&str>) -> Option<String> {
+        if let Some(place) = self.at_place() {
+            return Some(place.message.clone());
+        }
         let month = release.map(|release| format!(" {}", clinvar_month(release)));
         let source = format!("ClinVar{}", month.unwrap_or_default());
         match self {

@@ -85,13 +85,17 @@ pub(super) fn recorded(call: &Call) -> Reply {
             reply[key] = value.clone();
         }
     }
-    if let Some(fields) = asked["fields"].as_array() {
-        let fields = fields
-            .iter()
-            .map(|field| field.as_str().unwrap().to_owned());
-        leave_out(&mut reply, &fields.collect::<Vec<_>>());
+    if call.path == "/annotate" {
+        leave_out(&mut reply, &asked_fields(&asked));
     }
     (200, reply.to_string(), Vec::new())
+}
+
+/// The fields of a request. One without them gets what a service without summaries answers.
+pub(super) fn asked_fields(asked: &Value) -> Vec<String> {
+    let fields = Some(&asked["fields"]).filter(|fields| fields.is_array());
+    let fields = fields.map(|fields| serde_json::from_value(fields.clone()).unwrap());
+    fields.unwrap_or_else(|| ["names", "clinvar"].map(str::to_owned).to_vec())
 }
 
 /// Leave out what a request for these fields doesn't get.

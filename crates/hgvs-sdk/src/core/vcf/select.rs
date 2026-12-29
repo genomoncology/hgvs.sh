@@ -242,6 +242,9 @@ impl RowFilter {
                 && !fields.contains(&field)
             {
                 fields.push(field);
+                if column == Column::Consequence {
+                    fields.push("names.so_terms");
+                }
             }
         }
         if self.pairs.is_some() && !fields.contains(&"names.gene") {

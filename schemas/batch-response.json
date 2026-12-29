@@ -13,6 +13,13 @@
       "type": "string",
       "minLength": 1
     },
+    "not_held": {
+      "description": "What the service doesn't have, so nobody looked for it. Comes with a `summary`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NotHeld"
+      }
+    },
     "releases": {
       "description": "Data releases keyed by part (`names`, `clinvar`, `gnomad`). Always present.",
       "type": "object",
@@ -110,6 +117,13 @@
               "format": "uint64",
               "minimum": 0
             },
+            "nothing_found": {
+              "description": "The sources that were searched without finding anything. Comes with a `summary`. One that couldn't tell has a line there instead.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SummaryLine"
+              }
+            },
             "read_as": {
               "description": "How the service read the protein beside a DNA name, when it needs an explanation.",
               "$ref": "#/$defs/ReadAs"
@@ -121,6 +135,13 @@
             "status": {
               "type": "string",
               "const": "ok"
+            },
+            "summary": {
+              "description": "What the variant's page says at a glance, one line for each kind of evidence. A single variant has it unless the request names its `fields` or all transcripts. A list has it when `summary` is requested. Missing from an older service.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SummaryLine"
+              }
             }
           },
           "additionalProperties": true,
@@ -181,6 +202,29 @@
         "name"
       ]
     },
+    "AtPlace": {
+      "description": "A record at this genomic place that may belong to another change on the typed transcript.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Path to the genomic place on the service.",
+          "type": "string"
+        },
+        "hgvs_c": {
+          "description": "The change at this place on the typed transcript, when known.",
+          "type": "string"
+        },
+        "message": {
+          "description": "The service's explanation.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "message",
+        "address"
+      ]
+    },
     "ClinVar": {
       "description": "A requested ClinVar result. An omitted source is represented separately.",
       "anyOf": [
@@ -226,6 +270,10 @@
               "description": "ClinVar has the variant only as a named haplotype of this change alone.",
               "$ref": "#/$defs/AsHaplotype"
             },
+            "at_place": {
+              "description": "Why the record at this genomic place may describe another change.",
+              "$ref": "#/$defs/AtPlace"
+            },
             "listed_by_name": {
               "description": "Records that ClinVar lists under a name of the variant.",
               "type": "array",
@@ -265,7 +313,7 @@
           "minLength": 1
         },
         "kind": {
-          "description": "Classification kind as sent by the service, e.g. `germline`. Always present inside a classification.",
+          "description": "Classification kind, e.g. `germline`, `somatic_clinical_impact` or `oncogenicity`.",
           "type": "string"
         },
         "review_status": {
@@ -274,7 +322,7 @@
           "minLength": 1
         },
         "statements": {
-          "description": "What the submissions behind a tumor tier are about. Only a `somatic` summary has it, and\nonly from a service that says so. See [`ClinVarClassification::about`].",
+          "description": "What the submissions behind a tumor tier are about. Only a `somatic_clinical_impact` summary has it, and\nonly from a service that says so. See [`ClinVarClassification::about`].",
           "type": "array",
           "items": {
             "$ref": "#/$defs/ClinVarStatement"
@@ -771,6 +819,27 @@
         }
       ]
     },
+    "NotHeld": {
+      "description": "Something that the service doesn't have, so nobody looked for it.",
+      "type": "object",
+      "properties": {
+        "about": {
+          "description": "What is missing, in one word, such as `predictions`. A source that comes takes its word away.",
+          "type": "string",
+          "minLength": 1
+        },
+        "finding": {
+          "description": "The same as a text for people. Its words can change.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "about",
+        "finding"
+      ]
+    },
     "OnlyTogether": {
       "description": "Where ClinVar has a change that it lists only together with others. ClinVar classifies the\ncombination and not the change.",
       "type": "object",
@@ -793,6 +862,76 @@
       "required": [
         "variant_id",
         "combinations"
+      ]
+    },
+    "OpenWith": {
+      "description": "What to ask to open a line: `fields`, and perhaps `transcripts`, for the same variant, or an `address`.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "The path of a gene or of another variant on the service.",
+          "type": "string"
+        },
+        "fields": {
+          "description": "Reply paths to ask for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "transcripts": {
+          "description": "Which transcripts to ask for, such as `all`. Missing for the default ones.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "OtherPlace": {
+      "description": "The same DNA change on another transcript, at another place.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Where the service has its page.",
+          "type": "string"
+        },
+        "classification": {
+          "description": "ClinVar's classification, if it has one.",
+          "type": "string"
+        },
+        "hgvs_g": {
+          "description": "Its place on the genome.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name on the other transcript.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "hgvs_g",
+        "address"
+      ]
+    },
+    "OtherPlaces": {
+      "description": "Where else the DNA change of a name fits, on other transcripts of its gene.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many other places ClinVar lists. If the name has a protein change, it agrees there too. Zero\nmeans that the service compared and found none.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "first": {
+          "description": "The first of them, the one with the most severe classification.",
+          "$ref": "#/$defs/OtherPlace"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count"
       ]
     },
     "Problem": {
@@ -899,6 +1038,10 @@
         "old_name": {
           "description": "The text as ClinVar lists it, if it's an older name of this variant.",
           "type": "string"
+        },
+        "other_places": {
+          "description": "Where else the change fits. It's missing if the name states a transcript, or if the service\ndidn't compare.",
+          "$ref": "#/$defs/OtherPlaces"
         },
         "protein_agrees": {
           "description": "The protein change in the text agrees. A text whose protein change disagrees is refused.",
@@ -1016,6 +1159,61 @@
           "type": "string",
           "const": "-"
         }
+      ]
+    },
+    "SummaryLine": {
+      "description": "One line of a summary: a kind of evidence, and what it says about the variant.",
+      "type": "object",
+      "properties": {
+        "about": {
+          "description": "What the line is about, in one word, such as `frequency`, `inherited`, `tumor`, `gene` or `names`. A new source brings a new word.",
+          "type": "string",
+          "minLength": 1
+        },
+        "finding": {
+          "description": "What was found, as a sentence for people. Its words can change.",
+          "type": "string",
+          "minLength": 1
+        },
+        "more": {
+          "description": "The rest of the line.",
+          "type": "string"
+        },
+        "open": {
+          "description": "What to ask for everything behind the line. Missing if there is nothing more.",
+          "$ref": "#/$defs/OpenWith"
+        },
+        "other_build": {
+          "description": "The address of the variant on the other genome build.",
+          "type": "string"
+        },
+        "other_genes": {
+          "description": "The addresses of the other genes that hold the variant.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "description": "Who says so, and as of when.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The word of `gnomad.status`, on the line about `frequency`.",
+          "type": "string"
+        },
+        "warnings": {
+          "description": "Where sources disagree, or where somebody could draw a wrong conclusion.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "about",
+        "finding"
       ]
     },
     "TranscriptName": {

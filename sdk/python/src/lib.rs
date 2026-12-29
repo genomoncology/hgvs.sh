@@ -13,12 +13,12 @@ use errors::{config_err, failure_to_py_err, transport_err};
 use hgvs_sh::{
     AnnotationRequest, BatchItem, BatchRequest, CToGBatchRequest, CToGRequest, CToPBatchRequest,
     CToPRequest, Client, ClientOptions, Failure, GToCBatchRequest, GToCRequest, GeneRequest,
-    GeneVariants, NormalizeBatchRequest, NormalizeRequest, ParChromosome, ResolvedSettings,
-    SearchBatchRequest, SearchRequest, Shift, Transcripts, TranscriptsBatchRequest,
-    TranscriptsRequest, ValidationBatchRequest, ValidationRequest,
+    GeneVariants, NormalizeBatchRequest, NormalizeRequest, OpenWith, Opened, ParChromosome,
+    ResolvedSettings, SearchBatchRequest, SearchRequest, Shift, Transcripts,
+    TranscriptsBatchRequest, TranscriptsRequest, ValidationBatchRequest, ValidationRequest,
 };
 use pyo3::{
-    Bound, Py, PyAny, PyErr, PyResult, Python,
+    Bound, IntoPyObjectExt, Py, PyAny, PyErr, PyResult, Python,
     exceptions::PyValueError,
     pyclass, pyfunction, pymethods, pymodule,
     sync::PyOnceLock,
@@ -298,6 +298,11 @@ impl NativeClient {
             .with_cancel(Arc::new(AtomicBool::new(false)));
         let interrupt = client.clone();
         run_interruptible(py, &interrupt, move || work(client))
+    }
+
+    fn chosen(&self, py: Python<'_>, fields: Option<Vec<String>>) -> PyResult<Option<Vec<String>>> {
+        let fields = self.settings.check_fields(fields);
+        fields.map_err(|err| failure_to_py_err(py, err, None, None))
     }
 
     fn run_single<T: Send + 'static>(
@@ -780,14 +785,11 @@ impl NativeClient {
     ) -> PyResult<Bound<'py, PyAny>> {
         self.assembly(py, assembly)?;
         let transcripts = Self::parse_transcripts(py, transcripts)?;
-        let fields = self
-            .settings
-            .select(fields)
-            .map_err(|err| failure_to_py_err(py, err, None, None))?;
+        let fields = self.chosen(py, fields)?;
         let request = AnnotationRequest::new(variant)
             .assembly_if_named(assembly)
             .transcripts(transcripts)
-            .fields(fields);
+            .fields_if_named(fields);
         let answer = self.run_single(py, move |client| client.annotate(request))?;
         single_to_py(py, answer.result, annotation_result_to_py)
     }
@@ -803,10 +805,7 @@ impl NativeClient {
         self.assembly(py, assembly)?;
         let assembly = assembly.map(str::to_owned);
         let transcripts = Self::parse_transcripts(py, transcripts)?;
-        let fields = self
-            .settings
-            .select(fields)
-            .map_err(|err| failure_to_py_err(py, err, None, None))?;
+        let fields = self.chosen(py, fields)?;
         self.run_batch(
             py,
             move |client| {
@@ -815,12 +814,35 @@ impl NativeClient {
                         BatchRequest::new(variants)
                             .assembly_if_named(assembly.as_deref())
                             .transcripts(transcripts)
-                            .fields(fields),
+                            .fields_if_named(fields),
                     ),
                 )
             },
             annotation_result_to_py,
         )
+    }
+
+    /// The variant that a line of a summary leads to, or the gene's JSON.
+    fn open_line<'py>(
+        &self,
+        py: Python<'py>,
+        variant: String,
+        assembly: String,
+        fields: Option<Vec<String>>,
+        transcripts: Option<String>,
+        address: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let open = OpenWith {
+            fields,
+            transcripts,
+            address,
+            ..OpenWith::default()
+        };
+        let work = move |client: Client| client.open_with(&variant, &assembly, &open);
+        match self.run_single(py, work)? {
+            Opened::Variant(answer) => single_to_py(py, *answer, annotation_result_to_py),
+            Opened::Gene(gene) => json_text(py, &gene)?.into_bound_py_any(py),
+        }
     }
 }
 

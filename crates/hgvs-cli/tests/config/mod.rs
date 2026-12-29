@@ -488,13 +488,12 @@ fn check_retry_case(case: &RetryCase<'_>) -> io::Result<()> {
         .first()
         .ok_or_else(|| io::Error::other("missing first call"))?;
     let body: Value = serde_json::from_str(&first.body).map_err(io::Error::other)?;
+    let mut expected = json!({"variant": CODING, "transcripts": "canonical"});
+    if case.origin != "default" {
+        expected["fields"] = json!(case.fields);
+    }
     assert_eq!(
-        body,
-        json!({
-            "variant": CODING,
-            "transcripts": "canonical",
-            "fields": case.fields
-        }),
+        body, expected,
         "annotate request mismatch for origin {}",
         case.origin
     );

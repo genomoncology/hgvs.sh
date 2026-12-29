@@ -84,6 +84,8 @@ const calls = {
   lose: ({ request, message }) => ask('lose', { id: request, message, now: Date.now() }),
   stop: ({ request }) => ask('stop', { id: request }),
   retry: () => ask('retry'),
+  agree: ({ row }) => ask('agree', { row }),
+  take_file: () => ask('take_file'),
 };
 
 /** What can need some steps first. */
@@ -98,9 +100,11 @@ const looks = {
     drop('plan', 'save');
     return () => ask('planned');
   },
-  next_request({ most }) {
+  question: ({ to }) => () => ask('question', { to }),
+  pending: ({ start, count }) => () => ask('pending', { start, count }),
+  next_request({ row, most }) {
     return () => {
-      const next = ask('next_request', { most, now: Date.now() });
+      const next = ask('next_request', { row, most, now: Date.now() });
       if (next?.wait) setAlarm(next.wait);
       if (next === 'done') return { isDone: true };
       return next?.request;
@@ -112,6 +116,7 @@ const looks = {
   reasons: () => () => ask('reasons'),
   differences: () => () => ask('differences'),
   summary: () => () => ask('summary'),
+  written: () => () => ask('written'),
   save({ as }) {
     drop('save');
     let isBegun = false;

@@ -40,7 +40,7 @@ NM_004333.6:c.1799_1800delinsAA
 
 ## Look up a column
 
-Pass the whole column at once. That's much faster, and a wrong name in it doesn't stop the others. You get one row for each variant, in the same order, and `hgvs_flatten` makes a plain table of it.
+Pass the whole column at once. That's much faster, and a wrong name in it doesn't stop the others. `hgvs_annotate` gives one row per input. `hgvs_search` can give several. `hgvs_flatten` keeps those rows, so join by `row`.
 
 ```r
 library(hgvssh)
@@ -65,7 +65,7 @@ If the service can't answer, the call stops with an `hgvs_error`.
 | Get a variant's names and ClinVar | `hgvs_annotate` |
 | Find a variant by gene and protein change | `hgvs_search` |
 | See what ClinVar has for a gene | `hgvs_gene` |
-| Go through all variants of a gene | `hgvs_gene_variants` |
+| Get a gene’s list of variants | `hgvs_gene_variants` |
 | Check that a name is right | `hgvs_validate` |
 | Write a genome name in its standard form | `hgvs_normalize` |
 | Check only how a name is written | `hgvs_parse` |

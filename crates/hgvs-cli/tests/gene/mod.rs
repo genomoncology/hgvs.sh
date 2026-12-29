@@ -585,7 +585,10 @@ pub(super) fn add_everywhere(value: &mut Value) {
                     add_everywhere(value);
                 }
             }
-            fields.extend(new_fields());
+            // A line of a summary has a `more` of its own.
+            let is_line = fields.contains_key("about");
+            let new = new_fields().into_iter();
+            fields.extend(new.filter(|(name, _)| !is_line || name != "more"));
         }
         Value::Array(items) => items.iter_mut().for_each(add_everywhere),
         _ => {}
@@ -766,5 +769,24 @@ fn warnings_stay_in_the_inherited_group_and_with_the_record_in_the_list() {
                 .is_some_and(|line| line.contains("c.103G>A") && line.contains("other"))
         );
         assert_eq!(lines.next(), None);
+    }
+}
+
+#[test]
+fn clinical_impact_counts_use_the_same_name_as_classifications() {
+    let mut expected = said("/gene/H3-3A?assembly=GRCh38")["reply"].clone();
+    expected["by_classification"] = json!({"somatic_clinical_impact": 4, "future": 7});
+    expected["tumor"]["counts"][0]["kind"] = json!("somatic_clinical_impact");
+    let mut old = expected.clone();
+    old["by_classification"] = json!({"clinical_impact": 4, "future": 7});
+    old["tumor"]["counts"][0]["kind"] = json!("somatic");
+    for body in [old, expected.clone()] {
+        let (out, _) = ask(|_| reply(200, &body), &["--json", "gene", "H3-3A"]);
+        let answer = &rows(&out)[0];
+        assert_eq!(answer["by_classification"], expected["by_classification"]);
+        assert_eq!(
+            answer["tumor"]["counts"][0]["kind"],
+            "somatic_clinical_impact"
+        );
     }
 }

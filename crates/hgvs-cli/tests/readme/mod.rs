@@ -316,13 +316,13 @@ fn make_readme_clinvar(fields: &[String]) -> Value {
     let named = |path: &str| fields.iter().any(|field| field == path);
     if named("clinvar.records.conditions") {
         rec["conditions"] = json!([{
-            "accession": "RCV000067669", "kinds": ["germline", "somatic"], "names": ["Melanoma"]
+            "accession": "RCV000067669", "kinds": ["germline", "somatic_clinical_impact"], "names": ["Melanoma"]
         }]);
     }
     if named("clinvar.records.submissions") {
         rec["submissions"] = json!([{
             "submitter": "Wagner Lab, Nationwide Children's Hospital",
-            "classifications": [{"kind": "somatic", "text": "Tier I - Strong"}],
+            "classifications": [{"kind": "somatic_clinical_impact", "text": "Tier I - Strong"}],
             "origins": ["somatic"],
             "conditions": ["Melanoma"]
         }]);
@@ -385,15 +385,11 @@ fn make_annotate_row(variant: &str, transcripts: &Value, fields: &[String]) -> V
 fn handle_annotate(payload: &Value) -> Value {
     let assembly = payload["assembly"].as_str().unwrap_or("GRCh38");
     let transcripts = &payload["transcripts"];
-    let fields: Vec<String> = payload["fields"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
+    let known = &super::summary::RECORDED["answers"][payload["variant"].as_str().unwrap_or("")];
+    if payload["fields"].is_null() && known.is_object() && assembly == "GRCh38" {
+        return known["reply"].clone();
+    }
+    let fields = super::elsewhere::asked_fields(payload);
     let want_names = hgvs_sh::wants_path(&fields, "names");
     let want_clinvar = hgvs_sh::wants_path(&fields, "clinvar");
     let mut releases = serde_json::Map::new();

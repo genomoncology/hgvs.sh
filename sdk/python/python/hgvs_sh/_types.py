@@ -120,6 +120,7 @@ class ServiceInfo(_Part):
     assemblies: list[AssemblyInfo]
     transports: list[str]
     limits: ServiceLimits
+    fields: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -585,7 +586,7 @@ class ClinVarStatement(_Part):
 class ClinVarClassification(_Part):
     """One ClinVar classification entry.
 
-    Only a ``somatic`` entry has ``statements``. A single submission has its own
+    Only a ``somatic_clinical_impact`` entry has ``statements``. A single submission has its own
     ``assertion_type`` and ``clinical_significance`` instead.
     """
 
@@ -742,6 +743,18 @@ class AsHaplotype(_Part):
 
 
 @dataclass(frozen=True)
+class AtPlace(_Part):
+    """Why the ClinVar record at this genomic place may describe another change.
+
+    ``message`` explains, ``address`` opens the place and ``hgvs_c`` names the change there when known.
+    """
+
+    message: str
+    address: str
+    hgvs_c: str | None = None
+
+
+@dataclass(frozen=True)
 class ListedByName(_Open):
     """A record that ClinVar lists under a name of the variant, and that isn't the variant's own.
 
@@ -769,6 +782,8 @@ class ClinVar(_Part):
     together with others (``only_together``) or as a named haplotype (``as_haplotype``), so show
     :meth:`elsewhere` in place of "no record". Both are ``None`` if the service doesn't say.
 
+    On a miss, ``at_place`` can explain whose record is at this place.
+
     ``listed_by_name`` has the records that ClinVar lists under a name of the variant, and that aren't
     its own. It can stand beside ``records`` too, and is ``None`` if there aren't any. Say it before
     the classification, because somebody who typed that name may mean the other change.
@@ -779,6 +794,7 @@ class ClinVar(_Part):
     only_together: OnlyTogether | None = None
     as_haplotype: AsHaplotype | None = None
     listed_by_name: list[ListedByName] | None = None
+    at_place: AtPlace | None = None
 
     def elsewhere(self) -> str | None:
         """Where ClinVar has a change without a record of its own, in a few words, or ``None``.
@@ -856,10 +872,70 @@ class SameNumber(_Part):
 
 
 @dataclass(frozen=True)
+class OpenWith(_Part):
+    """What to ask to open a line: ``fields``, and perhaps ``transcripts``, for the same variant, or an ``address``."""
+
+    fields: list[str] | None = None
+    transcripts: str | None = None
+    address: str | None = None
+
+
+@dataclass(frozen=True)
+class SummaryLine(_Part):
+    """One line of what the page of a variant says at a glance. ``Client.open_line`` asks for the rest.
+
+    ``about`` says in one word what the line is about, such as ``frequency``, ``inherited`` or ``gene``. A
+    new source brings a new word. ``finding``, ``warnings`` and ``rest`` are for people, and their words can
+    change. ``status`` is the word of ``Gnomad.status``, on the line about ``frequency``.
+    """
+
+    about: str
+    finding: str
+    warnings: list[str] | None = None
+    rest: str | None = None
+    source: str | None = None
+    status: str | None = None
+    open: OpenWith | None = None
+    other_genes: list[str] | None = None
+    other_build: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        out["about"] = self.about
+        out["finding"] = self.finding
+        if (warnings := self.warnings) is not None:
+            out["warnings"] = list(warnings)
+        if (rest := self.rest) is not None:
+            out["more"] = rest
+        if (source := self.source) is not None:
+            out["source"] = source
+        if (status := self.status) is not None:
+            out["status"] = status
+        if (open := self.open) is not None:
+            out["open"] = open.to_dict()
+        if (other_genes := self.other_genes) is not None:
+            out["other_genes"] = list(other_genes)
+        if (other_build := self.other_build) is not None:
+            out["other_build"] = other_build
+        return self._newer(out) if self.more else out
+
+
+@dataclass(frozen=True)
+class NotHeld(_Part):
+    """Something that the service doesn't have, so nobody looked for it."""
+
+    about: str
+    finding: str
+
+
+@dataclass(frozen=True)
 class AnnotationResult(_Part):
     """Record returned by POST /annotate or POST /transcripts.
 
-    hgvs_g holds nuclear g. or mitochondrial m. names.
+    hgvs_g holds nuclear g. or mitochondrial m. names. ``summary`` says at a glance what the
+    variant is. One variant has it unless you choose ``fields`` or all transcripts, and a list has it
+    when you ask for ``summary``. ``nothing_found`` has the sources without a finding, and ``not_held``
+    what the service doesn't have. An older service sends none of the three.
     """
 
     assembly: str
@@ -874,7 +950,10 @@ class AnnotationResult(_Part):
     gnomad: Gnomad | None = None
     same_number_on_other_build: SameNumber | None = None
     address: str | None = None
+    not_held: list[NotHeld] | None = None
+    nothing_found: list[SummaryLine] | None = None
     read_as: ReadAs | None = None
+    summary: list[SummaryLine] | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -914,8 +993,14 @@ class AnnotationResult(_Part):
             out["same_number_on_other_build"] = same_number_on_other_build.to_dict()
         if (address := self.address) is not None:
             out["address"] = address
+        if (not_held := self.not_held) is not None:
+            out["not_held"] = [item.to_dict() for item in not_held]
+        if (nothing_found := self.nothing_found) is not None:
+            out["nothing_found"] = [item.to_dict() for item in nothing_found]
         if (read_as := self.read_as) is not None:
             out["read_as"] = read_as.to_dict()
+        if (summary := self.summary) is not None:
+            out["summary"] = [item.to_dict() for item in summary]
         return self._newer(out) if self.more else out
 
 
@@ -1023,6 +1108,33 @@ class Reading(_Part):
 
 
 @dataclass(frozen=True)
+class OtherPlace(_Part):
+    """The same DNA change on another transcript of the gene, at another place.
+
+    ``name`` is the name there, ``address`` the path of its page, and ``classification`` is
+    ClinVar's, or ``None`` if it has none.
+    """
+
+    name: str
+    hgvs_g: str
+    address: str
+    classification: str | None = None
+
+
+@dataclass(frozen=True)
+class OtherPlaces(_Part):
+    """Where else the DNA change of a name fits, on other transcripts of its gene.
+
+    ``count`` is how many other places ClinVar lists. If the name has a protein change, it agrees
+    there too. 0 means that the service compared and found none. ``first`` is the one with the most
+    severe classification.
+    """
+
+    count: int
+    first: OtherPlace | None = None
+
+
+@dataclass(frozen=True)
 class ReadAs(_Part):
     """How a name from a paper was read, and what in it agrees or wasn't compared.
 
@@ -1033,7 +1145,8 @@ class ReadAs(_Part):
     other variants that ClinVar lists under the text. ``protein_agrees_on`` is a transcript on
     which the protein change agrees when the gene's default one has another there, so don't say
     only that it agrees. Others can agree too. ``said`` is what the service says about the reading,
-    in sentences for people, or ``None`` if it sends none. For a protein beside a DNA name,
+    in sentences for people, or ``None`` if it sends none. ``other_places`` is ``None`` if the name
+    states a transcript, or if the service didn't compare. For a protein beside a DNA name,
     ``not_compared`` lists what nobody checked.
     """
 
@@ -1050,6 +1163,7 @@ class ReadAs(_Part):
     also_listed: list[AlsoListed] | None = None
     protein_agrees_on: str | None = None
     said: list[str] | None = None
+    other_places: OtherPlaces | None = None
 
 
 @dataclass(frozen=True)
@@ -1131,8 +1245,8 @@ class GeneStatement(_Open):
 class GeneClassification(_Open):
     """One of ClinVar's classifications of a gene's variant.
 
-    ``kind`` is ``germline``, ``somatic``, ``oncogenicity`` or ``no_classification``.
-    Only a ``somatic`` entry has ``statements``.
+    ``kind`` is ``germline``, ``somatic_clinical_impact``, ``oncogenicity`` or ``no_classification``.
+    Only a ``somatic_clinical_impact`` entry has ``statements``.
     """
 
     _parts = {"statements": GeneStatement}
@@ -1237,7 +1351,9 @@ class GeneUse(_Open):
 
 @dataclass(frozen=True)
 class GeneCount(_Open):
-    """How many variants of a gene have one classification. A variant with two uses is in both."""
+    """How many variants of a gene have one classification.
+
+    The kind is ``germline``, ``somatic_clinical_impact`` or ``oncogenicity``. A variant with two uses is in both."""
 
     _parts = {"uses": GeneUse}
 

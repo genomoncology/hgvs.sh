@@ -288,6 +288,17 @@ pub(super) fn label(field: &str) -> String {
     plain
 }
 
+/// What a list of filters starts with.
+pub(super) const COMMON: &[&str] = &[
+    "clinvar",
+    "gnomad_max_af",
+    "gene",
+    "consequence",
+    "genotype",
+    "depth",
+    "quality",
+];
+
 /// The vocabulary and default column lists, keyed by the reader's identifiers.
 pub fn words() -> Value {
     let map = |names: Names| names.iter().copied().collect::<BTreeMap<_, _>>();
@@ -307,7 +318,7 @@ pub fn words() -> Value {
             "Names":["transcript","position","hgvs_g","ref","alt","id"]
         },
         "first":["gene","hgvs_c","protein"],
-        "common":["clinvar","gnomad_max_af","gene","consequence","genotype","depth","quality"],
+        "common":COMMON,
         "more":{
             "ClinVar":["clinvar_stars","clinvar_id","clinvar_tumor","clinvar_tumor_use","clinvar_tumor_stars"],
             "Frequency":["gnomad","gnomad_af","gnomad_left_out_af","gnomad_hom","gnomad_hemi","gnomad_max_group","gnomad_max_an"],

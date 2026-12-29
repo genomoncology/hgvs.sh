@@ -103,6 +103,15 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
       issues_code = .hgvs_text(value, function(cell) .hgvs_join(cell$code)),
       issues_message = .hgvs_text(value, function(cell) .hgvs_join(cell$message))
     ),
+    summary = ,
+    nothing_found = ,
+    not_held = one(.hgvs_text(value, function(cell) {
+      lines <- vapply(seq_len(nrow(cell)), function(i) {
+        said <- c(cell$finding[[i]], cell$warnings[[i]], cell$rest[i], cell$source[i])
+        paste0(cell$about[[i]], ": ", paste(said[!is.na(said)], collapse = "; "))
+      }, "")
+      paste(lines, collapse = "|")
+    })),
     clinvar = list(
       clinvar_variant_id = .hgvs_text(value, function(cell) .hgvs_join(cell$variant_id)),
       clinvar_classifications = .hgvs_text(value, .hgvs_join_entries, function(entry) {
@@ -137,7 +146,7 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
       is.na(none) <- 1L
     }
     cells <- lapply(tables, function(table) {
-      cell <- table[[name]]
+      cell <- .subset2(table, name)
       if (length(cell) == 0L) rep(none, max(NROW(table), 1L)) else cell
     })
     c(vector(type, 0L), unlist(cells, recursive = FALSE, use.names = FALSE))
@@ -155,9 +164,19 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
   if (rows == "transcript") {
     return(flat)
   }
-  variant <- factor(rep(seq_along(tables), counts), levels = seq_along(tables))
+  # Start with one cell per variant. Only split and join rows that share a variant.
+  first <- cumsum(counts) - counts + 1L
+  several <- counts > 1L
+  joined <- rep(several, counts)
+  variant <- factor(rep(which(several), counts[several]))
   lapply(flat, function(column) {
-    vapply(split(column, variant), .hgvs_join, "", USE.NAMES = FALSE)
+    out <- column[first]
+    if (is.double(out)) out <- ifelse(is.na(out), NA_character_, sprintf("%.0f", out))
+    out <- as.character(out)
+    if (length(variant)) {
+      out[several] <- vapply(split(column[joined], variant), .hgvs_join, "", USE.NAMES = FALSE)
+    }
+    out
   })
 }
 

@@ -85,7 +85,7 @@ enum Command {
     Info,
     #[command(flatten)]
     Lookup(Lookup),
-    /// Show what ClinVar holds for a gene, or list every variant of it.
+    /// Show ClinVar counts and highlights for a gene, or list the variants it can place.
     #[command(after_help = offline::GENE)]
     Gene(gene::GeneArgs),
     /// Annotate a local VCF file without uploading headers, IDs or sample columns.
@@ -291,7 +291,7 @@ enum Lookup {
         /// Which transcripts to return: canonical (default), all, or a comma-separated accession list.
         #[arg(long, default_value = "canonical", value_parser = transcripts_parser())]
         transcripts: Transcripts,
-        /// Reply field paths, such as names,clinvar or names.protein.hgvs_p (HGVS_FIELDS).
+        /// Reply field paths, such as summary, names,clinvar or names.protein.hgvs_p (HGVS_FIELDS). hgvs info says what each one means.
         #[arg(long, value_delimiter = ',')]
         fields: Option<Vec<String>>,
     },
@@ -436,6 +436,11 @@ trait Row {
         None
     }
 
+    /// What stands first in the plain text, above ClinVar's month.
+    fn glance(&self, _output: &Output, _out: &mut dyn Write) -> io::Result<()> {
+        Ok(())
+    }
+
     /// The plain text. The name in it stays in its own column, whatever it holds.
     fn text(&self, command: &str, out: &mut dyn Write) -> io::Result<()>;
     fn negative(&self) -> bool {
@@ -491,6 +496,14 @@ impl Row for ServiceInfo {
         writeln!(out, "  max_body_bytes          {}", limits.max_body_bytes)?;
         if let Some(max_transcripts) = limits.max_transcripts {
             writeln!(out, "  max_transcripts         {max_transcripts}")?;
+        }
+        if let Some(fields) = &self.fields {
+            writeln!(out, "What the fields mean")?;
+            let width = fields.keys().map(String::len).max().unwrap_or_default();
+            for (path, meaning) in fields {
+                let path = escape_service_text(path);
+                writeln!(out, "  {path:width$}  {}", escape_service_text(meaning))?;
+            }
         }
         Ok(())
     }
@@ -583,6 +596,53 @@ impl Row for AnnotationResult {
     fn clinvar_from(&self) -> Option<&str> {
         self.clinvar.as_ref()?;
         self.releases.get("clinvar").map(String::as_str)
+    }
+
+    fn glance(&self, output: &Output, out: &mut dyn Write) -> io::Result<()> {
+        let input = &sanitize(&self.input);
+        for line in self.summary.iter().flatten() {
+            let text = |text: &Option<String>| text.as_deref().map(escape_service_text);
+            let command = line.command(&self.input, &self.assembly, output.names_build);
+            // Each kind of text keeps its column, so what a line lacks leaves an empty one.
+            let cells = [
+                escape_service_text(&line.about),
+                escape_service_text(&line.finding),
+                joined(line.warnings.as_deref().unwrap_or_default(), " | ", ""),
+                text(&line.rest).unwrap_or_default(),
+                text(&line.source).unwrap_or_default(),
+                command.unwrap_or_default(),
+            ];
+            writeln!(out, "{input}\t{}", cells.join("\t").trim_end_matches('\t'))?;
+        }
+        let nothing = self.nothing_found.iter().flatten().map(|one| {
+            std::iter::once(&one.finding)
+                .chain(one.warnings.iter().flatten())
+                .chain(&one.rest)
+                .chain(&one.source)
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(" | ")
+        });
+        let not_held = self.not_held.iter().flatten().map(|one| &one.finding);
+        for (word, findings) in [
+            ("nothing_found", nothing.collect::<Vec<_>>()),
+            ("not_held", not_held.cloned().collect()),
+        ] {
+            if !findings.is_empty() {
+                writeln!(out, "{input}\t{word}\t{}", joined(&findings, "\t", ""))?;
+            }
+        }
+        for (path, value) in [
+            ("hgvs_g", Some(&self.hgvs_g)),
+            ("address", self.address.as_ref()),
+        ] {
+            if let Some(value) = value
+                && output.annotate_fields.iter().any(|field| field == path)
+            {
+                writeln!(out, "{input}\t{}", escape_service_text(value))?;
+            }
+        }
+        Ok(())
     }
 
     fn text(&self, command: &str, out: &mut dyn Write) -> io::Result<()> {
@@ -871,6 +931,7 @@ fn needs_json(fields: &[String], instead: &str) -> Option<ErrorEnvelope> {
             ),
             "gnomad.groups" => ("gnomAD's counts for every group, which have", LEAVE_OUT),
             "gnomad.highest" => ("gnomAD's counts for a group, which have", LEAVE_OUT),
+            "summary" => ("a line for each kind of evidence, which has", LEAVE_OUT),
             name if NAMED_ONLY_FIELDS.contains(&name) => {
                 ("a list for each ClinVar record, which has", LEAVE_OUT)
             }
@@ -960,6 +1021,8 @@ struct Output {
     stderr: Stderr,
     strict: bool,
     annotate_fields: Vec<String>,
+    /// Whether the settings choose the genome build, so that a printed command has to name it.
+    names_build: bool,
 }
 
 impl Output {
@@ -972,6 +1035,7 @@ impl Output {
             stderr: Stderr::new(structured, quiet),
             strict,
             annotate_fields: Vec::new(),
+            names_build: false,
         }
     }
 
@@ -1011,6 +1075,7 @@ fn write_single<T: Serialize, R: Row + TsvRow>(
                 if let Some(notes) = result.stderr_notes() {
                     write_notes(None, 1, notes);
                 }
+                result.glance(&output, &mut buf)?;
                 buf.extend(clinvar_heading(result.clinvar_from()).bytes());
                 result.text(output.command, &mut buf)?;
             }
@@ -1191,19 +1256,23 @@ impl BatchWriter {
                     self.progress.clear();
                     write_notes(source_file, self.seen, notes);
                 }
-                buf.extend(clinvar_heading(result.clinvar_from()).bytes());
-                if let Some(file) = source_file {
-                    let mut raw = Vec::new();
-                    result.text(self.output.command, &mut raw)?;
-                    let file = shown_path(Path::new(file));
+                let file = source_file.map(|file| shown_path(Path::new(file)));
+                let add = |raw: &[u8], buf: &mut Vec<u8>| {
                     for line in raw.split_inclusive(|&b| b == b'\n') {
-                        buf.extend_from_slice(file.as_bytes());
-                        buf.push(b':');
+                        if let Some(file) = &file {
+                            buf.extend_from_slice(file.as_bytes());
+                            buf.push(b':');
+                        }
                         buf.extend_from_slice(line);
                     }
-                } else {
-                    result.text(self.output.command, buf)?;
-                }
+                };
+                let mut raw = Vec::new();
+                result.glance(&self.output, &mut raw)?;
+                add(&raw, buf);
+                raw.clear();
+                result.text(self.output.command, &mut raw)?;
+                buf.extend(clinvar_heading(result.clinvar_from()).bytes());
+                add(&raw, buf);
             }
         }
         self.progress.clear_before_stdout();
@@ -1402,35 +1471,28 @@ fn annotate(
     transcripts: Transcripts,
 ) -> io::Result<ExitCode> {
     let mut output = run.output;
+    output.names_build = run.resolved.assembly_origin != SettingOrigin::Default;
     let fields = run.resolved.fields;
     if output.format == OutputFormat::Tsv
         && let Some(refusal) = needs_json(&fields, "--json")
     {
         return Ok(report(output.structured_stderr(), 2, &refusal));
     }
-    output.annotate_fields.clone_from(&fields);
+    // The client has the same settings. It leaves the fields to the service if nobody chose any.
+    output.annotate_fields = fields;
     let single_transcripts = transcripts.clone();
-    let single_fields = fields.clone();
     run_inputs(
         client,
         plan,
         output,
         "annotate",
         move |worker, variant| {
-            worker.annotate(
-                AnnotationRequest::new(variant)
-                    .transcripts(single_transcripts)
-                    .fields(&single_fields),
-            )
+            worker.annotate(AnnotationRequest::new(variant).transcripts(single_transcripts))
         },
         |answer| &answer.result,
         move |worker, chunk| {
             worker
-                .annotate_batch(
-                    BatchRequest::new(chunk)
-                        .transcripts(transcripts.clone())
-                        .fields(&fields),
-                )
+                .annotate_batch(BatchRequest::new(chunk).transcripts(transcripts.clone()))
                 .collect()
         },
     )

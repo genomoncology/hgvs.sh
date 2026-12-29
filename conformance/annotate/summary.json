@@ -1,0 +1,107 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28",
+    "gnomad": "4.1 exomes"
+  },
+  "not_held": [
+    {
+      "about": "drug_statements",
+      "finding": "Drug statements from CIViC and CPIC"
+    },
+    {
+      "about": "lab_measurements",
+      "finding": "Lab measurements"
+    },
+    {
+      "about": "predictions",
+      "finding": "Predictions"
+    },
+    {
+      "about": "gene_diseases",
+      "finding": "The gene's diseases"
+    },
+    {
+      "about": "papers",
+      "finding": "Papers"
+    },
+    {
+      "about": "mitochondrial_transcripts",
+      "finding": "Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026."
+    }
+  ],
+  "input": "NM_004333.6:c.1799T>A",
+  "status": "ok",
+  "hgvs_g": "NC_000007.14:g.140753336A>T",
+  "address": "/variant/GRCh38-7-140753336-A-T",
+  "summary": [
+    {
+      "about": "frequency",
+      "finding": "2 of 730,309 people in gnomAD have it",
+      "more": "Seen in 1 South Asian and 1 European (non-Finnish) person. Nobody has two copies.",
+      "source": "gnomAD 4.1 exomes, April 19, 2024",
+      "status": "seen",
+      "open": {
+        "fields": [
+          "gnomad"
+        ]
+      }
+    },
+    {
+      "about": "inherited",
+      "finding": "Conflicting classifications of pathogenicity",
+      "warnings": [
+        "15 of 21 submissions: somatic, not inherited"
+      ],
+      "more": "15 Pathogenic, 3 Likely pathogenic, 2 Uncertain significance, 1 Not provided.",
+      "source": "ClinVar, May 2026",
+      "open": {
+        "fields": [
+          "clinvar",
+          "clinvar.records.conditions",
+          "clinvar.records.submissions"
+        ]
+      }
+    },
+    {
+      "about": "tumor",
+      "finding": "Tier I - Strong, and Oncogenic",
+      "more": "Tier I for diagnosis (14), a poorer outlook (1), response to a drug (2). Also Tier II - Potential, for diagnosis (5).",
+      "source": "ClinVar, May 2026",
+      "open": {
+        "fields": [
+          "clinvar",
+          "clinvar.records.conditions",
+          "clinvar.records.submissions"
+        ]
+      }
+    },
+    {
+      "about": "gene",
+      "finding": "BRAF: 1,557 variants in ClinVar",
+      "more": "129 pathogenic or likely pathogenic, 69 conflicting, 652 of uncertain significance, 668 likely benign or benign.",
+      "source": "ClinVar, May 2026",
+      "open": {
+        "address": "/gene/BRAF"
+      }
+    },
+    {
+      "about": "names",
+      "finding": "10 of 13 other transcripts number it differently",
+      "warnings": [
+        "V600E alone doesn't say which DNA change: c.1799_1800delinsAA gives it too"
+      ],
+      "more": "rs113488022. On GRCh38 and GRCh37.",
+      "source": "UTA 2021 + NCBI November 2026 + MANE 1.5, December 28, 2026",
+      "open": {
+        "fields": [
+          "names"
+        ],
+        "transcripts": "all"
+      },
+      "other_build": "/variant/GRCh37-7-140453136-A-T"
+    }
+  ],
+  "nothing_found": []
+}

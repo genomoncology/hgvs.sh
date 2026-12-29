@@ -1,6 +1,7 @@
 //! Look-ups, with a stand-in service on this computer. What it says is made up here or stands in the
 //! shared cases.
 
+use super::draw::width;
 use super::stand_in::{case, from_case, made, reply, with};
 use super::{App, Desk, HEAD, KeyCode, KeyEvent, KeyModifiers, Seen, Service, VcfView, many, vcf};
 use hgvs_loopback::{Action, Call};
@@ -303,13 +304,21 @@ fn one_number_says_how_common() {
             ends(&seen, 0, " 0.53%*");
             ends(&seen, 1, " Zero copies");
             ends(&seen, 2, " Can’t say");
-            ends(&seen, 3, " Uncertain signifi…  just under 1%*");
+            ends(&seen, 3, " Uncertain signifi… just under 1%*");
             ends(&seen, 4, " 0.001%");
             let lines = seen.lines();
+            // Whatever it says, it ends in the same column, and so does its name.
+            for line in &lines[3..10] {
+                assert_eq!(width(line.trim_end()), 79, "{line}");
+            }
             assert_eq!(format!("{} {}", lines[21].trim(), lines[22].trim()), STAR);
             seen.press(KeyCode::Char('/'));
-            seen.assert_has(&["Go to row", "leaves out.", "Enter go there"]);
-            seen.press(KeyCode::Esc);
+            // The line of the keys has nothing else, whatever stands above it.
+            seen.assert_has(&["Go to", "\n Enter go there  Esc stay here"]);
+            seen.press(KeyCode::Esc).press(KeyCode::Char('x'));
+            seen.assert_has(&["There is no filter.", "\n Enter open"]);
+            seen.press(KeyCode::Up);
+            seen.assert_has(&["leaves out.\n Enter open", "? help  q quit"]);
             seen.press(KeyCode::Down).press(KeyCode::Enter);
             seen.assert_has(&["gnomAD lists the change, but no reading of it passed the checks."]);
             seen.press(KeyCode::Esc).press(KeyCode::Home);
@@ -329,6 +338,72 @@ fn one_number_says_how_common() {
             seen.assert_has(&["--sort 'gnomad_any_group_af desc'"]);
             seen.press(KeyCode::Esc).press(KeyCode::Char('c'));
             seen.assert_lacks(&["across all groups"]);
+        },
+    );
+}
+
+/// Where nobody listens, what to do about it is whole in a small window too.
+#[test]
+fn why_there_is_no_connection_is_said_to_its_end() {
+    let desk = Desk::new();
+    let whole = |seen: &Seen| {
+        let text = seen.text().replace('\n', " ");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            text.contains("Check the url setting or HGVS_URL."),
+            "{text}"
+        );
+        seen.assert_has(&["? help  q quit"]);
+    };
+    let gone = "http://127.0.0.1:9";
+    let path = desk.put("a.vcf", many(30));
+    let mut seen = desk.beside(gone, &path, 80, 24);
+    whole(seen.yes());
+    seen.press(KeyCode::Enter).rest();
+    whole(&seen);
+    let path = desk.put("a.csv", "gene,cdna\nKRAS,c.34G>A\n");
+    whole(desk.table(gone, &path, 80, 24).look());
+}
+
+/// A star beside the circles takes no key away, and the words of ClinVar have what room there is.
+#[test]
+fn a_small_window_keeps_its_keys_and_a_large_one_its_words() {
+    let desk = Desk::new();
+    let row = |at| format!("chr1\t{at}\t.\tG\tA\t50\tPASS\t.\tGT\t0/1\t0/1\t0/0\n");
+    let head = format!("{HEAD}##PEDIGREE=<Child=KID,Father=DAD,Mother=MUM>\n");
+    let rows = (1..=20).map(row).collect::<String>();
+    let trio = vcf(&["KID", "DAD", "MUM"], &rows).replace(HEAD, &head);
+    let path = desk.put("trio.vcf", trio);
+    const LONG: &str = "Conflicting classifications of pathogenicity";
+    let one = |name: &str, at: usize| {
+        let mut row = made(name, at);
+        let group = json!({"group": "asj", "allele_count": 53, "allele_number": 10_000, "frequency": 0.0053, "homozygotes": 0});
+        row["gnomad"] = json!({"status": "seen", "allele_count": 53, "allele_number": 10_000, "frequency": 0.0053,
+            "homozygotes": 0, "highest": null, "groups": [group], "warnings": []});
+        let class = json!({"kind": "germline", "text": LONG, "review_status": "criteria provided"});
+        row["clinvar"] = json!({"records": [{"variant_id": 9, "classifications": [class]}]});
+        row
+    };
+    with(
+        |_, call| reply(call, one),
+        |url| {
+            let mut seen = desk.beside(url, &path, 80, 24);
+            seen.yes();
+            seen.assert_has(&["0.53%*", "leaves out.\n Enter open", "? help  q quit"]);
+            assert_eq!(seen.places().len(), 7);
+            // The list of a filter starts as the website's, and its values are whole.
+            seen.press(KeyCode::Char('f'));
+            assert!(seen.lines()[4].trim().starts_with("rare "));
+            seen.write("clinvar ").assert_has(&[LONG]);
+            seen.press(KeyCode::Esc);
+            seen.press(KeyCode::Char('c')).press(KeyCode::End);
+            // With few columns there is room for the longest word.
+            while !seen.marked().contains("Highest frequency") {
+                seen.press(KeyCode::Char(' ')).press(KeyCode::Up);
+            }
+            seen.press(KeyCode::Esc);
+            seen.resize(122, 24);
+            seen.assert_has(&[LONG]);
         },
     );
 }
@@ -635,6 +710,22 @@ fn no_key_waits_for_the_service() {
     });
 }
 
+#[test]
+fn the_open_row_names_the_gene_shared_with_its_partner() {
+    let desk = Desk::new();
+    let (text, replies) = case("pc");
+    let path = desk.put("pc.vcf", text);
+    with(
+        |_, call| reply(call, from_case(&replies)),
+        |url| {
+            let mut seen = desk.beside(url, &path, 110, 42);
+            seen.yes().filter("two_hits").press(KeyCode::Enter);
+            seen.press(KeyCode::Enter).rest();
+            seen.assert_has(&["Its partner in PC", "66,851,944 C>T, row 2"]);
+        },
+    );
+}
+
 /// What needs a lookup leads to the question, and after the yes it is in force.
 #[test]
 fn a_filter_leads_to_the_question() {
@@ -749,7 +840,7 @@ fn an_opened_row_says_what_the_website_says() {
         let mut row = made(name, at);
         row["clinvar"]["records"][0]["classifications"] = json!([
             {"kind": "germline", "text": "Pathogenic", "review_status": "reviewed by expert panel"},
-            {"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided", "statements": [{"text": "Tier I - Strong", "assertion_type": "therapeutic", "clinical_significance": "resistance", "submissions": 1}]}]);
+            {"kind": "somatic_clinical_impact", "text": "Tier I - Strong", "review_status": "criteria provided", "statements": [{"text": "Tier I - Strong", "assertion_type": "therapeutic", "clinical_significance": "resistance", "submissions": 1}]}]);
         row["names"][0]["label"] = json!("mane_select");
         row["names"][0]["from_splice_site"] = json!(2);
         row

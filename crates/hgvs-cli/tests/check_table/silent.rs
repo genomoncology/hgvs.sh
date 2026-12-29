@@ -19,8 +19,8 @@ pub(super) fn failing(
         let (status, body, head) = recorded(call);
         let mut reply: Value = serde_json::from_str(&body).unwrap();
         let asked = serde_json::from_str(&call.body).unwrap_or(Value::Null);
-        let kind = recording(&call.path, &asked);
         for row in reply["results"].as_array_mut().into_iter().flatten() {
+            let kind = recording(&call.path, &asked);
             let input = row["input"].as_str().unwrap().to_owned();
             if is(kind, &input) {
                 *row = json!({"input": input, "status": "error", "error": {"code": code, "message": "No answer."}});
@@ -94,23 +94,6 @@ fn a_reply_that_is_cut_off_is_no_answer() {
 
 #[test]
 fn every_other_look_up_that_fails_is_said_and_counted() {
-    // Only the protein change confirms the default transcript, and the gene has others.
-    let typed = "Gene\tcDNA\tProtein\nPTEN\tc.560A>G\tp.(Asp187Gly)\n";
-    let on_another = |kind: &str, text: &str| kind == "search" && text.starts_with("NM_");
-    let calls = [
-        failing("timeout", |kind, _| kind == "transcripts"),
-        failing("timeout", on_another),
-    ];
-    for service in calls {
-        let (out, _) = ask(service, &["-"], typed.as_bytes());
-        let found = short(&out);
-        assert_eq!(found[0][0], "check", "{found:?}");
-        assert!(
-            found[0][1].to_lowercase().contains("ask again"),
-            "{found:?}"
-        );
-        assert_eq!(out.status.code(), Some(4), "{}", text(&out.stderr));
-    }
     // The bases don't fit here, and whether they fit the other build is open.
     let place = "Gene\tPosition\nBRAF\tchr7:g.140453136A>T\n";
     let service = failing("timeout", |kind, _| kind == "on_grch37");

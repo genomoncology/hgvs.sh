@@ -192,7 +192,10 @@ fn chosen(
         }
         match find(at, &section, &wish) {
             Ok(section) => (section, wish, None),
-            Err(refusal) => (section, wish, Some(refusal)),
+            Err(refusal) => {
+                let columns = section.columns.chosen(sheet, &wish.columns);
+                (Section { columns, ..section }, wish, Some(refusal))
+            }
         }
     });
     tables.collect()

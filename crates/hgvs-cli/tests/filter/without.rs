@@ -66,7 +66,7 @@ fn states() -> Vec<(&'static str, Value, &'static str, &'static str)> {
         ),
         (
             "tumor",
-            records(&[&[one("somatic", json!("Tier I - Strong"))]]),
+            records(&[&[one("somatic_clinical_impact", json!("Tier I - Strong"))]]),
             NOT_LISTED,
             "Tier I - Strong",
         ),
@@ -133,7 +133,7 @@ fn states() -> Vec<(&'static str, Value, &'static str, &'static str)> {
         // The cell for tumors shows the second and an empty place for the first. No filter can judge it.
         (
             "half",
-            records(&[&[one("somatic", Value::Null), oncogenic()]]),
+            records(&[&[one("somatic_clinical_impact", Value::Null), oncogenic()]]),
             NOT_LISTED,
             "",
         ),

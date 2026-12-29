@@ -75,6 +75,8 @@ impl Cancel {
 /// A file operation failed. A stream reports how far it got, even on a network error.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct VcfError {
+    #[serde(skip)]
+    lookup: Option<Failure>,
     code: String,
     message: String,
     first_unfinished: Option<usize>,
@@ -90,8 +92,18 @@ impl VcfError {
         self.first_unfinished
     }
 
+    #[doc(hidden)]
+    pub fn lookup_failure(&self) -> Option<&Failure> {
+        self.lookup.as_ref()
+    }
+    pub(super) fn lookup(error: Failure) -> Self {
+        let mut result = Self::new("connection_error", error.to_string());
+        result.lookup = Some(error);
+        result
+    }
     pub(super) fn new(code: &str, message: impl Into<String>) -> Self {
         Self {
+            lookup: None,
             code: code.into(),
             message: message.into(),
             first_unfinished: None,

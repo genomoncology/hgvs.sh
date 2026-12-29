@@ -34,7 +34,7 @@ SEARCHES.append({"operation": "search", "request": {"variant": HAPLOTYPE}, "repl
     **{key: value for key, value in ELSEWHERE.items() if key != "results"},
     **next(row for row in ELSEWHERE["results"] if row["input"] == HAPLOTYPE)}})
 FLAGS = {"transcripts": "--transcripts", "fields": "--fields"}
-SHARED = {"assembly", "canonical_set", "releases"}
+SHARED = {"assembly", "canonical_set", "not_held", "releases"}
 # The schemas whose file isn't named after the operation: of a single reply, and of a list.
 SCHEMAS = {"info": ("info", None), "annotate": ("annotation", "batch-response"),
            "validate": ("validation-response", "validation-batch-response")}

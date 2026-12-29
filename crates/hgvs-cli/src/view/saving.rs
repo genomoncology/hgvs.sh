@@ -399,7 +399,7 @@ pub(super) fn draw(save: &Save, file: &File, notice: Option<&str>, page: &mut Pa
 }
 
 /// The end of a folder's name says more than its start.
-fn end_of(text: &str, wide: usize) -> String {
+pub(super) fn end_of(text: &str, wide: usize) -> String {
     let mut from = 0;
     while width(text.get(from..).unwrap_or_default()) > wide - usize::from(from > 0) {
         let rest = text.get(from..).unwrap_or_default();

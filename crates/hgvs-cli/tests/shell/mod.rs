@@ -459,8 +459,7 @@ fn default_selection_coding_and_genomic_and_connection_reuse() {
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
         json!({
             "variant": CODING,
-            "transcripts": "canonical",
-            "fields": ["names", "clinvar"]
+            "transcripts": "canonical"
         }),
         "coding default selection mismatch"
     );
@@ -470,8 +469,7 @@ fn default_selection_coding_and_genomic_and_connection_reuse() {
         serde_json::from_str::<Value>(&calls[1].body).unwrap(),
         json!({
             "variant": GENOMIC,
-            "transcripts": "canonical",
-            "fields": ["names", "clinvar"]
+            "transcripts": "canonical"
         }),
         "genomic default selection mismatch"
     );
@@ -551,8 +549,7 @@ fn explicit_lookup_command_inherits_session_and_per_line_flags_stay_local() {
         json!({
             "variant": GENOMIC,
             "assembly": "GRCh37",
-            "transcripts": "canonical",
-            "fields": ["names", "clinvar"]
+            "transcripts": "canonical"
         }),
         "bare variant after line flags must return to session defaults"
     );

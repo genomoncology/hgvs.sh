@@ -5,12 +5,13 @@ use crate::{
     errors::{error_envelope, ok_envelope},
 };
 use hgvs_sh::{
-    AlleleKey, AnnotationResult, AsHaplotype, AssemblyInfo, CToGResult, ClinVar,
+    AlleleKey, AnnotationResult, AsHaplotype, AssemblyInfo, AtPlace, CToGResult, ClinVar,
     ClinVarClassification, ClinVarCombination, ClinVarCondition, ClinVarPartner, ClinVarRecord,
     ClinVarStatement, ClinVarSubmission, GToCResult, Gene, GeneGroup, GeneReason, GeneTranscript,
-    GeneVariant, Gnomad, GnomadGroup, ListedByName, NameLocation, NormalizeResult, OnlyTogether,
-    ParseResult, Problem, ProteinProjectionResult, ReferenceCheck, SameNumber, SearchResult,
-    ServiceInfo, SomaticOnly, TranscriptName, ValidationIssue, ValidationResult, cells, wants_path,
+    GeneVariant, Gnomad, GnomadGroup, ListedByName, NameLocation, NormalizeResult, NotHeld,
+    OnlyTogether, OpenWith, ParseResult, Problem, ProteinProjectionResult, ReferenceCheck,
+    SameNumber, SearchResult, ServiceInfo, SomaticOnly, SummaryLine, TranscriptName,
+    ValidationIssue, ValidationResult, cells, wants_path,
 };
 use savvy::{
     NullSexp, OwnedIntegerSexp, OwnedListSexp, OwnedLogicalSexp, OwnedRealSexp, OwnedStringSexp,
@@ -222,6 +223,27 @@ impl ErrorColumns {
         df.set_name_and_value(rest, &format!("{prefix}error_details"), self.details)?;
         df.set_name_and_value(rest + 1, &format!("{prefix}error_docs_url"), self.docs_url)
     }
+}
+
+/// Only what the line names, so that the list goes into the next call as it is.
+fn open_with_to_owned(open: &OpenWith) -> Result<OwnedListSexp> {
+    let mut parts = Vec::new();
+    if let Some(fields) = &open.fields {
+        parts.push(("fields", str_vec_to_owned(fields)?));
+    }
+    for (name, text) in [
+        ("transcripts", &open.transcripts),
+        ("address", &open.address),
+    ] {
+        if let Some(text) = text {
+            parts.push((name, OwnedStringSexp::try_from_scalar(text)?));
+        }
+    }
+    let mut out = OwnedListSexp::new(parts.len(), true)?;
+    for (i, (name, value)) in parts.into_iter().enumerate() {
+        out.set_name_and_value(i, name, value)?;
+    }
+    Ok(out)
 }
 
 fn issues_to_df(issues: &[ValidationIssue]) -> Result<OwnedListSexp> {
@@ -504,6 +526,10 @@ fn build_clinvar_cols(
                     let found = as_haplotype_to_owned(found)?;
                     table.set_attrib("as_haplotype", Sexp(found.inner()))?;
                 }
+                if let Some(place) = found.at_place() {
+                    let place = at_place_to_owned(place)?;
+                    table.set_attrib("at_place", Sexp(place.inner()))?;
+                }
                 set_listed_by_name(&mut table, listed_by_name)?;
                 clinvar.set_value(i, table)?;
             }
@@ -623,14 +649,53 @@ fn note_col(rows: &[RowOutcome<AnnotationResult>]) -> Result<OwnedStringSexp> {
     Ok(column)
 }
 
+/// Keep one slot per input. Missing lists and refused rows leave NULL in the column.
+fn line_tables<T>(
+    rows: &[RowOutcome<AnnotationResult>],
+    list: impl Fn(&AnnotationResult) -> Option<&Vec<T>>,
+    to_df: impl Fn(&[T]) -> Result<OwnedListSexp>,
+) -> Result<OwnedValue> {
+    let mut tables = OwnedListSexp::new(rows.len(), false)?;
+    for (i, row) in rows.iter().enumerate() {
+        let lines = match row {
+            RowOutcome::Ok(res) => list(res),
+            RowOutcome::Refused { .. } => None,
+        };
+        if let Some(lines) = lines {
+            tables.set_value(i, to_df(lines)?)?;
+        }
+    }
+    Ok(OwnedValue::List(tables))
+}
+
+/// Always reserve the three list columns, including for empty and all-refused batches.
+fn summary_columns(
+    rows: &[RowOutcome<AnnotationResult>],
+) -> Result<[(&'static str, OwnedValue); 3]> {
+    Ok([
+        (
+            "summary",
+            line_tables(rows, |res| res.summary.as_ref(), summary_lines_to_df)?,
+        ),
+        (
+            "nothing_found",
+            line_tables(rows, |res| res.nothing_found.as_ref(), summary_lines_to_df)?,
+        ),
+        (
+            "not_held",
+            line_tables(rows, |res| res.not_held.as_ref(), not_held_to_df)?,
+        ),
+    ])
+}
+
 fn annotate_rows_to_df(
-    fields: &[String],
-    has_notes: bool,
+    fields: Option<&[String]>,
+    is_annotation: bool,
     rows: &[RowOutcome<AnnotationResult>],
 ) -> Result<OwnedListSexp> {
     let n = rows.len();
-    let want_names = wants_path(fields, "names");
-    let want_clinvar = wants_path(fields, "clinvar");
+    let want_names = fields.is_none_or(|f| wants_path(f, "names"));
+    let want_clinvar = fields.is_none_or(|f| wants_path(f, "clinvar"));
 
     let mut input = OwnedStringSexp::new(n)?;
     let mut assembly = OwnedStringSexp::new(n)?;
@@ -684,24 +749,27 @@ fn annotate_rows_to_df(
         cols.push(("clinvar_status", OwnedValue::String(status)));
         cols.push(("clinvar", OwnedValue::List(clinvar)));
     }
-    if wants_path(fields, "gnomad") {
+    if fields.is_some_and(|f| wants_path(f, "gnomad")) {
         cols.extend(build_gnomad_cols(rows)?);
     }
     cols.push(("releases", OwnedValue::List(releases)));
-    let places = rows.iter().map(|row| match row {
-        RowOutcome::Ok(res) => res.same_number_on_other_build.as_deref(),
-        RowOutcome::Refused { .. } => None,
-    });
-    let last = if has_notes {
-        let mut last = same_number_cols(&places.collect::<Vec<_>>())?;
-        last.push(("note", note_col(rows)?));
-        last
-    } else {
-        Vec::new()
-    };
+    let mut last = Vec::new();
+    if is_annotation {
+        let places = rows.iter().map(|row| match row {
+            RowOutcome::Ok(res) => res.same_number_on_other_build.as_deref(),
+            RowOutcome::Refused { .. } => None,
+        });
+        for (name, column) in same_number_cols(&places.collect::<Vec<_>>())? {
+            last.push((name, OwnedValue::String(column)));
+        }
+        last.push(("note", OwnedValue::String(note_col(rows)?)));
+    }
+    last.push(("address", OwnedValue::String(address)));
+    if is_annotation {
+        last.extend(summary_columns(rows)?);
+    }
     let start = cols.len();
-    let end = start + 5 + last.len();
-    let mut df = OwnedListSexp::new(end + 1, true)?;
+    let mut df = OwnedListSexp::new(start + 5 + last.len(), true)?;
     for (idx, (name, val)) in cols.into_iter().enumerate() {
         df.set_name_and_value(idx, name, val)?;
     }
@@ -710,7 +778,6 @@ fn annotate_rows_to_df(
     for (at, (name, column)) in last.into_iter().enumerate() {
         df.set_name_and_value(start + 5 + at, name, column)?;
     }
-    df.set_name_and_value(end, "address", address)?;
     make_data_frame(df, n)
 }
 
@@ -750,6 +817,7 @@ fn add_text_column(
         }
         "bases_changed"
         | "bases_in_reference"
+        | "read_as.other_places.count"
         | "position"
         | "location.number"
         | "location.total"
@@ -1166,12 +1234,12 @@ fn convert_outcome(outcome: CallOutcome) -> Result<OwnedListSexp> {
         CallOutcome::Transcripts(outcome) => finish_vector(
             outcome,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            |rows| annotate_rows_to_df(&["names".into()], false, &rows),
+            |rows| annotate_rows_to_df(Some(&["names".into()]), false, &rows),
         ),
         CallOutcome::Annotate { fields, outcome } => finish_vector(
             outcome,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            |rows| annotate_rows_to_df(&fields, true, &rows),
+            |rows| annotate_rows_to_df(fields.as_deref(), true, &rows),
         ),
     }
 }

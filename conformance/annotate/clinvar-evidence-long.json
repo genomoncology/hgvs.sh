@@ -88,7 +88,7 @@
             "accession": "RCV001270278",
             "kinds": [
               "germline",
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Colorectal cancer"
@@ -133,7 +133,7 @@
           {
             "accession": "RCV006253485",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Melanoma"
@@ -142,7 +142,7 @@
           {
             "accession": "RCV006253486",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Low grade glioma"
@@ -151,7 +151,7 @@
           {
             "accession": "RCV006253487",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Astrocytoma IDH-mutant"
@@ -160,7 +160,7 @@
           {
             "accession": "RCV006253488",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Diffuse midline glioma, H3 K27M-mutant"
@@ -169,7 +169,7 @@
           {
             "accession": "RCV006253490",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Diffuse glioma, H3 G34 mutant"
@@ -178,7 +178,7 @@
           {
             "accession": "RCV006253492",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Signet ring cell carcinoma"
@@ -187,7 +187,7 @@
           {
             "accession": "RCV006253491",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Juvenile type testicular granulosa cell tumor"
@@ -196,7 +196,7 @@
           {
             "accession": "RCV006253484",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Rhabdomyosarcoma"
@@ -205,7 +205,7 @@
           {
             "accession": "RCV006253489",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Medulloblastoma WNT activated"
@@ -265,7 +265,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -379,7 +379,7 @@
             "submitter": "Department of Clinical Biochemistry, Naestved Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier II - Potential",
                 "review_status": "no assertion criteria provided",
                 "assertion_type": "prognostic",
@@ -846,7 +846,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier II - Potential",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -864,7 +864,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -882,7 +882,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -900,7 +900,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -918,7 +918,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -936,7 +936,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -954,7 +954,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier II - Potential",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -972,7 +972,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",

@@ -71,7 +71,7 @@ pub(super) struct Vcf {
     /// Columns of the table, in this order, such as gene,protein,quality. They decide what is looked up. For TSV or Excel output. See hgvs filter-fields.
     #[arg(long, value_name = "COLUMNS")]
     columns: Option<String>,
-    /// Sample whose depth, genotype and other values the filter, the sort and the columns read. Needed when the file has several.
+    /// Choose whose depth, genotype or other sample values to read when several samples are possible. Skip this for columns such as position.
     #[arg(long, value_name = "NAME", requires = "reads_sample")]
     sample: Option<String>,
     #[command(flatten)]
@@ -88,7 +88,7 @@ pub(super) struct Vcf {
     /// Write output atomically to FILE instead of stdout, as block gzip if the name ends in .gz or .bgz. Refuses to overwrite the input file.
     #[arg(short = 'o', long = "output", value_name = "FILE")]
     output: Option<PathBuf>,
-    /// Reference assembly (HGVS_ASSEMBLY, default GRCh38). Give it here when the file's header names none, or the file is refused.
+    /// If the header names no build, give it here or lookups are refused. Without lookups you can leave it out.
     #[arg(long, value_parser = ["GRCh37", "GRCh38"])]
     assembly: Option<String>,
     /// Read positions as this build, whatever the header says. For a file whose header is wrong.

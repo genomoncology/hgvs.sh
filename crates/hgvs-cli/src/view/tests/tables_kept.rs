@@ -165,6 +165,21 @@ fn what_comes_back_with_a_row_asks_too() {
     }
 }
 
+/// A gene that comes from the row above isn't in the row that somebody corrects.
+#[test]
+fn a_gene_from_another_row_asks_first() {
+    let table = "Gene,cDNA\nKRAS,c.34G>A\n,c.34G>A\n,c.34G>A\nBRAF,typo\n,typo\n";
+    let calls = both("above.csv", table, |seen, _| {
+        seen.look().open_row(4);
+        seen.write_over("c.35G>A").press(ENTER);
+        seen.assert_has(&[ASKS, "BRAF c.35G>A"]);
+        seen.press(ESC);
+    });
+    for calls in calls {
+        assert!(!searched(&calls).contains(&"BRAF c.35G>A".to_owned()));
+    }
+}
+
 /// The first yes was for GRCh38. The same names on GRCh37 are something else.
 #[test]
 fn the_same_names_on_another_build_ask_again() {

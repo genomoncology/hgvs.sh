@@ -138,7 +138,7 @@ fn text_lists_every_dna_change_with_what_clinvar_says() {
     assert_eq!(
         lines("BRAF V600E", "GRCh38"),
         [
-            "BRAF V600E\tBRAF\tNM_004333.6:c.1799T>A\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753336A>T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\t45 submissions\tanswer: the only change of a single base, and ClinVar has a record of it",
+            "BRAF V600E\tBRAF\tNM_004333.6:c.1799T>A\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753336A>T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic_clinical_impact: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\t45 submissions\tanswer: the only change of a single base, and ClinVar has a record of it",
             "BRAF V600E\tBRAF\tNM_004333.6:c.1799_1800delinsAA\tNP_004324.2:p.(Val600Glu)\tNC_000007.14:g.140753335_140753336delinsTT\tClinVar no match",
         ]
     );
@@ -389,6 +389,38 @@ fn text_says_what_disagrees_and_what_was_not_compared() {
     );
     reply["read_as"]["rsid_agrees"] = json!(true);
     assert!(said(&reply).contains("\tthe rs number agrees\t"));
+}
+
+#[test]
+fn a_table_has_columns_for_where_else_a_name_fits() {
+    let reply = include_str!("../../../../conformance/additions/other-places.json");
+    let names = "BRCA1 c.1573G>A p.(Val525Ile)\nKRAS c.34G>A p.Gly12Ser\nNM_004985.5:c.34G>A\n";
+    let service = |_: &Call| (200, reply.to_owned(), Vec::new());
+    let out = ask(service, &["--format", "tsv", "search", "-"], names);
+    let rows = table(&out);
+    let first = |row: &Value| {
+        [
+            "count",
+            "first.name",
+            "first.hgvs_g",
+            "first.classification",
+        ]
+        .map(|part| {
+            row[&format!("read_as.other_places.{part}")]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+    };
+    let place = "NC_000017.11:g.43057108C>T";
+    let class = "Conflicting classifications of pathogenicity";
+    assert_eq!(
+        first(&rows[0]),
+        ["2", "NM_001408508.1:c.1573G>A", place, class]
+    );
+    assert_eq!(first(&rows[1]), ["0", "", "", ""]);
+    // This one states its transcript, so nobody compared.
+    assert_eq!(first(&rows[2]), [""; 4]);
 }
 
 /// A recorded reply with the service's own sentences, which were added by hand, because no service

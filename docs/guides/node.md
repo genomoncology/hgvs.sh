@@ -115,7 +115,7 @@ console.log("ClinVar", answer.releases?.clinvar);
 ```text
 BRAF NM_004333.6:c.1799T>A NP_004324.2:p.(Val600Glu)
 germline - Conflicting classifications of pathogenicity
-somatic - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
+somatic_clinical_impact - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
 oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
@@ -146,7 +146,7 @@ NM_004333.6:c.1799G>A - You wrote G. The reference here is T. Did you mean `NM_0
 
 A refused variant has `ok: false` and keeps its place. A typo can be another real variant, so show people the gene and the protein.
 
-## All variants of a gene
+## List a gene’s variants
 
 This prints the variants of a gene that have a tumor tier:
 
@@ -157,7 +157,7 @@ const gene = await hgvs.gene("H3-3A");
 console.log(gene.variants, "variants");
 for await (const variant of hgvs.geneVariants("H3-3A")) {
   for (const classification of variant.clinvar.classifications) {
-    if (classification.kind === "somatic") {
+    if (classification.kind === "somatic_clinical_impact") {
       const name = variant.name?.hgvsC ?? variant.hgvsG;
       console.log(name, "-", hgvs.classificationSummary(classification));
     }
@@ -173,13 +173,13 @@ NM_002107.7:c.103G>T - Tier I - Strong, for diagnosis (1)
 NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 ```
 
-`gene` also has the counts, which variants to read first, and in `notListed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen every variant.
+`gene` also has the counts, which variants to read first, and in `notListed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen everything the service can list.
 
 ## Before you rely on an answer
 
 - **No record in ClinVar doesn't mean harmless.** `hgvs.clinvarElsewhere(answer.clinvar)` says if ClinVar has the change only together with others. `answer.clinvar.listedByName` says if it lists your name for another change.
 - **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `classificationSummary` says it.
-- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+- **It's for research only,** not for commercial or clinical use. The default service, hgvs.sh, doesn't keep your variants. Other services have their own rules. Check the address in your program and the settings in `hgvs config show`.
 
 [What an answer means](../answers.md) has the rest in two minutes.
 

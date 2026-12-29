@@ -218,11 +218,19 @@ pub struct Note {
 }
 
 impl Note {
+    pub(super) fn sentence(mut text: String) -> String {
+        text.truncate(text.trim_end().trim_end_matches('.').len());
+        if !text.is_empty() {
+            text.push('.');
+        }
+        text
+    }
+
     /// Something to know, which speaks against nothing.
     pub(super) fn says(reason: Reason, text: impl Into<String>) -> Self {
         Self {
             reason,
-            text: text.into(),
+            text: Self::sentence(text.into()),
             is_doubt: false,
             column: None,
         }

@@ -30,6 +30,7 @@ record!(service_info_record_to_py, ServiceInfo, py, module, v,
     list_to_py(py, module, v.assemblies, assembly_info_to_py)?,
     v.transports,
     service_limits_to_py(py, module, v.limits)?,
+    v.fields.map(|x| string_map_to_py(py, x)).transpose()?,
 );
 
 record!(parse_result_to_py, ParseResult, py, module, v,
@@ -234,6 +235,12 @@ record!(as_haplotype_to_py, AsHaplotype, py, module, v,
     v.classified_for,
 );
 
+record!(at_place_to_py, AtPlace, py, module, v,
+    v.message,
+    v.address,
+    v.hgvs_c,
+);
+
 record!(listed_by_name_to_py, ListedByName, py, module, v,
     v.variant_id.get(),
     v.name,
@@ -272,6 +279,29 @@ record!(same_number_to_py, SameNumber, py, module, v,
     v.hgvs_c,
 );
 
+record!(open_with_to_py, OpenWith, py, module, v,
+    v.fields,
+    v.transcripts,
+    v.address,
+);
+
+record!(summary_line_to_py, SummaryLine, py, module, v,
+    v.about,
+    v.finding,
+    v.warnings,
+    v.rest,
+    v.source,
+    v.status,
+    v.open.map(|x| open_with_to_py(py, module, x)).transpose()?,
+    v.other_genes,
+    v.other_build,
+);
+
+record!(not_held_to_py, NotHeld, py, module, v,
+    v.about,
+    v.finding,
+);
+
 record!(annotation_result_to_py, AnnotationResult, py, module, v,
     v.assembly,
     string_map_to_py(py, v.releases)?,
@@ -286,7 +316,10 @@ record!(annotation_result_to_py, AnnotationResult, py, module, v,
     v.same_number_on_other_build.map(|x| same_number_to_py(py, module, *x)).transpose()?,
     v.address,
     ;
+    "not_held" => v.not_held.map(|x| list_to_py(py, module, x, not_held_to_py)).transpose()?,
+    "nothing_found" => v.nothing_found.map(|x| list_to_py(py, module, x, summary_line_to_py)).transpose()?,
     "read_as" => v.read_as.map(|x| read_as_to_py(py, module, *x)).transpose()?,
+    "summary" => v.summary.map(|x| list_to_py(py, module, x, summary_line_to_py)).transpose()?,
 );
 
 record!(dna_change_to_py, DnaChange, py, module, v,
@@ -337,6 +370,18 @@ record!(reading_to_py, Reading, py, module, v,
     v.clinvar_lists,
 );
 
+record!(other_place_to_py, OtherPlace, py, module, v,
+    v.name,
+    v.hgvs_g,
+    v.address,
+    v.classification,
+);
+
+record!(other_places_to_py, OtherPlaces, py, module, v,
+    v.count,
+    v.first.map(|x| other_place_to_py(py, module, x)).transpose()?,
+);
+
 record!(read_as_to_py, ReadAs, py, module, v,
     v.name,
     v.assembly,
@@ -352,6 +397,7 @@ record!(read_as_to_py, ReadAs, py, module, v,
     v.protein_agrees_on,
     ;
     "said" => v.said,
+    "other_places" => v.other_places.map(|x| other_places_to_py(py, module, x)).transpose()?,
 );
 
 record!(stands_out_to_py, StandsOut, py, module, v,

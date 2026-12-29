@@ -152,6 +152,54 @@ def test_the_services_sentences_about_the_reading_come_through() -> None:
     assert read.more == {}
 
 
+def test_where_else_a_name_fits_comes_through() -> None:
+    import hgvs_sh as hgvs
+
+    reply: Any = load_conformance("additions/other-places.json")
+    names = [row["input"] for row in reply["results"]]
+    with LoopbackServer(handler=lambda _: ScriptedReply(200, reply)) as server:
+        with hgvs.Client(url=server.url) as client:
+            found = client.search(names)
+    places = [row.read_as.other_places for row in found]
+    first = hgvs.OtherPlace(
+        "NM_001408508.1:c.1573G>A",
+        "NC_000017.11:g.43057108C>T",
+        "/variant/GRCh38-17-43057108-C-T?transcripts=NM_001408508.1",
+        "Conflicting classifications of pathogenicity",
+    )
+    # The last one states its transcript, so nobody compared.
+    assert places == [hgvs.OtherPlaces(2, first), hgvs.OtherPlaces(0), None]
+    assert [row.read_as.more for row in found] == [{}] * 3
+
+
+def test_a_table_asks_no_name_on_another_transcript(tmp_path: Any) -> None:
+    import hgvs_sh as hgvs
+
+    reply: Any = load_conformance("additions/other-places.json")
+    info: Any = load_conformance("info/one-build.json")
+    [build] = info["assemblies"]
+    build["releases"] = reply["releases"]
+    build["sources"] = ["names", "clinvar"]
+    calls = []
+
+    def answer(call: Any) -> ScriptedReply:
+        calls.append((call.path, call.json_body["variants"] if call.body else None))
+        return ScriptedReply(200, info if call.path == "/info" else reply)
+
+    names = [row["input"] for row in reply["results"]]
+    source = tmp_path / "names.csv"
+    rows = ["BRCA1,c.1573G>A,p.(Val525Ile)", "KRAS,c.34G>A,p.Gly12Ser", ",NM_004985.5:c.34G>A,"]
+    source.write_text("\n".join(["Gene,cDNA,Protein", *rows, ""]))
+    with LoopbackServer(handler=answer) as server, hgvs.Client(url=server.url) as client:
+        with hgvs.open_table(source, client=client) as table:
+            table.annotate()
+            table.save(tmp_path / "checked.csv")
+    assert calls == [("/info", None), ("/search", names)]
+    checked = (tmp_path / "checked.csv").read_text().splitlines()
+    assert "On NM_001408508.1 the same name fits another place" in checked[1]
+    assert "another place" not in "".join(checked[2:])
+
+
 def test_a_field_that_nobody_knows_makes_no_other_allele() -> None:
     import hgvs_sh as hgvs
 

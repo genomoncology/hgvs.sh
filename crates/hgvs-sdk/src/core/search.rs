@@ -360,6 +360,47 @@ pub struct Reading {
     pub more: Map<String, Value>,
 }
 
+/// Where else the DNA change of a name fits, on other transcripts of its gene.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OtherPlaces {
+    /// How many other places ClinVar lists. If the name has a protein change, it agrees there too. Zero
+    /// means that the service compared and found none.
+    pub count: u32,
+    /// The first of them, the one with the most severe classification.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "OtherPlace")]
+    pub first: Option<OtherPlace>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// The same DNA change on another transcript, at another place.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OtherPlace {
+    /// The name on the other transcript.
+    pub name: String,
+    /// Its place on the genome.
+    pub hgvs_g: String,
+    /// Where the service has its page.
+    pub address: String,
+    /// ClinVar's classification, if it has one.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub classification: Option<String>,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
 /// How a name from a paper was read, and what in it agrees or wasn't compared.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReadAs {
@@ -371,6 +412,15 @@ pub struct ReadAs {
     pub assembly_from: String,
     /// Whether the name states no transcript, so that the gene's default one was taken.
     pub chose_default_transcript: bool,
+    /// Where else the change fits. It's missing if the name states a transcript, or if the service
+    /// didn't compare.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "OtherPlaces")]
+    pub other_places: Option<OtherPlaces>,
     /// The protein change in the text agrees. A text whose protein change disagrees is refused.
     #[serde(
         default,
@@ -697,9 +747,12 @@ impl SearchResult {
             assembly: self.assembly.clone(),
             canonical_set: self.canonical_set.clone(),
             releases: self.releases.clone(),
+            not_held: None,
             input: self.input.clone(),
             hgvs_g: self.hgvs_g.clone()?,
             address: self.address.clone(),
+            summary: None,
+            nothing_found: None,
             names: self.names.clone(),
             names_available: self.names_available,
             genes_without_canonical: self.genes_without_canonical.clone(),
@@ -725,7 +778,7 @@ impl SearchResult {
 }
 
 fn check_search_row(row: &SearchResult) -> bool {
-    let fields: Vec<_> = defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
+    let fields = defaults::fields();
     match row.kind() {
         SearchKind::Changes => row.changes.as_deref().is_some_and(check_changes),
         SearchKind::Readings => row

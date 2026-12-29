@@ -1,4 +1,4 @@
-//! A gene's totals in ClinVar, and all its variants. Every part keeps the fields that this version
+//! A gene's totals in ClinVar, and its listed variants. Every part keeps the fields that this version
 //! doesn't know in `more`, because the service's replies about genes are new and will grow.
 
 use super::{
@@ -144,7 +144,7 @@ pub struct Gene {
     /// The gene's transcripts, the default one first.
     pub transcripts: Vec<GeneTranscript>,
     /// Fields that this version doesn't know, as the service sent them.
-    #[serde(flatten)]
+    #[serde(flatten, deserialize_with = "super::tumor::gene_fields")]
     pub more: Map<String, Value>,
 }
 
@@ -189,7 +189,8 @@ pub struct GeneGroup {
 /// How many variants of a gene have one classification.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GeneCount {
-    /// `germline`, `somatic` or `oncogenicity`.
+    /// `germline`, `somatic_clinical_impact` or `oncogenicity`.
+    #[serde(deserialize_with = "super::tumor::kind")]
     pub kind: String,
     /// The classification in ClinVar's words.
     pub text: String,
@@ -506,7 +507,8 @@ pub struct GeneRecord {
 /// One of ClinVar's classifications of a gene's variant.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GeneClassification {
-    /// `germline`, `somatic`, `oncogenicity` or `no_classification`.
+    /// `germline`, `somatic_clinical_impact`, `oncogenicity` or `no_classification`.
+    #[serde(deserialize_with = "super::tumor::kind")]
     pub kind: String,
     /// ClinVar's own words, or `null` when it gives none.
     #[serde(deserialize_with = "nullable_string")]

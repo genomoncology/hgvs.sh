@@ -10,7 +10,7 @@ Each opener takes `client=hgvs.Client(...)`. Otherwise the reader keeps the modu
 
 `open_vcf` takes `transcripts` as for `annotate`. Use `vcf.rows(filter=..., columns=..., order=...)` for a list of `VcfRecord` dictionaries. The keys match `VCF_COLUMNS`. A column with gaps also has a key ending in `_state`. For example, a dot in ID gives `None` with state `missing`. A refused protein gives `None` with state `refused` even without the prediction column.
 
-With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. If either change overlaps several genes, `gene` names one they share. Each partner appears once. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
 
 Use `vcf.rows(columns=["gene", "consequence", "clinvar", "warnings"])` to read the service's warnings alongside the original values. The same columns work in pandas and Polars. A successful lookup with no warnings gives `""`. A refused allele gives a null and `warnings_state` of `refused`. In `stream_vcf`, each successful ALT has a `warnings` string.
 
@@ -101,11 +101,33 @@ with hgvs.Client(url=url, assembly="GRCh38") as client:
 
 **`no_match` doesn't always mean that ClinVar lacks the change.** It has some only together with others, or as a haplotype. `clinvar.elsewhere()` says so in a few words, such as `Only together with others`, so show it in place of "no record". `only_together` and `as_haplotype` have the numbers of the records and the other changes. ClinVar's classification there isn't about the change alone.
 
+A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `clinvar.at_place`. Its `message` explains, `address` opens the genomic place and `hgvs_c` names the change there when known. Older services omit this field.
+
 **ClinVar lists some names for another change** than the one that the name means. *COL18A1* `NM_001379500.1:c.2832A>C` is one. `clinvar.listed_by_name` has those records, each with its `variant_id`, the `name` and the `change`. It can stand beside `records`, so show it before the classification: whoever typed that name may mean the other change. An entry with a `place` says why nobody can tell whether it's another change.
+
+A tumor tier has `kind` set to `somatic_clinical_impact`. A submission can have `somatic` in `origins` even when its classification is `germline`.
 
 **A tumor tier is about one use:** diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, or for a poorer outlook, so never show it alone. `classification.summary()` gives `Tier I - Strong, for resistance to a drug (1)`, with the number of submissions. ClinVar's own words are in `classification.statements`. If the summary is the tier alone, the service doesn't say what it is about.
 
 A row’s `canonical` flag marks the default. Its `label` gives the first applicable designation in this order — `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (NCBI RefSeq Select outside MANE), `listed` (operator list). Readers preserve other labels.
+
+## What a variant is at a glance
+
+```python
+import os
+import hgvs_sh as hgvs
+
+with hgvs.Client(url=os.environ.get("HGVS_URL", "https://hgvs.sh")) as client:
+    answer = client.annotate("NM_004333.6:c.1799T>A")
+    for line in answer.summary or []:
+        print(line.about, "-", line.finding, *(line.warnings or []))
+        if line.about == "frequency" and line.open:
+            print(client.open_line(answer, line))
+```
+
+`summary` has a line for each kind of evidence, as on the variant's web page. `open_line` asks for everything behind a line, in one call: it returns a `Gene` for the line about a gene, and otherwise the variant with the parts that the line is about. A line without `open` has nothing more. `rest` is the rest of the line, and `source` says who found it. `nothing_found` has the sources that were searched without a finding, and `not_held` what the service doesn't have.
+
+One variant has its summary unless you choose `fields` or all transcripts. For a list, name `summary` in `fields`. An older service sends none, so `summary` can be `None`. `about` is open: a new source brings a new word. `info().fields` says what each path in `fields` means.
 
 ## Find a variant by its protein change
 
@@ -139,7 +161,7 @@ Several DNA changes can give one protein change. `search` lists them all, each w
 
 ## List a gene's variants
 
-`gene` returns what ClinVar holds for a gene, and `gene_variants` goes through all its variants:
+`gene` returns what ClinVar holds for a gene, and `gene_variants` goes through everything the service can list. Check `not_listed` in the gene summary for counts of records left out by reason.
 
 ```python
 import os
@@ -157,7 +179,7 @@ The iterator asks for the pages itself, `parallel` at a time, and keeps the serv
 
 ## Batches and streaming
 
-Requests start at 25 variants. A batch of 100 or more asks the service once for its limit and fills each request up to it. Use `hgvs.Client(batch_size=25)` to choose the size yourself. When a stream's input arrives slowly, a request goes out once its first item has waited 0.25 seconds.
+Requests start at 25 variants. A batch of 100 or more asks the service once for its limit and fills each request up to it. Use `hgvs.Client(batch_size=25)` to choose the size yourself. With an iterator, the client checks the 0.25 second wait after each item arrives. If the iterator pauses, a partly filled request can wait until the next item or the end of input.
 
 Batch calls keep up to four requests in flight by default, or two when the service takes 500 or more variants in one. Use `hgvs.Client(parallel=2)` to set the limit per call from 1 to 64. Set it to 1 to fetch one chunk at a time. Results stay in input order.
 
@@ -189,7 +211,7 @@ with hgvs.Client(url=url, batch_size=2) as client:
 
 ## Protein predictions
 
-For `c_to_p`, `protein.prediction` is `"known"`, `"unknown"`, or `"absent"`. When absent, `protein.hgvs_p` is `None`. A refusal is an error. The first or second base of a splice site gives `p.?`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) knows no better name for a protein that nobody can predict. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark.
+For `c_to_p`, `protein.prediction` is `"known"`, `"unknown"`, or `"absent"`. When absent, `protein.hgvs_p` is `None`. A refusal is an error. A change at the first or second base of a splice site usually gives [`p.?`](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/). A donor that changes from GT to GC can still work. For `NM_004333.6:c.1860+2T>C` the consequence is `splice_donor` but the prediction is `absent`. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark.
 
 A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
 

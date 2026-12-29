@@ -4,7 +4,7 @@
 use super::private::agreeable;
 use super::{
     Reply,
-    book::{rows, simple, unzipped},
+    book::{parts, rows, simple, unzipped, zipped},
     recorded, text,
 };
 use hgvs_loopback::Call;
@@ -121,8 +121,14 @@ impl<'s> Page<'s> {
         self.once(&reply).unwrap();
     }
 
-    /// Send everything.
+    /// Say yes to the plan, or to what a person wrote for one row.
+    fn agree(&mut self, row: Option<usize>) {
+        self.once(&json!({"do": "agree", "row": row})).unwrap();
+    }
+
+    /// Say yes, and send everything.
     fn look_up(&mut self) -> Result<(), Value> {
+        self.agree(None);
         while let Some(request) = self.request()? {
             self.send(&request);
         }
@@ -279,7 +285,12 @@ pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Ou
     };
     let (bytes, saved) = page.save(form.filter(|_| is_book)).unwrap();
     let theirs = to.map_or_else(|| out.stdout.clone(), |to| fs::read(to).unwrap());
-    let lossy = |bytes: &[u8]| in_the_commands_words(&String::from_utf8_lossy(bytes));
+    // A page doesn't contact the service for a table without a name. So it doesn't know its data.
+    let data = super::data_prefix().trim_start_matches("GRCh38");
+    let data = data.trim_end_matches(", asked ");
+    let data = if page.sent.is_empty() { data } else { "" };
+    let lossy =
+        |bytes: &[u8]| in_the_commands_words(&String::from_utf8_lossy(bytes)).replace(data, "");
     if is_book && form.is_none() {
         let parts = |bytes: &[u8]| -> Vec<_> {
             let parts = unzipped(bytes).into_iter();
@@ -390,7 +401,21 @@ fn what_would_be_sent_is_known_before_anything_is() {
     );
     // Whether other questions follow, only the answers can tell, but not more than these.
     assert_eq!(to_send["later"]["atMost"], 2);
-    page.look_up().unwrap();
+    // How far it is, in words, once the names are read.
+    let mut says = Vec::new();
+    page.agree(None);
+    while let Some(request) = page.request().unwrap() {
+        says.push(page.wait(&json!({"do": "progress"})).unwrap()["says"].clone());
+        page.send(&request);
+    }
+    assert_eq!(
+        says,
+        [
+            Value::Null,
+            Value::Null,
+            json!("How common they are: 2 left"),
+        ]
+    );
     let plan = page.plan(&json!({})).unwrap();
     assert_eq!(plan["toSend"]["texts"], 0);
 }
@@ -497,6 +522,7 @@ fn a_service_that_fails_keeps_the_answers_and_says_what_is_left() {
     };
     let mut page = Page::open(&service, typed.as_bytes(), &json!({})).unwrap();
     page.plan(&json!({})).unwrap();
+    page.agree(None);
     // The first two are answered, and the third isn't.
     for _ in 0..2 {
         let request = page.request().unwrap().unwrap();
@@ -551,6 +577,7 @@ fn a_person_can_stop_a_request_and_go_on() {
     let typed = b"Gene\tcDNA\nKRAS\tc.34G>A\n";
     let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
     page.plan(&json!({})).unwrap();
+    page.agree(None);
     let info = page.request().unwrap().unwrap();
     page.send(&info);
     let request = page.request().unwrap().unwrap();
@@ -576,6 +603,7 @@ fn a_page_can_send_several_requests_at_once_and_none_twice() {
     let typed = b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS\tc.35G>A\nKRAS\tc.34T>A\n";
     let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
     page.plan(&json!({})).unwrap();
+    page.agree(None);
     let info = page.request().unwrap().unwrap();
     page.send(&info);
     let one = json!({"do": "next_request", "most": 1, "now": 5});
@@ -594,17 +622,37 @@ fn a_page_can_send_several_requests_at_once_and_none_twice() {
     assert_eq!((names.len(), once.len()), (3, 3), "{names:?}");
 }
 
+/// The package says how many may be open, as the command does. A page only asks for the next one.
+#[test]
+fn a_page_gets_no_more_requests_at_once_than_the_command() {
+    let rows = (1..=9).map(|at| format!("KRAS\tc.{at}A>G\n"));
+    let typed = format!("Gene\tcDNA\n{}", rows.collect::<String>());
+    let mut page = Page::open(&agreeable, typed.as_bytes(), &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.agree(None);
+    let info = page.request().unwrap().unwrap();
+    page.send(&info);
+    let one = json!({"do": "next_request", "most": 1, "now": 5});
+    let open: Vec<_> = (0..4)
+        .map(|_| page.wait(&one).unwrap()["request"].clone())
+        .collect();
+    assert_eq!(page.wait(&one).unwrap(), "busy");
+    page.send(&open[2]);
+    assert!(page.wait(&one).unwrap()["request"].is_object());
+}
+
 /// A service whose data change after the first answer.
 #[test]
 fn no_table_mixes_answers_from_two_releases() {
     let typed = b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS\tc.35G>A\n";
-    let release = std::cell::Cell::new("2026-12-23");
+    let release = std::cell::Cell::new("2026-12-28");
     let service = |call: &Call| {
         let (status, body, headers) = recorded(call);
-        (status, body.replace("2026-12-23", release.get()), headers)
+        (status, body.replace("2026-12-28", release.get()), headers)
     };
     let mut page = Page::open(&service, typed, &json!({})).unwrap();
     page.plan(&json!({})).unwrap();
+    page.agree(None);
     let info = page.request().unwrap().unwrap();
     page.send(&info);
     let one = json!({"do": "next_request", "most": 1, "now": page.now});
@@ -810,6 +858,10 @@ fn the_package_knows_what_was_agreed_to_and_what_a_file_leaves_out() {
     let mut other = need(Stage::Names, "KRAS c.34G>A");
     other.assembly = "GRCh37".to_owned();
     assert!(!session.may_send(&other));
+    // Neither does a question that follows bring something else along.
+    other.stage = Stage::OtherBuild;
+    other.texts = vec!["KRAS c.34T>A".to_owned()];
+    assert!(!session.may_send(&other));
 
     session.correct(2, Some("KRAS c.38G>A")).unwrap();
     assert!(!session.is_agreed(Some(2)).unwrap());
@@ -819,6 +871,9 @@ fn the_package_knows_what_was_agreed_to_and_what_a_file_leaves_out() {
     plan(&mut session, "3", 1);
     session.correct(2, None).unwrap();
     assert!(!session.is_agreed(Some(2)).unwrap());
+    // A yes to one row is none to another.
+    session.agree_to_row(3).unwrap();
+    assert!(!session.is_agreed(Some(2)).unwrap());
 
     session.correct(2, Some("KRAS c.38G>A")).unwrap();
     assert!(session.corrections()[0].is_saved);
@@ -826,4 +881,393 @@ fn the_package_knows_what_was_agreed_to_and_what_a_file_leaves_out() {
     let left = &session.corrections()[0];
     assert_eq!((left.row, left.text.as_str()), (2, "KRAS c.38G>A"));
     assert!(!left.is_saved && left.sheet.is_none());
+}
+
+/// Two columns with changes. A page asks for the first one, and not for the second.
+const TWO_COLUMNS: &[u8] = b"Gene\tcDNA\tcDNA\nKRAS\tnone\tc.34T>A\nKRAS\tc.35G>A\tc.35G>A\n";
+
+/// The columns by their places, as somebody chooses them in a page.
+fn by_place(dna: usize, header_row: usize) -> Value {
+    json!({"tables": [{"columns": {"gene": 1, "dna": dna}, "headerRow": header_row}]})
+}
+
+#[test]
+fn a_page_gets_no_request_that_nobody_said_yes_to() {
+    let mut page = Page::open(&recorded, TWO_COLUMNS, &json!({})).unwrap();
+    page.plan(&by_place(2, 1)).unwrap();
+    let question = json!({"do": "question", "to": "the-service"});
+    let asks = page.wait(&question).unwrap();
+    assert_eq!(
+        (&asks["isDone"], &asks["texts"]),
+        (&json!(false), &json!(1))
+    );
+    assert_eq!(
+        asks["says"][0],
+        "1 variant goes to the-service: 1 gene and 1 change, such as KRAS c.35G>A. Nothing else of your table is sent."
+    );
+    assert_eq!(asks["suchAs"], "KRAS c.35G>A");
+    let of = &asks["tables"][0];
+    assert_eq!(
+        of["called"],
+        json!({"1": "Gene", "2": "cDNA (column 2)", "3": "cDNA (column 3)"})
+    );
+    assert_eq!(
+        of["stays"][0],
+        json!(["cDNA (column 3)", "isn’t sent, and stays in your table."])
+    );
+    // Not even the question what the service has.
+    assert_eq!(page.next().unwrap_err()["code"], "not_agreed");
+    page.look_up().unwrap();
+    assert!(page.texts().contains(&"KRAS c.35G>A".to_owned()));
+    let asks = page.wait(&question).unwrap();
+    assert_eq!((&asks["isDone"], &asks["says"]), (&json!(true), &json!([])));
+
+    // Another column is no yes, and neither is what comes back with a row.
+    page.wait(&json!({"do": "correct", "row": 2, "text": "KRAS c.34G>A"}))
+        .unwrap();
+    let of_row = json!({"do": "next_request", "row": 2});
+    assert_eq!(page.wait(&of_row).unwrap_err()["code"], "not_agreed");
+    page.agree(Some(2));
+    let request = page.wait(&of_row).unwrap()["request"].clone();
+    page.send(&request);
+    assert!(page.texts().contains(&"KRAS c.34G>A".to_owned()));
+    page.plan(&by_place(3, 1)).unwrap();
+    page.wait(&json!({"do": "correct", "row": 2})).unwrap();
+    assert_eq!(page.wait(&of_row).unwrap_err()["code"], "not_agreed");
+    assert_eq!(page.wait(&question).unwrap()["suchAs"], "KRAS c.34T>A");
+    assert!(!page.texts().contains(&"KRAS c.34T>A".to_owned()));
+}
+
+/// Only what one row needs comes out for it, whatever else is open.
+#[test]
+fn one_row_brings_no_question_of_another() {
+    let table = b"Gene\tcDNA\nKRAS\tnone\nKRAS\tc.35G>A\n";
+    let mut page = Page::open(&recorded, table, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.agree(None);
+    page.wait(&json!({"do": "correct", "row": 2, "text": "KRAS c.34G>A"}))
+        .unwrap();
+    page.agree(Some(2));
+    let of_row = json!({"do": "next_request", "row": 2});
+    loop {
+        let next = page.wait(&of_row).unwrap();
+        if next == "done" {
+            break;
+        }
+        page.send(&next["request"]);
+    }
+    let texts = page.texts();
+    assert!(texts.contains(&"KRAS c.34G>A".to_owned()), "{texts:?}");
+    assert!(!texts.contains(&"KRAS c.35G>A".to_owned()), "{texts:?}");
+    page.look_up().unwrap();
+    assert!(page.texts().contains(&"KRAS c.35G>A".to_owned()));
+}
+
+#[test]
+fn a_table_without_a_name_asks_the_service_nothing() {
+    let table = b"Gene\tcDNA\tOther\nKRAS\tc.34G>A\tfoo\n";
+    let mut page = Page::open(&recorded, table, &json!({})).unwrap();
+    page.plan(&by_place(3, 1)).unwrap();
+    page.look_up().unwrap();
+    assert_eq!(page.sent.len(), 0);
+    let asks = page.wait(&json!({"do": "question", "to": ""})).unwrap();
+    assert_eq!(asks["isDone"], true);
+}
+
+/// A heading that is a number is no place.
+#[test]
+fn a_number_is_the_place_of_a_column_and_never_its_heading() {
+    let table = b"Gene\tcDNA\t2\nKRAS\tc.34G>A\tc.35G>A\n";
+    let mut page = Page::open(&recorded, table, &json!({})).unwrap();
+    for number in [2, 3] {
+        let plan = page.plan(&by_place(number, 1)).unwrap();
+        assert_eq!(plan["tables"][0]["columns"][1]["number"], number);
+    }
+}
+
+#[test]
+fn a_page_knows_which_corrections_no_file_has() {
+    let mut page = Page::open(&recorded, TWO_COLUMNS, &json!({})).unwrap();
+    page.plan(&by_place(2, 1)).unwrap();
+    page.look_up().unwrap();
+    let correct = |page: &mut Page<'_>, text: Value| {
+        page.wait(&json!({"do": "correct", "row": 2, "text": text}))
+            .unwrap();
+    };
+    let written = |page: &mut Page<'_>| {
+        let written = page.wait(&json!({"do": "written"})).unwrap();
+        let first = written["corrections"][0].clone();
+        (written["isUnsaved"] == true, first)
+    };
+    let saves = |page: &mut Page<'_>| {
+        page.save(None).unwrap();
+        // A file that is only made is in nobody's hands.
+        assert!(written(page).0);
+        page.once(&json!({"do": "take_file"})).unwrap();
+    };
+    assert!(!written(&mut page).0);
+    correct(&mut page, json!("KRAS c.34G>A"));
+    let is = json!({"row": 2, "text": "KRAS c.34G>A", "isSaved": true});
+    assert_eq!(written(&mut page), (true, is));
+    saves(&mut page);
+    assert!(!written(&mut page).0);
+    // Another text, and none again, are both something that the file doesn't have.
+    correct(&mut page, json!("KRAS c.38G>A"));
+    saves(&mut page);
+    correct(&mut page, Value::Null);
+    assert_eq!(written(&mut page), (true, Value::Null));
+    saves(&mut page);
+    assert!(!written(&mut page).0);
+    // A row that isn't in the table any more keeps its correction, and no file gets it.
+    correct(&mut page, json!("KRAS c.34G>A c.35G>A"));
+    page.plan(&by_place(2, 2)).unwrap();
+    let (is_unsaved, left) = written(&mut page);
+    assert!(is_unsaved && left["isSaved"] == false, "{left}");
+    let says = page.wait(&json!({"do": "written"})).unwrap()["says"].clone();
+    let because = "because the row isn’t part of the table now.";
+    assert_eq!(
+        says,
+        json!([format!(
+            "The correction of row 2 isn’t in the file, {because}"
+        )])
+    );
+    page.save(None).unwrap();
+    page.once(&json!({"do": "take_file"})).unwrap();
+    assert!(written(&mut page).0);
+}
+
+/// A file has the corrections of the sheet that is read, and says whose it hasn't.
+#[test]
+fn a_file_says_which_sheets_corrections_it_has() {
+    let sheet = |change: &str| rows(&[&["Gene", "cDNA"], &["KRAS", change]]);
+    let (first, second) = (sheet("c.34G>A"), sheet("c.35G>A"));
+    let book = zipped(&parts(&[("One", &first), ("Two", &second)], "", ""));
+    let mut page = Page::open(&recorded, &book, &json!({})).unwrap();
+    let mut says = |sheet: &str, text: Option<&str>| {
+        page.plan(&json!({"sheet": sheet})).unwrap();
+        if let Some(text) = text {
+            page.wait(&json!({"do": "correct", "row": 2, "text": text}))
+                .unwrap();
+        }
+        page.wait(&json!({"do": "written"})).unwrap()["says"].clone()
+    };
+    assert_eq!(says("One", Some("KRAS c.35G>A")), json!([]));
+    assert_eq!(
+        says("Two", None),
+        json!(["The corrections of One aren’t in the file."])
+    );
+    assert_eq!(
+        says("Two", Some("KRAS c.34G>A")),
+        json!(["Holds the corrections of Two. Those of One aren’t in it."])
+    );
+}
+
+/// What a person chooses goes before what the table seems to say, and a column has one use.
+#[test]
+fn a_column_is_for_what_a_person_chose_and_for_nothing_else() {
+    let two = b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS\tc.35G>A\n";
+    let three = b"Gene\tcDNA\tOld\nKRAS\tc.34G>A\tc.34T>A\nKRAS\tc.35G>A\tc.35G>A\n";
+    for of in ["class", "gene", "transcript", "protein"] {
+        for column in [json!(2), json!("cDNA")] {
+            let choices = json!({"tables": [{"columns": {of: column}}]});
+            let mut page = Page::open(&recorded, two, &json!({})).unwrap();
+            let plan = page.plan(&choices).unwrap();
+            assert!(plan["fault"].is_object(), "{of}: {plan}");
+            // The choice still shows, and shows once.
+            let used = plan["tables"][0]["columns"].as_array().unwrap().iter();
+            let used: Vec<_> = used.filter(|one| one["number"] == 2).collect();
+            assert_eq!((used.len(), &used[0]["use"]), (1, &json!(of)), "{plan}");
+            page.agree(None);
+            assert_eq!(page.next().unwrap_err()["code"], "nothing_to_ask", "{of}");
+            assert_eq!(page.sent.len(), 0);
+
+            // Another column with changes takes its place.
+            let mut page = Page::open(&recorded, three, &json!({})).unwrap();
+            let plan = page.plan(&choices).unwrap();
+            let used = plan["tables"][0]["columns"].as_array().unwrap();
+            let numbers: BTreeSet<_> = used.iter().map(|one| one["number"].as_u64()).collect();
+            assert_eq!(numbers.len(), used.len(), "{of}: {plan}");
+            let dna = used.iter().find(|one| one["use"] == "dna").unwrap();
+            assert_eq!(dna["number"], 3, "{of}: {plan}");
+        }
+    }
+    let args = ["--gene-column", "cDNA", "--dna-column", "2", "-"];
+    let said = super::refused(&args, two);
+    assert!(
+        said.contains(
+            "Column 'cDNA' is chosen as Gene and as DNA change. Choose it for one of them."
+        ),
+        "{said}"
+    );
+    assert!(super::refused(&["--class-column", "cDNA", "-"], two).contains("no column with DNA"));
+}
+
+/// A correction is a yes to what somebody wrote and sees in the row, and not to a gene that comes from
+/// another row or from a column that stayed here before.
+#[test]
+fn a_yes_to_a_row_brings_no_gene_that_nobody_saw_there() {
+    let typed = b"Gene\tcDNA\tAlternate\nKRAS\tc.34G>A\tKRAS\nKRAS\tc.34G>A\t\nKRAS\tc.34G>A\t\nKRAS\ttypo\tBRAF\n\ttypo\t\n";
+    let names = |page: &Page<'_>| -> Vec<String> {
+        let texts = page.texts().into_iter();
+        texts.filter(|text| text.ends_with("c.35G>A")).collect()
+    };
+    let correct = |page: &mut Page<'_>, row: usize| {
+        page.wait(&json!({"do": "correct", "row": row, "text": "c.35G>A"}))
+            .unwrap();
+        page.agree(Some(row));
+        page.wait(&json!({"do": "next_request", "row": row}))
+    };
+    let mut page = Page::open(&agreeable, typed, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.look_up().unwrap();
+    // The gene stands in the row, in a column that was agreed to.
+    let request = correct(&mut page, 5).unwrap()["request"].clone();
+    page.send(&request);
+    assert_eq!(names(&page), ["KRAS c.35G>A"]);
+
+    let other = json!({"tables": [{"columns": {"gene": 3}}]});
+    for row in [5, 6] {
+        let mut page = Page::open(&agreeable, typed, &json!({})).unwrap();
+        page.plan(&json!({})).unwrap();
+        page.look_up().unwrap();
+        page.plan(&other).unwrap();
+        assert_eq!(correct(&mut page, row).unwrap_err()["code"], "not_agreed");
+        assert!(names(&page).is_empty(), "row {row}");
+        // The whole name is what a person reads before they say yes to it.
+        let asks = page
+            .wait(&json!({"do": "question", "to": "the-service"}))
+            .unwrap();
+        assert_eq!(asks["suchAs"], "BRAF c.35G>A");
+        page.look_up().unwrap();
+        assert_eq!(names(&page), ["BRAF c.35G>A"]);
+    }
+
+    // Without a correction there is nothing to say yes to.
+    let mut page = Page::open(&recorded, TWO_COLUMNS, &json!({})).unwrap();
+    page.plan(&by_place(2, 1)).unwrap();
+    page.look_up().unwrap();
+    page.plan(&by_place(3, 1)).unwrap();
+    page.agree(Some(2));
+    let fault = page.wait(&json!({"do": "next_request", "row": 2}));
+    assert_eq!(fault.unwrap_err()["code"], "not_agreed");
+}
+
+/// An answer can have another name for a place, and then both are asked for on the other build.
+#[test]
+fn no_more_questions_follow_than_a_person_was_told() {
+    let typed = b"Variant\tPosition\nchr7:g.140753336A>T\tchr7:g.145554444A>C\n";
+    let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
+    let plan = page.plan(&json!({})).unwrap();
+    page.look_up().unwrap();
+    let after = page.texts().len() as u64 - plan["toSend"]["texts"].as_u64().unwrap();
+    assert_eq!(
+        (plan["toSend"]["later"]["atMost"].as_u64(), after),
+        (Some(3), 3),
+        "{:?}",
+        page.texts()
+    );
+
+    let typed = b"Gene\tcDNA\tProtein\nBRCA1\tc.1573G>A\tp.(Val525Ile)\n";
+    let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    let asks = page.wait(&json!({"do": "question", "to": "the-service"}));
+    assert_eq!(
+        asks.unwrap()["says"][1],
+        "Depending on the answers, up to 1 more question about the same variants follows."
+    );
+    page.look_up().unwrap();
+    // The name, and then its place for gnomAD.
+    assert_eq!(page.texts().len(), 2, "{:?}", page.texts());
+}
+
+/// An answer to a request that was on its way already doesn't show that the service is back.
+#[test]
+fn the_longest_wait_that_the_service_asked_for_counts() {
+    let rows = (1..=9).map(|at| format!("KRAS\tc.{at}A>G\n"));
+    let typed = format!("Gene\tcDNA\n{}", rows.collect::<String>());
+    let mut page = Page::open(&agreeable, typed.as_bytes(), &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.agree(None);
+    let info = page.request().unwrap().unwrap();
+    page.send(&info);
+    let next = |page: &mut Page<'_>, now: u64| {
+        page.wait(&json!({"do": "next_request", "most": 1, "now": now}))
+            .unwrap()
+    };
+    let open: Vec<_> = (0..4)
+        .map(|_| next(&mut page, 1_000)["request"].clone())
+        .collect();
+    let refuse = |page: &mut Page<'_>, request: &Value, wait: u64| {
+        page.once(&json!({"do": "reply", "id": request["id"], "status": 429, "body": "", "wait": wait, "now": 1_000}))
+            .unwrap();
+    };
+    refuse(&mut page, &open[0], 90_000);
+    refuse(&mut page, &open[1], 5_000);
+    page.send(&open[2]);
+    page.send(&open[3]);
+    assert_eq!(next(&mut page, 2_000)["wait"], 89_000);
+    // Neither does a person who asks again.
+    page.once(&json!({"do": "retry"})).unwrap();
+    assert_eq!(next(&mut page, 2_000)["wait"], 89_000);
+    let one = next(&mut page, 91_000)["request"].clone();
+    assert_eq!(
+        next(&mut page, 91_000),
+        "busy",
+        "one shows whether it is back"
+    );
+    page.send(&one);
+    assert!(next(&mut page, 91_000)["request"].is_object());
+}
+
+/// What failed stays with its row until there is an answer, and rows with one name share it.
+#[test]
+fn a_row_asked_again_leaves_the_failures_of_the_others() {
+    let typed = b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS\tc.35G>A\nKRAS\tc.35G>A\n";
+    let is_slow = std::cell::Cell::new(true);
+    let service = |call: &Call| {
+        let (status, reply, heads) = recorded(call);
+        let mut reply: Value = serde_json::from_str(&reply).unwrap();
+        if is_slow.get() && call.path == "/search" {
+            for row in reply["results"].as_array_mut().unwrap() {
+                *row = json!({"input": row["input"], "status": "error", "error": {"code": "timeout", "message": "Too slow."}});
+            }
+        }
+        (status, reply.to_string(), heads)
+    };
+    let mut page = Page::open(&service, typed, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.look_up().unwrap();
+    let reasons = |page: &mut Page<'_>| -> Vec<bool> {
+        let rows = page.rows(&json!({})).into_iter();
+        rows.map(|row| row["notes"].to_string().contains("service_failed"))
+            .collect()
+    };
+    assert_eq!(reasons(&mut page), [true; 3]);
+    is_slow.set(false);
+    let ask = |page: &mut Page<'_>, row: usize, text: &str| {
+        page.wait(&json!({"do": "correct", "row": row, "text": text}))
+            .unwrap();
+        page.agree(Some(row));
+        page.once(&json!({"do": "retry"})).unwrap();
+        // Until the answer is there, a row says what failed.
+        assert_eq!(reasons(page)[1..], [true; 2]);
+        loop {
+            let next = page
+                .wait(&json!({"do": "next_request", "row": row}))
+                .unwrap();
+            if next == "done" {
+                return;
+            }
+            page.send(&next["request"]);
+        }
+    };
+    ask(&mut page, 2, "NM_004985.5:c.34G>A");
+    assert_eq!(reasons(&mut page), [false, true, true]);
+    ask(&mut page, 3, "c.35G>A");
+    assert_eq!(reasons(&mut page), [false; 3]);
+    let summary = page.wait(&json!({"do": "summary"})).unwrap();
+    assert_eq!(
+        (&summary["failed"], &summary["open"]),
+        (&json!(0), &json!(0))
+    );
 }

@@ -31,9 +31,13 @@ const F508DEL: &str = "NM_000492.4:c.1521_1523del";
 
 fn is_ok(args: &[&str], change: &str, heading: &str, beside: &str) {
     let ([status, note], _) = one(args, change, heading, beside);
+    let expected = match change {
+        V600K => "gnomAD doesn't list changes of several bases together.",
+        _ => "",
+    };
     assert_eq!(
         (&*status, &*note),
-        ("ok", ""),
+        ("ok", expected),
         "{change} {heading}: {beside}"
     );
 }
@@ -359,9 +363,14 @@ fn four(
     table(args, &typed)
 }
 
+/// What is said of them if nothing speaks against any.
+fn ok() -> [[String; 2]; 4] {
+    let splicing = "NM_000059.4: 7 bases from a splice site, so it may affect splicing.";
+    ["", "", "", splicing].map(|note| ["ok".to_owned(), note.to_owned()])
+}
+
 #[test]
 fn a_number_is_a_place_only_if_the_rest_of_its_column_is() {
-    let ok = || vec![["ok".to_owned(), String::new()]; 4];
     for heading in ["Position", "POS", "Start"] {
         let (rows, said) = four(&[], heading, 3, None);
         assert_eq!(rows, ok(), "{heading}");
@@ -392,7 +401,6 @@ fn a_number_is_a_place_only_if_the_rest_of_its_column_is() {
 
 #[test]
 fn a_column_on_the_other_build_is_said_once() {
-    let ok = || vec![["ok".to_owned(), String::new()]; 4];
     let line = "Most places in 'Position' fit GRCh37 and not GRCh38. If the table is on GRCh37, add --assembly GRCh37.";
     for args in [&[][..], &["--assembly", "GRCh38"], &["-q"]] {
         let (rows, said) = four(args, "Position", 4, None);

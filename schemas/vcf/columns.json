@@ -178,14 +178,14 @@
       ]
     },
     "clinvar_tumor": {
-      "description": "Looked up. The whole text of ClinVar's somatic or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and \"No classification\" is a record without one for tumors.",
+      "description": "Looked up. The whole text of ClinVar's somatic clinical impact or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and \"No classification\" is a record without one for tumors.",
       "type": [
         "string",
         "null"
       ]
     },
     "clinvar_tumor_stars": {
-      "description": "Looked up. ClinVar's review stars, 0 to 4, for the somatic and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = \"Oncogenic\" it may be the somatic one's. A table shows both, in the order of clinvar_tumor, as in 2&1.",
+      "description": "Looked up. ClinVar's review stars, 0 to 4, for the somatic clinical impact and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = \"Oncogenic\" it may be the clinical impact one's. A table shows both, in the order of clinvar_tumor, as in 2&1.",
       "type": [
         "string",
         "null"
@@ -199,7 +199,7 @@
       ]
     },
     "consequence": {
-      "description": "Looked up. What the change does on a transcript. Its Sequence Ontology name or code, such as missense_variant or SO:0001583, works too. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown).",
+      "description": "Looked up. The main effect on a transcript. A filter also matches every reported effect by word, Sequence Ontology name or code, such as splice_region, splice_region_variant or SO:0001630. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown).",
       "type": [
         "string",
         "null"
@@ -276,7 +276,7 @@
       ]
     },
     "gene": {
-      "description": "Looked up. The gene symbol of a transcript.",
+      "description": "Looked up. The gene symbol of a transcript. A filter also matches the current symbol when the service supplies it.",
       "type": [
         "string",
         "null"

@@ -1,4 +1,4 @@
-//! A gene's totals, and a walk through all its variants. The list of them is whole, or it ends with a failure.
+//! A gene's totals, and a walk through its listed variants. The list of them is whole, or it ends with a failure.
 
 use super::{BatchQueue, Client, Failure, LOOKUP_RESPONSE_LIMIT, check_name};
 use crate::core::with_envelope;
@@ -11,11 +11,11 @@ use ureq::http::Uri;
 /// The reason when the service's data changed between two pages.
 const CHANGED: &str = "list_changed";
 
-/// All variants of a gene in the service's order, returned by [`Client::gene_variants`].
+/// The listed variants of a gene in the service's order, returned by [`Client::gene_variants`].
 ///
 /// It asks for the pages while you read, a few at once. If a page fails, or the service gets new
 /// data in the middle, the last item is a failure that says how far the list got. So a loop that
-/// ends without a failure has seen every variant.
+/// ends without a failure has seen every listed variant.
 #[derive(Debug)]
 pub struct GeneVariants {
     gene: Arc<Gene>,
@@ -84,7 +84,7 @@ impl Client {
         Ok(answer)
     }
 
-    /// Go through all variants of a gene, in the service's order.
+    /// Go through the variants the service can list for a gene, in its order.
     ///
     /// This asks for the gene's totals and returns. The pages come while you read.
     ///

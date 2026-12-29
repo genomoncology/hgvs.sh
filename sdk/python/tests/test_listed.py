@@ -80,3 +80,19 @@ def test_a_reason_that_is_new_to_the_package_is_handed_on() -> None:
     assert isinstance(row, hgvs.AnnotationResult) and row.clinvar is not None
     assert row.clinvar.listed_by_name == [hgvs.ListedByName(7, NO_RECORD, place="on_the_moon")]
     assert row.clinvar.elsewhere() == "Name listed"
+
+
+def test_at_place_belongs_to_the_miss() -> None:
+    import hgvs_sh as hgvs
+
+    reply = load_conformance("at-place.json")["clinvar"]["GRCh37"]
+    with LoopbackServer(handler=lambda _: ScriptedReply(200, reply)) as server, hgvs.Client(url=server.url, assembly="GRCh37") as client:
+        rows = client.annotate([row["input"] for row in reply["results"]], fields=["clinvar"])
+    for row in rows:
+        assert isinstance(row, hgvs.AnnotationResult) and row.clinvar is not None
+        if row.clinvar.records:
+            assert row.clinvar.at_place is None
+        else:
+            assert isinstance(row.clinvar.at_place, hgvs.AtPlace)
+            assert row.clinvar.at_place.hgvs_c == "NM_000130.5:c.1600C>T"
+            assert row.clinvar.to_dict() == reply["results"][0]["clinvar"]

@@ -3,7 +3,7 @@
 
 use hgvs_sh::{
     AboutTable, Asking, Cancel, Client, TableCommand, TableError, TableView,
-    table::{Difference, OneReason, Plan, Saved, Summary, Use, Wish, session::words},
+    table::{Difference, OneReason, Plan, Saved, Summary, Use, Wish},
 };
 use std::{
     collections::BTreeMap,
@@ -99,11 +99,7 @@ impl Planned {
             changes: sheet.changes,
         });
         let parts = plan.tables.iter().zip(about).map(|(table, about)| {
-            let used = table.columns.iter().map(|one| &one.column);
-            let known: BTreeMap<_, _> = used
-                .chain(&table.not_sent)
-                .map(|column| (column.number, table.called(column)))
-                .collect();
+            let known = table.names();
             let wide = table.rows.iter().map(|row| row.len()).max();
             let wide = wide.max(known.keys().last().copied()).unwrap_or_default();
             // Of a table that can't be read, nobody knows the headings.
@@ -123,21 +119,18 @@ impl Planned {
                     .collect(),
                 names: (1..=wide).map(name).collect(),
                 rows: table.rows.iter().map(|row| row.to_vec()).collect(),
-                stays: table.stays(),
+                stays: (table.stays().into_iter())
+                    .map(|(columns, what)| format!("{columns} {what}"))
+                    .collect(),
                 message: table.message.clone(),
             }
         });
-        let sent = &plan.to_send;
-        let says = client.filter(|_| !is_done).map(|client| {
-            let later = sent.later.says().filter(|_| sent.texts > 0);
-            let more = [later, words::hidden(plan.hidden_rows)];
-            let first = [Some(sent.says(&client.target()))];
-            first.into_iter().chain(more).flatten().collect()
-        });
+        let says = client.filter(|_| !is_done);
+        let says = says.map(|client| plan.says(&client.target()));
         Self {
             parts: parts.collect(),
             sheets: sheets.collect(),
-            texts: sent.texts,
+            texts: plan.to_send.texts,
             is_done,
             is_agreed,
             says: says.unwrap_or_default(),
@@ -191,11 +184,12 @@ type Told = Arc<Mutex<Option<Asking>>>;
 
 fn plan(view: &mut TableView, client: Option<&Client>) -> Result<Planned, TableError> {
     // Reading it for another build of the service comes first.
-    view.plan(client)?;
-    view.plan(client)?;
+    if let Some(client) = client {
+        view.select(client)?;
+    }
     let (about, is_done, is_agreed) = (view.about_tables()?, view.is_done()?, view.is_agreed()?);
     Ok(Planned::new(
-        &view.plan(client)?,
+        &view.plan()?,
         &about,
         is_done,
         is_agreed,

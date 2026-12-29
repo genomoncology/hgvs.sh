@@ -16,7 +16,7 @@ NA), canonical_set = c("mane", NA), names = list(structure(list(
 -1L)), NULL), names_available = c(17, NA), genes_without_canonical = list(
     NULL, NULL), clinvar_status = c(NA_character_, NA_character_
 ), clinvar = list(structure(list(variant_id = 13961, classifications = list(
-    structure(list(kind = c("germline", "somatic", "oncogenicity"
+    structure(list(kind = c("germline", "somatic_clinical_impact", "oncogenicity"
     ), text = c("Conflicting classifications of pathogenicity",
     "Tier I - Strong", "Oncogenic"), review_status = c("criteria provided, conflicting classifications",
     "criteria provided, multiple submitters", "criteria provided, single submitter"
@@ -38,5 +38,6 @@ NA), canonical_set = c("mane", NA), names = list(structure(list(
 "https://hgvs.sh/docs/errors#reference_mismatch"), same_number_assembly = c(NA_character_, NA_character_),
 same_number_hgvs_g = c(NA_character_, NA_character_), same_number_gene = c(NA_character_, NA_character_),
 same_number_hgvs_c = c(NA_character_, NA_character_), same_number_message = c(NA_character_, NA_character_),
-note = c(NA_character_, NA_character_), address = c(NA_character_, NA_character_)
+note = c(NA_character_, NA_character_), address = c(NA_character_, NA_character_),
+summary = list(NULL, NULL), nothing_found = list(NULL, NULL), not_held = list(NULL, NULL)
 ), class = "data.frame", row.names = c(NA, -2L))

@@ -70,18 +70,18 @@ fn text_says_what_each_tier_is_about() {
         lines,
         [
             format!(
-                "[somatic: \"Tier I - Strong\", for diagnosis (7), a better outlook (1); also Tier II - Potential, for diagnosis (3) ({one}), {oncogenic}]"
+                "[somatic_clinical_impact: \"Tier I - Strong\", for diagnosis (7), a better outlook (1); also Tier II - Potential, for diagnosis (3) ({one}), {oncogenic}]"
             ),
             format!(
-                "[somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ({many}), {oncogenic}]"
+                "[somatic_clinical_impact: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ({many}), {oncogenic}]"
             ),
-            "[somatic: \"Tier I - Strong\", for a poorer outlook (1) (\"no assertion criteria provided\")]".to_owned(),
+            "[somatic_clinical_impact: \"Tier I - Strong\", for a poorer outlook (1) (\"no assertion criteria provided\")]".to_owned(),
             format!(
-                "[somatic: \"Tier I - Strong\", for response to a drug (3) ({many}), {oncogenic}]"
+                "[somatic_clinical_impact: \"Tier I - Strong\", for response to a drug (3) ({many}), {oncogenic}]"
             ),
-            format!("[somatic: \"Tier I - Strong\", for resistance to a drug (1) ({one})]"),
+            format!("[somatic_clinical_impact: \"Tier I - Strong\", for resistance to a drug (1) ({one})]"),
             format!(
-                "[somatic: \"Tier I - Strong\", for diagnosis (2); also Tier III - Unknown, no use given (1) ({many})]"
+                "[somatic_clinical_impact: \"Tier I - Strong\", for diagnosis (2); also Tier III - Unknown, no use given (1) ({many})]"
             ),
             format!("[{oncogenic}]"),
         ]
@@ -114,7 +114,7 @@ fn a_table_has_a_column_for_it_and_keeps_the_others() {
     };
     assert_eq!(
         cells("clinvar.records.classifications")[0],
-        "somatic:Tier I - Strong&oncogenicity:Oncogenic"
+        "somatic_clinical_impact:Tier I - Strong&oncogenicity:Oncogenic"
     );
     assert_eq!(
         cells("clinvar.records.classifications.statements"),
@@ -174,7 +174,9 @@ fn response_and_resistance_never_add_up_and_a_new_word_is_shown() {
     ] {
         let shown = ask(&made_up(&statements), &[]);
         let line = shown.lines().nth(1).unwrap();
-        let wanted = format!("[somatic: \"{tier}\"{about} (\"no assertion criteria provided\")]");
+        let wanted = format!(
+            "[somatic_clinical_impact: \"{tier}\"{about} (\"no assertion criteria provided\")]"
+        );
         assert!(line.ends_with(&wanted), "{line}\n{wanted}");
     }
 }
@@ -185,7 +187,7 @@ fn a_submission_says_its_own_use() {
     for row in rows.as_array_mut().unwrap() {
         row["clinvar"]["records"][0] = json!({"variant_id": 3_906_852, "submissions": [{
             "submitter": "A laboratory",
-            "classifications": [{"kind": "somatic", "text": "Tier I - Strong", "review_status": "criteria provided, single submitter", "assertion_type": "therapeutic", "clinical_significance": "resistance"}],
+            "classifications": [{"kind": "somatic_clinical_impact", "text": "Tier I - Strong", "review_status": "criteria provided, single submitter", "assertion_type": "therapeutic", "clinical_significance": "resistance"}],
             "origins": ["somatic"],
             "conditions": ["Blast phase chronic myelogenous leukemia, BCR-ABL1 positive"]
         }]});
@@ -205,7 +207,7 @@ fn a_submission_says_its_own_use() {
     .unwrap();
     let shown = String::from_utf8(out.stdout).unwrap();
     assert!(
-        shown.contains("[somatic: \"Tier I - Strong\", for resistance to a drug (\"criteria provided, single submitter\")]"),
+        shown.contains("[somatic_clinical_impact: \"Tier I - Strong\", for resistance to a drug (\"criteria provided, single submitter\")]"),
         "{shown}{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -228,7 +230,9 @@ fn a_search_says_it_too() {
         String::from_utf8(out.stdout).unwrap()
     };
     let about = "for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)";
-    assert!(run(&[]).contains(&format!("somatic: \"Tier I - Strong\", {about} (")));
+    assert!(run(&[]).contains(&format!(
+        "somatic_clinical_impact: \"Tier I - Strong\", {about} ("
+    )));
     let table = run(&["--tsv"]);
     let rows: Vec<Vec<_>> = table
         .lines()

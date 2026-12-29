@@ -1,5 +1,6 @@
 //! What a folder holds that the viewer can open. It only reads, and opens a file only for its header.
 
+use super::line::Line;
 use super::table::is_table;
 use hgvs_sh::{VcfView, shown_path};
 use std::{
@@ -43,7 +44,7 @@ pub(super) struct Folder {
     pub(super) others: usize,
     pub(super) fault: Option<String>,
     /// Only the names with these letters are listed.
-    pub(super) narrow: String,
+    pub(super) narrow: Line,
     pub(super) is_typing: bool,
     pub(super) cursor: super::Cursor,
     /// The marked file and its header.
@@ -99,7 +100,7 @@ impl Folder {
             entries: Vec::new(),
             others: 0,
             fault: None,
-            narrow: String::new(),
+            narrow: Line::default(),
             is_typing: false,
             cursor: super::Cursor::default(),
             about: None,
@@ -127,7 +128,7 @@ impl Folder {
             Err(error) => self.fault = Some(format!("This folder can't be read: {error}.")),
         }
         let listed = self.listed();
-        let first = usize::from(listed.len() > 1 && self.narrow.is_empty());
+        let first = usize::from(listed.len() > 1 && self.narrow.text.is_empty());
         let place = marked.and_then(|path| listed.iter().position(|entry| entry.path == path));
         self.cursor.mark = place.unwrap_or(first);
     }
@@ -142,12 +143,12 @@ impl Folder {
     pub(super) fn widen(&mut self) {
         let marked = self.marked().map(|entry| entry.path.clone());
         self.is_typing = false;
-        self.narrow.clear();
+        self.narrow = Line::default();
         self.list(marked.as_deref());
     }
 
     pub(super) fn listed(&self) -> Vec<&Entry> {
-        let letters = self.narrow.to_lowercase();
+        let letters = self.narrow.text.to_lowercase();
         let has = |entry: &&Entry| {
             letters.is_empty()
                 || entry.kind != Kind::Above && entry.name.to_lowercase().contains(&letters)

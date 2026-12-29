@@ -261,6 +261,13 @@ test("a failed save retains the note and an annotated copy keeps it private", t 
   }
 }));
 
+test("both partners name PC", () => serve(replies("pc.json"), async () => {
+  const v = await hgvs.openVcf(file("pc.vcf"));
+  const rows = await v.rows({filter:"two_hits", columns:["row"]});
+  assert.deepEqual(rows.map(r => r.partners.map(p => p.gene)), [["PC"], ["PC"]]);
+  await v.close();
+}));
+
 test("two hits distinguish no and unknown", () => serve(replies(cases.twoHits.replies), async server => {
   const q = cases.twoHits;
   const v = await hgvs.openVcf(file(q.file));

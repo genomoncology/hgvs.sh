@@ -142,8 +142,6 @@ fn made_up(dice: &mut Dice) -> Value {
         }
         names.push(name);
     }
-    // The service sends the canonical ones first, and one for each gene at most.
-    names.sort_by_key(|name| name["canonical"] == false);
     let records: Vec<_> = (0..dice.below(3))
         .map(|id| {
             json!({"variant_id": id + 1, "classifications": [{"kind": "germline",

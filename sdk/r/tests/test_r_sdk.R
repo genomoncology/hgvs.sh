@@ -123,7 +123,8 @@ annotate_types <- function(names = TRUE, clinvar = TRUE, gnomad = FALSE, same_nu
     error_types(),
     error_fact_types(),
     if (same_number) c(same_number_types, note = "character"),
-    list(address = "character")
+    list(address = "character"),
+    if (same_number) list(summary = "list", nothing_found = "list", not_held = "list")
   )
 }
 table_types <- list(
@@ -171,6 +172,8 @@ table_types <- list(
       clinvar_classifications = "character", clinvar_review_status = "character", clinvar_statements = "character",
       clinvar_submission_count = "character", read_as_name = "character", read_as_assembly = "character",
       read_as_assembly_from = "character", read_as_chose_default_transcript = "logical",
+      read_as_other_places_count = "integer", read_as_other_places_first_name = "character",
+      read_as_other_places_first_hgvs_g = "character", read_as_other_places_first_classification = "character",
       read_as_protein_agrees = "logical", read_as_rsid_agrees = "logical", read_as_also_fits = "character",
       read_as_not_compared = "character", read_as_old_name = "character",
       read_as_by_todays_numbers = "character", more = "character", note = "character", releases = "character",
@@ -585,7 +588,9 @@ run_test("reply_columns_rbind_refused_na_and_empty", function() {
   empty_g2c <- hgvs_g_to_c(character(0), client = cli)
   empty_c2g <- hgvs_c_to_g(character(0), client = cli)
   empty_c2p <- hgvs_c_to_p(character(0), client = cli)
-  empty_ann <- hgvs_annotate(character(0), fields = c("names", "clinvar"), client = cli)
+  explicit <- hgvs_annotate(character(0), fields = c("names", "clinvar"), client = cli)
+  assert_types(explicit, annotate_types(), "explicit names and ClinVar", missing = names(explicit))
+  empty_ann <- hgvs_annotate(character(0), client = cli)
   assert_eq(control_get_calls(server_url)$count, 0L, "character(0) must send zero requests")
   empties <- list(
     parse = empty_parse, validate = empty_val, normalize = empty_norm, search = empty_search,
@@ -1096,7 +1101,7 @@ run_test("clinvar_conditions_and_submissions", function() {
   conditions <- record$conditions[[1L]]
   assert_eq(conditions$accession, c("RCV006254709", "RCV006254710", "RCV006254711"), "condition accessions")
   assert_eq(conditions$names[[3L]], "Giant cell glioblastoma", "condition names")
-  assert_eq(conditions$kinds[[1L]], "somatic", "condition kinds")
+  assert_eq(conditions$kinds[[1L]], "somatic_clinical_impact", "condition kinds")
   submissions <- record$submissions[[1L]]
   assert_eq(submissions$classifications[[2L]]$text, "Tier II - Potential", "submission classification")
   assert_eq(submissions$origins[[1L]], "somatic", "submission origins")
@@ -1344,7 +1349,7 @@ run_test("one_call_annotate_conformance_canonical_and_rule_7_refusals", function
   assert_true(is.na(r12$error_code[1L]), "mixed-batch row 1 ok")
   assert_types(r12, table_types$annotate, "mixed-batch", missing = unfilled)
   classes <- r12$clinvar[[1L]]$classifications[[1L]]
-  assert_eq(classes$kind, c("germline", "somatic", "oncogenicity"), "mixed-batch classification kinds")
+  assert_eq(classes$kind, c("germline", "somatic_clinical_impact", "oncogenicity"), "mixed-batch classification kinds")
   assert_eq(classes$text, c("Conflicting classifications of pathogenicity", "Tier I - Strong", "Oncogenic"), "mixed-batch classification text")
   assert_eq(r12$error_request_id, c(NA_character_, "req-mixed-2"), "mixed-batch request IDs")
   assert_eq(r12$error_code[2L], "reference_mismatch", "mixed-batch row 2 error")
@@ -1402,7 +1407,8 @@ flat_annotate_types <- function(names, clinvar = TRUE) {
     list(releases = "character"),
     flat_error_types(),
     if (clinvar) c(same_number_types, note = "character"),
-    list(address = "character")
+    list(address = "character"),
+    if (clinvar) list(summary = "character", nothing_found = "character", not_held = "character")
   )
 }
 flat_allele_types <- list(
@@ -1559,7 +1565,7 @@ run_test("flatten_saves_all_eight_operations", function() {
     flat$annotate$clinvar_classifications[[1L]],
     paste0(
       "germline:Conflicting classifications of pathogenicity&",
-      "somatic:Tier I - Strong&oncogenicity:Oncogenic"
+      "somatic_clinical_impact:Tier I - Strong&oncogenicity:Oncogenic"
     ),
     "ClinVar classifications"
   )
@@ -1619,6 +1625,26 @@ run_test("flatten_gives_one_row_per_transcript", function() {
   none <- hgvs_transcripts("NC_000001.11:g.1A>T", client = cli)
   assert_eq(hgvs_flatten(none, rows = "transcript")$transcript, NA_character_, "no transcript keeps the variant")
   assert_eq(hgvs_flatten(none)$names_available, 0L, "no transcript, one row")
+
+  # The complete variant table when empty, multiple and single transcripts alternate with errors.
+  mixed <- rbind(none, results$transcripts[c(2L, 1L, 3L, 1L), ])[c("error_code", "names")]
+  mixed$names[[5L]] <- raw[1L, ]
+  mixed$names[[5L]]$from_splice_site <- 100000000
+  expected <- data.frame(error_code = c(NA, "reference_mismatch", NA, "invalid_input", NA))
+  for (name in names(flat_name_types)) expected[[name]] <- NA_character_
+  expected$transcript[c(3L, 5L)] <- c("NM_001304360.2|NM_001304360.1", "NM_001304360.2")
+  expected$catalog[c(3L, 5L)] <- c("refseq|refseq", "refseq")
+  expected$gene[c(3L, 5L)] <- c("CFAP74|CFAP74", "CFAP74")
+  expected$strand[c(3L, 5L)] <- c("-|-", "-")
+  expected$canonical[c(3L, 5L)] <- c("TRUE|FALSE", "TRUE")
+  expected$label[c(3L, 5L)] <- c("mane_select|", "mane_select")
+  expected$hgvs_c[c(3L, 5L)] <- c("NM_001304360.2:c.-20+3701G>A|NM_001304360.1:c.-20+3701G>A", "NM_001304360.2:c.-20+3701G>A")
+  expected$location_region[c(3L, 5L)] <- c("intron|intron", "intron")
+  expected$location_number[c(3L, 5L)] <- c("1|1", "1")
+  expected$location_total[c(3L, 5L)] <- c("38|38", "38")
+  expected$mane_ensembl[c(3L, 5L)] <- c("ENST00000682832.2|", "ENST00000682832.2")
+  expected$from_splice_site[5L] <- "100000000"
+  assert_eq(hgvs_flatten(mixed), expected, "mixed transcript counts preserve every cell")
 
   # One names table, and the builds that hgvs_info() lists, are results too.
   assert_eq(hgvs_flatten(raw)$transcript, raw$transcript, "one names table")
@@ -1757,6 +1783,7 @@ run_test("columns_from_before_keep_name_type_position_and_value", function() {
     added <- c(facts, if (name != "transcripts" && "names" %in% names(old)) c(names(same_number_types), "note"))
     if (name == "validate") added <- c(added, "matching_assembly", "matching_name")
     if ("hgvs_g" %in% names(old)) added <- c(added, "address")
+    if ("note" %in% added) added <- c(added, "summary", "nothing_found", "not_held")
     if (name == "g_to_c") added <- c(added, "from_splice_site", "gene_today")
     assert_eq(names(now[[name]]), c("row", names(old), added), paste(name, "columns"))
     for (i in which(!vapply(old$names, is.null, TRUE))) {
@@ -1984,6 +2011,20 @@ run_test("the_services_sentences_about_the_reading_stand_in_the_note", function(
   assert_eq(attr(quiet, "more"), '{"read_as":{"said":[]}}', "empty said list is kept")
 })
 
+run_test("where_else_a_name_fits_has_columns", function() {
+  enqueue_fixtures("additions/other-places.json")
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  found <- hgvs_search(c("BRCA1 c.1573G>A p.(Val525Ile)", "KRAS c.34G>A p.Gly12Ser", "NM_004985.5:c.34G>A"), client = cli)
+  assert_eq(found$read_as_other_places_count, c(2L, 0L, NA), "the last one states its transcript, so nobody compared")
+  assert_eq(found$read_as_other_places_first_name, c("NM_001408508.1:c.1573G>A", NA, NA), "the first other name")
+  assert_eq(found$read_as_other_places_first_hgvs_g, c("NC_000017.11:g.43057108C>T", NA, NA), "its place")
+  assert_eq(
+    found$read_as_other_places_first_classification,
+    c("Conflicting classifications of pathogenicity", NA, NA), "its classification"
+  )
+})
+
 run_test("a_search_keeps_an_answer_of_an_unknown_kind", function() {
   control_enqueue(server_url, paste0(
     '[{"body":{"status":"ok","input":"BRAF V600E","assembly":"GRCh38","releases":{"names":"1"},',
@@ -2137,6 +2178,90 @@ run_test("what_clinvar_has_elsewhere_comes_through_beside_a_record", function() 
     variant_id = 39353, name = "CYP2C19*10", classified_for = "drug_response"
   ), "the haplotype")
   assert_eq(c(row$clinvar_status, attr(row, "more")), NA_character_, "nothing else changes")
+})
+
+run_test("a_variant_says_at_a_glance_what_it_is", function() {
+  code <- paste(
+    "import json, os, sys",
+    "root = json.load(open(os.path.join(sys.argv[1], 'conformance/summary/replies.json')))",
+    "braf = root['answers'][sys.argv[2]]['reply']",
+    "older = {k: v for k, v in braf.items() if k not in ('summary', 'nothing_found', 'not_held')}",
+    "newer = json.loads(json.dumps(braf))",
+    "newer['summary'][0].update(about='moonlight', status='half_seen')",
+    "opened = root['opened']",
+    "for body in braf, opened['frequency'], opened['gene'], root['list'], older, newer:",
+    "    print(json.dumps([{'body': body}]))",
+    sep = "\n"
+  )
+  typed <- "NM_004333.6:c.1799T>A"
+  replies <- python_lines(code, repo_root, typed)
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  for (reply in replies) control_enqueue(server_url, reply)
+  before <- control_get_calls(server_url)$count
+
+  found <- hgvs_annotate(typed, client = cli)
+  lines <- found$summary[[1L]]
+  assert_eq(names(lines), c(
+    "about", "finding", "warnings", "rest", "source", "status", "open", "other_genes", "other_build"
+  ), "a column for each part of a line")
+  assert_eq(lines$about[[1L]], "frequency", "the first line")
+  assert_eq(lines$finding[[1L]], "2 of 730,309 people in gnomAD have it", "its finding")
+  assert_eq(lines$status[[1L]], "seen", "gnomAD's word")
+  assert_eq(lines$open[[1L]], list(fields = "gnomad"), "what to ask for")
+  assert_true(startsWith(lines$rest[[1L]], "Seen in 1 South Asian"), "the rest")
+  assert_eq(nrow(found$nothing_found[[1L]]), 0L, "nothing without a finding")
+  assert_eq(found$not_held[[1L]]$about[[1L]], "drug_statements", "what the service doesn't have")
+  flat <- hgvs_flatten(found)
+  assert_true(startsWith(flat$summary, "frequency: 2 of 730,309 people in gnomAD have it; Seen in"), "one text")
+  assert_true(grepl("|names: ", flat$summary, fixed = TRUE), "every line")
+
+  counts <- hgvs_open_line(found, 1, client = cli)
+  assert_eq(counts$gnomad_status, "seen", "the first line opens gnomAD's counts")
+  gene <- hgvs_open_line(found, which(lines$about == "gene"), client = cli)
+  assert_eq(gene$gene, "BRAF", "the line about the gene opens it")
+  sent <- control_get_calls(server_url)$lines[before + 1:3]
+  assert_true(!grepl("fields", sent[[1L]], fixed = TRUE), "one variant leaves the choice to the service")
+  assert_true(grepl('"fields"[ ]*:[ ]*\\[ *"gnomad" *\\]', sent[[2L]]), "the line's field")
+  assert_true(grepl("/gene/BRAF?assembly=GRCh38", sent[[3L]], fixed = TRUE), "the line's address")
+  wrong <- tryCatch(hgvs_open_line(found, 99, client = cli), error = identity)
+  assert_true(inherits(wrong, "hgvs_error"), "no such line")
+
+  names <- c(
+    typed, "NM_000492.4:c.1652G>A", "NC_000001.11:g.60000000A>G", "NC_000001.11:g.96500000G>T",
+    "NC_012920.1:m.3243A>G", "NM_000448.3:c.987del", "no name"
+  )
+  rows <- hgvs_annotate(names, fields = "summary", client = cli)
+  assert_eq(rows$summary[[1L]]$finding, lines$finding, "a list has the same lines")
+  assert_true(is.null(rows$summary[[7L]]), "a refused name has none")
+  assert_eq(is.na(hgvs_flatten(rows)$summary), c(rep(FALSE, 6L), TRUE), "one text for each")
+
+  older <- hgvs_annotate(typed, client = cli)
+  assert_eq(names(older), names(found), "the same columns from an older service")
+  for (key in c("summary", "nothing_found", "not_held")) {
+    assert_eq(older[[key]], list(NULL), key)
+  }
+  newer <- hgvs_annotate(typed, client = cli)$summary[[1L]]
+  assert_eq(c(newer$about[[1L]], newer$status[[1L]]), c("moonlight", "half_seen"), "new words pass")
+})
+
+run_test("at_place_belongs_to_the_miss", function() {
+  code <- paste(
+    "import json, sys",
+    "reply = json.load(open(sys.argv[1] + '/conformance/at-place.json'))['clinvar']['GRCh37']",
+    "print(json.dumps([{'body': reply}]))",
+    sep = "\n"
+  )
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  control_enqueue(server_url, python_lines(code, repo_root)[[1L]])
+  typed <- c("NM_000130.5:c.1600_1601delinsTA", "NM_000130.5:c.1600C>T")
+  rows <- hgvs_annotate(typed, assembly = "GRCh37", fields = "clinvar", client = cli)
+  place <- attr(rows$clinvar[[1L]], "at_place")
+  assert_eq(place$hgvs_c, typed[[2L]], "the other change")
+  assert_eq(place$address, "/variant/GRCh37-1-169519050-G-A", "the place")
+  assert_eq(place$message, "ClinVar has a record at this place for NM_000130.5:c.1600C>T, a different change.", "why")
+  assert_true(is.null(attr(rows$clinvar[[2L]], "at_place")), "the hit")
 })
 
 run_test("a_name_that_clinvar_lists_in_another_record_says_so", function() {
@@ -2604,6 +2729,80 @@ run_test("annotation_keeps_the_protein_reading_and_prints_its_note", function() 
   found <- hgvs_annotate(input, client = cli)
   assert_eq(found$note, note, "the note")
   assert_eq(attr(found, "more"), paste0('{"read_as":', read, '}'), "the reading")
+})
+
+run_test("a_variant_address_ignores_saved_fields", function() {
+  code <- paste(
+    "import json, sys",
+    "root = json.load(open(sys.argv[1] + '/conformance/summary/replies.json'))['answers']",
+    "there = root[sys.argv[3]]['reply']",
+    "there['input'] = 'GRCh38-7-140753336-A-T'",
+    "for body in root[sys.argv[2]]['reply'], there:",
+    "    print(json.dumps([{'body': body}]))",
+    sep = "\n"
+  )
+  typed <- "NC_000007.13:g.140453136A>T"
+  for (reply in python_lines(code, repo_root, typed, "NM_004333.6:c.1799T>A")) control_enqueue(server_url, reply)
+  cli <- hgvs_client(url = server_url, fields = "clinvar")
+  on.exit(close(cli), add = TRUE)
+  from <- hgvs_annotate(typed, fields = c("summary", "names", "clinvar"), client = cli)
+  there <- hgvs_open_line(from, 1, client = cli)
+  assert_eq(there$summary[[1]]$about[1], "frequency", "opens frequency")
+  assert_eq(there$names[[1]]$transcript, "NM_004333.6", "keeps names despite saved fields")
+  assert_eq(there$clinvar[[1]]$variant_id, 13961, "keeps ClinVar")
+})
+
+run_test("combine_single_batch_and_refused_annotations", function() {
+  code <- paste(
+    "import json, sys",
+    "root = json.load(open(sys.argv[1] + '/conformance/summary/replies.json'))",
+    "one = root['answers'][sys.argv[2]]['reply']",
+    "row = {k:v for k,v in one.items() if k not in ('assembly','releases','summary','nothing_found','not_held','canonical_set')}",
+    "batch = {k:one[k] for k in ('assembly','canonical_set','releases')}",
+    "bad = root['list']['results'][-1]",
+    "for body in one, dict(batch, results=[row,row]), root['list'], dict(assembly='GRCh38', releases={}, results=[bad,bad]):",
+    "    print(json.dumps([{'body': body}]))",
+    sep = "\n"
+  )
+  typed <- "NM_004333.6:c.1799T>A"
+  for (reply in python_lines(code, repo_root, typed)) control_enqueue(server_url, reply)
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  one <- hgvs_annotate(typed, client = cli)
+  batch <- hgvs_annotate(rep(typed, 2), client = cli)
+  combined <- rbind(one, batch, hgvs_annotate(NA_character_, client = cli))
+  for (key in c("summary", "nothing_found", "not_held")) {
+    assert_eq(combined[[key]], c(one[[key]], list(NULL, NULL, NULL)), key)
+  }
+  inputs <- c(typed, "NM_000492.4:c.1652G>A", "NC_000001.11:g.60000000A>G",
+              "NC_000001.11:g.96500000G>T", "NC_012920.1:m.3243A>G", "NM_000448.3:c.987del", "no name")
+  mixed <- hgvs_annotate(inputs, fields = "summary", client = cli)
+  bad <- hgvs_annotate(rep("no name", 2), fields = "summary", client = cli)
+  together <- rbind(mixed[1, ], bad)
+  assert_eq(together$summary, c(one$summary, list(NULL, NULL)), "refusals have no findings")
+  assert_eq(together$error_code, c(NA_character_, rep("unsupported_syntax", 2)), "keep refusals")
+})
+
+run_test("a_source_that_nobody_asked_for_adds_no_column", function() {
+  code <- paste(
+    "import json, sys",
+    "root = json.load(open(sys.argv[1] + '/conformance/summary/replies.json'))",
+    "one = root['answers'][sys.argv[2]]['reply']",
+    "counts = root['opened']['frequency']",
+    "one['gnomad'] = counts['gnomad']",
+    "one['releases'].update(counts['releases'])",
+    "print(json.dumps([{'body': one}]))",
+    sep = "\n"
+  )
+  typed <- "NM_004333.6:c.1799T>A"
+  control_enqueue(server_url, python_lines(code, repo_root, typed))
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  one <- hgvs_annotate(typed, client = cli)
+  assert_eq(one$summary[[1L]]$about[[1L]], "frequency", "the answer is read")
+  assert_true(!any(startsWith(names(one), "gnomad_")), "no column for counts")
+  refused <- hgvs_annotate(NA_character_, client = cli)
+  assert_eq(names(one), names(refused), "the same columns as a refusal")
 })
 
 if (length(failures)) stop("Failed tests: ", paste(failures, collapse = ", "))

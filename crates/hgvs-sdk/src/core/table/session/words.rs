@@ -2,7 +2,9 @@
 
 use super::super::super::grouped;
 use super::super::{Holds, Stage};
-use super::plan::{Column, Later, OneTable, Sent};
+use super::Correction;
+use super::plan::{Column, Later, OneTable, Plan, Sent};
+use std::collections::BTreeMap;
 
 /// What came of a row that wasn't asked about.
 pub const NOT_LOOKED_UP: &str = "Not looked up";
@@ -42,14 +44,8 @@ impl Sent {
     /// What goes to the service at this address.
     pub fn says(&self, to: &str) -> String {
         if self.texts == 0 {
-            let more = self.later.at_most;
-            let (more, go) = match more {
-                Some(most) => (
-                    format!("Up to {}", counted(most, "more question")),
-                    one_or(most, "goes", "go"),
-                ),
-                None => ("More questions".to_owned(), "go"),
-            };
+            let most = self.later.at_most;
+            let (more, go) = (counted(most, "more question"), one_or(most, "goes", "go"));
             let such_as = self
                 .next
                 .as_ref()
@@ -57,7 +53,7 @@ impl Sent {
                     format!(", such as {name} on {build}")
                 });
             return format!(
-                "{more} about variants that were looked up {go} to {to}{such_as}. Nothing else of your table is sent."
+                "Up to {more} about variants that were looked up {go} to {to}{such_as}. Nothing else of your table is sent."
             );
         }
         let kinds = [
@@ -84,20 +80,28 @@ impl Sent {
 impl Later {
     /// What can follow the first questions, if anything can.
     pub fn says(&self) -> Option<String> {
-        let more = match self.at_most {
-            Some(0) => return None,
-            Some(most) => format!("up to {}", counted(most, "more question")),
-            None => "more questions".to_owned(),
-        };
-        let follow = one_or(self.at_most.unwrap_or_default(), "follows", "follow");
-        Some(format!(
-            "Depending on the answers, {more} about the same variants {follow}."
-        ))
+        let (more, follow) = (
+            counted(self.at_most, "more question"),
+            one_or(self.at_most, "follows", "follow"),
+        );
+        (self.at_most > 0).then(|| {
+            format!("Depending on the answers, up to {more} about the same variants {follow}.")
+        })
+    }
+}
+
+impl Plan<'_> {
+    /// What goes to the service at this address, and what can follow.
+    pub fn says(&self, to: &str) -> Vec<String> {
+        let sent = &self.to_send;
+        let later = sent.later.says().filter(|_| sent.texts > 0);
+        let all = [Some(sent.says(to)), later, hidden(self.hidden_rows)];
+        all.into_iter().flatten().collect()
     }
 }
 
 /// What to say about rows that the file hides.
-pub fn hidden(rows: usize) -> Option<String> {
+fn hidden(rows: usize) -> Option<String> {
     let are = one_or(rows, "is", "are");
     (rows > 0).then(|| {
         format!(
@@ -131,8 +135,15 @@ impl OneTable<'_> {
         name
     }
 
-    /// What of the table stays here, and what is only compared.
-    pub fn stays(&self) -> Vec<String> {
+    /// What each column that we know of is called, by its number.
+    pub fn names(&self) -> BTreeMap<usize, String> {
+        let used = self.columns.iter().map(|one| &one.column);
+        let known = used.chain(&self.not_sent);
+        known.map(|one| (one.number, self.called(one))).collect()
+    }
+
+    /// What of the table stays here, and what is only compared: the columns, and what is so.
+    pub fn stays(&self) -> Vec<(String, String)> {
         let mut says = Vec::new();
         let stay: Vec<_> = self.not_sent.iter().map(|one| self.called(one)).collect();
         if !stay.is_empty() {
@@ -140,23 +151,19 @@ impl OneTable<'_> {
                 1 => ("isn’t", "stays"),
                 _ => ("aren’t", "stay"),
             };
-            says.push(format!(
-                "{} {are} sent, and {stay_in} in your table.",
-                listed(&stay)
-            ));
+            let what = format!("{are} sent, and {stay_in} in your table.");
+            says.push((listed(&stay), what));
         }
         for one in self.columns.iter().filter(|one| !one.is_sent) {
-            says.push(format!(
-                "{} isn’t sent either, only compared with ClinVar’s answer here.",
-                self.called(&one.column)
-            ));
+            let what = "isn’t sent either, only compared with ClinVar’s answer here.";
+            says.push((self.called(&one.column), what.to_owned()));
         }
         for holds in [Holds::Dna, Holds::Protein, Holds::Place, Holds::Open] {
             let these = self.left_out.iter().filter(|one| one.holds == holds);
             let these: Vec<_> = these.map(|one| self.called(&one.column)).collect();
             if !these.is_empty() {
                 let hold = one_or(these.len(), "holds", "hold");
-                says.push(format!("{} {hold} {}.", listed(&these), holds.says()));
+                says.push((listed(&these), format!("{hold} {}.", holds.says())));
             }
         }
         says
@@ -187,12 +194,37 @@ impl Stage {
         Some(match self {
             Self::Service | Self::Names => return None,
             Self::Frequencies => "How common they are",
-            Self::Transcripts | Self::Genes | Self::OtherTranscripts => {
-                "The gene’s other transcripts"
-            }
             Self::OtherBuild => "The other genome build",
         })
     }
+}
+
+/// What a file with the corrections of this sheet has of them all, and what it hasn't.
+pub(super) fn left_out(all: &[Correction], here: Option<&str>) -> Vec<String> {
+    let left = all.iter().filter(|one| !one.is_saved);
+    let (rows, others): (Vec<_>, Vec<_>) = left.partition(|one| one.sheet.as_deref() == here);
+    let mut sheets: Vec<_> = others.iter().filter_map(|one| one.sheet.clone()).collect();
+    sheets.dedup();
+    let rows: Vec<_> = rows.iter().map(|one| grouped(one.row as u64)).collect();
+    let has_some = all.iter().any(|one| one.is_saved);
+    let elsewhere = (!sheets.is_empty()).then(|| match here.filter(|_| has_some) {
+        Some(here) => format!(
+            "Holds the corrections of {here}. Those of {} aren’t in it.",
+            listed(&sheets)
+        ),
+        None => format!("The corrections of {} aren’t in the file.", listed(&sheets)),
+    });
+    let outside = match rows.as_slice() {
+        [] => None,
+        [row] => Some(format!(
+            "The correction of row {row} isn’t in the file, because the row isn’t part of the table now."
+        )),
+        rows => Some(format!(
+            "The corrections of rows {} aren’t in the file, because these rows aren’t part of the table now.",
+            listed(rows)
+        )),
+    };
+    elsewhere.into_iter().chain(outside).collect()
 }
 
 /// What to say about rows about which not everything was asked.

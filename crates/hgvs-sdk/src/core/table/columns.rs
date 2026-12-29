@@ -93,16 +93,74 @@ pub(super) struct Columns {
 }
 
 impl Columns {
+    fn each(&self) -> [(Use, Option<usize>); 5] {
+        [
+            (Use::Gene, self.gene),
+            (Use::Transcript, self.transcript),
+            (Use::Dna, self.dna),
+            (Use::Protein, self.protein),
+            (Use::Class, self.class),
+        ]
+    }
+
     /// Whether something was taken from a column.
     pub(super) fn has(&self, column: usize) -> bool {
-        let taken = [
-            self.gene,
-            self.transcript,
-            self.dna,
-            self.protein,
-            self.class,
-        ];
-        taken.contains(&Some(column))
+        self.each().iter().any(|(_, of)| *of == Some(column))
+    }
+
+    /// These columns with what a person chose, for a table that can't be read that way. It still
+    /// shows their choice.
+    pub(super) fn chosen(mut self, sheet: &Sheet, choice: &Choice) -> Self {
+        if self.each().iter().all(|(_, column)| column.is_none()) {
+            return self;
+        }
+        for of in Use::ALL {
+            let Ok(Some(chosen)) = choice.find(sheet, self.header, of) else {
+                continue;
+            };
+            let all = [
+                (Use::Gene, &mut self.gene),
+                (Use::Transcript, &mut self.transcript),
+                (Use::Dna, &mut self.dna),
+                (Use::Protein, &mut self.protein),
+                (Use::Class, &mut self.class),
+            ];
+            for (other, column) in all {
+                if other == of {
+                    *column = Some(chosen);
+                } else if *column == Some(chosen) {
+                    *column = None;
+                }
+            }
+        }
+        self
+    }
+
+    /// What is sent of a row comes from these.
+    #[cfg(feature = "excel")]
+    pub(super) fn sent(&self) -> impl Iterator<Item = usize> {
+        let sent = self.each().into_iter();
+        sent.filter_map(|(of, column)| column.filter(|_| of != Use::Class))
+    }
+
+    /// A column has one use, so that what is said about it is what happens to it.
+    fn check(&self, sheet: &Sheet) -> Result<(), Refusal> {
+        let mut uses = BTreeMap::new();
+        for (of, column) in self.each() {
+            let Some(column) = column else {
+                continue;
+            };
+            if let Some(first) = uses.insert(column, of) {
+                let heading = shown(sheet.cell(self.header, column));
+                return Err(format!(
+                    "Column '{heading}' is chosen as {} and as {}. Choose it for one of them.",
+                    first.name(),
+                    of.name(),
+                )
+                .into());
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1015,13 +1073,22 @@ pub(super) fn find(
         header,
         gene: given(Use::Gene)?,
         transcript: given(Use::Transcript)?,
-        dna: given(Use::Dna)?.or(guess.dna),
+        dna: given(Use::Dna)?,
         protein: given(Use::Protein)?,
         class: given(Use::Class)?,
         bare_protein: choice.has(Use::Protein),
         bare_address: choice.has(Use::Dna),
         other_gene: None,
     };
+    columns.check(sheet)?;
+    if columns.dna.is_none() {
+        // A column that a person chose for something else is no DNA change, whatever it holds.
+        for (_, count) in (counts.iter_mut().enumerate()).filter(|(at, _)| columns.has(*at)) {
+            *count = 0;
+        }
+        let free = guess.dna.filter(|at| !columns.has(*at));
+        columns.dna = free.or_else(|| fullest(&counts, |_| true));
+    }
     let full = columns.dna.or(columns.protein).or(guess.protein);
     let has_change = |row: &usize| full.is_some_and(|at| !sheet.has(*row, at, Fact::Nothing));
     let finder = Finder {

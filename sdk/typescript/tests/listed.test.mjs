@@ -70,3 +70,16 @@ test("a reason that is new to the package is handed on", async () => {
     assert.equal(hgvs.clinvarElsewhere(clinvar), "Name listed");
   });
 });
+
+test("atPlace belongs to the miss", async () => {
+  const body = loadConformance("at-place.json").clinvar.GRCh37;
+  await withClient(() => ({ status: 200, body }), { assembly: "GRCh37" }, async (client) => {
+    const [miss, hit] = await client.annotate(body.results.map(row => row.input), { fields: ["clinvar"] });
+    assert.deepEqual(miss.clinvar.atPlace, {
+      message: "ClinVar has a record at this place for NM_000130.5:c.1600C>T, a different change.",
+      address: "/variant/GRCh37-1-169519050-G-A",
+      hgvsC: "NM_000130.5:c.1600C>T",
+    });
+    assert.equal("atPlace" in hit.clinvar, false);
+  });
+});

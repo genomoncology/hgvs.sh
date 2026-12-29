@@ -84,9 +84,21 @@ class Table {
     return plan;
   }
 
-  async nextLookup(most) {
+  question(to) {
+    return this.#reader.ask('question', { to });
+  }
+
+  pending(start, count) {
+    return this.#reader.ask('pending', { start, count });
+  }
+
+  agree(row) {
+    return this.#reader.ask('agree', { row });
+  }
+
+  async nextLookup({ row, most } = {}) {
     const reader = this.#reader;
-    const { isDone, id: request, ...lookup } = await reader.ask('next_request', { most });
+    const { isDone, id: request, ...lookup } = await reader.ask('next_request', { row, most });
     if (isDone) return null;
     return {
       ...lookup,
@@ -126,6 +138,14 @@ class Table {
 
   save({ as } = {}) {
     return this.#reader.ask('save', { as });
+  }
+
+  takeFile() {
+    return this.#reader.ask('take_file');
+  }
+
+  written() {
+    return this.#reader.ask('written');
   }
 
   close() {

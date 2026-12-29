@@ -2,7 +2,7 @@
 
 `https://hgvs.sh` isn't live yet, so set `service` in the example below to the address of a service you can use (just as `HGVS_URL` selects one for the command).
 
-This package runs `hgvs table` in a browser. It takes an Excel, CSV or TSV file or a pasted table, says what would be sent before anything is, hands out the requests one after the other, and gives the same file back with the command's columns behind it. That file is the command's, byte for byte, but for the advice in its notes: a page says "choose GRCh37 as its genome build" where the command says "add --assembly GRCh37". It has no user interface.
+This package runs `hgvs table` in a browser. It takes an Excel, CSV or TSV file or a pasted table, says what would be sent before anything is, hands out the requests one after the other, and gives the same file back with the command's columns behind it. That file is the command's, byte for byte, but for the advice in its notes: a page says "choose GRCh37 as its genome build" where the command says "add --assembly GRCh37". And if no variant in the table can be read, the package has no question for the service. So the file doesn't say which data the service has, as the command's does. It has no user interface.
 
 It is three files: `hgvs-table.js` for the page, `hgvs-table-worker.js`, and `hgvs-table.wasm`, the same Rust code as the command. `hgvs-table.d.ts` describes every call. Serve them from one folder.
 
@@ -13,7 +13,10 @@ const service = "https://hgvs.sh";
 const table = await openTable(file);
 let plan = await table.plan();
 if (plan.tables[0].missing === "gene") plan = await table.plan({ tables: [{ on: "KRAS" }] });
-// Show plan.toSend and plan.tables[0].notSent, and wait for a yes.
+const { says, tables, texts } = await table.question(service);
+const firstPage = await table.pending(0, 50);
+// Show says, tables[0].stays and firstPage. Let the person scroll through all texts before agreeing.
+await table.agree();
 
 for (let ask; (ask = await table.nextLookup()); ) {
   try {
@@ -37,7 +40,11 @@ const { bytes } = await table.save();
 
 Nothing, unless the page sends it. The WebAssembly module has no imports, so it can't reach anything at all, and the build fails if it ever gets one. A request holds genes, transcripts, changes and places. Each is written anew from what was read, so no other word of a cell can be in it, and no heading, no classification and no name of a file or a sheet.
 
-`Plan.toSend` counts what goes out first, and `Plan.tables[].notSent` lists the columns that nothing is sent from. `leftOut` has those with other changes or places, which are never looked up. The finished table's remarks say what came of comparing them. Show them, because a person may want another one looked up. What follows depends on the answers. `toSend.later` says at most how much, or that it can't be known.
+`pending(start, count)` gives up to `count` pairs of `assembly` and `text`, starting at zero. Use `texts` from the resolved question as the total. Ask again after a change or a lookup. Failed names are included even before `retry()`. Keep the sentences in `says` beside the list because further questions depend on the answers.
+
+`question()` has the sentences to show a person first, and `agree()` is their yes. `nextLookup` gives no request that nobody said yes to and rejects with `not_agreed`. So after another choice it asks again if something new would go out, and otherwise not. If nothing is left to ask, it gives nothing, and there is no reason to contact the service.
+
+`Plan.toSend` counts what goes out first, and `Plan.tables[].notSent` lists the columns that nothing is sent from. `leftOut` has those with other changes or places, which are never looked up. The finished table's remarks say what came of comparing them. Show them, because a person may want another one looked up. What follows depends on the answers. `toSend.later` says at most how much.
 
 ## Several tables in a sheet
 
@@ -53,11 +60,13 @@ If the service gets other data in the middle, all is asked again, so that no tab
 
 ## Corrections
 
-`correct(row, text)` reads another text for one row. Only that text goes out. The person's cell stays as it is. The note of the row says that a person corrected it and to what, also in the saved file.
+`correct(row, text)` reads another text for one row. `agree(row)` is the yes to that one text beside what the row itself says, and `nextLookup({ row })` gives only what it needs. If the name takes a gene from another row, or from a column that nobody said yes to, `nextLookup` rejects with `not_agreed`, and `question()` has the whole name as its example. The person's cell stays as it is. The note of the row says that a person corrected it and to what, also in the saved file.
+
+`written()` has every correction, on all sheets. A file holds those of the sheet that is read, in the rows that are read, and `isSaved` says whether one is among them. Call `takeFile()` when the person has the file from `save()`. Then `isUnsaved` says whether something is lost if they leave.
 
 ## Size and time
 
-`hgvs-table.wasm` has 2,113 kB, 761 kB with gzip and 548 kB with Brotli. The two scripts have 10 kB. Serve them compressed.
+`hgvs-table.wasm` has 2,248 kB, 790 kB with gzip and 581 kB with Brotli. The two scripts have 11 kB. Serve them compressed.
 
 The work runs in a worker, so a page never freezes. It goes in steps of 500 rows, and between two of them the worker answers the page. For a table of 100,000 rows with as many variants, on an Apple M5, all steps together take about 13 seconds, without the time of the service. The longest single step takes 0.6 seconds for CSV and 1.3 for Excel. These are the ones that write the finished file and read it again. All others take under 0.6 seconds.
 

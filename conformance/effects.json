@@ -1,0 +1,85 @@
+{
+    "assembly": "GRCh37",
+    "releases": {
+        "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28"
+    },
+    "canonical_set": "mane",
+    "results": [
+        {
+            "input": "chr7|140453136|AC|TT|GRCh37",
+            "status": "ok",
+            "hgvs_g": "NC_000007.13:g.140453136_140453137delinsTT",
+            "address": "/variant/GRCh37-7-140453136-AC-TT",
+            "names": [
+                {
+                    "canonical": true,
+                    "consequence": "missense",
+                    "gene": "BRAF",
+                    "hgvs_c": "NM_004333.6:c.1798_1799delinsAA",
+                    "so_terms": [
+                        "SO:0001583"
+                    ],
+                    "transcript": "NM_004333.6"
+                }
+            ],
+            "names_available": 18
+        },
+        {
+            "input": "chr7|140453136|AC|TTGGG|GRCh37",
+            "status": "ok",
+            "hgvs_g": "NC_000007.13:g.140453136_140453137delinsTTGGG",
+            "address": "/variant/GRCh37-7-140453136-AC-TTGGG",
+            "names": [
+                {
+                    "canonical": true,
+                    "consequence": "complex_insertion",
+                    "gene": "BRAF",
+                    "hgvs_c": "NM_004333.6:c.1798_1799delinsCCCAA",
+                    "so_terms": [
+                        "SO:0001818"
+                    ],
+                    "transcript": "NM_004333.6"
+                }
+            ],
+            "names_available": 18
+        },
+        {
+            "input": "chr17|7572928|C|T|GRCh37",
+            "status": "ok",
+            "hgvs_g": "NC_000017.10:g.7572928C>T",
+            "address": "/variant/GRCh37-17-7572928-C-T",
+            "names": [
+                {
+                    "canonical": true,
+                    "consequence": "synonymous",
+                    "gene": "TP53",
+                    "hgvs_c": "NM_000546.6:c.1181G>A",
+                    "so_terms": [
+                        "SO:0001819"
+                    ],
+                    "transcript": "NM_000546.6"
+                }
+            ],
+            "names_available": 48
+        },
+        {
+            "input": "chr7|140453135|C|T|GRCh37",
+            "status": "ok",
+            "hgvs_g": "NC_000007.13:g.140453135C>T",
+            "address": "/variant/GRCh37-7-140453135-C-T",
+            "names": [
+                {
+                    "canonical": true,
+                    "consequence": "synonymous",
+                    "gene": "BRAF",
+                    "hgvs_c": "NM_004333.6:c.1800G>A",
+                    "so_terms": [
+                        "SO:0001819"
+                    ],
+                    "transcript": "NM_004333.6"
+                }
+            ],
+            "names_available": 18
+        }
+    ]
+}

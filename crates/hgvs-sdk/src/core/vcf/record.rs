@@ -108,7 +108,10 @@ impl Record {
                 let (chrom, pos, from, to) = (next(), next(), next(), next());
                 let row = say(one.row as u64);
                 fact(
-                    "Its partner",
+                    &one.gene.as_ref().map_or_else(
+                        || "Its partner".to_owned(),
+                        |gene| format!("Its partner in {gene}"),
+                    ),
                     format!("{chrom}:{} {from}>{to}, row {row}", grouped(pos)),
                 )
             });
@@ -387,7 +390,7 @@ fn one_record(record: &ClinVarRecord) -> Vec<(String, String)> {
         *says += &format!(". {}", only.message);
     }
     let tumor = [
-        ("somatic", "Clinical impact"),
+        ("somatic_clinical_impact", "Clinical impact"),
         ("oncogenicity", "Oncogenicity"),
     ];
     let of_tumor = tumor.into_iter().flat_map(|(kind, title)| {

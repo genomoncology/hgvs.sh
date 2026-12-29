@@ -12,6 +12,13 @@
       },
       "minItems": 1
     },
+    "fields": {
+      "description": "What each reply path means, also those that no build lists, such as `summary`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "limits": {
       "description": "Limits applied by this deployment.",
       "$ref": "#/$defs/ServiceLimits"

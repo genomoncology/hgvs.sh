@@ -42,7 +42,7 @@ pub use answer::{Answer, Compared, Filled, Filling, Finished, Status, Tally};
 pub use beside::{AboutColumn, Holds, LeftOut, Marks};
 pub use columns::Choice;
 pub(super) use grammar::typed_protein;
-pub use lookup::{Asker, GeneReply, Later, Need, Replies, Stage, ToSend};
+pub use lookup::{Asker, Later, Need, Replies, Stage, ToSend};
 pub use note::{Note, Reason, Settles};
 pub use questions::{Asked, Questions, Taken, Use};
 pub use reading::{Choices, Reading, Wish, is_read};

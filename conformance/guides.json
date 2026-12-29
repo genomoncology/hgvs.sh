@@ -10,7 +10,7 @@
       "per_page": 100,
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "rows": [
         {
@@ -2730,7 +2730,7 @@
       "pages": 1,
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "status": "ok",
       "transcripts": [
@@ -3012,7 +3012,7 @@
         },
         {
           "reason": "no_gene",
-          "variants": 586
+          "variants": 580
         },
         {
           "reason": "no_single_change",
@@ -3083,7 +3083,7 @@
           "releases": {
             "clinvar": "2026_May",
             "gnomad": "4.1 exomes",
-            "names": "2026-12-23"
+            "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
           },
           "sequences": "2021-01-29",
           "sources": [
@@ -3095,7 +3095,7 @@
           "transcript_sources": {
             "alignments": "uta_20210129b",
             "genes": "ncbi_20210129",
-            "mane": "1.1"
+            "mane": "1.5"
           }
         },
         {
@@ -3136,7 +3136,7 @@
           "name": "GRCh37",
           "releases": {
             "clinvar": "2026_May",
-            "names": "2026-12-23"
+            "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28"
           },
           "sequences": "2021-01-29",
           "sources": [
@@ -3147,14 +3147,62 @@
           "transcript_sources": {
             "alignments": "uta_20210129b",
             "genes": "ncbi_20210129",
-            "mane": "1.1"
+            "mane": "1.5"
           }
         }
       ],
       "clinvar_combinations": true,
+      "fields": {
+        "address": "The path to this variant on this build. Use it as it stands. Every reply has it.",
+        "clinvar": "Either `records`, or a `status` that says the search found none.",
+        "clinvar.listed_by_name": "Other records that ClinVar lists under a name of this variant. It can stand beside `records` too.",
+        "clinvar.records": "ClinVar's records of this change.",
+        "clinvar.records.classifications": "How ClinVar classifies the change, one for each kind.",
+        "clinvar.records.classifications.kind": "What the classification is about: inherited disease, the clinical impact on a tumor, or oncogenicity.",
+        "clinvar.records.classifications.review_status": "How well the classification was reviewed, in ClinVar's words.",
+        "clinvar.records.classifications.text": "ClinVar's own words.",
+        "clinvar.records.conditions": "The diseases, or other conditions, that ClinVar lists for the variant. Only when you name `clinvar.records.conditions`. Empty when ClinVar lists none.",
+        "clinvar.records.somatic_only": "Present when some submissions filed as germline report only a somatic origin. Do not read those as inherited findings.",
+        "clinvar.records.submissions": "What each submitter told ClinVar. Only when you name `clinvar.records.submissions`.",
+        "clinvar.records.variant_id": "ClinVar's Variation ID.",
+        "gnomad": "How often gnomAD's exomes hold the variant. `seen` and `zero` come with the counts you named, and `not_covered` with its reason.",
+        "gnomad.allele_count": "Copies of the variant.",
+        "gnomad.allele_number": "Alleles read at this place. A `frequency` of only a few alleles says little.",
+        "gnomad.counted_on": "Here when a variant on Y inside a part that X and Y share was answered from X: on `seen`, `zero`, `not_seen`, and `not_covered` for too few people or alleles read. Absent for the reference itself and for unrecorded changes of several bases or 50 bases or more.",
+        "gnomad.frequency": "Copies divided by alleles read, as gnomAD rounds it.",
+        "gnomad.groups": "Every genetic ancestry group.",
+        "gnomad.hemizygotes": "People with a single X or Y who have the variant on it. Only on X and Y, outside their shared ends.",
+        "gnomad.highest": "The group where the variant is most common, as gnomAD picks it. It leaves out Ashkenazi, Finnish and remaining people, so `null` doesn't mean that nobody has it.",
+        "gnomad.homozygotes": "People with two copies. On X and Y it leaves out people with a single one: see `hemizygotes`.",
+        "gnomad.reason": "Why gnomAD can't tell, in words. Only `not_covered` has it.",
+        "gnomad.status": "`seen`: counted at least once. `zero`: listed, but nobody is counted after gnomAD's quality checks, among at least 2,000 alleles of one group. `not_seen`: no record, at a place that was read well. `not_covered`: gnomAD can't tell, so don't take it for rare. A change that gnomAD lists is this too if it has zero copies and no named group reaches 2,000 alleles.",
+        "gnomad.warnings": "Quality checks that the variant failed, by gnomAD's names. `AC0` means that no good reading was left.",
+        "hgvs_g": "The variant's name on the genome. Every reply has it.",
+        "names": "The variant's name on each transcript that you chose, and what it does there.",
+        "names.canonical": "Whether this is the default transcript for its gene.",
+        "names.catalog": "Who publishes the transcript.",
+        "names.consequence": "What the change does, such as `missense`. Only `/annotate` returns it, and leaves it out when it can't tell.",
+        "names.from_splice_site": "Distance in bases from a nearby splice site on this transcript. The change may affect splicing. Absence makes no prediction.",
+        "names.gene": "The transcript's gene, by its name in our transcript data.",
+        "names.gene_today": "Today's HGNC symbol when it differs from the transcript's gene. Use this symbol for a gene lookup.",
+        "names.hgvs_c": "The name on this transcript, `c.` or `n.`.",
+        "names.label": "What makes the transcript a special one: MANE Select, MANE Plus Clinical, or the list of whoever runs the service.",
+        "names.location": "The exon or intron that holds the whole change.",
+        "names.location.number": "Which one, counted from the start of the transcript.",
+        "names.location.region": "Whether the change lies in an exon or an intron.",
+        "names.location.total": "How many of them the transcript has.",
+        "names.mane_ensembl": "The matching Ensembl transcript in MANE.",
+        "names.protein": "What the change does to the protein, as far as the sequence alone can tell.",
+        "names.protein.hgvs_p": "The name of the protein change.",
+        "names.protein.prediction": "Whether `hgvs_p` has a name, or why not.",
+        "names.so_terms": "Sequence Ontology codes. For compound_substitution, complex_deletion and complex_insertion, SO:0001818 (protein_altering_variant) applies only when the predicted protein letters change. A splice region can add SO:0001630. Empty when no term applies.",
+        "names.strand": "The strand of the genome that the transcript is read from.",
+        "names.transcript": "The transcript with its version.",
+        "summary": "What the variant's page says at a glance: a line for each kind of evidence, in the page's order. One variant comes with it, unless you ask for all transcripts. For a list, ask for it. `nothing_found` comes with it, and `not_held` beside `releases`."
+      },
       "gene_lists": {
         "GRCh37": {
-          "listed": 4431721,
+          "listed": 4431727,
           "not_listed": [
             {
               "reason": "conflicting_places",
@@ -3174,11 +3222,11 @@
             },
             {
               "reason": "no_exact_place",
-              "variants": 87983
+              "variants": 87982
             },
             {
               "reason": "no_gene",
-              "variants": 565
+              "variants": 560
             },
             {
               "reason": "no_single_change",
@@ -3209,7 +3257,7 @@
             },
             {
               "reason": "no_gene",
-              "variants": 565
+              "variants": 560
             },
             {
               "reason": "no_single_change",
@@ -3226,7 +3274,7 @@
           ]
         },
         "GRCh38": {
-          "listed": 4431249,
+          "listed": 4431255,
           "not_listed": [
             {
               "reason": "conflicting_places",
@@ -3250,7 +3298,7 @@
             },
             {
               "reason": "no_gene",
-              "variants": 586
+              "variants": 580
             },
             {
               "reason": "no_single_change",
@@ -3285,7 +3333,7 @@
             },
             {
               "reason": "no_gene",
-              "variants": 586
+              "variants": 580
             },
             {
               "reason": "no_single_change",
@@ -3513,7 +3561,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -3727,7 +3775,7 @@
               "transcript": "NM_000546.6"
             }
           ],
-          "names_available": 30,
+          "names_available": 41,
           "status": "ok"
         },
         {
@@ -3796,7 +3844,7 @@
               "transcript": "NM_000546.6"
             }
           ],
-          "names_available": 30,
+          "names_available": 41,
           "status": "ok"
         }
       ]
@@ -3809,7 +3857,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -3909,7 +3957,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -4031,7 +4079,7 @@
               "transcript": "NM_000546.6"
             }
           ],
-          "names_available": 30,
+          "names_available": 41,
           "status": "ok"
         }
       ]
@@ -4130,220 +4178,19 @@
       "status": "ok"
     }
   ],
-  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799G>A\"}": [
-    422,
-    {
-      "error": {
-        "code": "reference_mismatch",
-        "details": {
-          "expected_ref": "G",
-          "here": {
-            "edit": "T>A",
-            "matching_assembly": "GRCh38",
-            "matching_name": "NM_004333.6:c.1799T>A",
-            "meaning": "BRAF V600E, c.1799T>A",
-            "near": {
-              "address": "/gene/BRAF/variants/13#v2664272",
-              "label": "See BRAF near c.1799"
-            }
-          },
-          "observed_ref": "T"
-        },
-        "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
-        "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
-        "request_id": "req-example"
-      },
-      "status": "error"
-    }
-  ],
-  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+  "POST /annotate {\"fields\": [\"gnomad.frequency\"], \"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
     200,
     {
       "address": "/variant/GRCh38-7-140753336-A-T",
       "assembly": "GRCh38",
-      "canonical_set": "mane",
-      "clinvar": {
-        "records": [
-          {
-            "classifications": [
-              {
-                "kind": "germline",
-                "review_status": "criteria provided, conflicting classifications",
-                "text": "Conflicting classifications of pathogenicity"
-              },
-              {
-                "kind": "somatic",
-                "review_status": "criteria provided, multiple submitters",
-                "statements": [
-                  {
-                    "assertion_type": "diagnostic",
-                    "clinical_significance": "supports diagnosis",
-                    "submissions": 14,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "prognostic",
-                    "clinical_significance": "poor outcome",
-                    "submissions": 1,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "therapeutic",
-                    "clinical_significance": "sensitivity/response",
-                    "submissions": 2,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "diagnostic",
-                    "clinical_significance": "supports diagnosis",
-                    "submissions": 5,
-                    "text": "Tier II - Potential"
-                  }
-                ],
-                "text": "Tier I - Strong"
-              },
-              {
-                "kind": "oncogenicity",
-                "review_status": "criteria provided, single submitter",
-                "text": "Oncogenic"
-              }
-            ],
-            "somatic_only": {
-              "count": 15,
-              "message": "15 of 21 submissions: somatic, not inherited",
-              "total": 21
-            },
-            "variant_id": 13961
-          }
-        ]
+      "gnomad": {
+        "frequency": 1.36928e-06,
+        "status": "seen"
       },
       "hgvs_g": "NC_000007.14:g.140753336A>T",
       "input": "NM_004333.6:c.1799T>A",
-      "names": [
-        {
-          "canonical": true,
-          "catalog": "refseq",
-          "consequence": "missense",
-          "gene": "BRAF",
-          "hgvs_c": "NM_004333.6:c.1799T>A",
-          "label": "mane_select",
-          "location": {
-            "number": 15,
-            "region": "exon",
-            "total": 18
-          },
-          "mane_ensembl": "ENST00000646891.2",
-          "protein": {
-            "hgvs_p": "NP_004324.2:p.(Val600Glu)",
-            "prediction": "known"
-          },
-          "so_terms": [
-            "SO:0001583"
-          ],
-          "strand": "-",
-          "transcript": "NM_004333.6"
-        }
-      ],
-      "names_available": 17,
       "releases": {
-        "clinvar": "2026_May",
-        "names": "2026-12-23"
-      },
-      "status": "ok"
-    }
-  ],
-  "POST /annotate {\"fields\": [\"names\", \"clinvar\"], \"transcripts\": \"canonical\", \"variant\": \"chr7|140753336|A|T\"}": [
-    200,
-    {
-      "address": "/variant/GRCh38-7-140753336-A-T",
-      "assembly": "GRCh38",
-      "canonical_set": "mane",
-      "clinvar": {
-        "records": [
-          {
-            "classifications": [
-              {
-                "kind": "germline",
-                "review_status": "criteria provided, conflicting classifications",
-                "text": "Conflicting classifications of pathogenicity"
-              },
-              {
-                "kind": "somatic",
-                "review_status": "criteria provided, multiple submitters",
-                "statements": [
-                  {
-                    "assertion_type": "diagnostic",
-                    "clinical_significance": "supports diagnosis",
-                    "submissions": 14,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "prognostic",
-                    "clinical_significance": "poor outcome",
-                    "submissions": 1,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "therapeutic",
-                    "clinical_significance": "sensitivity/response",
-                    "submissions": 2,
-                    "text": "Tier I - Strong"
-                  },
-                  {
-                    "assertion_type": "diagnostic",
-                    "clinical_significance": "supports diagnosis",
-                    "submissions": 5,
-                    "text": "Tier II - Potential"
-                  }
-                ],
-                "text": "Tier I - Strong"
-              },
-              {
-                "kind": "oncogenicity",
-                "review_status": "criteria provided, single submitter",
-                "text": "Oncogenic"
-              }
-            ],
-            "somatic_only": {
-              "count": 15,
-              "message": "15 of 21 submissions: somatic, not inherited",
-              "total": 21
-            },
-            "variant_id": 13961
-          }
-        ]
-      },
-      "hgvs_g": "NC_000007.14:g.140753336A>T",
-      "input": "chr7|140753336|A|T",
-      "names": [
-        {
-          "canonical": true,
-          "catalog": "refseq",
-          "consequence": "missense",
-          "gene": "BRAF",
-          "hgvs_c": "NM_004333.6:c.1799T>A",
-          "label": "mane_select",
-          "location": {
-            "number": 15,
-            "region": "exon",
-            "total": 18
-          },
-          "mane_ensembl": "ENST00000646891.2",
-          "protein": {
-            "hgvs_p": "NP_004324.2:p.(Val600Glu)",
-            "prediction": "known"
-          },
-          "so_terms": [
-            "SO:0001583"
-          ],
-          "strand": "-",
-          "transcript": "NM_004333.6"
-        }
-      ],
-      "names_available": 17,
-      "releases": {
-        "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "gnomad": "4.1 exomes"
       },
       "status": "ok"
     }
@@ -4355,7 +4202,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -4392,7 +4239,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -4584,7 +4431,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -4754,7 +4601,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -4918,7 +4765,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -5029,7 +4876,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -5094,6 +4941,9 @@
               }
             ]
           },
+          "genes_without_canonical": [
+            "CFTR-AS2"
+          ],
           "hgvs_g": "NC_000007.14:g.117639961C>T",
           "input": "NM_000492.4:c.3718-2477C>T",
           "names": [
@@ -5120,7 +4970,7 @@
               "transcript": "NM_000492.4"
             }
           ],
-          "names_available": 2,
+          "names_available": 3,
           "status": "ok"
         },
         {
@@ -5214,7 +5064,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -5279,6 +5129,9 @@
               }
             ]
           },
+          "genes_without_canonical": [
+            "CFTR-AS2"
+          ],
           "hgvs_g": "NC_000007.14:g.117639961C>T",
           "input": "NM_000492.4:c.3718-2477C>T",
           "names": [
@@ -5305,7 +5158,7 @@
               "transcript": "NM_000492.4"
             }
           ],
-          "names_available": 2,
+          "names_available": 3,
           "status": "ok"
         },
         {
@@ -5377,7 +5230,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -5442,6 +5295,9 @@
               }
             ]
           },
+          "genes_without_canonical": [
+            "CFTR-AS2"
+          ],
           "hgvs_g": "NC_000007.14:g.117639961C>T",
           "input": "NM_000492.4:c.3718-2477C>T",
           "names": [
@@ -5468,7 +5324,7 @@
               "transcript": "NM_000492.4"
             }
           ],
-          "names_available": 2,
+          "names_available": 3,
           "status": "ok"
         },
         {
@@ -5562,9 +5418,417 @@
       ],
       "names_available": 17,
       "releases": {
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "status": "ok"
+    }
+  ],
+  "POST /annotate {\"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799G>A\"}": [
+    422,
+    {
+      "error": {
+        "code": "reference_mismatch",
+        "details": {
+          "expected_ref": "G",
+          "here": {
+            "edit": "T>A",
+            "matching_assembly": "GRCh38",
+            "matching_name": "NM_004333.6:c.1799T>A",
+            "meaning": "BRAF V600E, c.1799T>A",
+            "near": {
+              "address": "/gene/BRAF/variants/13#v2664272",
+              "label": "See BRAF near c.1799"
+            }
+          },
+          "observed_ref": "T"
+        },
+        "docs_url": "https://hgvs.sh/docs/errors#reference_mismatch",
+        "message": "You wrote G. The reference here is T. Did you mean `NM_004333.6:c.1799T>A` on GRCh38? That is BRAF V600E, c.1799T>A.",
+        "request_id": "req-example"
+      },
+      "status": "error"
+    }
+  ],
+  "POST /annotate {\"transcripts\": \"canonical\", \"variant\": \"NM_004333.6:c.1799T>A\"}": [
+    200,
+    {
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "clinvar": {
+        "records": [
+          {
+            "classifications": [
+              {
+                "kind": "germline",
+                "review_status": "criteria provided, conflicting classifications",
+                "text": "Conflicting classifications of pathogenicity"
+              },
+              {
+                "kind": "somatic",
+                "review_status": "criteria provided, multiple submitters",
+                "statements": [
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 14,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "prognostic",
+                    "clinical_significance": "poor outcome",
+                    "submissions": 1,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "therapeutic",
+                    "clinical_significance": "sensitivity/response",
+                    "submissions": 2,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 5,
+                    "text": "Tier II - Potential"
+                  }
+                ],
+                "text": "Tier I - Strong"
+              },
+              {
+                "kind": "oncogenicity",
+                "review_status": "criteria provided, single submitter",
+                "text": "Oncogenic"
+              }
+            ],
+            "somatic_only": {
+              "count": 15,
+              "message": "15 of 21 submissions: somatic, not inherited",
+              "total": 21
+            },
+            "variant_id": 13961
+          }
+        ]
+      },
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "input": "NM_004333.6:c.1799T>A",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "BRAF",
+          "hgvs_c": "NM_004333.6:c.1799T>A",
+          "label": "mane_select",
+          "location": {
+            "number": 15,
+            "region": "exon",
+            "total": 18
+          },
+          "mane_ensembl": "ENST00000646891.2",
+          "protein": {
+            "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_004333.6"
+        }
+      ],
+      "names_available": 17,
+      "not_held": [
+        {
+          "about": "drug_statements",
+          "finding": "Drug statements from CIViC and CPIC"
+        },
+        {
+          "about": "lab_measurements",
+          "finding": "Lab measurements"
+        },
+        {
+          "about": "predictions",
+          "finding": "Predictions"
+        },
+        {
+          "about": "gene_diseases",
+          "finding": "The gene's diseases"
+        },
+        {
+          "about": "papers",
+          "finding": "Papers"
+        },
+        {
+          "about": "mitochondrial_transcripts",
+          "finding": "Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026."
+        }
+      ],
+      "nothing_found": [],
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+      },
+      "status": "ok",
+      "summary": [
+        {
+          "about": "frequency",
+          "finding": "2 of 730,309 people in gnomAD have it",
+          "more": "Seen in 1 South Asian and 1 European (non-Finnish) person. Nobody has two copies.",
+          "open": {
+            "fields": [
+              "gnomad"
+            ]
+          },
+          "source": "gnomAD 4.1 exomes, April 19, 2024",
+          "status": "seen"
+        },
+        {
+          "about": "inherited",
+          "finding": "Conflicting classifications of pathogenicity",
+          "more": "15 Pathogenic, 3 Likely pathogenic, 2 Uncertain significance, 1 Not provided.",
+          "open": {
+            "fields": [
+              "clinvar",
+              "clinvar.records.conditions",
+              "clinvar.records.submissions"
+            ]
+          },
+          "source": "ClinVar, May 2026",
+          "warnings": [
+            "15 of 21 submissions: somatic, not inherited"
+          ]
+        },
+        {
+          "about": "tumor",
+          "finding": "Tier I - Strong, and Oncogenic",
+          "more": "Tier I for diagnosis (14), a poorer outlook (1), response to a drug (2). Also Tier II - Potential, for diagnosis (5).",
+          "open": {
+            "fields": [
+              "clinvar",
+              "clinvar.records.conditions",
+              "clinvar.records.submissions"
+            ]
+          },
+          "source": "ClinVar, May 2026"
+        },
+        {
+          "about": "gene",
+          "finding": "BRAF: 1,557 variants in ClinVar",
+          "more": "129 pathogenic or likely pathogenic, 69 conflicting, 652 of uncertain significance, 668 likely benign or benign.",
+          "open": {
+            "address": "/gene/BRAF"
+          },
+          "source": "ClinVar, May 2026"
+        },
+        {
+          "about": "names",
+          "finding": "10 of 13 other transcripts number it differently",
+          "more": "rs113488022. On GRCh38 and GRCh37.",
+          "open": {
+            "fields": [
+              "names"
+            ],
+            "transcripts": "all"
+          },
+          "other_build": "/variant/GRCh37-7-140453136-A-T",
+          "source": "UTA 2021 + NCBI November 2026 + MANE 1.5, December 28, 2026",
+          "warnings": [
+            "V600E alone doesn't say which DNA change: c.1799_1800delinsAA gives it too"
+          ]
+        }
+      ]
+    }
+  ],
+  "POST /annotate {\"transcripts\": \"canonical\", \"variant\": \"chr7|140753336|A|T\"}": [
+    200,
+    {
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "assembly": "GRCh38",
+      "canonical_set": "mane",
+      "clinvar": {
+        "records": [
+          {
+            "classifications": [
+              {
+                "kind": "germline",
+                "review_status": "criteria provided, conflicting classifications",
+                "text": "Conflicting classifications of pathogenicity"
+              },
+              {
+                "kind": "somatic",
+                "review_status": "criteria provided, multiple submitters",
+                "statements": [
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 14,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "prognostic",
+                    "clinical_significance": "poor outcome",
+                    "submissions": 1,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "therapeutic",
+                    "clinical_significance": "sensitivity/response",
+                    "submissions": 2,
+                    "text": "Tier I - Strong"
+                  },
+                  {
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 5,
+                    "text": "Tier II - Potential"
+                  }
+                ],
+                "text": "Tier I - Strong"
+              },
+              {
+                "kind": "oncogenicity",
+                "review_status": "criteria provided, single submitter",
+                "text": "Oncogenic"
+              }
+            ],
+            "somatic_only": {
+              "count": 15,
+              "message": "15 of 21 submissions: somatic, not inherited",
+              "total": 21
+            },
+            "variant_id": 13961
+          }
+        ]
+      },
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "input": "chr7|140753336|A|T",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "BRAF",
+          "hgvs_c": "NM_004333.6:c.1799T>A",
+          "label": "mane_select",
+          "location": {
+            "number": 15,
+            "region": "exon",
+            "total": 18
+          },
+          "mane_ensembl": "ENST00000646891.2",
+          "protein": {
+            "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_004333.6"
+        }
+      ],
+      "names_available": 17,
+      "not_held": [
+        {
+          "about": "drug_statements",
+          "finding": "Drug statements from CIViC and CPIC"
+        },
+        {
+          "about": "lab_measurements",
+          "finding": "Lab measurements"
+        },
+        {
+          "about": "predictions",
+          "finding": "Predictions"
+        },
+        {
+          "about": "gene_diseases",
+          "finding": "The gene's diseases"
+        },
+        {
+          "about": "papers",
+          "finding": "Papers"
+        },
+        {
+          "about": "mitochondrial_transcripts",
+          "finding": "Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026."
+        }
+      ],
+      "nothing_found": [],
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+      },
+      "status": "ok",
+      "summary": [
+        {
+          "about": "frequency",
+          "finding": "2 of 730,309 people in gnomAD have it",
+          "more": "Seen in 1 South Asian and 1 European (non-Finnish) person. Nobody has two copies.",
+          "open": {
+            "fields": [
+              "gnomad"
+            ]
+          },
+          "source": "gnomAD 4.1 exomes, April 19, 2024",
+          "status": "seen"
+        },
+        {
+          "about": "inherited",
+          "finding": "Conflicting classifications of pathogenicity",
+          "more": "15 Pathogenic, 3 Likely pathogenic, 2 Uncertain significance, 1 Not provided.",
+          "open": {
+            "fields": [
+              "clinvar",
+              "clinvar.records.conditions",
+              "clinvar.records.submissions"
+            ]
+          },
+          "source": "ClinVar, May 2026",
+          "warnings": [
+            "15 of 21 submissions: somatic, not inherited"
+          ]
+        },
+        {
+          "about": "tumor",
+          "finding": "Tier I - Strong, and Oncogenic",
+          "more": "Tier I for diagnosis (14), a poorer outlook (1), response to a drug (2). Also Tier II - Potential, for diagnosis (5).",
+          "open": {
+            "fields": [
+              "clinvar",
+              "clinvar.records.conditions",
+              "clinvar.records.submissions"
+            ]
+          },
+          "source": "ClinVar, May 2026"
+        },
+        {
+          "about": "gene",
+          "finding": "BRAF: 1,557 variants in ClinVar",
+          "more": "129 pathogenic or likely pathogenic, 69 conflicting, 652 of uncertain significance, 668 likely benign or benign.",
+          "open": {
+            "address": "/gene/BRAF"
+          },
+          "source": "ClinVar, May 2026"
+        },
+        {
+          "about": "names",
+          "finding": "10 of 13 other transcripts number it differently",
+          "more": "rs113488022. On GRCh38 and GRCh37.",
+          "open": {
+            "fields": [
+              "names"
+            ],
+            "transcripts": "all"
+          },
+          "other_build": "/variant/GRCh37-7-140453136-A-T",
+          "source": "UTA 2021 + NCBI November 2026 + MANE 1.5, December 28, 2026",
+          "warnings": [
+            "V600E alone doesn't say which DNA change: c.1799_1800delinsAA gives it too"
+          ]
+        }
+      ]
     }
   ],
   "POST /search {\"variant\": \"BRAF V600E\"}": [
@@ -5660,7 +5924,7 @@
       "input": "BRAF V600E",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "status": "ok"
     }
@@ -5672,7 +5936,7 @@
       "canonical_set": "mane",
       "releases": {
         "clinvar": "2026_May",
-        "names": "2026-12-23"
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
       },
       "results": [
         {
@@ -5764,7 +6028,10 @@
             "assembly": "GRCh38",
             "assembly_from": "request",
             "chose_default_transcript": true,
-            "name": "NM_004333.6:c.1799T>A"
+            "name": "NM_004333.6:c.1799T>A",
+            "other_places": {
+              "count": 0
+            }
           },
           "status": "ok"
         },
@@ -5816,7 +6083,10 @@
             "assembly": "GRCh38",
             "assembly_from": "request",
             "chose_default_transcript": true,
-            "name": "NM_000518.5:c.20A>T"
+            "name": "NM_000518.5:c.20A>T",
+            "other_places": {
+              "count": 0
+            }
           },
           "status": "ok"
         }

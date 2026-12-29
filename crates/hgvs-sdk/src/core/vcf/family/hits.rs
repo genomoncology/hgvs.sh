@@ -3,7 +3,7 @@ use super::super::super::{AnnotationResult, filter::Value};
 use super::super::{Column, Row, reply::overlapping};
 use super::{AlleleValues, Answer, Copies, Role, Trio, Way, part};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Another change in this gene on the child's other copy.
 #[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
@@ -12,6 +12,9 @@ pub struct Partner {
     pub row: usize,
     /// The partner's chromosome, position, REF and ALT, separated by vertical bars.
     pub change: String,
+    /// A shared gene when either change overlaps more than one gene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gene: Option<String>,
 }
 
 /// Only the child's side of the phase set is absent from the ordinary genotype.
@@ -131,16 +134,31 @@ impl Hit {
 
 #[derive(Debug, Default)]
 struct Group {
+    gene: Arc<str>,
     father: Vec<usize>,
     mother: Vec<usize>,
     uncertain: Vec<usize>,
+}
+
+impl Group {
+    // Same-parent transmissions cannot help. Phase can still settle an unknown origin.
+    fn candidates(&self, side: Side) -> impl Iterator<Item = &usize> {
+        let known = match side {
+            Side::Father => self.mother.iter().chain([].iter()),
+            Side::Mother => self.father.iter().chain([].iter()),
+            Side::Unassigned => self.father.iter().chain(&self.mother),
+        };
+        known.chain(&self.uncertain)
+    }
 }
 
 /// A run owns its groups. The reply cache and the file never own pair decisions.
 #[derive(Debug, Default)]
 pub(crate) struct Hits {
     groups: Vec<Group>,
-    by_gene: BTreeMap<(String, String), usize>,
+    by_gene: BTreeMap<String, BTreeMap<Arc<str>, usize>>,
+    // A single gene needs only Hit::group. Keep a list only for multi-gene hits.
+    overlaps: BTreeMap<usize, Vec<usize>>,
     hits: Vec<Hit>,
 }
 
@@ -154,34 +172,56 @@ impl Hits {
         shown: Option<&AnnotationResult>,
     ) -> usize {
         let index = self.hits.len();
-        let mut group = usize::MAX;
+        let mut first = usize::MAX;
         let mut change = Box::default();
         if let Some(reply) = shown
-            && let Some(name) = overlapping(reply).next()
-            && !matches!(name.gene.trim(), "" | ".")
             && let Some((chrom, _)) = reply.input.split_once('|')
         {
-            group = *self
-                .by_gene
-                .entry((chrom.to_owned(), name.gene.clone()))
-                .or_insert_with(|| {
-                    self.groups.push(Group::default());
-                    self.groups.len() - 1
-                });
-            if let Some(g) = self.groups.get_mut(group) {
-                match origin.side {
-                    Side::Father => &mut g.father,
-                    Side::Mother => &mut g.mother,
-                    Side::Unassigned => &mut g.uncertain,
+            let genes = overlapping(reply)
+                .map(|name| &name.gene)
+                .chain(reply.genes_without_canonical.iter().flatten());
+            let by_name = self.by_gene.entry(chrom.to_owned()).or_default();
+            for gene in genes.filter(|g| !matches!(g.trim(), "" | ".")) {
+                let id = match by_name.get(gene.as_str()) {
+                    Some(&id) => id,
+                    None => {
+                        let id = self.groups.len();
+                        let gene: Arc<str> = gene.as_str().into();
+                        by_name.insert(gene.clone(), id);
+                        self.groups.push(Group {
+                            gene,
+                            ..Group::default()
+                        });
+                        id
+                    }
+                };
+                let Some(group) = self.groups.get_mut(id) else {
+                    continue;
+                };
+                let side = match origin.side {
+                    Side::Father => &mut group.father,
+                    Side::Mother => &mut group.mother,
+                    Side::Unassigned => &mut group.uncertain,
+                };
+                // Several transcripts can name the same gene.
+                if side.last() != Some(&index) {
+                    side.push(index);
+                    if first == usize::MAX {
+                        first = id;
+                    } else {
+                        self.overlaps
+                            .entry(index)
+                            .or_insert_with(|| vec![first])
+                            .push(id);
+                    }
                 }
-                .push(index);
             }
             change = reply.input.trim_start_matches("chr").into();
         }
         self.hits.push(Hit {
             row,
             change,
-            group,
+            group: first,
             calls,
             origin,
             passed: answer == Answer::Yes,
@@ -194,35 +234,46 @@ impl Hits {
         let Some(hit) = self.hits.get(index) else {
             return Answer::Unknown;
         };
-        let Some(group) = self.groups.get(hit.group) else {
+        if hit.group == usize::MAX {
             return Answer::Unknown;
-        };
-        // Known alleles on the same copy cannot help. Unknown origins still matter:
-        // their phase can prove a match, or leave this side unresolved.
-        let sides = match hit.origin.side {
-            Side::Father => group.mother.iter().chain([].iter()),
-            Side::Mother => group.father.iter().chain([].iter()),
-            _ => group.father.iter().chain(&group.mother),
-        };
+        }
+        let groups = self
+            .overlaps
+            .get(&index)
+            .map_or(std::slice::from_ref(&hit.group), Vec::as_slice);
         let mut result = Answer::No;
-        for other in sides
-            .chain(&group.uncertain)
-            .filter_map(|i| self.hits.get(*i))
-        {
-            if hit.change == other.change {
+        for id in groups {
+            let Some(group) = self.groups.get(*id) else {
                 continue;
-            }
-            let answer = hit.compare(other);
-            if answer == Answer::Yes {
-                let Some(out) = partners.as_mut() else {
-                    return Answer::Yes;
+            };
+            for i in group.candidates(hit.origin.side) {
+                let Some(other) = self.hits.get(*i) else {
+                    continue;
                 };
-                out.push(Partner {
-                    row: other.row,
-                    change: other.change.to_string(),
-                });
+                if hit.change == other.change {
+                    continue;
+                }
+                let answer = hit.compare(other);
+                if answer == Answer::Yes {
+                    let Some(out) = partners.as_mut() else {
+                        return Answer::Yes;
+                    };
+                    // Use the earliest shared group in the index on both sides.
+                    let others = self.overlaps.get(i);
+                    if let Some(shared) = others
+                        && groups.iter().any(|g| g < id && shared.contains(g))
+                    {
+                        continue;
+                    }
+                    out.push(Partner {
+                        row: other.row,
+                        change: other.change.to_string(),
+                        gene: (groups.len() > 1 || others.is_some())
+                            .then(|| group.gene.to_string()),
+                    });
+                }
+                result = Answer::any([result, answer]);
             }
-            result = Answer::any([result, answer]);
         }
         if let Some(out) = partners {
             out.sort_by(|a, b| (a.row, &a.change).cmp(&(b.row, &b.change)))

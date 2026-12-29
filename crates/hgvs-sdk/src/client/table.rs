@@ -11,7 +11,7 @@ use crate::{
         Asker, Choices, Difference, Finished, Need, OneReason, OneRow, Plan, Questions, Replies,
         Rows, Saved, Stage, Summary, Which, Wish,
         session::{
-            Fault, Session,
+            Fault, Session, not_agreed,
             plan::{Later, Sent},
         },
     },
@@ -309,7 +309,6 @@ impl Preview {
         }
         if pending.later.frequencies > self.later.frequencies
             || pending.later.other_build > self.later.other_build
-            || pending.later.other_transcripts > self.later.other_transcripts
         {
             return Err(plan_changed());
         }
@@ -321,13 +320,6 @@ impl Preview {
             Stage::Service | Stage::Names => return Ok(()),
             Stage::Frequencies => (&mut self.places, self.later.frequencies),
             Stage::OtherBuild => (&mut self.other_build, self.later.other_build),
-            Stage::Genes | Stage::Transcripts | Stage::OtherTranscripts => {
-                return if self.later.other_transcripts == 0 {
-                    Err(plan_changed())
-                } else {
-                    Ok(())
-                };
-            }
         };
         sent.extend(
             need.texts
@@ -594,7 +586,7 @@ impl Table {
         })
     }
 
-    /// With a row, only what that one needs is asked, and what the service failed on isn't again.
+    /// With a row, only what that one needs is asked.
     /// If somebody has to agree first, nothing goes out that they didn't agree to.
     fn look_up(
         &mut self,
@@ -610,9 +602,8 @@ impl Table {
             return Err(Fault::from(&refusal).into());
         }
         let only = row.map(|row| questions.only(row));
-        if only.is_none() {
-            self.session.retry();
-        } else {
+        self.session.retry();
+        if only.is_some() {
             self.previewed = None;
         }
         let client = self.options.cancel.client(client);
@@ -634,8 +625,7 @@ impl Table {
                     preview.check_next(&need)?;
                 }
                 if asks_first && !self.session.may_send(&need) {
-                    let message = "Nobody agreed yet that this goes to the service.";
-                    return Err(TableError::new("not_agreed", message));
+                    return Err(not_agreed().into());
                 }
                 let answers = self.session.answers();
                 let (stage, mut left) = (need.stage, need.texts.len());
@@ -870,7 +860,7 @@ fn ask(
             );
             replies.hear(&info);
         }
-        Stage::Names | Stage::OtherTranscripts | Stage::OtherBuild => {
+        Stage::Names | Stage::OtherBuild => {
             for (name, item) in need.texts.iter().zip(client.search_batch(need.search())) {
                 let item = item?;
                 if let BatchItem::Ok { result } = &item
@@ -882,7 +872,7 @@ fn ask(
                 replies.named(build, name.clone(), item);
             }
         }
-        Stage::Transcripts | Stage::Frequencies => {
+        Stage::Frequencies => {
             for (place, item) in need
                 .texts
                 .iter()
@@ -895,13 +885,7 @@ fn ask(
                     return Ok(false);
                 }
                 answered(matches!(item, BatchItem::Error { .. }));
-                replies.placed(need.stage, build, place.clone(), item);
-            }
-        }
-        Stage::Genes => {
-            for gene in need.texts {
-                replies.listed(build, gene.clone(), client.gene_transcripts(&gene, build)?);
-                answered(false);
+                replies.placed(build, place.clone(), item);
             }
         }
     }

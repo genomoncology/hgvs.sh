@@ -1014,7 +1014,7 @@ fn tsv_annotate_aligns_clinvar_classifications_with_records() {
                 {"variant_id": 120, "classifications": [
                     {"kind": "germline", "text": "Pathogenic", "review_status": "expert panel"},
                     {"kind": "oncogenicity", "text": null},
-                    {"kind": "somatic", "text": "Likely pathogenic", "review_status": "single submitter"}
+                    {"kind": "somatic_clinical_impact", "text": "Likely pathogenic", "review_status": "single submitter"}
                 ]},
                 {"variant_id": 121, "classifications": [{"kind": "germline", "text": "Benign"}]}
             ])),
@@ -1056,7 +1056,7 @@ fn tsv_annotate_aligns_clinvar_classifications_with_records() {
         ("120|121", "germline:Pathogenic|germline:", "expert panel|"),
         (
             "120|121",
-            "germline:Pathogenic&oncogenicity:&somatic:Likely pathogenic|germline:Benign",
+            "germline:Pathogenic&oncogenicity:&somatic_clinical_impact:Likely pathogenic|germline:Benign",
             "expert panel&&single submitter|",
         ),
         ("13961", "germline:Pathogenic", ""),

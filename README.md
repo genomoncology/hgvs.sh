@@ -4,15 +4,23 @@
 
 > **The service is currently unavailable, and the packages aren't published yet.** Please come back later. Everything below shows how it works once they are.
 
-One variant has many names. A paper writes `BRAF V600E`, a lab report `NM_004333.6:c.1799T>A`, a VCF file `chr7 140753336 A T`. hgvs.sh reads them all, and tells you:
+One variant has many names. A paper writes `BRAF V600E`, a lab report `NM_004333.6:c.1799T>A`, and you can give a VCF position as `chr7|140753336|A|T`. hgvs.sh reads them all, and tells you:
 
 - **its standard names** on the genome, the transcript and the protein, on GRCh38 and GRCh37
 - **what ClinVar says** about it, for inherited disease and for tumors
 - **how common it is** in gnomAD, on GRCh38
 
-You need no account and download no reference data. Files stay on your computer, and only the variants to look up are sent. The answers are for research, not for commercial or clinical use.
+**Use the public service and its data only for non-commercial research.** Never send patient data or use the answers to decide on care. The [software licenses](#help) cover the client alone.
 
 **Start here:** [the command](#the-command) · [Python](#python) · [Node.js](#nodejs) · [R](#r) · [Rust](#rust)
+
+## Before you send anything
+
+Check `url` in `hgvs config show` and any address you set in your program. The default, `https://hgvs.sh`, doesn't keep your variants. Other services have their own rules.
+
+- **List** · `hgvs annotate -f FILE` and pipes send each nonblank line. Check for one variant per line and nothing else, no patient names or numbers.
+- **VCF** · Only positions, bases and the genome build go for lookup. Inspect them offline with `hgvs vcf FILE --no-lookup --tsv --columns chrom,pos,ref,alt`.
+- **Table** · Only genes, transcripts, places and changes go for lookup. Check the names with `hgvs table FILE --dry-run`.
 
 ## The command
 
@@ -28,10 +36,25 @@ curl -fsSL https://raw.githubusercontent.com/genomoncology/hgvs.sh/main/install.
 hgvs annotate 'NM_004333.6:c.1799T>A'
 ```
 
-**See how common it is.** gnomAD's counts come when you ask for them.
+```text
+NM_004333.6:c.1799T>A	frequency	2 of 730,309 people in gnomAD have it		Seen in 1 South Asian and 1 European (non-Finnish) person. Nobody has two copies.	gnomAD 4.1 exomes, April 19, 2024	hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
+NM_004333.6:c.1799T>A	inherited	Conflicting classifications of pathogenicity	15 of 21 submissions: somatic, not inherited	15 Pathogenic, 3 Likely pathogenic, 2 Uncertain significance, 1 Not provided.	ClinVar, May 2026	hgvs annotate 'NM_004333.6:c.1799T>A' --fields clinvar,clinvar.records.conditions,clinvar.records.submissions
+NM_004333.6:c.1799T>A	tumor	Tier I - Strong, and Oncogenic		Tier I for diagnosis (14), a poorer outlook (1), response to a drug (2). Also Tier II - Potential, for diagnosis (5).	ClinVar, May 2026	hgvs annotate 'NM_004333.6:c.1799T>A' --fields clinvar,clinvar.records.conditions,clinvar.records.submissions
+NM_004333.6:c.1799T>A	gene	BRAF: 1,557 variants in ClinVar		129 pathogenic or likely pathogenic, 69 conflicting, 652 of uncertain significance, 668 likely benign or benign.	ClinVar, May 2026	hgvs gene 'BRAF'
+NM_004333.6:c.1799T>A	names	10 of 13 other transcripts number it differently	V600E alone doesn't say which DNA change: c.1799_1800delinsAA gives it too	rs113488022. On GRCh38 and GRCh37.	UTA 2021 + NCBI November 2026 + MANE 1.5, December 28, 2026	hgvs annotate 'NM_004333.6:c.1799T>A' --transcripts all --fields names
+NM_004333.6:c.1799T>A	not_held	Drug statements from CIViC and CPIC	Lab measurements	Predictions	The gene's diseases	Papers	Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026.
+ClinVar May 2026
+NM_004333.6:c.1799T>A	BRAF	NM_004333.6:c.1799T>A	NP_004324.2:p.(Val600Glu)	exon 15/18	[canonical, mane_select]	ENST00000646891.2
+NM_004333.6:c.1799T>A	ClinVar 13961	[germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic_clinical_impact: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]	15 of 21 submissions: somatic, not inherited
+```
+
+The first lines say at a glance what the variant is. Tabs separate what a line is about, the finding, warnings, the rest, the source, and the command that opens the line. `nothing_found` names what was searched without finding anything, and `not_held` what the service doesn't have. The names and ClinVar's records follow.
+
+**Then go deeper in two steps,** by hand, in a script or as an agent. Open one line with the command at its end, or ask for one field alone. `hgvs info` says what each field means.
 
 ```sh
 hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
+hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad.frequency
 ```
 
 **Find it by the name in a paper.** Several DNA changes can give the same protein change. You get them all.
@@ -40,7 +63,7 @@ hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
 hgvs search 'BRAF V600E'
 ```
 
-**See everything that ClinVar has for a gene.**
+**See counts and highlights for a gene.** Add `--all` for everything the service can list. Even on success, check stderr for omissions (`not_listed` with `--json` or `--tsv`).
 
 ```sh
 hgvs gene H3-3A
@@ -72,7 +95,7 @@ HBB,c.20A>T
 hgvs table supplement.csv -o checked.csv
 ```
 
-Add `--json` or `--tsv` to use an answer in a script, and `--assembly GRCh37` if your positions are on the older genome, also called hg19. Without it, they are read as GRCh38. `hgvs --help` lists everything else.
+Add `--json` or `--tsv` to use an answer in a script, and `--assembly GRCh37` if your positions are on the older genome, also called hg19. Bare positions in a list default to GRCh38. For VCF lookups, give the build if the header doesn't. `hgvs --help` lists everything else.
 
 **More:** [a short guide](docs/guides/command.md) · [every option](docs/commands.md) · [the details](docs/details.md)
 
@@ -128,7 +151,7 @@ for (const change of found.changes) console.log(change.hgvsC);
 
 ### R
 
-Needs R 4.2 or later. On Linux, R builds the package, which also needs [Rust](https://rustup.rs) 1.95 or later and about three minutes. `hgvs_flatten` turns the answers into a plain table with one row for each.
+Needs R 4.2 or later. On Linux, R builds the package, which also needs [Rust](https://rustup.rs) 1.95 or later and about three minutes. `hgvs_flatten` makes a plain table and keeps each search candidate on its own row.
 
 ```r
 install.packages("hgvssh", repos = "https://genomoncology.r-universe.dev")
@@ -183,7 +206,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Get a variant's names, ClinVar and gnomAD | `hgvs annotate` | `annotate` | `annotate` | `annotate` | `hgvs_annotate` |
 | Find a variant by gene and protein change | `hgvs search` | `search` | `search` | `search` | `hgvs_search` |
 | See what ClinVar has for a gene | `hgvs gene` | `gene` | `gene` | `gene` | `hgvs_gene` |
-| Go through all variants of a gene | `hgvs gene GENE --all` | `gene_variants` | `gene_variants` | `geneVariants` | `hgvs_gene_variants` |
+| Get a gene’s list of variants | `hgvs gene GENE --all` | `gene_variants` | `gene_variants` | `geneVariants` | `hgvs_gene_variants` |
 | Check that a name is right | `hgvs validate` | `validate` | `validate` | `validate` | `hgvs_validate` |
 | Write a genome name in its standard form | `hgvs normalize` | `normalize` | `normalize` | `normalize` | `hgvs_normalize` |
 | Go from the genome to a transcript | `hgvs g-to-c` | `g_to_c` | `g_to_c` | `gToC` | `hgvs_g_to_c` |

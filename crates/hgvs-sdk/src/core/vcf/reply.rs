@@ -12,7 +12,7 @@ use super::frequency::frequency;
 use super::present::{NO_CLASSIFICATION, NO_RECORD, NONE_FOUND};
 use super::{COLUMNS, Column};
 
-/// The words the service uses for what a change does.
+/// The main effects and the additional terms a filter can name.
 pub(super) const CONSEQUENCES: &[&str] = &[
     "missense",
     "nonsense",
@@ -29,6 +29,8 @@ pub(super) const CONSEQUENCES: &[&str] = &[
     "compound_substitution",
     "exon_spanning",
     "synonymous",
+    "stop_retained",
+    "protein_altering_variant",
     "five_prime_utr",
     "three_prime_utr",
     "intronic",
@@ -49,6 +51,12 @@ const ONTOLOGY: &[(&str, &str, &str)] = &[
     ("SO:0001578", "stop_lost", "stop_loss"),
     ("SO:0001822", "inframe_deletion", "inframe_deletion"),
     ("SO:0001821", "inframe_insertion", "inframe_insertion"),
+    ("SO:0001567", "stop_retained_variant", "stop_retained"),
+    (
+        "SO:0001818",
+        "protein_altering_variant",
+        "protein_altering_variant",
+    ),
     ("SO:0001819", "synonymous_variant", "synonymous"),
     ("SO:0001623", "5_prime_UTR_variant", "five_prime_utr"),
     ("SO:0001624", "3_prime_UTR_variant", "three_prime_utr"),
@@ -83,21 +91,6 @@ const WIDER: &[(&str, &[&str])] = &[
             "nonsense",
             "start_codon",
             "stop_loss",
-            "compound_substitution",
-        ],
-    ),
-    (
-        "protein_altering_variant",
-        &[
-            "missense",
-            "nonsense",
-            "frameshift",
-            "start_codon",
-            "stop_loss",
-            "inframe_deletion",
-            "inframe_insertion",
-            "complex_deletion",
-            "complex_insertion",
             "compound_substitution",
         ],
     ),
@@ -236,9 +229,9 @@ pub(super) fn near(column: Column, term: &str) -> &'static [&'static str] {
 }
 
 const INHERITED: &[&str] = &["germline"];
-const TUMOR: &[&str] = &["somatic", "oncogenicity"];
+const TUMOR: &[&str] = &["somatic_clinical_impact", "oncogenicity"];
 /// The one that is a tier.
-pub(super) const TIER: &[&str] = &["somatic"];
+pub(super) const TIER: &[&str] = &["somatic_clinical_impact"];
 
 /// Our word for a name or a code in the ontology, or the text itself.
 pub(super) fn consequence_word(text: &str) -> &str {
@@ -333,8 +326,14 @@ pub(super) struct Reply<'r> {
 /// listed is.
 struct Name<'r> {
     gene: &'r str,
+    genes: Value<'r>,
     row: Option<&'r TranscriptName>,
-    short_protein: String,
+    effects: Value<'r>,
+    #[expect(
+        clippy::disallowed_types,
+        reason = "Compute the short name once per transcript and only for filters that read it"
+    )]
+    short_protein: std::cell::OnceCell<String>,
 }
 
 impl<'r> Reply<'r> {
@@ -346,8 +345,10 @@ impl<'r> Reply<'r> {
             if !names.iter().any(|name| name.gene == gene) {
                 names.push(Name {
                     gene,
+                    genes: Value::Text(gene),
                     row: None,
-                    short_protein: String::new(),
+                    effects: Value::Unknown,
+                    short_protein: Default::default(),
                 });
             }
         }
@@ -529,9 +530,9 @@ impl<'r> Reply<'r> {
     ) -> Option<Value<'v>> {
         let none = Value::Texts(Vec::new());
         Some(match column {
-            Column::Gene => name.map_or(none, |name| Value::Text(name.gene)),
+            Column::Gene => name.map_or(none, |name| name.genes.clone()),
             Column::Transcript => name.map_or(none, Name::transcript),
-            Column::Consequence => name.map_or(none, Name::consequence),
+            Column::Consequence => name.map_or(none, |name| name.effects.clone()),
             Column::Protein => name.map_or(none, Name::protein),
             Column::ClinVar
             | Column::ClinVarTumor
@@ -598,13 +599,38 @@ impl Reply<'_> {
     }
 }
 
+/// Keep the common single value allocation-free. Resolve aliases once per transcript.
+fn words<'r>(mut names: impl Iterator<Item = &'r str>) -> Value<'r> {
+    let Some(first) = names.next() else {
+        return Value::Missing;
+    };
+    let mut others = names.filter(|name| *name != first);
+    let Some(second) = others.next() else {
+        return Value::Text(first);
+    };
+    let mut all = vec![first, second];
+    all.extend(others);
+    Value::Texts(all)
+}
+
 impl<'r> Name<'r> {
     fn of(row: &'r TranscriptName) -> Self {
-        let protein = row.protein.as_ref().and_then(|p| p.hgvs_p.as_deref());
+        let effects = if row.error.is_some() {
+            Value::Unknown
+        } else {
+            let terms = row
+                .so_terms
+                .iter()
+                .flatten()
+                .map(|term| consequence_word(term));
+            words(row.consequence.as_deref().into_iter().chain(terms))
+        };
         Self {
             gene: &row.gene,
+            genes: words(row.gene_names()),
+            effects,
             row: Some(row),
-            short_protein: short_protein(protein.map_or("", bare_protein)),
+            short_protein: Default::default(),
         }
     }
 
@@ -620,13 +646,6 @@ impl<'r> Name<'r> {
         })
     }
 
-    fn consequence(&self) -> Value<'_> {
-        self.named().map_or(Value::Unknown, |row| {
-            let word = row.consequence.as_deref();
-            word.map_or(Value::Missing, Value::Text)
-        })
-    }
-
     fn protein(&self) -> Value<'_> {
         let Some(row) = self.named() else {
             return Value::Unknown;
@@ -634,7 +653,8 @@ impl<'r> Name<'r> {
         match &row.protein {
             Some(protein) if protein.prediction == NamePrediction::Refused => Value::Unknown,
             Some(protein) => Value::Texts(protein.hgvs_p.as_deref().map_or(Vec::new(), |name| {
-                vec![bare_protein(name), self.short_protein.as_str()]
+                let long = bare_protein(name);
+                vec![long, self.short_protein.get_or_init(|| short_protein(long))]
             })),
             None => Value::Texts(Vec::new()),
         }

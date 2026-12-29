@@ -17,6 +17,7 @@ SEXP savvy_hgvs_native_g_to_c__ffi(SEXP c_arg__client, SEXP c_arg__variants, SEX
 SEXP savvy_hgvs_native_c_to_g__ffi(SEXP c_arg__client, SEXP c_arg__variants, SEXP c_arg__opts);
 SEXP savvy_hgvs_native_c_to_p__ffi(SEXP c_arg__client, SEXP c_arg__variants, SEXP c_arg__opts);
 SEXP savvy_hgvs_native_annotate__ffi(SEXP c_arg__client, SEXP c_arg__variants, SEXP c_arg__opts);
+SEXP savvy_hgvs_native_open_line__ffi(SEXP c_arg__client, SEXP c_arg__opts);
 SEXP savvy_hgvs_native_pending_poll__ffi(SEXP c_arg__pending, SEXP c_arg__timeout_ms);
 SEXP savvy_hgvs_native_pending_cancel__ffi(SEXP c_arg__pending);
 

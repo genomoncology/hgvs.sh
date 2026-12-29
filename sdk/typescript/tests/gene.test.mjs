@@ -75,7 +75,7 @@ test("all variants come in order, each once", async () => {
     }
     const { tumor } = await hgvs.gene("H3-3A");
     assert.equal(hgvs.geneCountSummary(tumor.counts[0]), "Tier I - Strong, for diagnosis (4)");
-    const [tier] = tumor.top[0].clinvar.classifications.filter(({ kind }) => kind === "somatic");
+    const [tier] = tumor.top[0].clinvar.classifications.filter(({ kind }) => kind === "somatic_clinical_impact");
     assert.equal(hgvs.classificationSummary(tier), "Tier I - Strong, for diagnosis (2)");
   });
 });

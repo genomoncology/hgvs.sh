@@ -6,7 +6,7 @@ pub mod plan;
 pub mod results;
 pub mod words;
 
-pub use agreed::Correction;
+pub use agreed::{Correction, Written, not_agreed};
 pub use lookups::Answered;
 pub use plan::Choices;
 pub use results::Which;
@@ -18,9 +18,9 @@ use super::{
     Asker, Filled, Filling, Finished, HEADINGS, Missing, NUMBERS, Questions, Reading, Refusal,
     Replies, Sheet, Sheets, Tab,
 };
-use agreed::Sends;
+use agreed::{Files, Sends};
 use lookups::{Lookups, Next, Progress};
-use plan::{OneSheet, Plan, check_build, sheets};
+use plan::{OneSheet, Plan, Question, check_build, sheets};
 use results::{Difference, Judged, OneReason, OneRow, Rows, Summary, View};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -148,6 +148,9 @@ pub struct Session {
     corrected: BTreeMap<(usize, usize), String>,
     /// What may go to the service.
     agreed: Sends,
+    files: Files,
+    /// The only row that is asked about, or none for all.
+    asked: Option<usize>,
     lookups: Lookups,
     work: Work,
     /// Why the last work ended.
@@ -196,6 +199,8 @@ impl Session {
             questions: None,
             corrected: BTreeMap::new(),
             agreed: Sends::default(),
+            files: Files::default(),
+            asked: None,
             lookups: Lookups::new(replies),
             work: Work::Look,
             fault: None,
@@ -494,7 +499,41 @@ impl Session {
         self.preview(false).map(Some)
     }
 
+    /// What to say to a person before anything goes to the service at this address, once the table
+    /// is read.
+    pub fn question(&self, to: &str) -> Result<Option<Question>, Fault> {
+        if !matches!(self.work, Work::Rest) {
+            return Ok(None);
+        }
+        let is_done = self.is_done(None)?;
+        Ok(Some(Question::new(&self.brief()?, is_done, to)))
+    }
+
+    /// Up to count pending texts from start (counted from zero), including failed lookups.
+    pub fn pending(
+        &self,
+        start: usize,
+        count: usize,
+    ) -> Result<Option<Vec<plan::Pending<'_>>>, Fault> {
+        if !matches!(self.work, Work::Rest) {
+            return Ok(None);
+        }
+        let view = self.view().ok_or_else(not_planned)?;
+        if count == 0 || self.refusal().is_some() {
+            return Ok(Some(Vec::new()));
+        }
+        Ok(Some(view.questions.pending(view.replies, start, count)))
+    }
+
+    pub(crate) fn brief(&self) -> Result<Plan<'_>, Fault> {
+        self.describe(true, false)
+    }
+
     pub(crate) fn preview(&self, with_names: bool) -> Result<Plan<'_>, Fault> {
+        self.describe(with_names, with_names)
+    }
+
+    fn describe(&self, with_names: bool, all: bool) -> Result<Plan<'_>, Fault> {
         let Some(View {
             sheet,
             questions,
@@ -508,14 +547,26 @@ impl Session {
         let hidden = book.map_or(0, |(_, grid)| questions.count_with_variant(&grid.hidden));
         let fault = self.refusal();
         let room = self.check_room().err();
-        let (mut names, mut next) = (Vec::new(), None);
+        let (mut names, mut next, mut new) = (Vec::new(), None, None);
         let to_send = questions.preview(replies, with_names, |build, name, is_later| {
             if is_later {
                 next.get_or_insert_with(|| (build.to_owned(), name.to_owned()));
             } else if with_names {
-                names.push(name.to_owned());
+                if new.is_none() && !self.agreed.has(build, name) {
+                    new = Some(names.len());
+                }
+                if all || names.is_empty() || new == Some(names.len()) {
+                    names.push(name.to_owned());
+                }
             }
         });
+        // The example is one that nobody said yes to yet.
+        if let Some(at) = new {
+            names.swap(0, at);
+        }
+        if !all {
+            names.truncate(1);
+        }
         let mut plan = Plan::new(
             self.sheets(),
             sheet,
@@ -535,8 +586,14 @@ impl Session {
         &mut self.lookups
     }
 
-    /// The next request, or none as long as the table is read.
-    pub fn next_request(&mut self, most: Option<usize>, now: u64) -> Result<Option<Next>, Fault> {
+    /// The next request, for all rows or for one, or none as long as the table is read. It fails with
+    /// `not_agreed` in place of a request that nobody said yes to.
+    pub fn next_request(
+        &mut self,
+        row: Option<usize>,
+        most: Option<usize>,
+        now: u64,
+    ) -> Result<Option<Next>, Fault> {
         if !matches!(self.work, Work::Rest) {
             return Ok(None);
         }
@@ -546,12 +603,19 @@ impl Session {
         if let Some(refusal) = questions.refusal() {
             return Err(Fault::from(&refusal));
         }
-        self.lookups.next_request(questions, most, now).map(Some)
+        if self.asked != row {
+            self.asked = row;
+            self.lookups.ask_anew();
+        }
+        let only = row.map(|row| questions.only(row));
+        let questions = only.as_ref().unwrap_or(questions);
+        let next = (self.lookups).next_request(questions, &self.agreed, most, now);
+        next.map(Some)
     }
 
-    /// Ask again where the service failed.
+    /// Ask again where the service failed. Until there is an answer, a row says what failed.
     pub fn retry(&mut self) {
-        self.lookups.retry();
+        self.lookups.retry(self.questions.as_ref());
         self.change();
     }
 
@@ -749,6 +813,7 @@ impl Session {
             summary: tally.line(),
         };
         self.saved = Some((finished, saved));
+        self.note_made();
     }
 
     /// The finished file, once it is made.

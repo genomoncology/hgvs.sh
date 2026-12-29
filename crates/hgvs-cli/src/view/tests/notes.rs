@@ -76,7 +76,7 @@ fn a_note_is_written_changed_and_removed() {
     seen.assert_has(&[
         "Note on chr1:20 C>G:",
         "Enter keep it",
-        "Only here until you save",
+        "Only here until saved",
     ]);
     seen.key("ask Ann, q l s?").press(ENTER);
     seen.assert_has(&["1 unsaved note · 4 variants", "•chr1:20"]);
@@ -458,8 +458,8 @@ fn nobody_leaves_unsaved_notes_unasked() {
         seen.assert_has(&[
             "1 note isn’t saved",
             "only in this window",
-            "Save it",
-            "Stay here",
+            "s save it",
+            "Esc stay here",
         ]);
         // An impatient person presses it again, and that's no answer.
         seen.control_c().key("qny").press(ENTER);
@@ -769,7 +769,7 @@ fn notes_and_saving_fit_into_a_small_window() {
             "Enter save",
         ]);
         seen.press(ESC).key("q");
-        seen.assert_has(&["1 note isn’t saved", "Save it", "Stay here"]);
+        seen.assert_has(&["1 note isn’t saved", "s save it", "Esc stay here"]);
         seen.press(ESC).key("s");
         for (width, height) in [(40, 10), (10, 3), (1, 1)] {
             seen.terminal.backend_mut().resize(width, height);

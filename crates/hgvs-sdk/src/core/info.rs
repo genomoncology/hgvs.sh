@@ -64,6 +64,14 @@ pub struct ServiceInfo {
     #[serde(deserialize_with = "super::objects")]
     #[schemars(length(min = 1))]
     pub assemblies: Vec<AssemblyInfo>,
+    /// What each reply path means, also those that no build lists, such as `summary`.
+    #[serde(
+        default,
+        deserialize_with = "super::optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "BTreeMap<String, String>")]
+    pub fields: Option<BTreeMap<String, String>>,
     /// Available wire formats.
     pub transports: Vec<String>,
     /// Limits applied by this deployment.

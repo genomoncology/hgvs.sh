@@ -2,7 +2,7 @@
 //! only in this window.
 
 use super::app::File;
-use super::draw::{BOLD, PLAIN, Page, QUIET, count, cut, width, wrap};
+use super::draw::{BOLD, PLAIN, Page, count, cut, width, wrap};
 use super::line::Line;
 use hgvs_sh::vcf::Note;
 use ratatui::crossterm::event::KeyCode;
@@ -123,7 +123,7 @@ pub(super) fn draw(noting: &Noting, y: usize, page: &mut Page<'_>) {
         "leave the old one"
     };
     let keys = [("Enter", "keep it"), ("Esc", esc)];
-    page.keys(&keys, "Only here until you save");
+    page.keys(&keys, "Only here until saved");
 }
 
 /// Somebody is about to leave, and so many notes or corrections are in no file.
@@ -153,14 +153,9 @@ pub(super) fn draw_leaving(
         page.put(1, y, &line, PLAIN);
         y += 1;
     }
-    let does = if quits { "Quit" } else { "Close it" };
-    let (save, leave) = (format!("Save {it}"), format!("{does} without {it}"));
-    let keys = [("s", save.as_str()), ("x", &leave), ("Esc", "Stay here")];
-    for (at, (key, does)) in keys.iter().enumerate() {
-        page.put(3, y + 1 + at, key, BOLD);
-        page.put(8, y + 1 + at, does, PLAIN);
-    }
-    let y = y + keys.len() + 2;
+    let leave = format!("{} without {it}", if quits { "quit" } else { "close" });
+    let save = format!("save {it}");
+    let y = y + 1;
     let room = page.room().height.saturating_sub(y + 2);
     let shown = if named.len() > room {
         room.saturating_sub(1)
@@ -174,10 +169,5 @@ pub(super) fn draw_leaving(
         let more = format!("and {} more", count(named.len() - shown));
         page.put(1, y + shown, &more, PLAIN);
     }
-    page.put(
-        1,
-        page.room().height.saturating_sub(1),
-        "s, x or Esc",
-        QUIET,
-    );
+    page.keys(&[("s", &save), ("Esc", "stay here"), ("x", &leave)], "");
 }

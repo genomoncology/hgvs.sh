@@ -249,7 +249,6 @@ pub(super) fn press(
     if file.view.about().is_none() {
         return Led::Nowhere;
     }
-    let is_there = file.picture.circles.is_some();
     if let KeyCode::Char('v') | KeyCode::Tab = code
         && file.view.rings().is_empty()
     {
@@ -272,11 +271,14 @@ pub(super) fn press(
             file.picture.enter();
             return Led::Here;
         }
-        KeyCode::Char(digit @ '1'..='9')
-            if is_there && file.picture.shelf != Some(Shelf::Charts) =>
-        {
+        KeyCode::Char(digit @ '1'..='9') if !file.view.rings().is_empty() => {
             let at = digit.to_digit(10).unwrap_or(1) as usize - 1;
-            let Some(choice) = file.picture.drawn.get(at).cloned() else {
+            // The bars of the charts have no numbers.
+            let choice = file.picture.drawn.get(at).cloned();
+            let choice = choice.filter(|_| file.picture.shelf != Some(Shelf::Charts));
+            let Some(choice) = choice else {
+                let text = "No part with this number is on the screen. Tab leads to the parts.";
+                *notice = Some(text.to_owned());
                 return Led::Here;
             };
             return choose(file, choice, notice);

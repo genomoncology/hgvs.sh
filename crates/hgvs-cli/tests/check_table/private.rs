@@ -174,7 +174,6 @@ const ALLOWED: [&str; 9] = [
 pub(super) fn agreeable(call: &Call) -> Reply {
     let reply = match &*call.path {
         "/info" => RECORDED["info"].clone(),
-        path if path.starts_with("/gene/") => RECORDED["genes"]["KRAS"].clone(),
         path => {
             let asked: Value = serde_json::from_str(&call.body).unwrap();
             let mut reply = RECORDED[recording(path, &asked)].clone();
@@ -232,16 +231,10 @@ fn check(what: &str, calls: &[Call]) -> Vec<String> {
         }
         let path = call.path.as_str();
         assert!(
-            [
-                "/info",
-                "/search",
-                "/annotate",
-                "/gene/KRAS?assembly=GRCh38"
-            ]
-            .contains(&path),
+            ["/info", "/search", "/annotate"].contains(&path),
             "{what}: {path}"
         );
-        if path == "/info" || path.starts_with("/gene/") {
+        if path == "/info" {
             assert_eq!(call.body, "", "{what}");
             continue;
         }
@@ -250,8 +243,8 @@ fn check(what: &str, calls: &[Call]) -> Vec<String> {
             match field.as_str() {
                 "variants" => {}
                 "assembly" => assert_eq!(value, "GRCh38"),
-                "transcripts" => assert!(value == "canonical" || value == "all"),
-                "fields" => assert!(*value == json!(["gnomad"]) || *value == json!(["names"])),
+                "transcripts" => assert_eq!(value, "canonical"),
+                "fields" => assert_eq!(*value, json!(["gnomad"])),
                 _ => panic!("{what}: {field} was sent"),
             }
         }
@@ -259,12 +252,6 @@ fn check(what: &str, calls: &[Call]) -> Vec<String> {
             let name = name.as_str().unwrap();
             if path == "/annotate" {
                 assert!(name.starts_with("NC_0000"), "{what}: {name}");
-            } else if !ALLOWED.contains(&name)
-                && let Some((transcript, change)) = name.split_once(':')
-                && ALLOWED.contains(&&*format!("KRAS {change}"))
-                && KRAS.contains(transcript)
-            {
-                // The same change on the gene's other transcripts.
             } else {
                 assert!(ALLOWED.contains(&name), "{name:?} was sent of {what}");
                 sent.push(name.to_owned());
@@ -517,10 +504,6 @@ fn a_gene_that_we_do_not_know_says_so_and_what_to_do() {
         ]
     );
 }
-
-/// The transcripts of the gene in these tests, as the service lists them.
-static KRAS: std::sync::LazyLock<String> =
-    std::sync::LazyLock::new(|| RECORDED["genes"]["KRAS"].to_string());
 
 #[test]
 fn a_number_in_a_column_called_p_is_no_protein_change() {

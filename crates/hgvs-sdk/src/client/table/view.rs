@@ -8,7 +8,7 @@ use super::{
     output_format,
 };
 use crate::client::files::{check_place, publish};
-use crate::table::{Correction, Difference};
+use crate::table::{Correction, Difference, session::plan::Pending};
 
 /// How far a look-up is.
 #[derive(Clone, Copy, Debug)]
@@ -90,12 +90,22 @@ impl TableView {
         table.replan()
     }
 
-    /// What was read, and what would be sent to this service.
-    pub fn plan(&mut self, client: Option<&Client>) -> Result<Plan<'_>> {
-        match client {
-            Some(client) => self.table.plan_for(client),
-            None => self.table.plan(),
-        }
+    /// Apply the service's defaults before reading the plan and its counts.
+    pub fn select(&mut self, client: &Client) -> Result<()> {
+        self.table.select(client)
+    }
+
+    /// The plan with just the example needed for the question.
+    pub fn plan(&self) -> Result<Plan<'_>> {
+        Ok(self.table.session.brief()?)
+    }
+
+    /// A page of the question's texts, counted from zero.
+    pub fn pending(&self, start: usize, count: usize) -> Result<Vec<Pending<'_>>> {
+        self.table
+            .session
+            .pending(start, count)?
+            .ok_or_else(incomplete)
     }
 
     /// More about each table of the plan.
@@ -115,8 +125,8 @@ impl TableView {
         Ok(self.table.session.agree()?)
     }
 
-    /// Somebody wrote a text for this row to have it looked up. That is a yes to this one text, as
-    /// long as they said yes to the service before.
+    /// Somebody wrote a text for this row to have it looked up. That is a yes to a name made of it and
+    /// of what the row itself says, as long as they said yes to the service before.
     pub fn agree_to_row(&mut self, row: usize) -> Result<()> {
         Ok(self.table.session.agree_to_row(row)?)
     }

@@ -818,7 +818,7 @@ impl Questions {
 
     /// Every name once, in the order of the file.
     pub fn names(&self) -> Vec<String> {
-        each_once(self.changes())
+        each_once(self.changes()).cloned().collect()
     }
 
     /// The changes of each row with its number in the file, counted from 1.
@@ -965,10 +965,12 @@ impl Questions {
 }
 
 /// The names of some changes, each once and in their order.
-pub(super) fn each_once<'q>(asked: impl Iterator<Item = &'q Asked>) -> Vec<String> {
+pub(super) fn each_once<'q>(
+    asked: impl Iterator<Item = &'q Asked>,
+) -> impl Iterator<Item = &'q String> {
     let mut seen = BTreeSet::new();
     let names = asked.filter_map(|one| one.name.as_ref());
-    names.filter(|name| seen.insert(*name)).cloned().collect()
+    names.filter(move |name| seen.insert(*name))
 }
 
 /// Say that a table needs a gene, if nothing can be asked and a row lacks one.

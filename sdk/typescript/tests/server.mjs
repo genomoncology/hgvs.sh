@@ -172,7 +172,8 @@ export function conformanceHandler(call) {
   }
 
   if (call.path === "/annotate") {
-    const fields = payload.fields;
+    // One variant can come without them. Then an older service gives these two.
+    const fields = payload.fields ?? ["names", "clinvar"];
     const wants = (pathStr) =>
       fields.some(
         (f) => f === pathStr || pathStr.startsWith(`${f}.`) || f.startsWith(`${pathStr}.`),

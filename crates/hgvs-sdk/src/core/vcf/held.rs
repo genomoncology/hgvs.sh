@@ -27,9 +27,9 @@ impl Held {
     /// From an allele's reply, for a field that needs one.
     /// `has_names` as for [`RowFilter::with_names`](super::RowFilter::with_names).
     pub fn in_reply(column: Column, reply: &AnnotationResult, has_names: bool) -> Self {
-        // A filter knows these by more than one name.
+        // Count only the main effect and the first spelling of a transcript or protein.
         let most = match column {
-            Column::Transcript | Column::Protein => 1,
+            Column::Transcript | Column::Protein | Column::Consequence => 1,
             _ => usize::MAX,
         };
         let mut held = Self::default();

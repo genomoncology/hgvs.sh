@@ -2,6 +2,10 @@
 
 This holds for the command and for every language. The table at the end has the names that your language uses.
 
+## At a glance
+
+The answer about one variant starts with a line for each kind of evidence: what was found, what to beware of, and who says so. Each line can be opened for the rest. **What stands under `nothing_found` was searched,** so nothing is known there about this change. **What stands under `not_held` wasn't,** because the service doesn't have it. There may be some.
+
 ## The names
 
 - **The name can differ from yours.** You get the standard name. If you name a transcript, you get that one, also in an older version such as `NM_004333.5`. For a position you get the gene's default transcript, or all of them if it has none.
@@ -20,7 +24,7 @@ The service may return an `address` such as `/variant/GRCh37-17-7577094-G-A`. Us
 ClinVar can classify a variant in three ways:
 
 - `germline` is about inherited disease.
-- `somatic` is about the clinical impact on a tumor.
+- `somatic_clinical_impact` is about the clinical impact on a tumor.
 - `oncogenicity` is about causing cancer.
 
 **A tumor tier is about a use:** diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, so never show it alone. The numbers behind a use count submissions.
@@ -35,17 +39,20 @@ ClinVar can classify a variant in three ways:
 
 ## What it is for, and what is sent
 
-The answers are for research only, not for commercial or clinical use. Don't decide on anyone's care from them. The variants that you look up are sent to `https://hgvs.sh`, which doesn't keep them.
+The answers are for research only, not for commercial or clinical use. Don't decide on anyone's care from them. Lookups go to the service you choose. Check `url` in `hgvs config show` and any address set in your program. The default service, `https://hgvs.sh`, doesn't keep your variants. Other services have their own rules.
 
 ## The names in your language
 
 | | Python | Node.js | R | Rust |
 | --- | --- | --- | --- | --- |
+| What the variant is at a glance | `answer.summary` | `answer.summary` | `answer$summary[[1]]` | `answer.summary` |
+| Everything behind one line of it | `client.open_line(answer, line)` | `client.openLine(answer, line)` | `hgvs_open_line(answer, 1)` | `client.open_line(&answer, line)` |
 | A classification in words, with its use | `classification.summary()` | `classificationSummary(classification)` | `clinvar_classifications` and `clinvar_statements` | `classification.summary()` |
 | Only together with others | `clinvar.elsewhere()` | `clinvarElsewhere(clinvar)` | `clinvar_status` | `clinvar.elsewhere()` |
 | The numbers of those records | `clinvar.only_together`, `clinvar.as_haplotype` | `clinvar.onlyTogether`, `clinvar.asHaplotype` | `attr(answer$clinvar[[1]], "only_together")`, or `"as_haplotype"` | `clinvar.elsewhere_in_full(None)` |
-| No record of this change alone | `clinvar.records` is `None` | `clinvar.status` is `no_match` | `clinvar_classifications` is empty. Check `clinvar_status` for a haplotype | `ClinVar::Empty { .. }` |
+| No record of this change alone | `clinvar.records` is `None` | `clinvar.status` is `no_match` | `clinvar_variant_id` is empty. Check `clinvar_status` for a haplotype | `ClinVar::Empty { .. }` |
+| A record at this place that may describe another change | `clinvar.at_place` | `clinvar.atPlace` | `attr(answer$clinvar[[1]], "at_place")` | `clinvar.at_place()` |
 | Your name, listed for another change | `clinvar.listed_by_name` | `clinvar.listedByName` | `note` | `clinvar.listed_by_name()` |
 | The month of the copy | `releases` | `releases` | `releases` | `releases` |
 
-R's names are columns of the table that `hgvs_flatten()` gives you. Only `answer$clinvar[[1]]`, the records of the first variant, comes from `hgvs_annotate()` itself. The command says all of this in words.
+In R, use one original row of `hgvs_annotate()` for `hgvs_open_line(answer, 1)` and `answer$clinvar[[1]]`. Use `hgvs_flatten()` for the plain columns. It turns the summary into text. The command says all of this in words.

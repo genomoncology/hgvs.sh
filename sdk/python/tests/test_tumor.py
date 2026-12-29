@@ -49,5 +49,7 @@ def test_a_submission_says_its_own_use_and_a_new_word_is_kept() -> None:
     assert row.clinvar is not None and row.clinvar.records is not None
     [submission] = row.clinvar.records[0].submissions or []
     [entry] = submission.classifications
+    assert entry.kind == "somatic_clinical_impact"
+    assert submission.origins == ["somatic"]
     assert (entry.assertion_type, entry.clinical_significance, entry.statements) == ("therapeutic", "toxicity", None)
     assert entry.summary() == "Tier I - Strong, for therapy, toxicity"

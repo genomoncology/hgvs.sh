@@ -61,13 +61,13 @@ pub enum Column {
     Protein,
     /// ClinVar's inherited classification.
     ClinVar,
-    /// ClinVar's somatic and oncogenicity classifications.
+    /// ClinVar's somatic clinical impact and oncogenicity classifications.
     ClinVarTumor,
     /// What that tumor tier is about.
     ClinVarTumorUse,
     /// The review stars of ClinVar's inherited classification.
     ClinVarStars,
-    /// The review stars of ClinVar's somatic and oncogenicity classifications.
+    /// The review stars of ClinVar's somatic clinical impact and oncogenicity classifications.
     ClinVarTumorStars,
     /// ClinVar's VariationID.
     ClinVarId,
@@ -499,7 +499,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "gene",
         Kind::Text,
         &["symbol", "hgnc"],
-        "Looked up. The gene symbol of a transcript.",
+        "Looked up. The gene symbol of a transcript. A filter also matches the current symbol when the service supplies it.",
         "gene in (BRCA1, BRCA2)",
     ),
     Field {
@@ -510,7 +510,7 @@ pub static COLUMNS: &[Field<Column>] = &[
             "consequence",
             Kind::Choice(CONSEQUENCES),
             &["effect", "impact", "csq", "so_terms"],
-            "Looked up. What the change does on a transcript. Its Sequence Ontology name or code, such as missense_variant or SO:0001583, works too. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown).",
+            "Looked up. The main effect on a transcript. A filter also matches every reported effect by word, Sequence Ontology name or code, such as splice_region, splice_region_variant or SO:0001630. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown).",
             "gene = TP53 and consequence in (missense, nonsense)",
         )
     },
@@ -551,7 +551,7 @@ pub static COLUMNS: &[Field<Column>] = &[
             "clinvar_tumor",
             Kind::Terms(TUMOR_TERMS),
             &["somatic", "oncogenicity", "oncogenic"],
-            "Looked up. The whole text of ClinVar's somatic or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and \"No classification\" is a record without one for tumors.",
+            "Looked up. The whole text of ClinVar's somatic clinical impact or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and \"No classification\" is a record without one for tumors.",
             "clinvar_tumor = \"Oncogenic\"",
         )
     },
@@ -579,7 +579,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "clinvar_tumor_stars",
         Kind::Number,
         &["tumor_stars", "somatic_stars", "oncogenicity_stars"],
-        "Looked up. ClinVar's review stars, 0 to 4, for the somatic and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = \"Oncogenic\" it may be the somatic one's. A table shows both, in the order of clinvar_tumor, as in 2&1.",
+        "Looked up. ClinVar's review stars, 0 to 4, for the somatic clinical impact and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = \"Oncogenic\" it may be the clinical impact one's. A table shows both, in the order of clinvar_tumor, as in 2&1.",
         "clinvar_tumor_stars >= 1",
     ),
     field(

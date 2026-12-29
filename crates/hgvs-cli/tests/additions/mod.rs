@@ -184,7 +184,8 @@ fn an_added_field_stands_in_the_json_and_changes_nothing_else() {
     for case in cases(EXTRA_FIELDS) {
         for format in ["json", "text", "tsv"] {
             // gnomAD's groups have no place in a table.
-            let has_groups = case.request["fields"] == json!(["gnomad"]);
+            let has_groups =
+                [json!(["gnomad"]), json!(["summary"])].contains(&case.request["fields"]);
             if (case.operation == "info" || has_groups) && format == "tsv" {
                 continue;
             }
@@ -260,6 +261,11 @@ fn a_field_that_nobody_knows_comes_through_in_every_part() {
         let annotated = annotated.get("GRCh38").unwrap_or(annotated);
         see(&format!("annotate/{file}"), annotated);
     }
+    let summaries = recorded("summary/replies.json");
+    for (name, answer) in summaries["answers"].as_object().unwrap() {
+        see(&format!("annotate/{name}"), &answer["reply"]);
+    }
+    see("annotate/summaries", &summaries["list"]);
     for file in ["tumor-tiers", "clinvar-evidence", "gnomad", "gnomad-batch"] {
         let example = format!("annotate/{file}.json");
         see(&example, &recorded(&example));
@@ -419,6 +425,7 @@ fn only_new(value: &Value) -> Value {
                 let value = match name.as_str() {
                     // Their names are data.
                     "releases" | "details" => return None,
+                    "more" if fields.contains_key("about") => return None,
                     name if new_fields().contains_key(name) => value.clone(),
                     _ => only_new(value),
                 };
@@ -442,9 +449,15 @@ fn unknown_in(reply: &Value) -> Vec<Value> {
     };
     let mut beside = reply.clone();
     beside.as_object_mut().unwrap().remove("results");
-    let beside = only_new(&beside);
+    let mut beside = only_new(&beside);
+    let shared = beside.as_object_mut().unwrap().remove("not_held");
     let row = |row: &Value| {
+        let is_refused = row["status"] == "error";
         let mut row = only_new(row);
+        // Each answer has what the whole list shares, so the new fields in it stand there.
+        if let Some(shared) = shared.clone().filter(|_| !is_refused) {
+            row["not_held"] = shared;
+        }
         if beside != json!({}) {
             row["envelope"] = beside.clone();
         }
@@ -507,7 +520,7 @@ fn every_example_holds_only_fields_the_client_knows() {
         // searches are one file of many replies, and
         // `search::json_holds_every_answer_and_refusal_as_the_service_gave_it` reads it. The genes
         // are such a file too, and the next test reads it. The test after that reads the notes and
-        // the names that ClinVar lists in another record.
+        // the names that ClinVar lists in another record, and the test with new fields the summaries.
         let read_elsewhere = [
             "additions",
             "elsewhere",
@@ -517,6 +530,7 @@ fn every_example_holds_only_fields_the_client_knows() {
             "listed",
             "notes",
             "search",
+            "summary",
             "transport",
         ];
         if !folder.is_dir() || read_elsewhere.iter().any(|name| folder.ends_with(name)) {
@@ -808,18 +822,25 @@ fn synth_from_schema(
     }
 }
 
-fn expected_unknown_rows(root_unknown: Value, is_batch: bool) -> Vec<Value> {
+fn expected_unknown_rows(root_unknown: Value, sample: &Value, is_batch: bool) -> Vec<Value> {
     if !is_batch {
         return vec![root_unknown];
     }
     let mut envelope = root_unknown.as_object().unwrap().clone();
     let rows = envelope.remove("results").unwrap();
+    // Each answer has what the whole list shares, so the new fields in it stand there.
+    let shared = envelope.remove("not_held");
     let envelope = Value::Object(envelope);
     rows.as_array()
         .unwrap()
         .iter()
         .cloned()
-        .map(|mut row| {
+        .enumerate()
+        .map(|(at, mut row)| {
+            let is_refused = sample["results"][at]["status"] == "error";
+            if let Some(shared) = shared.clone().filter(|_| !is_refused) {
+                row["not_held"] = shared;
+            }
             if !is_empty_unknown(&envelope) {
                 row.as_object_mut()
                     .unwrap()
@@ -922,7 +943,7 @@ fn every_schema_part_reports_its_unknown_fields() {
             let (sample, root_unknown) =
                 synth_from_schema(&schema, defs, pass, &mut next_probe, &mut max_branches);
             assert!(next_probe > 0, "{name} pass {pass} placed no probes");
-            let expected = expected_unknown_rows(root_unknown, is_batch);
+            let expected = expected_unknown_rows(root_unknown, &sample, is_batch);
             let (kept, found) = read_schema_reply(name, &sample);
             assert_eq!(kept, sample, "{name} pass {pass}: round-trip dropped data");
             assert_eq!(

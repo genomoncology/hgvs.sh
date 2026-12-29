@@ -35,7 +35,9 @@ impl Sought {
         self.has_seen = true;
         for row in overlapping(reply) {
             let accession = row.transcript.split('.').next().unwrap_or_default();
-            cross_off(&mut self.genes, &row.gene);
+            for gene in row.gene_names() {
+                cross_off(&mut self.genes, gene);
+            }
             cross_off(&mut self.transcripts, &row.transcript);
             cross_off(&mut self.transcripts, accession);
         }

@@ -160,6 +160,8 @@ fn proteins(names: &[&str]) -> Vec<std::collections::BTreeMap<String, String>> {
         let asked = asked["variants"].as_array().unwrap().iter();
         let mut reply = real["paper"]["reply"].clone();
         reply["results"] = asked.map(of).collect();
+        // The two recordings are of different days.
+        reply["releases"] = super::RECORDED["search"]["releases"].clone();
         (200, reply.to_string(), Vec::new())
     };
     let cells: Vec<_> = names.iter().map(|name| name.replace(' ', "\t")).collect();

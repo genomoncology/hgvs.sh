@@ -19,6 +19,8 @@ pub use vcf::{
 };
 mod gene;
 pub use gene::GeneVariants;
+mod glance;
+pub use glance::Opened;
 mod limits;
 mod mapping;
 mod pipe;
@@ -308,12 +310,20 @@ fn build_agent(local: bool) -> Agent {
     Agent::new_with_config(config.build())
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct ClientDefaults {
     pub(super) assembly: Option<String>,
     /// Whether somebody gave that build as an option.
     pub(super) names_build: bool,
-    pub(super) fields: Vec<String>,
+    /// The reply's fields, if somebody chose them.
+    pub(super) fields: Option<Vec<String>>,
+}
+
+impl ClientDefaults {
+    /// The fields of a request that always names them.
+    fn named_fields(&self) -> Vec<String> {
+        self.fields.clone().unwrap_or_else(defaults::fields)
+    }
 }
 
 /// Keep GRCh38 accessions in the usual unqualified request, including lists
@@ -324,16 +334,6 @@ fn request_build<'a>(chosen: Option<&'a str>, name: &str) -> (Option<&'a str>, &
             .filter(|build| *build != defaults::ASSEMBLY || !name.contains(':'))
     });
     (build, build.unwrap_or(defaults::ASSEMBLY))
-}
-
-impl Default for ClientDefaults {
-    fn default() -> Self {
-        Self {
-            assembly: None,
-            names_build: false,
-            fields: defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect(),
-        }
-    }
 }
 
 /// A reusable blocking connection pool scoped to one endpoint.
@@ -622,21 +622,33 @@ impl Client {
     /// A printed address such as `GRCh37-17-7577094-G-A` supplies its own build.
     /// A row without a build such as `7-140753336-A-T` defaults to GRCh38.
     /// When you choose an assembly, the service refuses conflicting addresses.
+    ///
+    /// If neither the request nor the settings choose `fields`, the answer also has the
+    /// [`summary`](AnnotationResult::summary) that the variant's page shows at a glance.
     pub fn annotate(&self, request: impl Into<AnnotationRequest>) -> Result<Annotation, Failure> {
-        let request = request.into();
+        let mut request = request.into();
+        request.fields = selection::chosen_fields(self.defaults.fields.as_ref(), request.fields)?;
+        self.ask_annotation(request)
+    }
+
+    /// Send the request as it is. Without `fields` the service decides whether a summary comes.
+    fn ask_annotation(&self, request: AnnotationRequest) -> Result<Annotation, Failure> {
         let name = check_name(&request.variant)?;
         let (assembly, expected) =
             request_build(self.requested_assembly(request.assembly.as_deref())?, name);
         selection::check_transcripts_arg(&request.transcripts)?;
-        let fields = selection::resolve_fields(&self.defaults.fields, request.fields)?;
         let wire = WireAnnotationRequest {
             variant: name,
             assembly,
             transcripts: &request.transcripts,
-            fields: &fields,
+            fields: request.fields.as_deref(),
         };
         let mut answer = self
             .post(&self.annotate_endpoint, &wire, |answer: &Annotation| {
+                let fields = request
+                    .fields
+                    .clone()
+                    .unwrap_or_else(|| answer.result.returned_fields());
                 answer
                     .result
                     .matches(name, expected, &request.transcripts, &fields)
@@ -935,8 +947,10 @@ impl Client {
             .map(|build| build.map(str::to_owned))
             .and_then(|assembly| {
                 selection::check_transcripts_arg(&transcripts)?;
-                selection::resolve_fields(&self.defaults.fields, request.fields)
-                    .map(|fields| (assembly, transcripts, fields))
+                selection::chosen_fields(None, request.fields).map(|fields| {
+                    let fields = fields.unwrap_or_else(|| self.defaults.named_fields());
+                    (assembly, transcripts, fields)
+                })
             });
         self.chunks_with(
             request.variants,

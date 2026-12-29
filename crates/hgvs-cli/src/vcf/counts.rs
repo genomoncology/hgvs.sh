@@ -111,7 +111,7 @@ impl Vcf {
         &self,
         selection: &PreparedSelection,
         lines_read: super::Lines,
-    ) -> Result<Report, VcfError> {
+    ) -> Result<(Report, super::Summary), VcfError> {
         let named = Named {
             assembly: selection
                 .explicit_assembly
@@ -146,10 +146,11 @@ impl Vcf {
         if let Some(search) = lines_read.search {
             return vcf
                 .why(search, self.filter.as_deref(), self.keep_unknown)
-                .map(Report::Why);
+                .map(|(answer, summary)| (Report::Why(answer), summary));
         }
         let mut out = Vec::new();
-        for (kind, who, data) in vcf.diagrams(self.filter.as_deref())? {
+        let (charts, summary) = vcf.diagrams(self.filter.as_deref())?;
+        for (kind, who, data) in charts {
             let kind = match kind {
                 DiagramKind::Family => "family",
                 DiagramKind::TumorNormal => "tumor_normal",
@@ -169,7 +170,7 @@ impl Vcf {
                 }),
             }
         }
-        Ok(Report::Counts(out))
+        Ok((Report::Counts(out), summary))
     }
 
     pub(super) fn run_report(
@@ -178,12 +179,12 @@ impl Vcf {
         lines_read: super::Lines,
     ) -> io::Result<ExitCode> {
         let json = selection.json_stderr;
-        let rows = match self.report_lines(&selection, lines_read) {
+        let (rows, summary) = match self.report_lines(&selection, lines_read) {
             Ok(rows) => rows,
             Err(e) => {
                 let code = match e.code() {
                     "io_error" => 5,
-                    "connection_error" => 3,
+                    "connection_error" => e.lookup_failure().map_or(4, super::exit_code),
                     "cancelled" => 130,
                     _ => 2,
                 };
@@ -248,6 +249,11 @@ impl Vcf {
             stdout.write_all(&out)?;
             stdout.flush()?;
         }
-        Ok(ExitCode::SUCCESS)
+        Ok(super::VcfFlags {
+            fail_on_item_error: false,
+            quiet: true,
+            json,
+        }
+        .finish(&summary, true, false))
     }
 }

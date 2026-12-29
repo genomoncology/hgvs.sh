@@ -6,7 +6,7 @@
 
 One variant has many names. A paper writes `BRAF V600E`, a lab report `NM_004333.6:c.1799T>A`, and with the numbers of a VCF file it is `chr7|140753336|A|T`. This package reads each of them and gives you the standard names, what ClinVar says and, if you ask for it, how common the variant is in gnomAD.
 
-You need no account and download no reference data. Every function sends the variants that you give it to `https://hgvs.sh`. The answers are for research, not for commercial or clinical use.
+You need no account and download no reference data. Lookups send names or coordinates to the service you choose. Check your client's `url` and the settings in `hgvs config show`. Opening a file sends nothing. The answers are for research, not for commercial or clinical use.
 
 ## Install
 
@@ -63,7 +63,7 @@ not a variant - This isn't a name that we read. Send one such as `NM_004333.6:c.
 | Get a variant's names and ClinVar | `annotate` |
 | Find a variant by gene and protein change | `search` |
 | See what ClinVar has for a gene | `gene` |
-| Go through all variants of a gene | `gene_variants` |
+| Get a gene’s list of variants | `gene_variants` |
 | Check that a name is right | `validate` |
 | Write a genome name in its standard form | `normalize` |
 | Check only how a name is written | `parse` |

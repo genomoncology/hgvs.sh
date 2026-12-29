@@ -73,7 +73,7 @@ hgvs search 'BRAF V600E'
 
 ```text
 ClinVar May 2026
-BRAF V600E	BRAF	NM_004333.6:c.1799T>A	NP_004324.2:p.(Val600Glu)	NC_000007.14:g.140753336A>T	ClinVar 13961	[germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]	15 of 21 submissions: somatic, not inherited	45 submissions	answer: the only change of a single base, and ClinVar has a record of it
+BRAF V600E	BRAF	NM_004333.6:c.1799T>A	NP_004324.2:p.(Val600Glu)	NC_000007.14:g.140753336A>T	ClinVar 13961	[germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic_clinical_impact: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]	15 of 21 submissions: somatic, not inherited	45 submissions	answer: the only change of a single base, and ClinVar has a record of it
 BRAF V600E	BRAF	NM_004333.6:c.1799_1800delinsAA	NP_004324.2:p.(Val600Glu)	NC_000007.14:g.140753335_140753336delinsTT	ClinVar no match
 ```
 
@@ -81,7 +81,7 @@ A search lists all matching DNA changes. If one stands out, read the reason besi
 
 ## A list of variants
 
-Put one variant on each line of a file, and ask for a table:
+Check the service address with `hgvs config show`. With `-f` or a pipe, each nonblank line goes to the service. Give one variant per line and nothing else. Leave out patient names and numbers.
 
 ```sh
 printf '%s\n' 'NM_004333.6:c.1799T>A' 'chr11|5227002|T|A' 'NM_004333.6:c.1799G>A' > variants.txt
@@ -90,14 +90,14 @@ hgvs --tsv annotate -f variants.txt > answers.tsv
 
 `answers.tsv` opens in any spreadsheet. A refused variant keeps its line, with the reason in the last columns.
 
-## All variants of a gene
+## List a gene’s variants
 
 ```sh
 hgvs gene H3-3A
 hgvs --tsv gene H3-3A --all > h3-3a.tsv
 ```
 
-The first command gives the counts, which variants to read first, and what isn't listed and why. The second saves them all. If it doesn't exit with 0, the file is empty or only a part, and the message says why.
+The first command gives the counts, which variants to read first, and what isn't listed and why. The second saves everything the service can list. Even with exit 0, check `not_listed` on stderr for counts of records left out. If it doesn't exit with 0, the file is empty or only a part, and the message says why.
 
 ## A VCF file
 
@@ -132,7 +132,7 @@ TP53	NM_000546.6:c.844C>T	NP_000537.3:p.(Arg282Trp)	Pathogenic/Likely pathogenic
 - **Look at `alleles_unknown`** in the line below the table. That many variants couldn't be judged and are left out. `--keep-unknown` shows them.
 - **The file has to name its genome build,** as `##reference=GRCh38` does here. If it doesn't, add `--assembly`.
 
-To look through the file, open it in the terminal with `hgvs view sample.vcf`. `f` filters it, `l` looks its variants up, `w` says who is who in a family or a tumor and shows who carries what, `n` writes a note on a variant, `s` saves the rows and your notes in a new file, `y` gives the command for what you see, and `?` shows the keys. Nothing leaves your computer until you say yes to `l`.
+To look through the file, open it in the terminal with `hgvs view sample.vcf`. `f` filters it, `l` looks its variants up, `w` says who is who in a family or a tumor and shows who carries what, `n` writes a note on a variant, `s` saves the rows and your notes in a new file, `y` gives the command for what you see, and `?` shows the keys. Lookups wait for your yes unless you use `--lookup`. Your terminal may copy the command, including paths and sample choices, to the clipboard even over SSH.
 
 Count alternate alleles within a filter. Where a filter can list those alleles, it appears beside the count. Family and tumor files also give counts for the circle diagrams. Add `--json` for a script. With lookups off, the command names the charts it skipped. Counting needs an index. If you pipe the file in, the command also holds the input in memory.
 

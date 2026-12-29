@@ -324,7 +324,8 @@ fn columns_are_chosen() {
     let mut seen = six(&desk);
     seen.assert_lacks(&["ID", "quality"]);
     seen.press(KeyCode::Char('c'));
-    seen.assert_has(&["[x] Genotype quality", "No room, so only in an opened row"]);
+    seen.assert_has(&["[x] Genotype quality                No room"]);
+    seen.assert_has(&["What isn’t in the table stands in an opened row."]);
     // Everything between the position and the ID goes.
     for _ in 0..9 {
         seen.press(KeyCode::Down).press(KeyCode::Char(' '));
@@ -518,7 +519,7 @@ fn a_small_window_has_room_for_the_filter() {
         .press(KeyCode::Down)
         .press(KeyCode::Enter);
     seen.resize(80, 24);
-    seen.assert_has(&["Filter  pass"]);
+    seen.assert_has(&["Filter  genotype"]);
 }
 
 /// Nothing says anything by its color alone.

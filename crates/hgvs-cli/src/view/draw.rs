@@ -171,7 +171,6 @@ pub(super) fn counted(number: usize, one: &str) -> String {
 pub(super) struct Page<'a> {
     buffer: &'a mut Buffer,
     area: Rect,
-    key_start: usize,
 }
 
 impl Page<'_> {
@@ -194,6 +193,20 @@ impl Page<'_> {
             let room = usize::from(self.area.width - x);
             self.buffer.set_stringn(x, y, text, room, style);
         }
+    }
+
+    /// Write into this line, and into the free ones above it if the text needs them and fits then.
+    /// Gives back how many it took.
+    pub(super) fn put_up(&mut self, y: usize, free: usize, text: &str, style: Style) -> usize {
+        let room = self.width().saturating_sub(2);
+        let mut lines = wrap(text, room);
+        if lines.len() > free + 1 {
+            lines = vec![cut(text, room)];
+        }
+        for (at, line) in lines.iter().rev().enumerate() {
+            self.put(1, y - at, line, style);
+        }
+        lines.len()
     }
 
     /// Write so that it ends in the last column but one. Gives back where it starts.
@@ -221,19 +234,28 @@ impl Page<'_> {
         self.put(1, 0, &name, BOLD);
     }
 
-    /// The last line: the keys that work here, as many as there is room for.
+    /// The last line: the keys that work here, as many as there is room for. Where help is offered, it
+    /// and the way out always have room.
     pub(super) fn keys(&mut self, keys: &[(&str, &str)], about: &str) {
         let y = self.area.height.saturating_sub(1).into();
         let end = self.put_right(y, about, QUIET);
-        let mut x = self.key_start;
-        for (key, does) in keys {
-            let after = x + width(key) + 1 + width(does);
-            if after >= end {
-                break;
-            }
-            self.put(x, y, key, BOLD);
-            self.put(x + width(key) + 1, y, does, QUIET);
-            x = after + 2;
+        let wide = |(key, does): &(&str, &str)| width(key) + width(does) + 3;
+        let has_help = keys.iter().any(|(key, _)| *key == "?");
+        let (last, first): (Vec<_>, Vec<_>) =
+            (keys.iter()).partition(|(key, _)| has_help && ["?", "q"].contains(key));
+        // Two columns stand behind each. Behind the last one they can be off the screen.
+        let end = if about.is_empty() { end + 2 } else { end };
+        let mut room = end.saturating_sub(1 + last.iter().map(wide).sum::<usize>());
+        let fits = |one: &(&str, &str)| {
+            let is_in = wide(one) <= room;
+            room = room.saturating_sub(wide(one));
+            is_in
+        };
+        let mut x = 1;
+        for one in first.into_iter().take_while(fits).chain(last) {
+            self.put(x, y, one.0, BOLD);
+            self.put(x + width(one.0) + 1, y, one.1, QUIET);
+            x += wide(&one);
         }
     }
 }
@@ -253,7 +275,6 @@ fn draw_page(app: &App, frame: &mut Frame<'_>) {
     let mut page = Page {
         area,
         buffer: frame.buffer_mut(),
-        key_start: 1,
     };
     if area.width < 40 || area.height < 10 {
         page.put(0, 0, "Make the window larger.", PLAIN);
@@ -269,11 +290,12 @@ fn draw_page(app: &App, frame: &mut Frame<'_>) {
     }
     if app.helps {
         let own = match app.screen() {
-            Some(Screen::File(_)) => IN_A_FILE,
-            Some(Screen::Table(_)) => table::HELP,
-            _ => IN_A_FOLDER,
+            Some(Screen::File(file)) if file.whole.is_some() => vec![IN_A_VARIANT],
+            Some(Screen::File(file)) => help_in_a_file(file),
+            Some(Screen::Table(table)) => vec![table::help(table)],
+            _ => vec![IN_A_FOLDER],
         };
-        return help(own, &mut page);
+        return help(&own.concat(), &mut page);
     }
     if let Some(asks) = &app.service.asks {
         return draw_question(app, asks, &mut page);
@@ -304,7 +326,6 @@ fn draw_page(app: &App, frame: &mut Frame<'_>) {
 pub(super) type Keys = &'static [(&'static str, &'static str)];
 
 const EVERYWHERE: Keys = &[
-    ("Everywhere", ""),
     ("↑ ↓  or  k j", "One line up or down"),
     ("PgUp PgDn", "One page"),
     ("Home End  or  g G", "The start and the end"),
@@ -313,58 +334,64 @@ const EVERYWHERE: Keys = &[
     ("q", "Quit"),
 ];
 const IN_A_FOLDER: Keys = &[
-    ("In a folder", ""),
     ("Enter  or  →", "Open the folder or the file"),
     ("←", "The folder that holds this one"),
     ("/", "Type letters to list only the names that have them"),
-    ("In a file or a table", ""),
-    ("?", "Its own keys"),
 ];
 const IN_A_FILE: Keys = &[
-    ("In a file", ""),
-    (
-        "Enter",
-        "Everything about the variant. ← → the one before and after",
-    ),
-    (
-        "1 to 9",
-        "Show only this part of the circles, and again for all",
-    ),
-    (
-        "Tab",
-        "The lists beside the circles: parts, questions, charts",
-    ),
-    ("v", "Hide the circles, and show them"),
-    ("w", "Say who is who in the file"),
-    ("l", "Look variants up, or stop. It asks before it sends"),
-    (
-        "f  x",
-        "Filter, by words or choices, and clear it or bring it back",
-    ),
+    ("Enter", "Everything about the variant"),
+    ("f  x", "Filter, and clear it or bring it back"),
     (
         "← →  o",
         "Another column, and sort by it: up, down, then not",
     ),
     ("n  N", "Write a note, and list only the rows with one"),
     ("s", "Save the rows and your notes in a file"),
+    ("/", "Go to a row, place or gene, or see why it isn’t there"),
+    ("l", "Look variants up, or stop. It asks before it sends"),
     ("c", "Choose the columns"),
     ("y", "The hgvs vcf command that finds these rows"),
+];
+const WITH_PEOPLE: Keys = &[("w", "Say who is who in the file")];
+const WITH_CIRCLES: Keys = &[
+    ("1 to 9", "Show only this part, and again for all"),
     (
-        "/",
-        "Type a row’s number, place or gene to go there or see why",
+        "Tab",
+        "The lists beside the circles: parts, questions, charts",
     ),
+    ("v", "Hide the circles, and show them"),
+];
+const IN_A_VARIANT: Keys = &[
+    ("← →", "The variant before and after"),
+    ("n", "Write a note on it"),
+    ("l", "Look variants up, or stop. It asks before it sends"),
 ];
 
-fn help(own: Keys, page: &mut Page<'_>) {
+/// A key that can do nothing in this file isn't named.
+fn help_in_a_file(file: &File) -> Vec<Keys> {
+    let mut all = vec![IN_A_FILE];
+    all.extend(has_people(file).then_some(WITH_PEOPLE));
+    all.extend((!file.view.rings().is_empty()).then_some(WITH_CIRCLES));
+    all
+}
+
+/// Whether somebody can say who is who.
+fn has_people(file: &File) -> bool {
+    file.view
+        .about()
+        .is_some_and(|about| about.people.len() > 1)
+}
+
+fn help(own: &[(&str, &str)], page: &mut Page<'_>) {
     page.title("Keys", "");
     let is_roomy = usize::from(page.area.height) > EVERYWHERE.len() + own.len() + 6;
     let mut y = 1;
-    for (key, does) in EVERYWHERE.iter().chain(own) {
+    for (heading, keys) in [("On this screen", own), ("Everywhere", EVERYWHERE)] {
         // A blank line before each heading, if there is room.
-        if does.is_empty() {
-            y += usize::from(is_roomy);
-            page.put(1, y, key, BOLD);
-        } else {
+        y += usize::from(is_roomy);
+        page.put(1, y, heading, BOLD);
+        for (key, does) in keys {
+            y += 1;
             page.put(3, y, key, PLAIN);
             page.put(22, y, does, PLAIN);
         }
@@ -523,7 +550,7 @@ fn draw_folder(app: &App, folder: &Folder, page: &mut Page<'_>) {
     if let Some(fault) = &folder.fault {
         page.put(1, 3, &cut(fault, page.width() - 2), FAULT);
     } else if !listed.iter().any(|entry| entry.kind != Kind::Above) {
-        let text = match folder.narrow.is_empty() {
+        let text = match folder.narrow.text.is_empty() {
             true => "No folder, VCF file or table is in here.",
             false => "No name has these letters.",
         };
@@ -532,17 +559,16 @@ fn draw_folder(app: &App, folder: &Folder, page: &mut Page<'_>) {
     let y = rows + 2;
     if let Some(notice) = &app.notice {
         page.put(1, y, &cut(notice, page.width() - 2), BOLD);
-    } else if folder.is_typing || !folder.narrow.is_empty() {
-        let end = if folder.is_typing { "▏" } else { "" };
-        let typed = format!("/{}{end}", cut(&folder.narrow, 30));
+    } else if folder.is_typing || !folder.narrow.text.is_empty() {
         let hidden = folder.entries.len().saturating_sub(listed.len());
-        page.put(1, y, &typed, BOLD);
-        page.put(
-            width(&typed) + 3,
-            y,
-            &format!("hides {}", count(hidden)),
-            QUIET,
-        );
+        let end = page.put_right(y, &format!("hides {}", count(hidden)), QUIET);
+        let room = end.saturating_sub(4);
+        page.put(1, y, "/", BOLD);
+        if folder.is_typing {
+            folder.narrow.draw((2, y), room, |_| false, page);
+        } else {
+            page.put(2, y, &cut(&folder.narrow.text, room), PLAIN);
+        }
     } else if folder.others > 0 {
         page.put(1, y, &counted(folder.others, "other file"), QUIET);
     }
@@ -554,7 +580,7 @@ fn draw_folder(app: &App, folder: &Folder, page: &mut Page<'_>) {
         );
     }
     let mut keys = vec![("↑↓", "move"), ("Enter", "open")];
-    if !folder.narrow.is_empty() {
+    if !folder.narrow.text.is_empty() {
         keys.push(("Esc", "show all"));
     } else if app.has_back() {
         keys.push(("Esc", "back"));
@@ -664,13 +690,12 @@ fn wide(column: &ViewColumn) -> usize {
         "depth" => 6,
         "pass" => 6,
         "quality" => 8,
-        "gene" => 9,
+        "gene" | FREQUENCY => 9,
         "hgvs_c" => 13,
         "protein" | "transcript" | "consequence" => 16,
         "clinvar" | "clinvar_tumor" | "clinvar_tumor_use" => 22,
         "hgvs_g" => 26,
         "id" => 12,
-        // The last one takes what is left.
         "filter" => 8,
         // What a person has, and in how many reads.
         _ => 10,
@@ -688,7 +713,7 @@ pub(super) struct Shown<'a> {
 
 /// The columns that fit, in their order.
 pub(super) fn shown(file: &File, room: Room) -> Vec<Shown<'_>> {
-    let room = room.width.saturating_sub(1);
+    let (width, room) = (room.width, room.width.saturating_sub(1));
     let chosen = file.columns.all.iter().filter(|(_, is_shown)| *is_shown);
     let columns = file.view.columns();
     let columns: Vec<_> = chosen
@@ -705,13 +730,18 @@ pub(super) fn shown(file: &File, room: Room) -> Vec<Shown<'_>> {
     } else {
         fitting(&columns, room)
     };
-    let mut x = 1;
+    let used: usize = kept.iter().map(|(_, column)| wide(column) + 2).sum();
+    let (mut x, mut left) = (1, width.saturating_sub(used));
     let place = |(at, column): (usize, &'_ ViewColumn)| {
-        let (start, mut wide) = (x, wide(column));
+        // Those with the longest words take what is left.
+        let more = match column.name {
+            "clinvar" => left.min(22),
+            "filter" => left,
+            _ => 0,
+        };
+        left -= more;
+        let (start, wide) = (x, wide(column) + more);
         x += wide + 2;
-        if column.name == "filter" {
-            wide = wide.max((room + 1).saturating_sub(start));
-        }
         (at, start, wide)
     };
     let places: Vec<_> = kept.iter().copied().map(place).collect();
@@ -771,7 +801,8 @@ fn fitting<'a>(columns: &[(usize, &'a ViewColumn)], room: usize) -> Vec<(usize, 
 }
 
 fn is_number(column: &ViewColumn) -> bool {
-    matches!(column.name, "depth" | "gq" | "allele_fraction" | "quality")
+    let names = ["depth", "gq", "allele_fraction", "quality", FREQUENCY];
+    names.contains(&column.name)
 }
 
 /// Whether this says that somebody doesn't have the variant, or that nobody knows.
@@ -848,7 +879,6 @@ fn draw_file(app: &App, file: &File, page: &mut Page<'_>) {
         picture::draw(file, y, page);
         y += file.picture.height(&file.view, page.room());
     }
-    let room = page.width() - 2;
     let columns = shown(file, page.room());
     let star = file.star_line(page.room());
     let end = if file.picture.is_alone(page.room()) {
@@ -863,31 +893,23 @@ fn draw_file(app: &App, file: &File, page: &mut Page<'_>) {
     if let Some(noting) = &file.noting {
         return notes::draw(noting, end + star, page);
     }
+    if let Some(typed) = &file.asks {
+        return super::why::draw_asking(typed, end + star, page);
+    }
     let starred = !file.picture.is_alone(page.room()) && has_star(file, &columns);
     let notice = below(app, file, &columns, page.room(), starred);
-    if let Some((text, style)) = &notice {
-        let y = if starred { end } else { end + star };
-        page.put(1, y, &cut(text, room), *style);
-    }
-    if starred {
-        // Keep the rows in place. After a notice or beside the circles, finish before the keys.
-        let start = end + usize::from(notice.is_some());
-        let keys = end + star + 1;
-        let lines = wrap(&frequency_star(), room);
-        if start + lines.len() <= keys + 1 {
-            for (i, line) in lines.iter().enumerate() {
-                if start + i == keys {
-                    page.key_start = width(line) + 3;
-                }
-                page.put(1, start + i, line, QUIET);
-            }
+    let said = notice.map_or(0, |(text, style)| {
+        page.put_up(end + star, star, &text, style)
+    });
+    let lines = wrap(&frequency_star(), page.width() - 2);
+    // In a small window it needs the line of a notice too, and stands there again after that.
+    if starred && lines.len() + said <= star + 1 {
+        for (at, line) in lines.iter().enumerate() {
+            page.put(1, end + at, line, QUIET);
         }
     }
     if file.is_gone {
         return page.keys(&gone_keys(file), "");
-    }
-    if file.asks.is_some() {
-        return page.keys(&[("Enter", "go there"), ("Esc", "stay here")], "");
     }
     if let Some(writing) = writing {
         let keys = if writing.mark.is_some() {
@@ -932,6 +954,9 @@ fn table_keys(file: &File) -> Vec<(&'static str, &'static str)> {
     if picture::is_picked(file) {
         keys.push(("Esc", "show all"));
     }
+    if has_people(file) && file.view.rings().is_empty() {
+        keys.push(("w", "who is who"));
+    }
     if home.is_some() {
         keys.extend(picture::digits(file).map(|digits| (digits, "choose")));
         keys.push(("Tab", "more"));
@@ -940,11 +965,11 @@ fn table_keys(file: &File) -> Vec<(&'static str, &'static str)> {
         keys.push(("v", "who carries what"));
     }
     keys.extend([("f", "filter"), ("n", "note"), ("s", "save")]);
-    if home.is_none() {
-        keys.push(("o", "sort"));
-    }
     if !picture::is_picked(file) {
         keys.push(("Esc", "back"));
+    }
+    if home.is_none() {
+        keys.push(("o", "sort"));
     }
     keys.extend([
         ("?", "help"),
@@ -1056,7 +1081,9 @@ fn draw_offers(room: Room, file: &File, writing: &Writing, total: usize, page: &
     let conditions = writing.conditions(&file.view).into_iter();
     lines.extend(conditions.map(|says| ("Take out".to_owned(), says.to_owned(), PLAIN)));
     let longest = lines.iter().map(|(text, ..)| width(&clean(text))).max();
-    let wide = longest.unwrap_or(0).clamp(8, page.width() / 3);
+    let says = lines.iter().map(|(_, says, _)| width(says)).max();
+    let most = page.width().saturating_sub(says.unwrap_or(0) + 6);
+    let wide = longest.unwrap_or(0).clamp(8, most.max(page.width() / 3));
     let mut cursor = writing.mark.unwrap_or_default();
     for (y, at) in cursor.fit(total, room.offers()).enumerate() {
         let Some((text, says, style)) = lines.get(at) else {
@@ -1075,6 +1102,8 @@ fn draw_offers(room: Room, file: &File, writing: &Writing, total: usize, page: &
 
 fn draw_columns(app: &App, file: &File, page: &mut Page<'_>) {
     page.title("Columns", &file.name);
+    let text = "What isn’t in the table stands in an opened row.";
+    page.put(1, 1, text, QUIET);
     let Some(Panel::Columns(cursor)) = &file.panel else {
         return;
     };
@@ -1099,11 +1128,8 @@ fn draw_columns(app: &App, file: &File, page: &mut Page<'_>) {
             name = format!("{}: {}", person.label, name.to_lowercase());
         }
         let is_there = shown.iter().any(|one| one.at == *place);
-        let (sign, says) = match (is_on, is_there) {
-            (true, true) => ("[x]", ""),
-            (true, false) => ("[x]", "No room, so only in an opened row"),
-            (false, _) => ("[ ]", "Only in an opened row"),
-        };
+        let sign = if *is_on { "[x]" } else { "[ ]" };
+        let says = if *is_on && !is_there { "No room" } else { "" };
         let style = if is_there { PLAIN } else { QUIET };
         page.put(1, y + 2, sign, style);
         page.put(5, y + 2, &cut(&name, 30), style);
@@ -1222,7 +1248,7 @@ fn draw_whose(file: &File, page: &mut Page<'_>) {
         (Some(name), 1) => format!(" · {name}"),
         (Some(name), all) => {
             let all = count(all);
-            format!(" · {name}, one of {all} people. w says who is who")
+            format!(" · {name}, one of {all} people")
         }
     };
     let text = format!("{}{whose}", build(about));
@@ -1299,25 +1325,24 @@ fn draw_row(row: &ViewRow, columns: &[Shown<'_>], y: usize, page: &mut Page<'_>)
             _ => text,
         })
     };
-    // How much more room the frequency needs. Without its end nobody could tell what it says, so the
-    // column before it gives that.
-    let more = |shown: Option<&Shown<'_>>| {
-        let frequency = shown.filter(|shown| shown.column.name == FREQUENCY);
-        frequency.map_or(0, |shown| {
-            width(said(shown).unwrap_or_default()).saturating_sub(shown.wide)
-        })
+    // How much more room the frequency needs. Without its end nobody could tell what it says, so it
+    // starts in the column before it.
+    let more = |shown: &Shown<'_>| match said(shown) {
+        Some(text) if shown.column.name == FREQUENCY => width(text).saturating_sub(shown.wide),
+        _ => 0,
     };
     for (at, shown) in columns.iter().enumerate() {
         let Some(text) = said(shown) else {
             continue;
         };
-        let more_here = if at == 0 { 0 } else { more(Some(shown)) };
-        let wide = (shown.wide + more_here).saturating_sub(more(columns.get(at + 1)));
-        let said = cut(text, wide);
+        let own = if at == 0 { 0 } else { more(shown) };
+        // One of the two columns between them can go.
+        let next = columns.get(at + 1).map_or(0, more).saturating_sub(1);
+        let said = cut(text, (shown.wide + own).saturating_sub(next));
         let start = if is_number(shown.column) {
-            shown.x + wide - width(&said)
+            shown.x + shown.wide - width(&said)
         } else {
-            shown.x - more_here
+            shown.x
         };
         page.put(start, y, &said, cell_style(shown.column, text));
     }
@@ -1340,9 +1365,6 @@ fn below(
     room: Room,
     starred: bool,
 ) -> Option<(String, Style)> {
-    if let Some(typed) = &file.asks {
-        return Some((format!("Go to row {typed}▏  or type a place or gene"), BOLD));
-    }
     if let Some(notice) = &app.notice {
         return Some((notice.clone(), BOLD));
     }
@@ -1649,11 +1671,11 @@ fn draw_variant(app: &App, file: &File, page: &mut Page<'_>) {
             page.put(*x, y + 2, text, *style);
         }
     }
-    let y = rows + 2;
+    let (y, free) = (rows + 2, rows.saturating_sub(lines.len()));
     let about = if lines.len() > rows {
         let last = lines.len().min(open.scroll + rows);
         format!(
-            "Lines {} to {} of {}",
+            "{} to {} of {}",
             open.scroll + 1,
             count(last),
             count(lines.len())
@@ -1666,16 +1688,16 @@ fn draw_variant(app: &App, file: &File, page: &mut Page<'_>) {
     }
     let looks = file.view.look_ups();
     if let Some(fault) = &file.fault {
-        page.put(1, y, &cut(fault, page.width() - 2), FAULT);
+        page.put_up(y, free, fault, FAULT);
     } else if let Some(notice) = &app.notice {
-        page.put(1, y, &cut(notice, page.width() - 2), BOLD);
+        page.put_up(y, free, notice, BOLD);
     } else if looks.now == LookingUp::Off {
         let text = "ClinVar, frequency and names have to be looked up. l does that.";
         page.put(1, y, text, QUIET);
     } else if looks.now == LookingUp::Silent
         && let Some((text, style)) = looking_up(file, &looks)
     {
-        page.put(1, y, &cut(&text, page.width() - 2), style);
+        page.put_up(y, free, &text, style);
     }
     if file.is_gone {
         return page.keys(&gone_keys(file), "");
@@ -1683,9 +1705,9 @@ fn draw_variant(app: &App, file: &File, page: &mut Page<'_>) {
     page.keys(
         &[
             ("← →", "other variants"),
-            ("↑↓", "scroll"),
-            ("n", "note"),
             ("Esc", "back"),
+            ("n", "note"),
+            ("↑↓", "scroll"),
             ("?", "help"),
             ("q", "quit"),
         ],

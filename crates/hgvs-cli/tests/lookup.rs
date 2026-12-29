@@ -18,7 +18,7 @@ fn chunk(rows: &[Value]) -> Value {
     let mut results = rows.to_vec();
     for row in &mut results {
         if let Some(fields) = row.as_object_mut() {
-            for key in ["assembly", "canonical_set", "releases"] {
+            for key in ["assembly", "canonical_set", "releases", "not_held"] {
                 if let Some(value) = fields.remove(key) {
                     envelope[key] = value;
                 }
@@ -353,6 +353,8 @@ mod search;
 mod shell;
 #[cfg(test)]
 mod signals;
+#[cfg(test)]
+mod summary;
 #[cfg(test)]
 mod table;
 #[cfg(test)]

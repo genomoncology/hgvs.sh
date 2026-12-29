@@ -1699,7 +1699,7 @@ impl VcfStream {
             transcripts: Transcripts::Canonical,
             fields: client
                 .as_ref()
-                .map(|c| c.defaults.fields.clone())
+                .map(|c| c.defaults.named_fields())
                 .unwrap_or_default(),
             out_format: format,
             filter,

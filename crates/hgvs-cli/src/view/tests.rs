@@ -482,7 +482,7 @@ fn keys_lead_through_a_long_file() {
     seen.press(KeyCode::PageUp);
     assert!(seen.marked().starts_with("chr1:49,983"));
     seen.press(KeyCode::Char('/')).write("12,345");
-    seen.assert_has(&["Go to row 12,345"]);
+    seen.assert_has(&["Go to 12,345", "A row, place or gene"]);
     seen.press(KeyCode::Enter);
     assert!(seen.marked().starts_with("chr1:12,345"));
     seen.press(KeyCode::Char('/'))
@@ -597,7 +597,7 @@ fn two_hundred_people_are_all_there() {
     let mut seen = desk.open_file(&path, 80, 24);
     seen.assert_has(&["GRCh38 · P001, one of 200 people"]);
     seen.press(KeyCode::Enter);
-    seen.assert_has(&["P001", "Lines 1 to 20 of "]);
+    seen.assert_has(&["P001", " 1 to 20 of "]);
     let mut found = std::collections::BTreeSet::new();
     for _ in 0..12 {
         found.extend(seen.lines().iter().filter_map(|line| {
@@ -707,8 +707,17 @@ fn help_names_the_keys_and_any_key_closes_it() {
         let path = desk.put("in/a.vcf", many(1));
         let mut seen = desk.open_file(&path, width, height);
         seen.press(KeyCode::Char('?'));
-        seen.assert_has(&["Keys", "the one before and after", "Say who is who"]);
-        seen.assert_has(&["Type a row’s number", "Esc back"]);
+        seen.assert_has(&["Keys", "Everything about the variant", "Go to a row"]);
+        // With one person there are no circles, and nobody to name.
+        seen.assert_lacks(&["circles", "who is who"]);
+        seen.press(KeyCode::Esc).press(KeyCode::Enter);
+        seen.press(KeyCode::Char('?'));
+        seen.assert_has(&["The variant before and after", "Esc back"]);
+        seen.assert_lacks(&["Filter", "columns", "Save"]);
+        // In a panel, its own line has all of its keys.
+        seen.press(KeyCode::Esc).press(KeyCode::Esc);
+        seen.press(KeyCode::Char('c')).press(KeyCode::Char('?'));
+        seen.assert_has(&["Columns", "Space show or hide"]);
         fs::remove_dir_all(desk.folder.join("in")).unwrap();
         let mut seen = desk.open(width, height);
         seen.press(KeyCode::Char('?'));
@@ -716,6 +725,20 @@ fn help_names_the_keys_and_any_key_closes_it() {
         seen.press(KeyCode::Esc);
         seen.assert_has(&["No folder, VCF file or table"]);
     }
+}
+
+/// Why a file can't be read stands there once, before and after Enter.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_says_so_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let desk = Desk::new();
+    let path = desk.put("a.vcf", many(1));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o0)).unwrap();
+    let mut seen = desk.open(80, 24);
+    assert_eq!(seen.text().matches("Permission denied").count(), 1);
+    seen.press(KeyCode::Enter);
+    assert_eq!(seen.text().matches("Permission denied").count(), 1);
 }
 
 /// Over a slow line, Esc and the next key can arrive as one key with Alt.

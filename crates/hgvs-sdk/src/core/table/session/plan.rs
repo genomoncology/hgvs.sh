@@ -30,15 +30,23 @@ struct OfTable {
     assembly: Option<String>,
 }
 
-/// Each by its heading, its number or its letter.
+/// Each by its heading, its number or its letter, or by its place.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 struct OfColumns {
-    gene: Option<String>,
-    transcript: Option<String>,
-    dna: Option<String>,
-    protein: Option<String>,
-    class: Option<String>,
+    gene: Option<OfColumn>,
+    transcript: Option<OfColumn>,
+    dna: Option<OfColumn>,
+    protein: Option<OfColumn>,
+    class: Option<OfColumn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+enum OfColumn {
+    /// Its number, counted from 1. No heading is taken for one.
+    Place(usize),
+    Name(String),
 }
 
 pub(super) fn check_build(build: &str) -> Result<(), Fault> {
@@ -60,15 +68,22 @@ impl Choices {
             if let Some(build) = &of.assembly {
                 check_build(build)?;
             }
-            let columns = of.columns;
+            let mut places = BTreeMap::new();
+            let mut name = |of: Use, column: Option<OfColumn>| match column? {
+                OfColumn::Name(name) => Some(name),
+                OfColumn::Place(number) => {
+                    places.insert(of, number);
+                    None
+                }
+            };
             let columns = Choice {
-                gene: columns.gene,
-                transcript: columns.transcript,
-                dna: columns.dna,
-                protein: columns.protein,
-                class: columns.class,
+                gene: name(Use::Gene, of.columns.gene),
+                transcript: name(Use::Transcript, of.columns.transcript),
+                dna: name(Use::Dna, of.columns.dna),
+                protein: name(Use::Protein, of.columns.protein),
+                class: name(Use::Class, of.columns.class),
                 header_row: of.header_row,
-                ..Choice::default()
+                places,
             };
             let wish = Wish {
                 columns,
@@ -179,10 +194,9 @@ pub struct Sent {
 #[derive(Clone, Copy, Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Later {
-    /// The most texts that can follow. It is null if only the answers can tell.
-    pub at_most: Option<usize>,
+    /// The most texts that can follow.
+    pub at_most: usize,
     pub frequencies: usize,
-    pub other_transcripts: usize,
     pub other_build: usize,
 }
 
@@ -201,6 +215,58 @@ pub struct Plan<'a> {
     /// Why our columns have no room in the sheet. The table can still be saved as text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub no_room: Option<Fault>,
+}
+
+/// One of the texts counted by the question, on the build where it will be asked.
+#[derive(Debug, Serialize)]
+pub struct Pending<'a> {
+    pub assembly: &'a str,
+    pub text: &'a str,
+}
+
+/// What to say to a person before anything is sent, and whether anything is left to ask.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Question {
+    /// Whether nothing at all is left to ask.
+    pub is_done: bool,
+    /// How many variants go out first. What failed goes again.
+    pub texts: usize,
+    /// What goes to the service, and what can follow.
+    pub says: Vec<String>,
+    /// A name that is in the first sentence, as an example.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub such_as: Option<String>,
+    pub tables: Vec<AboutColumns>,
+}
+
+/// What a person has to know about the columns of one table.
+#[derive(Debug, Serialize)]
+pub struct AboutColumns {
+    /// What each column is called, by its number.
+    pub called: BTreeMap<usize, String>,
+    /// Some columns, and what becomes of them.
+    pub stays: Vec<(String, String)>,
+}
+
+impl Question {
+    pub(super) fn new(plan: &Plan<'_>, is_done: bool, to: &str) -> Self {
+        let sent = &plan.to_send;
+        let is_asked = !is_done && plan.fault.is_none();
+        let example = sent.names.first();
+        let example = example.or(sent.next.as_ref().map(|(_, name)| name));
+        let tables = plan.tables.iter().map(|table| AboutColumns {
+            called: table.names(),
+            stays: table.stays(),
+        });
+        Self {
+            is_done,
+            texts: sent.texts,
+            says: if is_asked { plan.says(to) } else { Vec::new() },
+            such_as: example.filter(|_| is_asked).cloned(),
+            tables: tables.collect(),
+        }
+    }
 }
 
 /// How a person finds a column: by its number, or in a workbook by its letters.
@@ -261,7 +327,6 @@ fn one_table<'a>(sheet: &'a Sheet, taken: Taken<'a>, is_book: bool) -> OneTable<
 impl From<ToSend> for Sent {
     fn from(all: ToSend) -> Self {
         let later = all.later;
-        let is_known = later.other_transcripts == 0;
         Self {
             names: Vec::new(),
             next: None,
@@ -271,9 +336,8 @@ impl From<ToSend> for Sent {
             changes: all.changes,
             places: all.places,
             later: Later {
-                at_most: is_known.then_some(later.frequencies + later.other_build),
+                at_most: later.at_most(),
                 frequencies: later.frequencies,
-                other_transcripts: later.other_transcripts,
                 other_build: later.other_build,
             },
         }

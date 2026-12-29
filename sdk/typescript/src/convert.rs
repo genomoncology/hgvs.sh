@@ -156,6 +156,7 @@ fn clin_var_to_js<'a>(cx: &mut Cx<'a>, clinvar: ClinVar) -> JsResult<'a, JsObjec
             (only_together, as_haplotype, listed_by_name)
         }
         ClinVar::Empty {
+            at_place,
             only_together,
             as_haplotype,
             listed_by_name,
@@ -163,6 +164,10 @@ fn clin_var_to_js<'a>(cx: &mut Cx<'a>, clinvar: ClinVar) -> JsResult<'a, JsObjec
             ..
         } => {
             obj = part(cx, more)?;
+            if let Some(found) = at_place {
+                let found = at_place_to_js(cx, *found)?;
+                obj.set(cx, "atPlace", found)?;
+            }
             let status = cx.string("no_match");
             obj.set(cx, "status", status)?;
             (only_together, as_haplotype, listed_by_name)

@@ -1916,7 +1916,7 @@ test("one-call annotate reads the shared records and exposes chosenVersion and a
           r12[0].clinvar?.records?.[0]?.classifications?.map((c) => [c.kind, c.text]),
           [
             ["germline", "Conflicting classifications of pathogenicity"],
-            ["somatic", "Tier I - Strong"],
+            ["somatic_clinical_impact", "Tier I - Strong"],
             ["oncogenicity", "Oncogenic"],
           ],
         );

@@ -6,6 +6,16 @@ use super::{BatchItem, Problem};
 /// How many inputs to send at once, before the service has said how many it takes.
 pub const FIRST_BATCH: usize = 25;
 
+/// How many requests may be open at once with so many inputs in each. Fuller ones need fewer at once,
+/// and more would crowd out the service's other callers.
+pub fn open_requests(inputs: usize) -> usize {
+    match inputs {
+        ..=100 => 4,
+        101..500 => 3,
+        _ => 2,
+    }
+}
+
 /// Limits on all the answers of one request together, so a smaller request gets further.
 const SHARED_ROOM: [&str; 2] = ["max_reply_bytes", "max_request_ms"];
 

@@ -459,7 +459,7 @@ fn a_name_that_clinvar_lists_for_another_variant_says_so() {
     assert!(!of(3).1.contains("ClinVar"), "{}", of(3).1);
 }
 
-/// No service sends sentences about its reading yet, so they are added by hand to recorded replies.
+/// The sentences are put into recorded replies by hand, in place of the service's own.
 #[test]
 fn the_services_sentences_about_the_reading_stand_in_the_note_and_change_no_status() {
     let service = |call: &Call| {
@@ -496,46 +496,76 @@ fn the_services_sentences_about_the_reading_stand_in_the_note_and_change_no_stat
         notes[0].contains(said) && notes[0].ends_with(" Check which one the table means."),
         "{notes:?}"
     );
-    assert_eq!(notes[0].replace(&format!("{said} "), ""), ours[0]);
+    let own = "We left out the reference bases because the position already identifies them.";
+    assert_eq!(notes[0].replace(said, own), ours[0]);
 }
 
-/// SSPN and SERPINC1: the same two names fit on another transcript of the gene, at another place.
-/// PTEN's fits another place too, and ClinVar knows only the usual one, which doesn't settle it. APC's
-/// other place isn't on the transcript that the name was meant on.
+/// Gene, DNA and protein change of rows whose transcript nobody names. PTEN's and APC's fit another
+/// place too, but ClinVar doesn't list that one, so the service doesn't count it.
+const NO_TRANSCRIPT: &str = "Gene\tcDNA\tProtein\nSSPN\tc.166C>G\tp.(Leu56Val)\nBRCA1\tc.1573G>A\tp.(Val525Ile)\nAPC\tc.3682C>T\t\nKRAS\tc.34G>A\tp.Gly12Ser\nPTEN\tc.560A>G\tp.(Asp187Gly)\nAPC\tc.5898T>G\tp.(Asn1966Lys)\n";
+
 #[test]
-fn a_name_that_fits_two_transcripts_is_checked() {
-    let typed = "Gene\tcDNA\tProtein\nSSPN\tc.166C>G\tp.(Leu56Val)\nSERPINC1\tc.914C>T\tp.(Pro305Leu)\nKRAS\tc.34G>A\tp.Gly12Ser\nPTEN\tc.560A>G\tp.(Asp187Gly)\nAPC\tc.5898T>G\tp.(Asn1966Lys)\n";
-    let found = answered(&[], typed);
-    let status: Vec<_> = found
-        .iter()
-        .map(|row| row["hgvs_status"].as_str())
-        .collect();
-    assert_eq!(status, ["check", "check", "ok", "check", "check"]);
-    assert!(
-        found[0]["hgvs_note"].contains("fits another place"),
-        "{}",
-        found[0]["hgvs_note"]
-    );
-    assert!(
-        found[3]["hgvs_note"].contains("ClinVar knows only the place in this row"),
-        "{}",
-        found[3]["hgvs_note"]
-    );
+fn a_name_that_fits_another_place_is_checked() {
+    let found = answered(&[], NO_TRANSCRIPT);
+    let status = found.iter().map(|row| row["hgvs_status"].as_str());
+    let status: Vec<_> = status.collect();
+    assert_eq!(status, ["check", "check", "check", "ok", "ok", "ok"]);
+    let way_on = "Look up which transcript the table counts on.";
+    for (row, note) in [
+        "On NM_001135823.1 the same name fits another place, which ClinVar lists as Uncertain significance.",
+        "On NM_001408508.1 the same name fits another place, which ClinVar lists as Conflicting classifications of pathogenicity. There is 1 more such place.",
+        "On NM_001354899.2 the same name fits another place, which ClinVar lists as Pathogenic. There are 4 more such places.",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let said = &found[row]["hgvs_note"];
+        // The service's own sentences say the same once more.
+        assert!(said.ends_with(&format!("{note} {way_on}")), "{said}");
+    }
+    assert_eq!(found[1]["hgvs_g"], "NC_000017.11:g.43093958C>T");
+    for row in &found[3..] {
+        assert!(!row["hgvs_note"].contains("another place"), "{row:?}");
+    }
+}
+
+/// The service compares, so no name goes out on a transcript that the table doesn't have.
+#[test]
+fn no_name_is_asked_on_another_transcript() {
+    let (out, calls) = ask(recorded, &["-"], NO_TRANSCRIPT.as_bytes());
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let paths: Vec<_> = calls.iter().map(|call| call.path.as_str()).collect();
+    assert_eq!(paths, ["/info", "/search", "/annotate"]);
+    let names = NO_TRANSCRIPT.lines().skip(1);
+    let names: Vec<_> = names.map(|row| row.trim_end().replace('\t', " ")).collect();
+    assert_eq!(sent(&calls), names);
 }
 
 #[test]
-fn a_service_that_lists_no_transcripts_leaves_the_name_to_check() {
+fn a_service_that_did_not_compare_leaves_the_name_to_check() {
     let service = |call: &hgvs_loopback::Call| {
-        if call.path.starts_with("/gene/") {
-            let body = r#"{"status":"error","error":{"code":"not_found_route","message":"There is nothing at this address."}}"#;
-            return (404, body.to_owned(), Vec::new());
+        let (status, body, head) = recorded(call);
+        let mut body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let rows = body.get_mut("results").and_then(|rows| rows.as_array_mut());
+        for row in rows.into_iter().flatten() {
+            if let Some(read) = row.get_mut("read_as").and_then(Value::as_object_mut) {
+                read.remove("other_places");
+            }
         }
-        recorded(call)
+        (status, body.to_string(), head)
     };
-    let typed = "Gene\tcDNA\tProtein\nKRAS\tc.34G>A\tp.Gly12Ser\n";
+    let typed =
+        "Gene\tcDNA\tProtein\nKRAS\tc.34G>A\tp.Gly12Ser\nKRAS\tNM_004985.5:c.34G>A\tp.(Gly12Ser)\n";
     let (out, _) = ask(service, &["-"], typed.as_bytes());
     let found = rows(&out, '\t');
     assert_eq!(found[0]["hgvs_status"], "check", "{}", text(&out.stderr));
+    let note = "The service doesn't say whether the same name fits another place on another transcript of the gene, so look up which one the table counts on.";
+    assert!(found[0]["hgvs_note"].ends_with(note), "{:?}", found[0]);
+    // This one names its transcript.
+    assert_eq!(
+        (&*found[1]["hgvs_status"], &*found[1]["hgvs_note"]),
+        ("ok", "")
+    );
 }
 
 #[test]

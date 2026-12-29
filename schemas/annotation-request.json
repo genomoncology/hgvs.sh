@@ -9,7 +9,7 @@
       "type": "string"
     },
     "fields": {
-      "description": "Reply paths to return, e.g. `names`, `clinvar`, `names.protein.hgvs_p`.",
+      "description": "Reply paths to return, e.g. `summary`, `names`, `clinvar`, `names.protein.hgvs_p`. Without them the service decides: the summary, the names and ClinVar.",
       "type": "array",
       "items": {
         "type": "string"
@@ -28,8 +28,7 @@
   "additionalProperties": false,
   "required": [
     "variant",
-    "transcripts",
-    "fields"
+    "transcripts"
   ],
   "$defs": {
     "Transcripts": {

@@ -2,6 +2,7 @@
 
 use super::super::draw::{BOLD, DOUBT, FAULT, PLAIN, Page, QUIET, wrap};
 use super::super::line::Line;
+use super::super::saving::end_of;
 use hgvs_sh::{shown_path, table::session::words};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
@@ -132,7 +133,7 @@ pub(super) fn draw(
     let folder = to.parent().unwrap_or(Path::new(""));
     let real = folder.canonicalize();
     let folder = shown_path(real.as_deref().unwrap_or(folder));
-    says.push((format!("In {folder}"), QUIET));
+    says.push((format!("In {}", end_of(&folder, wide - 3)), QUIET));
     let (mut y, last) = (4, page.room().height.saturating_sub(1));
     for (text, style) in says {
         for line in wrap(&text, wide) {

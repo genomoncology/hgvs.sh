@@ -742,5 +742,29 @@
     "request": {"variant": "BRCA2 6174delT"},
     "path": ["clinvar", "records", 0, "added_later"],
     "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_summary",
+    "operation": "annotate",
+    "fixture": "annotate/summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "path": ["summary", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_summary_open",
+    "operation": "annotate",
+    "fixture": "annotate/summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "path": ["summary", 0, "open", "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
+  },
+  {
+    "name": "annotate_not_held",
+    "operation": "annotate",
+    "fixture": "annotate/summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "path": ["not_held", 0, "added_later"],
+    "value": {"added": ["later", {"depth": 2, "missing": null}]}
   }
 ]

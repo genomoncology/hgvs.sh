@@ -83,6 +83,16 @@ def test_allele_warnings_in_rows_and_json_lines(service):
         assert [row.alts[0].warnings for row in stream] == case["values"]["warnings"]
 
 
+def test_two_hits_share_pc(monkeypatch):
+    with LoopbackServer(handler=replies(FILES / "pc.json")) as server:
+        monkeypatch.setenv("HGVS_URL", server.url)
+        with hgvs.open_vcf(FILES / "pc.vcf") as v:
+            rows = v.rows(filter="two_hits", columns=["row"])
+            assert [[p["gene"] for p in row["partners"]] for row in rows] == [["PC"], ["PC"]]
+        with hgvs.stream_vcf(FILES / "pc.vcf", filter="two_hits") as stream:
+            assert [[p.gene for p in row.alts[0].partners] for row in stream] == [["PC"], ["PC"]]
+
+
 def test_two_hits_distinguishes_no_and_unknown(monkeypatch):
     q = CASES["twoHits"]
     path = FILES / q["file"]

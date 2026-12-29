@@ -5,7 +5,6 @@ use crate::{
     BatchItem, Problem, SearchBatchRequest, SearchBatchResponse, SearchRequest, SearchResponse,
     SearchResult, ValidationIssue, ValidationResult,
     core::search::{WireSearchBatchRequest, WireSearchRequest},
-    table::GeneReply,
 };
 
 /// What the caller types to search, to annotate, to get a protein change, to list a gene, and to
@@ -150,27 +149,6 @@ impl Client {
         }
         answer.result.input = request.variant;
         Ok(answer)
-    }
-
-    /// The accessions of all transcripts that the service has of a gene, every version of each. None
-    /// if it doesn't know the gene, or is from before it listed them.
-    pub fn gene_transcripts(
-        &self,
-        gene: &str,
-        assembly: &str,
-    ) -> Result<Option<Vec<String>>, Failure> {
-        let is_symbol =
-            |sign: char| sign.is_ascii_alphanumeric() || matches!(sign, '-' | '_' | '.');
-        if gene.is_empty() || !gene.chars().all(is_symbol) {
-            return Ok(None);
-        }
-        let assembly = self.resolve_assembly(Some(assembly))?;
-        let valid = |reply: &GeneReply| reply.is_on(assembly);
-        match self.get_gene(gene, "", assembly, valid) {
-            Ok(reply) => Ok(Some(reply.into_accessions())),
-            Err(failure) if failure.status() == Some(404) => Ok(None),
-            Err(failure) => Err(failure),
-        }
     }
 
     /// Search in order. A name that can't be read has its refusal in its place.

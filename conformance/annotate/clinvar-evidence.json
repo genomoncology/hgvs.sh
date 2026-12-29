@@ -14,7 +14,7 @@
           {
             "accession": "RCV006254709",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Medulloblastoma WNT activated"
@@ -23,7 +23,7 @@
           {
             "accession": "RCV006254710",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Medulloblastoma SHH activated and TP53 wild-type"
@@ -32,7 +32,7 @@
           {
             "accession": "RCV006254711",
             "kinds": [
-              "somatic"
+              "somatic_clinical_impact"
             ],
             "names": [
               "Giant cell glioblastoma"
@@ -44,7 +44,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -62,7 +62,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier II - Potential",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",
@@ -80,7 +80,7 @@
             "submitter": "Institute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital",
             "classifications": [
               {
-                "kind": "somatic",
+                "kind": "somatic_clinical_impact",
                 "text": "Tier I - Strong",
                 "review_status": "criteria provided, single submitter",
                 "assertion_type": "diagnostic",

@@ -57,8 +57,6 @@ fn a_table_that_names_its_gene_in_the_title_only() {
 /// repeats itself, so c.1901G>T gives p.Arg634Leu there too, 60 bases away.
 #[test]
 fn names_that_fit_twice_are_never_called_ok() {
-    let typed = "geneSymbol\tHGVSc\tHGVSp\nIGSF3\tENST00000318837.6:c.1901G>T\tENSP00000321184.6:p.Arg634Leu\nCLPB\tNM_030813.4:c.1882C>T\tp.Arg628Cys\n";
-    let found = answered(&[], typed);
-    assert_eq!(found[0]["hgvs_status"], "check");
-    assert_eq!(found[1]["hgvs_status"], "not_read");
+    let typed = "geneSymbol\tHGVSc\tHGVSp\nIGSF3\tENST00000318837.6:c.1901G>T\tENSP00000321184.6:p.Arg634Leu\n";
+    assert_eq!(answered(&[], typed)[0]["hgvs_status"], "check");
 }

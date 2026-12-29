@@ -142,6 +142,20 @@ hgvs_annotate <- function(
   .hgvs_number_rows(.hgvs_await_and_finish(res))
 }
 
+hgvs_open_line <- function(answer, line, client = NULL) {
+  summary <- if (is.data.frame(answer) && nrow(answer) == 1L) answer[["summary"]][[1L]]
+  if (is.null(summary)) {
+    .hgvs_stop_config("invalid_input", "answer must be one row of hgvs_annotate() with a summary.")
+  }
+  if (!is.numeric(line) || length(line) != 1L || !(line %in% seq_len(nrow(summary)))) {
+    .hgvs_stop_config("invalid_input", "line must be the number of a row in answer$summary[[1]].")
+  }
+  ptr <- .hgvs_check_client_ptr(.hgvs_resolve_client(client))
+  opts <- c(list(variant = answer$input, assembly = answer$assembly), summary$open[[line]])
+  res <- .Call(savvy_hgvs_native_open_line__impl, ptr, opts)
+  .hgvs_number_rows(.hgvs_await_and_finish(res))
+}
+
 .hgvs_pick_canonical <- function(tbl) {
   if (!is.data.frame(tbl) || !("canonical" %in% names(tbl))) {
     return(NULL)

@@ -806,7 +806,7 @@
          "review_status": "criteria provided, conflicting classifications"
         },
         {
-         "kind": "somatic",
+         "kind": "somatic_clinical_impact",
          "text": "Tier I - Strong",
          "review_status": "criteria provided, multiple submitters",
          "statements": [
@@ -2094,7 +2094,7 @@
           "review_status": "criteria provided, conflicting classifications"
          },
          {
-          "kind": "somatic",
+          "kind": "somatic_clinical_impact",
           "text": "Tier I - Strong",
           "review_status": "criteria provided, multiple submitters",
           "statements": [
@@ -2184,7 +2184,7 @@
           "review_status": "criteria provided, conflicting classifications"
          },
          {
-          "kind": "somatic",
+          "kind": "somatic_clinical_impact",
           "text": "Tier I - Strong",
           "review_status": "criteria provided, multiple submitters",
           "statements": [
@@ -2273,7 +2273,7 @@
           "review_status": "criteria provided, conflicting classifications"
          },
          {
-          "kind": "somatic",
+          "kind": "somatic_clinical_impact",
           "text": "Tier I - Strong",
           "review_status": "criteria provided, multiple submitters",
           "statements": [

@@ -18,7 +18,7 @@ fn records() -> Value {
             "classifications": [
                 {"kind": "germline", "text": "one; two", "review_status": "criteria provided"},
                 {"kind": "oncogenicity", "text": null},
-                {"kind": "somatic", "text": "three"}
+                {"kind": "somatic_clinical_impact", "text": "three"}
             ]
         },
         {"variant_id": 125, "classifications": []}
@@ -198,7 +198,7 @@ fn terminal_escapes_controls_and_json_preserves_text() {
         text,
         concat!(
             "ClinVar example\n",
-            "test\tClinVar 123\t[germ\\u{1b}[31mline: \"line\\n\\u{1b}[2J\\u{9b}\" (\"criteria provided\"), oncogenicity: null, somatic: \"three\"]\n",
+            "test\tClinVar 123\t[germ\\u{1b}[31mline: \"line\\n\\u{1b}[2J\\u{9b}\" (\"criteria provided\"), oncogenicity: null, somatic_clinical_impact: \"three\"]\n",
             "test\tClinVar 125\t[]\n",
         )
     );

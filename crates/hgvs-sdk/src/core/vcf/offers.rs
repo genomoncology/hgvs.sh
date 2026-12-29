@@ -5,7 +5,7 @@ use super::super::filter::{
 };
 use super::columns::COLUMNS;
 use super::in_file::grouped;
-use super::present::label;
+use super::present::{COMMON, label};
 use super::session::Choices;
 use super::sort::fault;
 use super::{Column, FamilyWord, People, Role, read_filter};
@@ -138,7 +138,7 @@ impl<'a> Typing<'a> {
         let word = self.word.to_lowercase();
         let starts = |offer: &Offer| offer.text.to_lowercase().starts_with(&word);
         let mut list = match self.next.wants {
-            Wants::Field => fields(&word, people, has_samples),
+            Wants::Field => fields(&word, people, has_samples, self.looks_up),
             Wants::Test(field, _) if !self.is_closed() => tests(field, choices),
             // A sign such as < takes nothing but a number.
             Wants::Value(field, _) if !self.is_closed() && field.kind != Kind::Number => {
@@ -174,9 +174,9 @@ impl<'a> Typing<'a> {
     }
 }
 
-/// The fields with this word in their names, those first that start with it. What only a lookup knows
-/// comes last.
-fn fields(word: &str, people: &People, has_samples: bool) -> Vec<Offer> {
+/// The fields with this word in their names, those first that start with it, and before any letter
+/// those that matter most. What only a lookup knows comes last if there is none.
+fn fields(word: &str, people: &People, has_samples: bool, has_look_ups: bool) -> Vec<Offer> {
     let has = |role| people.get(role).is_some();
     let is_family = [Role::Child, Role::Father, Role::Mother]
         .into_iter()
@@ -197,8 +197,10 @@ fn fields(word: &str, people: &People, has_samples: bool) -> Vec<Offer> {
         let meaning = field.meaning.trim_start_matches("Looked up. ");
         let says = meaning.split_inclusive(". ").next().unwrap_or(meaning);
         let looks_up = field.id.reply_field().is_some();
+        let mut common = ["rare"].iter().chain(COMMON);
+        let place = common.position(|one| word.is_empty() && *one == name);
         found.push((
-            (looks_up, rank),
+            (looks_up && !has_look_ups, rank, place.unwrap_or(usize::MAX)),
             Offer {
                 looks_up,
                 ..Offer::new(name, says.trim_end())
@@ -229,7 +231,7 @@ fn fields(word: &str, people: &People, has_samples: bool) -> Vec<Offer> {
         ("(", "Starts a group of conditions"),
     ];
     let words = words.into_iter().filter(|(text, _)| text.starts_with(word));
-    found.extend(words.map(|(text, says)| ((false, 4), Offer::new(text, says))));
+    found.extend(words.map(|(text, says)| ((false, 4, 0), Offer::new(text, says))));
     found.sort_by_key(|(rank, _)| *rank);
     found.into_iter().map(|(_, offer)| offer).collect()
 }
@@ -347,6 +349,20 @@ mod tests {
             before = before + word + " ";
         }
         assert_eq!(offered(&before), ["and", "or"]);
+    }
+
+    /// Before any letter those come first that matter most, and without look-ups those that work.
+    #[test]
+    fn offers_first_what_matters_most() {
+        assert_eq!(
+            offered("")[..5],
+            ["genotype", "depth", "quality", "pass", "filter"]
+        );
+        let typing = Typing::of("pass and ").unwrap().with_look_ups();
+        let list = typing.offers(&People::default(), true, None).list;
+        let list: Vec<_> = list.into_iter().map(|offer| offer.text).collect();
+        assert_eq!(list[..2], ["rare", "clinvar"]);
+        assert_eq!(list[1..8], *super::COMMON);
     }
 
     #[test]

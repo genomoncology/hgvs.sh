@@ -2,9 +2,9 @@
 
 use super::tumor::ClinVarStatement;
 use super::{
-    AsHaplotype, Gnomad, ListedByName, NameNote, NoMatch, OnlyTogether, Problem, Region,
-    SameNumber, SomaticOnly, Strand, Success, defaults, info::known_releases, object, objects,
-    optional, together::is_safe, transcripts::versioned,
+    AsHaplotype, AtPlace, Gnomad, ListedByName, NameNote, NoMatch, NotHeld, OnlyTogether, Problem,
+    Region, SameNumber, SomaticOnly, Strand, Success, SummaryLine, defaults, info::known_releases,
+    object, objects, optional, together::is_safe, transcripts::versioned,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -17,6 +17,9 @@ use std::{
 
 /// Valid field paths accepted in annotation requests and configuration.
 pub const VALID_FIELDS: &[&str] = &[
+    SUMMARY,
+    "hgvs_g",
+    "address",
     "names",
     "names.transcript",
     "names.catalog",
@@ -70,6 +73,8 @@ pub(super) fn is_part(name: &str) -> bool {
     PARTS.contains(&name)
 }
 
+/// What the variant's page says at a glance. No build lists it, because it reads every source.
+const SUMMARY: &str = "summary";
 const CONDITIONS: &str = "clinvar.records.conditions";
 const SUBMISSIONS: &str = "clinvar.records.submissions";
 
@@ -354,8 +359,10 @@ pub(crate) struct WireAnnotationRequest<'a> {
     pub(crate) assembly: Option<&'a str>,
     /// Transcript scope: canonical, all, or specific accessions.
     pub(crate) transcripts: &'a Transcripts,
-    /// Reply paths to return, e.g. `names`, `clinvar`, `names.protein.hgvs_p`.
-    pub(crate) fields: &'a [String],
+    /// Reply paths to return, e.g. `summary`, `names`, `clinvar`, `names.protein.hgvs_p`. Without them the service decides: the summary, the names and ClinVar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "Vec<String>")]
+    pub(crate) fields: Option<&'a [String]>,
 }
 
 /// A single POST /annotate selection.
@@ -392,7 +399,8 @@ impl AnnotationRequest {
         self
     }
 
-    /// Override the requested reply field paths (for example `["names", "clinvar"]`).
+    /// Override the requested reply field paths (for example `["names", "clinvar"]`). Without them
+    /// the answer also has the [`summary`](AnnotationResult::summary), if the service has one.
     pub fn fields<I>(mut self, fields: I) -> Self
     where
         I: IntoIterator,
@@ -401,6 +409,8 @@ impl AnnotationRequest {
         self.fields = Some(fields.into_iter().map(|f| f.as_ref().to_owned()).collect());
         self
     }
+
+    fields_if_named!();
 }
 
 single_request_from!(AnnotationRequest);
@@ -408,13 +418,11 @@ delegate_schema!(AnnotationRequest => WireAnnotationRequest);
 
 impl Serialize for AnnotationRequest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let default_fields: Vec<String> =
-            defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
         WireAnnotationRequest {
             variant: self.variant.trim(),
             assembly: self.assembly.as_deref(),
             transcripts: &self.transcripts,
-            fields: self.fields.as_deref().unwrap_or(&default_fields),
+            fields: self.fields.as_deref(),
         }
         .serialize(serializer)
     }
@@ -484,6 +492,8 @@ where
         self.fields = Some(fields.into_iter().map(|f| f.as_ref().to_owned()).collect());
         self
     }
+
+    fields_if_named!();
 }
 
 batch_request_from!(BatchRequest);
@@ -491,8 +501,7 @@ delegate_schema!(batch BatchRequest => WireBatchRequest);
 
 impl Serialize for BatchRequest<Vec<String>> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let default_fields: Vec<String> =
-            defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect();
+        let default_fields = defaults::fields();
         WireBatchRequest {
             variants: &self.variants,
             assembly: self.assembly.as_deref(),
@@ -748,6 +757,16 @@ pub struct TranscriptName {
 }
 
 impl TranscriptName {
+    /// The symbol on this transcript and the current one, when the service supplies it.
+    pub(super) fn gene_names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.gene.as_str()).chain(self.gene_today.as_deref())
+    }
+
+    pub(super) fn has_gene(&self, gene: &str) -> bool {
+        self.gene_names()
+            .any(|name| name.eq_ignore_ascii_case(gene))
+    }
+
     fn keep_only(&mut self, fields: &[String]) {
         let unless = |path: &str| !wants_path(fields, path);
         if unless("names.from_splice_site")
@@ -857,7 +876,8 @@ impl TranscriptName {
 /// One ClinVar classification entry. Always carries `kind` and `text`; `review_status` appears only when requested and present.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClinVarClassification {
-    /// Classification kind as sent by the service, e.g. `germline`. Always present inside a classification.
+    /// Classification kind, e.g. `germline`, `somatic_clinical_impact` or `oncogenicity`.
+    #[serde(deserialize_with = "super::tumor::kind")]
     pub kind: String,
     /// Classification text as sent by the service, or `null` when missing. Always present inside a classification.
     #[serde(deserialize_with = "classification_text")]
@@ -888,7 +908,7 @@ pub struct ClinVarClassification {
     )]
     #[schemars(with = "String", length(min = 1))]
     pub clinical_significance: Option<String>,
-    /// What the submissions behind a tumor tier are about. Only a `somatic` summary has it, and
+    /// What the submissions behind a tumor tier are about. Only a `somatic_clinical_impact` summary has it, and
     /// only from a service that says so. See [`ClinVarClassification::about`].
     #[serde(
         default,
@@ -909,6 +929,7 @@ pub struct ClinVarCondition {
     #[schemars(length(min = 1))]
     pub accession: String,
     /// Classification kinds that the variant has for this condition, e.g. `germline`.
+    #[serde(deserialize_with = "super::tumor::kinds")]
     pub kinds: Vec<String>,
     /// Condition names as ClinVar writes them.
     pub names: Vec<String>,
@@ -1072,6 +1093,10 @@ pub enum ClinVar {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[schemars(with = "AsHaplotype", default)]
         as_haplotype: Option<Box<AsHaplotype>>,
+        /// Why the record at this genomic place may describe another change.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "AtPlace", default)]
+        at_place: Option<Box<AtPlace>>,
         /// Records that ClinVar lists under a name of the variant.
         #[serde(skip_serializing_if = "Vec::is_empty")]
         #[schemars(length(min = 1), default)]
@@ -1121,14 +1146,22 @@ impl<'de> Deserialize<'de> for ClinVar {
                 only_together,
                 as_haplotype,
                 listed_by_name,
-                more,
-            } => Ok(Self::Empty {
-                status,
-                only_together,
-                as_haplotype,
-                listed_by_name,
-                more,
-            }),
+                mut more,
+            } => {
+                let at_place = more
+                    .remove("at_place")
+                    .map(object)
+                    .transpose()
+                    .map_err(de::Error::custom)?;
+                Ok(Self::Empty {
+                    status,
+                    only_together,
+                    as_haplotype,
+                    listed_by_name,
+                    at_place,
+                    more,
+                })
+            }
             _ => Err(de::Error::custom("expected either records or a status")),
         }
     }
@@ -1214,6 +1247,14 @@ flat_result_and_batch! {
         /// Data releases keyed by part (`names`, `clinvar`, `gnomad`). Always present.
         #[serde(deserialize_with = "known_releases")]
         releases: BTreeMap<String, String>,
+        /// What the service doesn't have, so nobody looked for it. Comes with a `summary`.
+        #[serde(
+            default,
+            deserialize_with = "optional_objects",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[schemars(with = "Vec<NotHeld>")]
+        not_held: Option<Vec<NotHeld>>,
     },
     row {
         /// Variant as submitted. Always present.
@@ -1224,6 +1265,22 @@ flat_result_and_batch! {
         #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "String")]
         address: Option<String>,
+        /// What the variant's page says at a glance, one line for each kind of evidence. A single variant has it unless the request names its `fields` or all transcripts. A list has it when `summary` is requested. Missing from an older service.
+        #[serde(
+            default,
+            deserialize_with = "optional_objects",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[schemars(with = "Vec<SummaryLine>")]
+        summary: Option<Vec<SummaryLine>>,
+        /// The sources that were searched without finding anything. Comes with a `summary`. One that couldn't tell has a line there instead.
+        #[serde(
+            default,
+            deserialize_with = "optional_objects",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[schemars(with = "Vec<SummaryLine>")]
+        nothing_found: Option<Vec<SummaryLine>>,
         /// Transcript placements. Present when any `names` path is requested.
         #[serde(
             default,
@@ -1281,7 +1338,7 @@ flat_result_and_batch! {
 
 fn check_requested_transcripts(transcripts: &Transcripts, rows: &[TranscriptName]) -> bool {
     let Transcripts::List(asked) = transcripts else {
-        return rows.iter().is_sorted_by_key(|row| !row.canonical);
+        return true;
     };
     let mut expected: Vec<&str> = Vec::with_capacity(asked.len());
     for acc in asked {
@@ -1311,6 +1368,17 @@ pub(super) fn check_row(
         || row.clinvar.is_some() != want_clinvar
         || row.gnomad.is_some() != wants_path(fields, "gnomad")
     {
+        return false;
+    }
+    let lines = || [&row.summary, &row.nothing_found].into_iter().flatten();
+    if wants_path(fields, SUMMARY) {
+        if row.summary.is_none()
+            || !lines().flatten().all(SummaryLine::is_valid)
+            || !row.not_held.iter().flatten().all(NotHeld::is_valid)
+        {
+            return false;
+        }
+    } else if lines().next().is_some() || row.not_held.is_some() {
         return false;
     }
     if !want_names && row.genes_without_canonical.is_some() {
@@ -1354,11 +1422,13 @@ pub(super) fn check_envelope_meta(
     has_ok: bool,
 ) -> bool {
     let want_names = wants_path(fields, "names");
+    // A summary reads every source that the build has.
+    let may_come = |part: &str| wants_path(fields, part) || wants_path(fields, SUMMARY);
     assembly == expected_assembly
         && canonical_set.is_none_or(|s| want_names && !s.trim().is_empty())
-        && releases.iter().all(|(part, release)| {
-            !is_part(part) || wants_path(fields, part) && !release.trim().is_empty()
-        })
+        && releases
+            .iter()
+            .all(|(part, release)| !is_part(part) || may_come(part) && !release.trim().is_empty())
         && (!has_ok
             || PARTS
                 .into_iter()
@@ -1366,11 +1436,42 @@ pub(super) fn check_envelope_meta(
 }
 
 impl AnnotationResult {
+    native_only! {
+        /// Without a field selection, validate each part the service chose as a full part.
+        pub(crate) fn returned_fields(&self) -> Vec<String> {
+            let mut fields = Vec::new();
+            for (field, present) in [
+                ("names", self.names.is_some()),
+                ("clinvar", self.clinvar.is_some()),
+                ("gnomad", self.gnomad.is_some()),
+                (SUMMARY, self.summary.is_some()),
+            ] {
+                if present {
+                    fields.push(field.to_owned());
+                }
+            }
+            if let Some(ClinVar::Records { records, .. }) = &self.clinvar {
+                if records.iter().any(|record| record.conditions.is_some()) {
+                    fields.push(CONDITIONS.to_owned());
+                }
+                if records.iter().any(|record| record.submissions.is_some()) {
+                    fields.push(SUBMISSIONS.to_owned());
+                }
+            }
+            fields
+        }
+    }
+
     /// Drop what a request for `fields` alone would not have returned.
     pub fn keep_only(&mut self, fields: &[String]) {
         let wants = |path: &str| wants_path(fields, path);
-        self.releases
-            .retain(|part, _| !is_part(part) || wants(part));
+        if !wants(SUMMARY) {
+            self.releases
+                .retain(|part, _| !is_part(part) || wants(part));
+            self.summary = None;
+            self.nothing_found = None;
+            self.not_held = None;
+        }
         if !wants("clinvar") {
             self.clinvar = None;
         }

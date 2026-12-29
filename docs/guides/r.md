@@ -95,14 +95,30 @@ cat(answer$releases, sep = "\n")
 
 ```text
 BRAF NP_004324.2:p.(Val600Glu)
-germline:Conflicting classifications of pathogenicity&somatic:Tier I - Strong&oncogenicity:Oncogenic
+germline:Conflicting classifications of pathogenicity&somatic_clinical_impact:Tier I - Strong&oncogenicity:Oncogenic
 The tumor tier is for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
-clinvar=2026_May|names=2026-12-23
+clinvar=2026_May|names=UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28
 ```
 
 In a cell, `&` separates the classifications. `NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs_annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly = "GRCh37"`.
 
-For a protein change, try `found <- hgvs_search("BRAF V600E")`. You get all matching DNA changes. Candidates share an `answer` with `address` and `because`. Read `found$answer[[1]]$because` before deciding. If none stands out or the service lacks this field, you get `NULL`.
+A protein change can give several rows. Join by `row` to keep each candidate beside the right input, even after flattening.
+
+```r
+library(hgvssh)
+mine <- data.frame(variant = "BRAF V600E")
+search <- hgvs_search(mine$variant)
+found <- hgvs_flatten(search)
+joined <- cbind(mine[found$row, , drop = FALSE], found)
+cat(paste(joined$variant, joined$hgvs_c), sep = "\n")
+```
+
+```text
+BRAF V600E NM_004333.6:c.1799T>A
+BRAF V600E NM_004333.6:c.1799_1800delinsAA
+```
+
+Candidates share an `answer` with `address` and `because`. Read `search$answer[[1]]$because` before deciding. If none stands out or the service lacks this field, you get `NULL`.
 
 ## Add the answers to your own data frame
 
@@ -142,10 +158,10 @@ print(mine[, c("gene", "clinvar", "pathogenic", "problem")])
 ```
 
 - **Only `problem` tells you that a variant was refused.** A good row can lack a protein.
-- **In `clinvar`, `NA` means refused and `""` means no record of this change alone.** Check `clinvar_status` for a haplotype. Its classification applies only to the combination.
+- **In `clinvar`, `NA` means refused and `""` means no classification.** Check `flat$clinvar_variant_id` for a record. Check `clinvar_status` for a haplotype. Its classification applies only to the combination.
 - **`pathogenic` is about inherited disease.** Don't search the text for that word instead, because "Conflicting classifications of pathogenicity" has it too.
 
-## All variants of a gene
+## List a gene’s variants
 
 This prints the variants of a gene that have a tumor tier:
 
@@ -154,16 +170,16 @@ library(hgvssh)
 gene <- hgvs_gene("H3-3A")
 cat(gene$variants, "variants\n")
 all <- hgvs_gene_variants("H3-3A")
-tumor <- all[grepl("somatic:Tier", all$clinvar_classifications), ]
+tumor <- all[grepl("somatic_clinical_impact:Tier", all$clinvar_classifications), ]
 cat(paste(tumor$hgvs_c, tumor$clinvar_classifications, tumor$clinvar_statements, sep = " | "), sep = "\n")
 ```
 
 ```text
 62 variants
-NM_002107.7:c.83A>T | somatic:Tier I - Strong&oncogenicity:Likely oncogenic | for diagnosis (2)&
-NM_002107.7:c.103G>A | germline:other&somatic:Tier I - Strong | &for diagnosis (1)
-NM_002107.7:c.103G>T | somatic:Tier I - Strong | for diagnosis (1)
-NM_002107.7:c.103_104delinsTT | somatic:Tier I - Strong | for diagnosis (1)
+NM_002107.7:c.83A>T | somatic_clinical_impact:Tier I - Strong&oncogenicity:Likely oncogenic | for diagnosis (2)&
+NM_002107.7:c.103G>A | germline:other&somatic_clinical_impact:Tier I - Strong | &for diagnosis (1)
+NM_002107.7:c.103G>T | somatic_clinical_impact:Tier I - Strong | for diagnosis (1)
+NM_002107.7:c.103_104delinsTT | somatic_clinical_impact:Tier I - Strong | for diagnosis (1)
 ```
 
 `gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, `hgvs_gene_variants()` stops with an error and gives you no table.
@@ -172,7 +188,7 @@ NM_002107.7:c.103_104delinsTT | somatic:Tier I - Strong | for diagnosis (1)
 
 - **No record in ClinVar doesn't mean harmless.** `note` says if it lists your name for another change.
 - **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `clinvar_statements` says it, or `tumor_use` in the example above.
-- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+- **It's for research only,** not for commercial or clinical use. The default service, hgvs.sh, doesn't keep your variants. Other services have their own rules. Check the address in your program and the settings in `hgvs config show`.
 
 [What an answer means](../answers.md) has the rest in two minutes.
 

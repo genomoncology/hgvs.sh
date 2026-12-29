@@ -95,11 +95,36 @@ try {
 
 **`no_match` doesn't always mean that ClinVar lacks the change.** It has some only together with others, or as a haplotype. `clinvarElsewhere(clinvar)` says so in a few words, such as `Only together with others`, so show it in place of "no record". `onlyTogether` and `asHaplotype` have the numbers of the records and the other changes. ClinVar's classification there isn't about the change alone.
 
+A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `clinvar.atPlace`. Its `message` explains, `address` opens the genomic place and `hgvsC` names the change there when known. Older services omit this field.
+
 **ClinVar lists some names for another change** than the one that the name means. *COL18A1* `NM_001379500.1:c.2832A>C` is one. `clinvar.listedByName` has those records, each with its `variantId`, the `name` and the `change`. It can stand beside `records`, so show it before the classification: whoever typed that name may mean the other change. An entry with a `place` says why nobody can tell whether it's another change.
+
+A tumor tier has `kind` set to `somatic_clinical_impact`. A submission can have `somatic` in `origins` even when its classification is `germline`.
 
 **A tumor tier is about one use:** diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, or for a poorer outlook, so never show it alone. `classificationSummary(classification)` gives `Tier I - Strong, for resistance to a drug (1)`, with the number of submissions. ClinVar's own words are in `classification.statements`. If the summary is the tier alone, the service doesn't say what it is about.
 
 The first applicable `label` wins in this order — `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (NCBI RefSeq Select outside MANE), `listed` (a private service’s list). The client preserves other text. The row’s `canonical` flag tells you whether it is the default.
+
+## What a variant is at a glance
+
+```js
+import * as hgvs from "hgvs-sh";
+
+const client = hgvs.createClient({ url: process.env.HGVS_URL ?? "https://hgvs.sh" });
+try {
+  const answer = await client.annotate("NM_004333.6:c.1799T>A");
+  for (const line of answer.summary ?? []) {
+    console.log(line.about, "-", line.finding, ...(line.warnings ?? []));
+    if (line.about === "frequency" && line.open) console.log(await client.openLine(answer, line));
+  }
+} finally {
+  client.close();
+}
+```
+
+`summary` has a line for each kind of evidence, as on the variant's web page. `openLine` asks for everything behind a line, in one call: it returns a `Gene` for the line about a gene, and otherwise the variant with the parts that the line is about. A line without `open` has nothing more. `rest` is the rest of the line, and `source` says who found it. `nothingFound` has the sources that were searched without a finding, and `notHeld` what the service doesn't have.
+
+One variant has its summary unless you choose `fields` or all transcripts. For a list, name `summary` in `fields`. An older service sends none, so `summary` can be missing. `about` is open: a new source brings a new word. `fields` in the reply of `info()` says what each path means.
 
 ## Find a variant by its protein change
 
@@ -141,7 +166,7 @@ For a protein beside an exact DNA name, annotation, transcript, validation, norm
 
 ## List a gene's variants
 
-`gene` returns what ClinVar holds for a gene, and `geneVariants` goes through all its variants:
+`gene` returns what ClinVar holds for a gene, and `geneVariants` goes through everything the service can list. Check `notListed` in the gene summary for counts of records left out by reason.
 
 ```js
 import assert from "node:assert/strict";
@@ -166,7 +191,7 @@ The iterator asks for the pages itself, `parallel` at a time, and keeps the serv
 
 ## Batches and streaming
 
-Requests start at 25 variants. A batch of 100 or more asks the service once for its limit and fills each request up to it. Use `hgvs.createClient({ batchSize: 25 })` to choose the size yourself. When a stream's input arrives slowly, a request goes out once its first item has waited 0.25 seconds.
+Requests start at 25 variants. A batch of 100 or more asks the service once for its limit and fills each request up to it. Use `hgvs.createClient({ batchSize: 25 })` to choose the size yourself. With an iterator, the client checks the 0.25 second wait after each item arrives. If the iterator pauses, a partly filled request can wait until the next item or the end of input.
 
 Batch calls keep up to four requests in flight by default, or two when the service takes 500 or more variants in one. Use `hgvs.createClient({ parallel: 2 })` to set the limit per call from 1 to 64. Set it to 1 to fetch one chunk at a time. Results stay in input order.
 
@@ -213,7 +238,7 @@ try {
 
 ## Protein predictions
 
-For `cToP`, `protein.prediction` is `"known"`, `"unknown"`, or `"absent"`. An absent prediction omits `protein.hgvsP`. A refusal is an error. The first or second base of a splice site gives `p.?`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) knows no better name for a protein that nobody can predict. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein.
+For `cToP`, `protein.prediction` is `"known"`, `"unknown"`, or `"absent"`. An absent prediction omits `protein.hgvsP`. A refusal is an error. A change at the first or second base of a splice site usually gives [`p.?`](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/). A donor that changes from GT to GC can still work. For `NM_004333.6:c.1860+2T>C` the consequence is `splice_donor` but the prediction is `absent`. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein.
 
 A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
 
@@ -259,7 +284,7 @@ try {
 Start with [a small VCF](guides/node.md). Each opener accepts a path and options. Set `lookup: false` for offline work. By default a question that needs annotations, a VCF stream or an annotated VCF save sends the variant coordinates and changes to the service. A table sends names only during `annotate()`. Headers, samples, paths, unrelated cells and notes stay local. The opener keeps the service chosen by `client` from `createClient`, then `configure`, then the same settings as a name lookup. The client currently rejects nonempty API keys.
 
 - `await openVcf(path, options)` builds an index. Options include `assembly`, `sample`, `ped`, `roles` (child, father, mother, sex, tumor, normal and overrule) and `transcripts` (canonical, all or a list). Ask `count({ filter })`, `rows({ filter, columns, order })`, `choices(field)`, `unreadable()` for skipped rows or `progress()` for held requests. Repeat a question to retry. Get the diagram counts and their filter lines with `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars`. All four take `{ within }` and the bars also take `who` (child or tumor).
-- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. If either change overlaps several genes, `gene` names one they share. Each partner appears once. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
 - `setNote(row, alt, text)` changes a note on one allele. The first data row is 1. Empty text removes the note. Inspect `notes()` and `noteCounts()`. Save to another path with `save(path)`. A failed write keeps pending edits. Closing with unsaved edits issues a warning.
 - `streamVcf(path, { filter, assembly })` accepts a file or `"-"` for standard input. Read with `for await` or call `save(path)` before starting the loop. Only one loop can read a stream. A stream closes on completion or error. Check `done` when using `next()` directly. A finished result has `value: undefined`. Reopen for another pass. A broken record raises `InvalidVcfError`. A service outage raises `TransportError`. Check `firstUnfinished` for the first unfinished row.
 - `await openTable(path, options)` reads CSV, TSV, JSON Lines and Excel. Choose `sheet` by number or name, `assembly`, `on`, `headerRow`, `geneColumn`, `transcriptColumn`, `dnaColumn`, `proteinColumn` and `classColumn`. Inspect `plan()` before `annotate()`. Use `correct(row, text)` and `restore(row)` with one-based file rows. Read `rows()`, `summary()`, `reasons()` and `differences()` from ClinVar. Write a copy with `save(path)`.

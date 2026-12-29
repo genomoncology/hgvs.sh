@@ -12,7 +12,7 @@ hgvs_flatten(x, rows = c("variant", "transcript"))
 \arguments{
 \item{x}{The \code{data.frame} that a variant function returned, such as
 \code{\link{hgvs_annotate}()}. Columns that you added are kept.}
-\item{rows}{\code{"variant"} gives one row for each variant.
+\item{rows}{\code{"variant"} keeps each result row, including each search candidate. Join by \code{row}.
 \code{"transcript"} gives one row for each transcript, and needs a result with
 a \code{names} column. A variant that was refused, or that has no transcript,
 keeps one row.}
@@ -36,7 +36,7 @@ Each list column becomes plain columns in the same place:
 \code{allele_key_ref} and \code{allele_key_alt}.
 \item \code{issues} becomes \code{issues_code} and \code{issues_message}.
 \item \code{clinvar} becomes \code{clinvar_variant_id},
-\code{clinvar_classifications} (such as \code{germline:Pathogenic}),
+\code{clinvar_classifications} (such as \code{somatic_clinical_impact:Tier I - Strong}),
 \code{clinvar_review_status} and \code{clinvar_statements}, which says what a
 tumor tier is about (such as \code{for resistance to a drug (1)}). Its \code{conditions} and \code{submissions}
 are left out, because one cell can't hold them.

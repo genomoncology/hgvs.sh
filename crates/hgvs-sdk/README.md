@@ -86,7 +86,7 @@ A single wrong name, or a service that can't answer, returns a `Failure`.
 | Get a variant's names and ClinVar | `annotate` |
 | Find a variant by gene and protein change | `search` |
 | See what ClinVar has for a gene | `gene` |
-| Go through all variants of a gene | `gene_variants` |
+| Get a gene’s list of variants | `gene_variants` |
 | Check that a name is right | `validate` |
 | Write a genome name in its standard form | `normalize` |
 | Check only how a name is written | `parse` |

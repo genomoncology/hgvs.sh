@@ -91,6 +91,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The transcript row uses `hgvs_c` for coding `c.` and noncoding `n.` names. The genomic field `hgvs_g` holds `g.` names and mitochondrial `m.` names. Ask for `names.mane_ensembl` or `names` to get the paired MANE accession when available. In an annotation, `consequence` and `so_terms` are `None` when the service does not send them. `Some` with an empty list means no term matches. A ClinVar record's `conditions` and `submissions` are `None` unless you name `clinvar.records.conditions` or `clinvar.records.submissions`, which `clinvar` doesn't cover. Name `gnomad` to get how common a variant is. Check its `status` before you read a number: `NotCovered` has none, and doesn't mean that the variant is rare. `highest` is `Some(None)` when gnomAD names no group.
 
+A tumor tier has `kind` set to `somatic_clinical_impact`. A submission can have `somatic` in `origins` even when its classification is `germline`.
+
 **A tumor tier is about one use:** diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, or for a poorer outlook, so never show it alone. `ClinVarClassification::summary` gives `Tier I - Strong, for resistance to a drug (1)`, with the number of submissions, and `about` gives the part after the tier. ClinVar's own words are in `statements`. If `about` is `None` for a tier, the service doesn't say what it is about.
 
 The first applicable `label` wins in this order — `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (RefSeq Select outside MANE), then `listed` (the operator’s list). The reader preserves unfamiliar labels. Use `canonical` to identify the default.
@@ -104,6 +106,33 @@ The first applicable `label` wins in this order — `mane_select` (MANE Select),
 | Nothing overlaps | `names` is empty and `names_available` is 0 |
 
 No transcript is ever chosen because it came first.
+
+## What a variant is at a glance
+
+```rust no_run
+use hgvs_sh::{Client, Opened};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let url = std::env::var("HGVS_URL").unwrap_or_else(|_| "https://hgvs.sh".into());
+    let client = Client::new(&url)?;
+
+    let answer = client.annotate("NM_004333.6:c.1799T>A")?.result;
+    for line in answer.summary.iter().flatten() {
+        println!("{} - {}", line.about, line.finding);
+        if line.about == "frequency" && line.open.is_some() {
+            match client.open_line(&answer, line)? {
+                Opened::Variant(variant) => println!("{:?}", variant.gnomad),
+                Opened::Gene(gene) => println!("{}", gene.gene),
+            }
+        }
+    }
+    Ok(())
+}
+```
+
+`summary` has a line for each kind of evidence, as on the variant's web page. `open_line` asks for everything behind a line, in one call. A line without `open` has nothing more. `rest` is the rest of the line, and `source` says who found it. `nothing_found` has the sources that were searched without a finding, and `not_held` what the service doesn't have.
+
+One variant has its summary unless you choose `fields` or all transcripts, in the request or in the settings. For a list, name `summary` in `fields`. An older service sends none, so `summary` can be `None`. `about` is a text and not an enum, because a new source brings a new word. `ServiceInfo::fields` says what each path means.
 
 ## Options
 
@@ -162,7 +191,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`c-to-p` reports a three-way `Prediction`: `Prediction::Known`, `Prediction::Unknown`, or `Prediction::Absent`. When `Prediction::Absent`, `protein.hgvs_p` is `None`. A refusal is an error, never a prediction. The first or second base of a splice site gives `p.?`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) knows no better name for a protein that nobody can predict. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
+`c-to-p` reports a three-way `Prediction`: `Prediction::Known`, `Prediction::Unknown`, or `Prediction::Absent`. When `Prediction::Absent`, `protein.hgvs_p` is `None`. A refusal is an error, never a prediction. A change at the first or second base of a splice site usually gives [`p.?`](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/). A donor that changes from GT to GC can still work. For `NM_004333.6:c.1860+2T>C` the consequence is `splice_donor` but the prediction is `absent`. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `annotate` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name.
 
 ## Find a variant by its protein change
 
@@ -192,6 +221,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Several DNA changes can give one protein change. A search lists those that we found. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`. `kind` says which answer you have: `Changes`, `Readings` for an `X` that can mean a stop or any change, `Variant` for one variant with `read_as` beside it, or `Unknown` for an answer that is newer than this client, with its fields in `more`. `search_batch` keeps the order of a list, with each refusal in its place. `input` is the name as you typed it. `annotate` takes exact names only.
 
+A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `clinvar.at_place()`. Its `message` explains, `address` opens the genomic place and `hgvs_c` names the change there when known. Older services omit this field.
+
 Read `ClinVarRecord.somatic_only` with a germline classification. Its `count` of `total` submissions came from tumors alone. Display its `message` with that record. The same optional field and `listed_by_name` are on `GeneRecord`. Use `SearchResult.clinvar.as_deref()` to borrow the optional boxed result. A transcript has optional `gene_today` and `from_splice_site` (bases). In a protein search, look on the result for the symbol and on each DNA change for its distance.
 
 For a protein beside an exact DNA name, annotation, transcript, validation, normalization and mapping results can also have `read_as`. Its `said` holds the service's sentences and `not_compared` lists what the service couldn't check.
@@ -202,7 +233,7 @@ For a protein beside an exact DNA name, annotation, transcript, validation, norm
 
 ## List a gene's variants
 
-`Client::gene` returns what ClinVar holds for a gene, and `Client::gene_variants` goes through all its variants:
+`Client::gene` returns what ClinVar holds for a gene, and `Client::gene_variants` goes through everything the service can list. Check `not_listed` in the gene summary for counts of records left out by reason.
 
 ```rust no_run
 use hgvs_sh::Client;
@@ -226,7 +257,7 @@ The iterator asks for the pages itself, `parallel` at a time, and keeps the serv
 
 ## Batches
 
-Requests start at 25 inputs. An iterator that reaches 100 asks the service once for its limit and fills each request up to it. Set `ClientOptions.batch_size` or call `Client::with_batch_size` to choose the size yourself. When your input arrives slowly, a request goes out once its first item has waited 0.25 seconds.
+Requests start at 25 inputs. An iterator that reaches 100 asks the service once for its limit and fills each request up to it. Set `ClientOptions.batch_size` or call `Client::with_batch_size` to choose the size yourself. With an iterator, the client checks the 0.25 second wait after each item arrives. If the iterator pauses, a partly filled request can wait until the next item or the end of input.
 
 Each iterator keeps at most four chunks outstanding by default, or two when the service takes 500 or more inputs in one, including completed replies waiting for their turn. Set `ClientOptions.parallel` or call `Client::with_parallel` with a nonzero value up to 64. With 1, the iterator fetches a chunk when its first row is needed. Dropping an iterator closes its sockets without waiting for DNS or connection setup. Single lookups and serial iteration run on the calling thread.
 

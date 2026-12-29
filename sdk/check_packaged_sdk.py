@@ -92,6 +92,12 @@ fn operations() -> Result<(), Box<dyn std::error::Error>> {
         Some("NP_004324.2:p.(Val600Glu)")
     );
 
+    assert!(matches!(
+        annotated.result.clinvar.as_ref(),
+        Some(ClinVar::Records { records, .. })
+            if records[0].classifications.as_ref().unwrap()[1].kind == "somatic_clinical_impact"
+    ));
+
     // Owned String and &String inputs on the same methods.
     let owned = String::from("NM_004333.6:c.1799T>A");
     let _ = client.c_to_p(&owned)?;
@@ -381,7 +387,6 @@ hgvs-sh = {{ path = "{crate_dir.as_posix()}" }}
                     {
                         "variant": "NM_004333.6:c.1799T>A",
                         "transcripts": "canonical",
-                        "fields": ["names", "clinvar"],
                     },
                 ),
             ]

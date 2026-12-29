@@ -3,7 +3,7 @@
 //! replies are a real service's.
 
 use super::command;
-use super::elsewhere::{ask, leave_out, table};
+use super::elsewhere::{ask, asked_fields, leave_out, table};
 use hgvs_loopback::Call;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
@@ -76,11 +76,8 @@ pub(super) fn answer(recorded: &Value, call: &Call) -> Reply {
             reply[key] = value.clone();
         }
     }
-    if let Some(fields) = asked["fields"].as_array() {
-        let fields = fields
-            .iter()
-            .map(|field| field.as_str().unwrap().to_owned());
-        leave_out(&mut reply, &fields.collect::<Vec<_>>());
+    if call.path == "/annotate" {
+        leave_out(&mut reply, &asked_fields(&asked));
     }
     (200, reply.to_string(), Vec::new())
 }

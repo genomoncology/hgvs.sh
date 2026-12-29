@@ -19,21 +19,24 @@ fn a_row_with_clinvars_name_is_asked_which_change_it_means() {
     assert_eq!(found[0]["hgvs_status"], "check");
     assert_eq!(
         found[0]["hgvs_note"],
-        format!("{said} Check which one the table means.")
+        format!("{said}. Check which one the table means.")
     );
     // Nobody knows whether the paper's word is about this change, so nothing says that it differs.
     assert_eq!(found[0]["clinvar_differs"], "");
     assert_eq!(found[0]["clinvar_id"], "3340102");
     // The row names the place, so there is only one change that it can mean.
     assert_eq!(found[1]["hgvs_status"], "ok");
-    assert_eq!(found[1]["hgvs_note"], *said);
+    assert_eq!(found[1]["hgvs_note"], format!("{said}."));
     assert_eq!(found[1]["clinvar_differs"], "yes");
 }
 
 #[test]
 fn a_record_without_a_place_is_only_said() {
     let found = checked(&format!("Variant\tACMG\n{BTD}\tBenign\n"), false);
-    assert_eq!(found[0]["hgvs_note"], on_the_page("GRCh38", BTD)[0]);
+    assert_eq!(
+        found[0]["hgvs_note"],
+        format!("{}.", on_the_page("GRCh38", BTD)[0])
+    );
     let before = checked(&format!("Variant\tACMG\n{BTD}\tBenign\n"), true);
     for column in ["hgvs_status", "clinvar_differs", "clinvar_id", "hgvs_g"] {
         assert_eq!(found[0][column], before[0][column], "{column}");

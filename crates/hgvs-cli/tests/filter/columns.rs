@@ -121,7 +121,7 @@ fn clinvar_columns_keep_the_kinds_apart() {
             "A\tPathogenic/Likely pathogenic\t\t2\t\tgermline:Pathogenic/Likely pathogenic",
             "C\tPathogenic\t\t3\t\tgermline:Pathogenic",
             "T\tPathogenic|Benign\t\t0|4\t\tgermline:Pathogenic|germline:Benign",
-            "T\tConflicting classifications of pathogenicity\tTier I - Strong&Oncogenic\t1\t2&1\tgermline:Conflicting classifications of pathogenicity&somatic:Tier I - Strong&oncogenicity:Oncogenic",
+            "T\tConflicting classifications of pathogenicity\tTier I - Strong&Oncogenic\t1\t2&1\tgermline:Conflicting classifications of pathogenicity&somatic_clinical_impact:Tier I - Strong&oncogenicity:Oncogenic",
         ]
     );
     assert_eq!(
@@ -278,6 +278,18 @@ fn refusal(args: &[&str]) -> Value {
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty());
     summary(&out)["error"].clone()
+}
+
+#[test]
+fn somatic_suggests_the_tumor_fields() {
+    for (word, field) in [
+        ("somatic", "clinvar_tumor"),
+        ("somatic_stars", "clinvar_tumor_stars"),
+        ("somatic_use", "clinvar_tumor_use"),
+    ] {
+        let error = refusal(&["--json", "--filter", &format!("{word} = missing")]);
+        assert_eq!(error["details"]["suggestion"], field);
+    }
 }
 
 #[test]

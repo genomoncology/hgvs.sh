@@ -53,6 +53,18 @@ macro_rules! assembly_if_named {
     };
 }
 
+// The same for the reply's fields.
+macro_rules! fields_if_named {
+    () => {
+        /// Ask for these reply paths if supplied, otherwise keep the client's settings.
+        #[doc(hidden)]
+        pub fn fields_if_named(mut self, fields: Option<Vec<String>>) -> Self {
+            self.fields = fields;
+            self
+        }
+    };
+}
+
 macro_rules! single_request_from {
     ($ty:ident) => {
         impl From<&str> for $ty {
@@ -297,6 +309,8 @@ mod asides;
 pub use asides::{NameNote, SameNumber, SomaticOnly};
 pub(crate) mod defaults;
 mod gene;
+pub(crate) mod glance;
+pub use glance::{NotHeld, OpenWith, SummaryLine};
 mod gnomad;
 mod together;
 pub use together::grouped;
@@ -308,7 +322,8 @@ pub use gene::{
 };
 pub use gnomad::{Gnomad, GnomadGroup, GnomadStatus};
 pub use together::{
-    AsHaplotype, ClinVarCombination, ClinVarPartner, ListedByName, OnlyTogether, clinvar_month,
+    AsHaplotype, AtPlace, ClinVarCombination, ClinVarPartner, ListedByName, OnlyTogether,
+    clinvar_month,
 };
 pub use tumor::ClinVarStatement;
 mod info;
@@ -338,9 +353,9 @@ pub use validate::{
 };
 pub(crate) mod search;
 pub use search::{
-    AlsoListed, CanonicalHas, DnaChange, OlderCount, ReadAs, Reading, SearchBatchItem,
-    SearchBatchRequest, SearchBatchResponse, SearchKind, SearchRequest, SearchResponse,
-    SearchResult, StandsOut,
+    AlsoListed, CanonicalHas, DnaChange, OlderCount, OtherPlace, OtherPlaces, ReadAs, Reading,
+    SearchBatchItem, SearchBatchRequest, SearchBatchResponse, SearchKind, SearchRequest,
+    SearchResponse, SearchResult, StandsOut,
 };
 mod search_table;
 pub use search_table::Candidates;
@@ -624,10 +639,10 @@ pub enum BatchItem<T = AnnotationResult> {
 
 // Which fields of an answer hold parts, whose unknown fields have to be found.
 parts! {
-    AlleleKey; AsHaplotype; AssemblyInfo; CanonicalHas; ClinVarCondition; ClinVarPartner;
+    AlleleKey; AsHaplotype; AssemblyInfo; AtPlace; CanonicalHas; NotHeld; OpenWith; SummaryLine open; ClinVarCondition; ClinVarPartner;
     ClinVarStatement; GToCResult location read_as; GeneLocation; GeneNeighbors; GeneOrigins; GeneProtein;
     GeneReason; GeneStatement; GeneTranscript; GeneUse; GnomadGroup; ListedByName; NameLocation;
-    NameNote; ParseResult; Problem; ProjectedProtein; SameNumber; SomaticOnly; ServiceLimits; StandsOut;
+    NameNote; ParseResult; Problem; ProjectedProtein; SameNumber; SomaticOnly; ServiceLimits; StandsOut; OtherPlace;
 
     AlsoListed clinvar; OlderCount clinvar; DnaChange clinvar error; GeneVariant name clinvar;
     ClinVarClassification statements; ClinVarSubmission classifications; OnlyTogether combinations;
@@ -635,9 +650,10 @@ parts! {
     GeneClassification statements; GeneRecord classifications somatic_only listed_by_name; GeneCount uses; GeneGroup counts top;
     Gene gene_from in_other_genes inherited tumor not_listed without_gene transcripts;
     TranscriptName error note protein location; GeneVariantName protein location;
-    ProteinPrediction error; ErrorEnvelope error; ServiceInfo assemblies limits; ReadAs also_listed;
+    ProteinPrediction error; ErrorEnvelope error; ServiceInfo assemblies limits; ReadAs also_listed other_places;
+    OtherPlaces first;
     ValidationResult issues read_as; Gnomad highest groups; ProteinProjectionResult protein location read_as;
-    AnnotationResult names clinvar gnomad same_number_on_other_build read_as;
+    AnnotationResult summary nothing_found not_held names clinvar gnomad same_number_on_other_build read_as;
     NormalizeResult allele_key read_as; CToGResult allele_key read_as;
     Reading canonical_has older_count also_listed changes;
     SearchResult answer canonical_has older_count also_listed changes readings read_as names clinvar

@@ -24,7 +24,7 @@
             "text": "Conflicting classifications of pathogenicity"
           },
           {
-            "kind": "somatic",
+            "kind": "somatic_clinical_impact",
             "text": "Tier I - Strong"
           },
           {

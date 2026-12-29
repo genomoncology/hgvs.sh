@@ -571,6 +571,10 @@ fn format_field_value(result: &AnnotationResult, field: &str) -> String {
         format_clinvar_vcf(result.clinvar.as_ref(), field, &mut encoded);
     } else if field.starts_with("names") {
         format_names_vcf(result, field, &mut encoded);
+    } else if field == "hgvs_g" {
+        percent_encode_vcf(&result.hgvs_g, &mut encoded);
+    } else if field == "address" {
+        percent_encode_vcf(result.address.as_deref().unwrap_or_default(), &mut encoded);
     } else if let Some(gnomad) = &result.gnomad {
         let cell = gnomad_cell(gnomad, field).unwrap_or_default();
         for (idx, part) in cell.split('|').enumerate() {

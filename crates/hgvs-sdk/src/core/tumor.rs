@@ -8,6 +8,41 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::borrow::Cow;
 
+// Remove these readers once the service sends the full name. Only classification kinds
+// and the gene count change. A submission's origin can still be somatic.
+const IMPACT: &str = "somatic_clinical_impact";
+
+fn current(kind: String) -> String {
+    if kind == "somatic" {
+        IMPACT.to_owned()
+    } else {
+        kind
+    }
+}
+
+pub(super) fn kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    String::deserialize(d).map(current)
+}
+
+pub(super) fn kinds<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    Ok(Vec::<String>::deserialize(d)?
+        .into_iter()
+        .map(current)
+        .collect())
+}
+
+pub(super) fn gene_fields<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Map<String, Value>, D::Error> {
+    let mut fields = Map::deserialize(d)?;
+    if let Some(Value::Object(counts)) = fields.get_mut("by_classification")
+        && let Some(count) = counts.remove("clinical_impact")
+    {
+        counts.entry(IMPACT).or_insert(count);
+    }
+    Ok(fields)
+}
+
 /// Every word that a filter knows. The first of each kind finds all of its kind, also with a word of
 /// ClinVar's that is newer than this list.
 pub(super) const USES: &[&str] = &[

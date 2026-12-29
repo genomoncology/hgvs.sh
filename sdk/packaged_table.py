@@ -133,8 +133,8 @@ def check_tables(binary, app, checks):
             batch = deepcopy(records["search" if build == "GRCh38" else "on_grch37"])
             rows = {r["input"]: r for r in batch["results"]}
             if kind == "mixed" or (kind == "correct-build" and len(requests) > 1):
-                batch = deepcopy(notes["search"][build])
-                row = batch["results"][2]
+                # Another recording, which can be from older data. The data doesn't change here.
+                row = deepcopy(notes["search"][build]["results"][2])
                 row.pop("same_number_on_other_build", None)
                 batch["results"] = [{**row, "input": names[0]}]
             elif kind == "batch" or (kind == "row-error" and len(requests) == 2):

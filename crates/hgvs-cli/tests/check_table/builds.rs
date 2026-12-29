@@ -104,7 +104,7 @@ fn a_heading_with_the_other_build_stops_the_command() {
     assert_eq!(status(&found), ["not_read", "check"]);
     assert_eq!(
         found[1]["hgvs_note"],
-        "This was read on GRCh38, but another change in the table fits only GRCh37. Check which build the table is on."
+        "gnomAD read too few people well enough here. This was read on GRCh38, but another change in the table fits only GRCh37. Check which build the table is on."
     );
     // A heading that says what is read anyway confirms it.
     let typed = "Position (hg38)\tn\nchrX:g.32466573del\t1\n";

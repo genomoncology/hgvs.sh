@@ -102,13 +102,14 @@ macro_rules! parts {
 
 impl Part for ClinVar {
     fn rest(&self) -> Option<Value> {
-        let records = match self {
-            Self::Records { records, .. } => records.rest(),
-            Self::Empty { .. } => None,
+        let (records, at_place) = match self {
+            Self::Records { records, .. } => (records.rest(), None),
+            Self::Empty { at_place, .. } => (None, at_place.rest()),
         };
         let (only_together, as_haplotype, listed_by_name, more) = self.beside();
         let parts = [
             ("records", records),
+            ("at_place", at_place),
             ("only_together", only_together.rest()),
             ("as_haplotype", as_haplotype.rest()),
             ("listed_by_name", listed_by_name.rest()),
@@ -117,7 +118,7 @@ impl Part for ClinVar {
     }
 
     fn take_rest(&mut self) -> Option<Value> {
-        let (records, only_together, as_haplotype, listed_by_name, more) = match self {
+        let (records, at_place, only_together, as_haplotype, listed_by_name, more) = match self {
             Self::Records {
                 records,
                 only_together,
@@ -126,21 +127,31 @@ impl Part for ClinVar {
                 more,
             } => (
                 records.take_rest(),
+                None,
                 only_together,
                 as_haplotype,
                 listed_by_name,
                 more,
             ),
             Self::Empty {
+                at_place,
                 only_together,
                 as_haplotype,
                 listed_by_name,
                 more,
                 ..
-            } => (None, only_together, as_haplotype, listed_by_name, more),
+            } => (
+                None,
+                at_place.take_rest(),
+                only_together,
+                as_haplotype,
+                listed_by_name,
+                more,
+            ),
         };
         let parts = [
             ("records", records),
+            ("at_place", at_place),
             ("only_together", only_together.take_rest()),
             ("as_haplotype", as_haplotype.take_rest()),
             ("listed_by_name", listed_by_name.take_rest()),

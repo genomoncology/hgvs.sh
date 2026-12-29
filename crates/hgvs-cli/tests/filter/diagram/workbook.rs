@@ -308,7 +308,7 @@ fn the_default_workbook_keeps_every_transcript_and_the_release_in_both_rust_read
         for row in [1, 3, 4] {
             assert_eq!(
                 grid.rows[row].last().unwrap(),
-                "2 bases from a splice site, so it may affect splicing"
+                "2 bases from a splice site, so it may affect splicing."
             );
         }
         // Excel omits empty cells after the last value.

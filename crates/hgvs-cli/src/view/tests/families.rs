@@ -92,7 +92,7 @@ fn a_girls_family_has_circles_once_somebody_says_who_is_who() {
     let desk = Desk::new();
     let path = shared(&desk, "family-girl");
     let mut seen = desk.open_file(&path, 80, 24);
-    seen.assert_has(&["GIRL, one of 4 people. w says who is who", "Genotype"]);
+    seen.assert_has(&["GIRL, one of 4 people", "w who is who", "Genotype"]);
     seen.assert_lacks(&["Child only", "who is who by"]);
     // Until then the keys of the circles say what is missing.
     seen.key("v");
@@ -120,6 +120,36 @@ fn a_girls_family_has_circles_once_somebody_says_who_is_who() {
     // The command says it too, once it asks something.
     seen.press(KeyCode::Esc).key("1y");
     seen.assert_has(&["--ped ", "family.ped"]);
+}
+
+/// The keys keep their line, and a number that chooses nothing says what does.
+#[test]
+fn a_number_without_a_part_says_where_the_parts_are() {
+    let desk = Desk::new();
+    let path = shared(&desk, "family-girl");
+    let mut seen = desk.open_file(&path, 80, 24);
+    seen.key("w").press(KeyCode::Enter);
+    let keys = " Enter open  1-9 choose  Tab more  f filter  n note  ? help  q quit";
+    assert!(seen.lines()[23].starts_with(keys), "{}", seen.text());
+    let places = seen.places();
+    let says = "No part with this number is on the screen. Tab leads to the parts.";
+    // Hidden circles, and then the charts, which have no numbers.
+    for keys in ["v1", "v\t\t\t1"] {
+        for key in keys.chars() {
+            seen.press(match key {
+                '\t' => KeyCode::Tab,
+                key => KeyCode::Char(key),
+            });
+        }
+        seen.assert_has(&[says, "9 variants"]);
+    }
+    assert_eq!(seen.places(), places);
+    // The way that it says.
+    seen.press(KeyCode::Tab);
+    seen.key("1");
+    seen.assert_has(&["Only    Child only"]);
+    seen.key("?");
+    seen.assert_has(&["Say who is who", "Show only this part", "Hide the circles"]);
 }
 
 /// Every question of a boy's family, with what isn't certain under it.

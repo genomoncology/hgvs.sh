@@ -283,14 +283,14 @@ fn single_fixtures_round_trip_in_json_text_and_tsv() {
             Some("all") => json!("all"),
             Some(list) => json!(list.split(',').collect::<Vec<_>>()),
         };
-        let expected_fields: Vec<&str> = case
-            .fields
-            .map_or_else(|| vec!["names", "clinvar"], |f| f.split(',').collect());
-        let expected_req = json!({
+        let mut expected_req = json!({
             "variant": case.variant,
             "transcripts": expected_tx,
-            "fields": expected_fields,
         });
+        // Without a choice the service decides, and says what the variant is at a glance too.
+        if let Some(fields) = case.fields {
+            expected_req["fields"] = fields.split(',').collect();
+        }
         let (out, calls) = run_cli(&args, case.fixture);
         assert_eq!(
             out.status.code(),
@@ -326,7 +326,7 @@ fn text_mode_formats_full_name_lines_chosen_version_and_genes_without_canonical(
         concat!(
             "ClinVar May 2026\n",
             "chr7|140753336|A|T\tBRAF\tNM_004333.6:c.1799T>A\tNP_004324.2:p.(Val600Glu)\texon 15/18\t[canonical, mane_select]\tENST00000646891.2\n",
-            "chr7|140753336|A|T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\n",
+            "chr7|140753336|A|T\tClinVar 13961\t[germline: \"Conflicting classifications of pathogenicity\" (\"criteria provided, conflicting classifications\"), somatic_clinical_impact: \"Tier I - Strong\", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) (\"criteria provided, multiple submitters\"), oncogenicity: \"Oncogenic\" (\"criteria provided, single submitter\")]\n",
         )
     );
 
@@ -753,7 +753,7 @@ fn text_names_each_condition_and_submission() {
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
         text.contains(
-            "ClinVar 4530241 submission\tInstitute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital\t[somatic: \"Tier II - Potential\", for diagnosis (\"criteria provided, single submitter\")]\tMedulloblastoma WNT activated\tsomatic origin"
+            "ClinVar 4530241 submission\tInstitute for Genomic Medicine (IGM) Clinical Laboratory, Nationwide Children's Hospital\t[somatic_clinical_impact: \"Tier II - Potential\", for diagnosis (\"criteria provided, single submitter\")]\tMedulloblastoma WNT activated\tsomatic origin"
         ),
         "{text}"
     );
@@ -809,7 +809,7 @@ fn gnomad_reaches_json_as_the_service_sent_it() {
 fn gnomad_comes_only_when_it_is_named() {
     let (_, calls) = run_cli(&["--json", "annotate", "chr7|140753336|A|T"], ONE_GENE);
     let sent: Value = serde_json::from_str(&calls[0].body).unwrap();
-    assert_eq!(sent["fields"], json!(["names", "clinvar"]));
+    assert_eq!(sent.get("fields"), None);
 }
 
 #[test]
@@ -1129,4 +1129,33 @@ fn unversioned_transcript_refused_before_sending() {
         "unexpected stderr: {}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[test]
+fn clinical_impact_is_a_kind_and_somatic_is_an_origin() {
+    let fields = format!("{CONDITIONS},{SUBMISSIONS}");
+    for kind in ["somatic", "somatic_clinical_impact"] {
+        let mut reply: Value = serde_json::from_str(EVIDENCE).unwrap();
+        let record = &mut reply["clinvar"]["records"][0];
+        record["conditions"][0]["kinds"] = json!([kind, "future"]);
+        record["submissions"][0]["classifications"][0]["kind"] = json!(kind);
+        record["submissions"][0]["origins"] = json!(["somatic"]);
+        record["future"] = json!({"kind": "somatic"});
+        let input = reply["input"].as_str().unwrap();
+        let args = ["--json", "annotate", input, "--fields", &fields];
+        let (out, _) = run_cli(&args, &reply.to_string());
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let record = &answer["clinvar"]["records"][0];
+        assert_eq!(
+            record["conditions"][0]["kinds"],
+            json!(["somatic_clinical_impact", "future"])
+        );
+        let submission = &record["submissions"][0];
+        assert_eq!(
+            submission["classifications"][0]["kind"],
+            "somatic_clinical_impact"
+        );
+        assert_eq!(submission["origins"], json!(["somatic"]));
+        assert_eq!(record["future"]["kind"], "somatic");
+    }
 }

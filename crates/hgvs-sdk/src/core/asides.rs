@@ -68,7 +68,7 @@ pub struct SomaticOnly {
 
 pub(super) fn splice_site(bases: u64) -> String {
     let unit = if bases == 1 { "base" } else { "bases" };
-    format!("{bases} {unit} from a splice site, so it may affect splicing")
+    format!("{bases} {unit} from a splice site, so it may affect splicing.")
 }
 
 pub(super) fn renamed(gene: &str, today: &str) -> String {
@@ -157,7 +157,9 @@ impl AnnotationResult {
     /// change's own record can fill the cells for ClinVar.
     pub fn notes_for_table(&self) -> Vec<String> {
         let listed = self.clinvar.iter().flat_map(ClinVar::listed_in_full);
+        let place = self.clinvar.as_ref().and_then(ClinVar::at_place);
         listed
+            .chain(place.map(|place| place.message.clone()))
             .chain(self.notes())
             .chain(self.clinvar.iter().flat_map(ClinVar::tumor_notes))
             .collect()

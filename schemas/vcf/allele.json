@@ -125,6 +125,13 @@
           "description": "The partner's chromosome, position, REF and ALT, separated by vertical bars.",
           "type": "string"
         },
+        "gene": {
+          "description": "A shared gene when either change overlaps more than one gene.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "row": {
           "description": "One-based variant row, including rows excluded by the filter.",
           "type": "integer",

@@ -22,11 +22,16 @@ fn service_info_to_owned(info: ServiceInfo) -> Result<OwnedListSexp> {
     }
     limits.set_name_and_value(5, "max_transcripts", max_transcripts)?;
 
-    let mut out = OwnedListSexp::new(4, true)?;
+    let mut out = OwnedListSexp::new(5, true)?;
     out.set_name_and_value(0, "version", OwnedStringSexp::try_from_scalar(&info.version)?)?;
     out.set_name_and_value(1, "assemblies", assemblies_to_df(&info.assemblies)?)?;
     out.set_name_and_value(2, "transports", str_vec_to_owned(&info.transports)?)?;
     out.set_name_and_value(3, "limits", limits)?;
+    let fields: Sexp = match info.fields {
+        Some(map) => named_str_map_to_owned(&map)?.into(),
+        None => NullSexp.into(),
+    };
+    out.set_name_and_value(4, "fields", fields)?;
     Ok(out)
 }
 
@@ -50,6 +55,14 @@ fn as_haplotype_to_owned(found: &AsHaplotype) -> Result<OwnedListSexp> {
     out.set_name_and_value(0, "variant_id", OwnedRealSexp::try_from_scalar(exact_double(found.variant_id.get())?)?)?;
     out.set_name_and_value(1, "name", OwnedStringSexp::try_from_scalar(&found.name)?)?;
     out.set_name_and_value(2, "classified_for", one_text(found.classified_for.as_deref())?)?;
+    Ok(out)
+}
+
+fn at_place_to_owned(found: &AtPlace) -> Result<OwnedListSexp> {
+    let mut out = OwnedListSexp::new(3, true)?;
+    out.set_name_and_value(0, "message", OwnedStringSexp::try_from_scalar(&found.message)?)?;
+    out.set_name_and_value(1, "address", OwnedStringSexp::try_from_scalar(&found.address)?)?;
+    out.set_name_and_value(2, "hgvs_c", one_text(found.hgvs_c.as_deref())?)?;
     Ok(out)
 }
 
@@ -441,6 +454,63 @@ fn c_to_p_rows_to_df(rows: Vec<RowOutcome<ProteinProjectionResult>>) -> Result<O
     df.set_name_and_value(8, "codon", codon)?;
     location.insert(&mut df, 9)?;
     errors.insert(&mut df, 12, 15, "")?;
+    make_data_frame(df, n)
+}
+
+fn summary_lines_to_df(rows: &[SummaryLine]) -> Result<OwnedListSexp> {
+    let n = rows.len();
+    let mut about = OwnedStringSexp::new(n)?;
+    let mut finding = OwnedStringSexp::new(n)?;
+    let mut warnings = OwnedListSexp::new(n, false)?;
+    let mut more = OwnedStringSexp::new(n)?;
+    let mut source = OwnedStringSexp::new(n)?;
+    let mut status = OwnedStringSexp::new(n)?;
+    let mut open = OwnedListSexp::new(n, false)?;
+    let mut other_genes = OwnedListSexp::new(n, false)?;
+    let mut other_build = OwnedStringSexp::new(n)?;
+    for (i, res) in rows.iter().enumerate() {
+        about.set_elt(i, &res.about)?;
+        finding.set_elt(i, &res.finding)?;
+        if let Some(items) = &res.warnings {
+            warnings.set_value(i, str_vec_to_owned(items)?)?;
+        }
+        set_opt_str(&mut more, i, res.rest.as_deref())?;
+        set_opt_str(&mut source, i, res.source.as_deref())?;
+        set_opt_str(&mut status, i, res.status.as_deref())?;
+        if let Some(items) = &res.open {
+            open.set_value(i, open_with_to_owned(items)?)?;
+        }
+        if let Some(items) = &res.other_genes {
+            other_genes.set_value(i, str_vec_to_owned(items)?)?;
+        }
+        set_opt_str(&mut other_build, i, res.other_build.as_deref())?;
+    }
+
+    let mut df = OwnedListSexp::new(9, true)?;
+    df.set_name_and_value(0, "about", about)?;
+    df.set_name_and_value(1, "finding", finding)?;
+    df.set_name_and_value(2, "warnings", warnings)?;
+    df.set_name_and_value(3, "rest", more)?;
+    df.set_name_and_value(4, "source", source)?;
+    df.set_name_and_value(5, "status", status)?;
+    df.set_name_and_value(6, "open", open)?;
+    df.set_name_and_value(7, "other_genes", other_genes)?;
+    df.set_name_and_value(8, "other_build", other_build)?;
+    make_data_frame(df, n)
+}
+
+fn not_held_to_df(rows: &[NotHeld]) -> Result<OwnedListSexp> {
+    let n = rows.len();
+    let mut about = OwnedStringSexp::new(n)?;
+    let mut finding = OwnedStringSexp::new(n)?;
+    for (i, res) in rows.iter().enumerate() {
+        about.set_elt(i, &res.about)?;
+        finding.set_elt(i, &res.finding)?;
+    }
+
+    let mut df = OwnedListSexp::new(2, true)?;
+    df.set_name_and_value(0, "about", about)?;
+    df.set_name_and_value(1, "finding", finding)?;
     make_data_frame(df, n)
 }
 

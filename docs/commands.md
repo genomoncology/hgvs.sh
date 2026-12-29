@@ -40,7 +40,7 @@ Commands:
   transcripts    Show overlapping transcript versions in service order and any canonical names
   search         Find a variant by its gene and protein change, or by the name a paper gives it
   annotate       Look up one or more variants with transcript names, protein predictions and annotations
-  gene           Show what ClinVar holds for a gene, or list every variant of it
+  gene           Show ClinVar counts and highlights for a gene, or list the variants it can place
   vcf            Annotate a local VCF file without uploading headers, IDs or sample columns
   view           Browse folders and read a VCF file or a table on the screen, and look its variants up if you say so
   table          Give a table of variants back, with today's names, ClinVar and gnomAD in new columns
@@ -140,7 +140,7 @@ Usage: hgvs info [OPTIONS]
 
 Show the selected service's assemblies, sources, releases and request limits
 
-Read the limit from your service.
+Read the limit from your service, and what each path in --fields means.
 
 Examples
   hgvs info
@@ -183,7 +183,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -220,7 +220,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -260,7 +260,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -301,7 +301,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -341,7 +341,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -381,7 +381,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -421,7 +421,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -468,7 +468,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -496,16 +496,29 @@ Usage: hgvs annotate [OPTIONS] [VARIANTS]...
 
 Look up one or more variants with transcript names, protein predictions and annotations
 
+Three steps: what the variant is at a glance, everything behind one line, one field alone.
+
 Examples
-  hgvs annotate 'chr7|140753336|A|T'
+  hgvs annotate 'NM_004333.6:c.1799T>A'
+    NM_004333.6:c.1799T>A    frequency    2 of 730,309 people in gnomAD have it    ...    hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
+    NM_004333.6:c.1799T>A    inherited    Conflicting classifications of pathogenicity    ...    hgvs annotate 'NM_004333.6:c.1799T>A' --fields clinvar,clinvar.records.conditions,clinvar.records.submissions
+    NM_004333.6:c.1799T>A    tumor    Tier I - Strong, and Oncogenic    ...    hgvs annotate 'NM_004333.6:c.1799T>A' --fields clinvar,clinvar.records.conditions,clinvar.records.submissions
+    NM_004333.6:c.1799T>A    gene    BRAF: 1,557 variants in ClinVar    ...    hgvs gene 'BRAF'
+    NM_004333.6:c.1799T>A    names    10 of 13 other transcripts number it differently    ...    hgvs annotate 'NM_004333.6:c.1799T>A' --transcripts all --fields names
+    NM_004333.6:c.1799T>A    not_held    Drug statements from CIViC and CPIC    Lab measurements    ...
     ClinVar May 2026
-    chr7|140753336|A|T    BRAF    NM_004333.6:c.1799T>A    NP_004324.2:p.(Val600Glu)    exon 15/18    [canonical, mane_select]    ENST00000646891.2
-    chr7|140753336|A|T    ClinVar 13961    [germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]    15 of 21 submissions: somatic, not inherited
+    NM_004333.6:c.1799T>A    BRAF    NM_004333.6:c.1799T>A    NP_004324.2:p.(Val600Glu)    exon 15/18    [canonical, mane_select]    ENST00000646891.2
+    NM_004333.6:c.1799T>A    ClinVar 13961    [germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic_clinical_impact: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]    15 of 21 submissions: somatic, not inherited
+  hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
+    Shows everything behind the first line.
+  hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad.frequency
+    Shows one field alone. hgvs info says what each field means.
   hgvs annotate 'chr7|140753336|A|T' --transcripts all --fields names
     Returns every overlapping transcript with protein predictions and exon/intron locations.
 
 Accepts genomic HGVS, VCF rows (chr7|140753336|A|T), or transcript HGVS in one call.
-ClinVar no match means that ClinVar has nothing on this exact change in the month on the first line. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.
+One variant starts with what its page says at a glance. Each line has the name, what the line is about, the finding, warnings, the rest, the source, and the command that opens it. nothing_found names what was searched without finding anything, and not_held what the service doesn't have. A list has these lines with --fields summary.
+ClinVar no match means that ClinVar has nothing on this exact change in the month that stands above it. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.
 Each protein entry says whether the prediction is known, unknown, absent or refused. Text shows 'no protein prediction' when absent and 'protein refused: CODE: MESSAGE' when refused.
 In text mode, batch refusals go to stderr as "input N 'INPUT': CODE: MESSAGE".
 Batch JSON keeps item refusals in order on stdout. A request error goes to stderr. A service fault on any row exits 4.
@@ -514,7 +527,7 @@ Arguments:
   [VARIANTS]...  Variants to look up, or '-' for standard input. Quote metacharacters such as '>'
 
 Options:
-  -f, --file <FILE>                Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order
+  -f, --file <FILE>                Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --batch-size <BATCH_SIZE>    Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job)
@@ -524,7 +537,7 @@ Options:
       --profile <PROFILE>          Select a saved configuration profile (HGVS_PROFILE)
       --parallel <PARALLEL>        Concurrent requests per batch call, 1 to 64 (HGVS_PARALLEL, default up to 4)
       --transcripts <TRANSCRIPTS>  Which transcripts to return: canonical (default), all, or a comma-separated accession list [default: canonical]
-      --fields <FIELDS>            Reply field paths, such as names,clinvar or names.protein.hgvs_p (HGVS_FIELDS)
+      --fields <FIELDS>            Reply field paths, such as summary, names,clinvar or names.protein.hgvs_p (HGVS_FIELDS). hgvs info says what each one means
       --max-retries <MAX_RETRIES>  Maximum additional attempts after a transient failure (HGVS_MAX_RETRIES, default 2)
       --timeout <MS>               Total time in milliseconds for a lookup or batch chunk, including retries (HGVS_TIMEOUT_MS, default 30000)
       --format <FORMAT>            Output format: text, json or tsv (HGVS_FORMAT, default text) [possible values: text, json, tsv]
@@ -542,17 +555,17 @@ Help and issues: https://github.com/genomoncology/hgvs.sh/issues
 ```text
 Usage: hgvs gene [OPTIONS] <GENE>
 
-Show what ClinVar holds for a gene, or list every variant of it
+Show ClinVar counts and highlights for a gene, or list the variants it can place
 
 Examples
   hgvs gene H3-3A
     One screen: how many variants, how they are classified for inherited disease and for tumors, which to read first, and what isn't listed.
   hgvs gene H3-3A --all
-    Every variant, one line each. Also with --tsv or --json, and with --parallel for more requests at once.
+    Everything the service can list, one variant per line. Also with --tsv or --json, and with --parallel for more requests at once.
 
 The order is the service's: along the gene's default transcript, from its first exon to its last. hgvs never sorts it.
 
-A list is whole, or it says so. If a page fails or the service gets new data in the middle, hgvs stops, says how many variants it wrote, and doesn't exit 0. Take the lines of such a list as a part.
+Even on success, check stderr for records left out. With --json or --tsv, not_listed gives counts by reason. If a page fails or the service gets new data in the middle, hgvs stops, says how many variants it wrote, and doesn't exit 0. Take the lines of such a list as a part.
 
 Exit 1 means that no gene has this name. Exit 4 also stands for a service that has no gene lists.
 
@@ -560,7 +573,7 @@ Arguments:
   <GENE>  Symbol of the gene, such as BRCA1. Upper and lower case are the same
 
 Options:
-      --all                        List every variant, one line each. Without it: how many there are, and which to read first
+      --all                        List every variant the service can list, one per line. Without it, show counts and highlights
       --url <URL>                  Service base URL (HGVS_URL, default https://hgvs.sh). This build permits anonymous requests only
       --allow-insecure-http        Allow a plain http:// address that isn't on this computer (HGVS_ALLOW_INSECURE_HTTP). Others on the network can read what is sent
       --assembly <ASSEMBLY>        Reference assembly (HGVS_ASSEMBLY, default GRCh38) [possible values: GRCh37, GRCh38]
@@ -621,7 +634,7 @@ Examples
     Lists changes the caller passed as somatic in a tumor and normal pair. Use 'caller_somatic = missing' where the caller, pair or decision is unclear.
 
 A filter joins conditions with and, or, not and brackets. Not binds first, then and, then or. Compare with = != < <= > >=, a range such as position in 100..200, or a list such as chromosome in (17, X). Upper and lower case are the same. Put text with spaces or other signs in double quotes. Run hgvs filter-fields for the fields.
-Every condition must hold for the same alternate allele. An allele the filter rules out is never looked up. A value missing from the file, or a lookup that fails, makes a condition unknown. Such an allele is no match. The summary counts them and says why, and --keep-unknown returns them. Without that option an allele that no lookup could turn into a match isn't looked up, so their count can be an upper limit, and the summary says so. For single-row fields, = missing finds the gaps.
+Every condition must hold for the same alternate allele. The filter checks file values such as quality first. If they rule an allele out, the filter skips its lookup. Gene, ClinVar and frequency conditions need lookups. With --why GENE the command looks up genes across the file before filtering. A value missing from the file, or a lookup that fails, makes a condition unknown. Such an allele is no match. The summary counts them and says why, and --keep-unknown returns them. Without that option the filter can skip a lookup if no answer could make the allele match. The summary says when the count is an upper limit. For single-row fields, = missing finds the gaps.
 A filter that asks about a gene, consequence, transcript, protein or ClinVar considers only the alleles that the sample carries, and the summary counts the others. Asking for genotype = ref, genotype = missing or genotype = any turns that off; another person's any, such as father.genotype = any, doesn't.
 Such a filter looks at the transcripts that --transcripts asks for, and at all of them for a gene that has no canonical one. A filter that names a transcript looks at every transcript. The output shows what --transcripts asks for either way.
 hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros.
@@ -629,7 +642,7 @@ In a family's or a tumor's file, put child, father, mother, tumor or normal and 
 new_in_child, both_copies, x_from_mother, two_hits and well_read ask about a child and both parents at once. They follow the child's sex on X and Y, so give it with --sex or --ped. Except for two_hits, adding = missing finds the rows where nobody can say. If one of them is in the question, the summary counts the places where the child's genotype can't come from these parents, says how many rows aren't well read, and what well_read means.
 two_hits finds two different changes in one gene on opposite copies in the child. It sends coordinates to the service for gene names. Use it alone or with and. Both changes must pass the other conditions. With --counts, two_hits.count counts matching alleles and two_hits.unknown counts those that could not be decided, including missing genes. With two_hits, only whole and total keep their filters because another condition would retest both partners.
 If no lookup finds a gene or transcript that the filter names, the summary says so. It may be misspelled, or have no variant among those looked up.
-A consequence also goes by its Sequence Ontology name, such as missense_variant or stop_gained. consequence = unknown finds refused, failed or skipped lookups (distinct from missing); a variant can match consequence = missense and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match, unlike a variant the filter couldn't judge (alleles_unknown).
+A gene matches the transcript's symbol and the current symbol when the service supplies it. A consequence matches the main effect and every Sequence Ontology term on that transcript. For example, splice_region, splice_region_variant and SO:0001630 find a splice-region change even when the main effect is missense. Effect counts use the main effect. consequence = unknown finds refused, failed or skipped lookups (distinct from missing); a variant can match consequence = missense and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match, unlike a variant the filter couldn't judge (alleles_unknown).
 With = and in, write a ClinVar classification in full. With has, name one of its terms or a list of them: clinvar has Pathogenic also finds "Pathogenic/Likely pathogenic", "Pathogenic; drug response" and "Pathogenic, low penetrance". It never finds a conflicting classification or a risk allele alone. A word that ClinVar doesn't use is refused, and hgvs filter-fields lists its terms.
 clinvar = missing finds every variant without a classification of its own. clinvar = "No record", "Only together with others", "As the haplotype" and the other words that hgvs filter-fields lists for no value find those of one kind. If the service can't tell whether ClinVar has a variant in another record, the word is "None found", and whether it has "No record" is unknown.
 gnomad_any_group_af gives the highest frequency across all nine groups with at least 2,000 alleles each. gnomad_any_group names the group for a positive frequency. A tie favors a group that rare counts.
@@ -662,7 +675,7 @@ Options:
       --sort <FIELDS>               Write the results in this order, such as 'gene, gq desc'. Nothing is written until the whole file is read. See hgvs filter-fields
       --columns <COLUMNS>           Columns of the table, in this order, such as gene,protein,quality. They decide what is looked up. For TSV or Excel output. See hgvs filter-fields
       --max-retries <MAX_RETRIES>   Maximum additional attempts after a transient failure (HGVS_MAX_RETRIES, default 2)
-      --sample <NAME>               Sample whose depth, genotype and other values the filter, the sort and the columns read. Needed when the file has several
+      --sample <NAME>               Choose whose depth, genotype or other sample values to read when several samples are possible. Skip this for columns such as position
       --timeout <MS>                Total time in milliseconds for a lookup or batch chunk, including retries (HGVS_TIMEOUT_MS, default 30000)
       --child <NAME>                The child's sample in a family's file. A field without a name in front, such as depth, is then the child's
       --format <FORMAT>             Output format: text, json or tsv (HGVS_FORMAT, default text) [possible values: text, json, tsv]
@@ -679,7 +692,7 @@ Options:
       --no-lookup                   Contact no service. Filter the file or change its format without annotating it
       --out-format <OUT_FORMAT>     Output format: one JSON object per row (ndjson, the default), VCF (vcf), tab-separated text (tsv) or Excel (xlsx). An .xlsx output name selects Excel [possible values: ndjson, vcf, tsv, xlsx]
   -o, --output <FILE>               Write output atomically to FILE instead of stdout, as block gzip if the name ends in .gz or .bgz. Refuses to overwrite the input file
-      --assembly <ASSEMBLY>         Reference assembly (HGVS_ASSEMBLY, default GRCh38). Give it here when the file's header names none, or the file is refused [possible values: GRCh37, GRCh38]
+      --assembly <ASSEMBLY>         If the header names no build, give it here or lookups are refused. Without lookups you can leave it out [possible values: GRCh37, GRCh38]
       --force-assembly <ASSEMBLY>   Read positions as this build, whatever the header says. For a file whose header is wrong [possible values: GRCh37, GRCh38]
       --transcripts <TRANSCRIPTS>   Which transcripts to return: canonical (default), all, or a comma-separated accession list [default: canonical]
       --fields <FIELDS>             Reply field paths, such as names,clinvar or clinvar.records.variant_id (HGVS_FIELDS)
@@ -712,11 +725,11 @@ Examples
   hgvs view supplement.xlsx
     Shows which column is which, then what came of each row.
 
-It never changes the file that you open. Nothing leaves this computer until you say yes, with l and then y or with --lookup. Then the service gets the chromosome, position, bases and genome build of variants, and never names, genotypes or notes. A yes holds until you quit. Of a table it gets the genes, transcripts and changes, and never another cell. If you choose other columns or another build, a table asks again before anything new goes out.
+It never changes the file that you open. Nothing leaves this computer until you say yes, with l and then y or with --lookup. Then the service gets the chromosome, position, bases and genome build of variants, and never names, genotypes or notes. A yes holds until you quit. For a table it gets genes, transcripts, places and changes. Unless you used --lookup, it asks again for new lookups after you change columns or builds.
 Keys: arrows, PgUp, PgDn, Home and End move, Enter opens, Esc leads back, / narrows a folder or finds a row, place or looked-up gene, ? shows all keys, q quits.
 If a filter hides a variant, / shows why. Enter removes the unmet conditions and Esc restores the filter.
-In a file: f filters, o sorts by the underlined column, c chooses columns, x clears the filter, l looks variants up, n writes a note, N lists only the rows with one, s saves the rows and the notes in a new file, and y shows the hgvs vcf command that finds the same rows and copies it.
-In a table (CSV, TSV, Excel or JSON Lines): the left and right arrows change which column is which and the genome build, x guesses again, and l says exactly which names go to the service and asks. Then n writes what a row should say and looks up only that row, x takes that back, c leads back to the columns, and s saves the table as hgvs table does.
+In a file: f filters, o sorts by the underlined column, c chooses columns, x clears the filter, l looks variants up, n writes a note, N lists only the rows with one, s saves the rows and the notes in a new file, and y shows the hgvs vcf command that finds the same rows. Your terminal may copy it, including the path and sample choices, to the clipboard even over SSH.
+In a table (CSV, TSV, Excel or JSON Lines): the left and right arrows change which column is which and the genome build, x guesses again, and l looks up the names. Unless you used --lookup, the prompt shows the first name and counts by kind. See the full list with hgvs table FILE --dry-run. Then n writes what a row should say and looks up only that row, x takes that back, c leads back to the columns, and s saves the table as hgvs table does.
 With a family, or a tumor and its normal: w says who is who, 1 to 9 choose a part of the circles, Tab leads to the questions and charts, v hides the circles, and Esc shows everybody again.
 Set NO_COLOR for a screen without colors. In a pipe, use hgvs vcf instead.
 
@@ -773,7 +786,7 @@ Examples
 Reads Excel (.xlsx and .xlsm), CSV and TSV, and tells them apart by content. Every row and every cell stays as it was. In an Excel file so do the other sheets, colors, widths, formulas, filters and comments: only cells are added, to the right of the table. Without -o, or into a .csv or .tsv file, an Excel table is written as text.
 An Excel file can have several sheets. The one with the most DNA changes is taken unless --sheet names another, and hidden rows are looked up too. A sheet name counts as a title, so of two sheets with places, hg19 and hg38, the one with the build that is asked for is taken. If a name stands in a cell with raised or lowered text, such as a footnote mark, its row is to check. A table that has no room for the new columns is refused before anything is sent. A merged gene counts for each of its rows. Links to other files are never followed.
 Columns are found by their headings and checked against their cells. The message on stderr says which were taken, and the --...-column options overrule it.
-Only a gene name that we know, a transcript, a DNA change and a protein change are sent, each read sign by sign and written anew. Everything else stays on this computer, also a name or a number in the same cell. A gene that isn't in our list of official names gets not_read. ADA, MAX and a few other first names are genes too, so before a change they would be sent, and so would a name glued to an insertion, as in insSMITH, because it reads like amino acids. See --dry-run.
+The table reader sends only what it reads as a known gene, a transcript, a place or a change. Check the names with --dry-run before sending them. A gene that isn't in our list of official names gets not_read. ADA, MAX and a few other first names are genes too, so before a change they would be sent, and so would a name glued to an insertion, as in insSMITH, because it reads like amino acids. See --dry-run.
 A sign that nobody sees, such as a soft hyphen, can be a minus that a PDF lost: c.529-8C>T then looks like c.5298C>T. Such a name isn't sent, and hgvs_note shows both ways to read it. Where the sign only breaks a line inside a word, it is dropped.
 hgvs_status is ok, check, not_read or no_variant, and empty for an empty row or a title. With check there is an answer, and hgvs_note says what to look at. Mostly the table names no transcript, so the gene's default one was taken, and no protein change confirms it, the same name fits another place on another transcript, the genome build isn't clear, or a part of the cell wasn't read. With not_read the note gives the reason. A row that names a transcript we can't look up gets an answer to check if its protein change agrees, and none otherwise.
 A place such as chr7:g.140753336del means another variant on each genome build. A heading with the other build, such as hg19 or POShg19, stops the command until you add --assembly. Of two such columns, the one with the build that is asked for is read. If nothing names the build, such a place is ok only if bases in the table fit this build and not the other one.
@@ -906,7 +919,7 @@ Precedence: flag > shell session > environment > profile > file > default.
 Commands:
   show  Print each effective setting with its value and origin without contacting a service
   path  Print the configuration file path that would be read, even when it does not exist yet
-  init  Write a commented template with every setting (mode 0600 in a 0700 folder). Refuses to overwrite
+  init  Write a commented template without overwriting. On Unix the file gets mode 0600 and a new folder gets 0700. Existing folders keep their permissions
   help  Print this message or the help of the given subcommand(s)
 
 Options:
@@ -993,7 +1006,7 @@ Help and issues: https://github.com/genomoncology/hgvs.sh/issues
 ```text
 Usage: hgvs config init [OPTIONS]
 
-Write a commented template with every setting (mode 0600 in a 0700 folder). Refuses to overwrite
+Write a commented template without overwriting. On Unix the file gets mode 0600 and a new folder gets 0700. Existing folders keep their permissions
 
 Examples
   hgvs config init

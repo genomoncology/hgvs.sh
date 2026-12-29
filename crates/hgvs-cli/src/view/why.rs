@@ -1,6 +1,7 @@
 //! The go-to line, a search in short steps and the way back.
 use super::app::{File, Panel};
 use super::draw::{self, BOLD, PLAIN, Page, Room};
+use super::line::Line;
 use hgvs_sh::vcf::session::{Explanation, Search, Verdict};
 use ratatui::crossterm::event::KeyCode;
 
@@ -18,12 +19,10 @@ pub(super) enum Why {
 pub(super) fn type_in(file: &mut File, code: KeyCode, notice: &mut Option<String>) {
     let Some(typed) = &mut file.asks else { return };
     match code {
-        KeyCode::Char(sign) => typed.push(sign),
-        KeyCode::Backspace => drop(typed.pop()),
         KeyCode::Esc => file.asks = None,
         KeyCode::Enter => {
-            if !typed.trim().is_empty() {
-                match Search::new(typed) {
+            if !typed.text.trim().is_empty() {
+                match Search::new(&typed.text) {
                     Ok(search) => {
                         file.goal = None;
                         file.panel = Some(Panel::Why(Box::new(Why::Finding(search))));
@@ -33,8 +32,17 @@ pub(super) fn type_in(file: &mut File, code: KeyCode, notice: &mut Option<String
             }
             file.asks = None;
         }
-        _ => (),
+        _ => {
+            typed.press(code);
+        }
     }
+}
+
+pub(super) fn draw_asking(typed: &Line, y: usize, page: &mut Page<'_>) {
+    page.put(1, y, "Go to", BOLD);
+    typed.draw((7, y), page.width() - 8, |_| false, page);
+    let keys = [("Enter", "go there"), ("Esc", "stay here")];
+    page.keys(&keys, "A row, place or gene");
 }
 
 pub(super) fn work(file: &mut File, notice: &mut Option<String>) -> bool {

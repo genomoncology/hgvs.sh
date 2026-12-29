@@ -139,6 +139,14 @@ class NativeClient:
         transcripts: str | list[str] | None,
         fields: list[str] | None,
     ) -> list[AnnotationResult | ItemError]: ...
+    def open_line(
+        self,
+        variant: str,
+        assembly: str,
+        fields: list[str] | None,
+        transcripts: str | None,
+        address: str | None,
+    ) -> AnnotationResult | str: ...
 
 class NativeVcf:
     def check_owner(self) -> None: ...

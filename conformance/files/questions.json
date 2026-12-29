@@ -19,7 +19,7 @@
     "file":"states.vcf","replies":"states.json",
     "filter":"rare and pass and gene in (BRCA1, BRCA2, TP53)","positions":[100000001],
     "how":"The file reports neither the first quality nor the second pass flag. Only the first request has a transcript. Its frequency is zero and the service reports a splice site two bases away. The second is outside coverage with no warnings, the last refused.",
-    "values":{"id":[null,null,null],"position":[100000001,100000002,100000003],"quality":[null,0.0,10.0],"pass":[true,null,false],"caller_somatic":[null,null,null],"gene":["TP53",null,null],"gnomad_af":[0.0,null,null],"warnings":["2 bases from a splice site, so it may affect splicing","",null]},
+    "values":{"id":[null,null,null],"position":[100000001,100000002,100000003],"quality":[null,0.0,10.0],"pass":[true,null,false],"caller_somatic":[null,null,null],"gene":["TP53",null,null],"gnomad_af":[0.0,null,null],"warnings":["2 bases from a splice site, so it may affect splicing.","",null]},
     "states":{"id":["missing","missing","missing"],"quality":["missing",null,null],"pass":[null,"missing",null],"caller_somatic":["missing","missing","missing"],"gene":[null,"missing","refused"],"gnomad_af":[null,"unknown","refused"],"warnings":[null,null,"refused"]}
   },
   "noGnomad":{

@@ -39,8 +39,14 @@ fn table_cells<const N: usize>(key: &str) -> [&'static str; N] {
 pub(super) static TABLE_HEADS: LazyLock<[&str; 13]> = LazyLock::new(|| table_cells("added"));
 pub(super) static KRAS_G12S: LazyLock<[&str; 12]> = LazyLock::new(|| table_cells("expected"));
 
+/// The last cell of a row on GRCh38, up to the day.
+static DATA: LazyLock<String> = LazyLock::new(|| {
+    let names = RECORDED["search"]["releases"]["names"].as_str().unwrap();
+    format!("GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names {names}, asked ")
+});
+
 pub(super) fn data_prefix() -> &'static str {
-    FILE_CASES["tables"]["releasePrefix"].as_str().unwrap()
+    &DATA
 }
 
 /// An Excel file with one variant, for the examples of docs/details.md.
@@ -73,7 +79,8 @@ pub(super) fn check_kras_sheet(xml: &str) -> Result<(), String> {
         }
     }
     let data = map.get("O2").map(String::as_str).unwrap_or("");
-    let prefix = data_prefix();
+    // The recordings that this is for are of different days.
+    let prefix = "GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names ";
     if !data.starts_with(prefix) {
         return Err(format!("cell O2: got {data:?}, want prefix {prefix:?}"));
     }
@@ -97,37 +104,26 @@ fn recording(path: &str, asked: &Value) -> &'static str {
     match path {
         "/search" if asked["assembly"] == "GRCh37" => "on_grch37",
         "/search" => "search",
-        _ if asked["fields"] == json!(["names"]) => "transcripts",
-        _ => "annotate",
+        "/annotate" => "annotate",
+        _ => panic!("{path} isn't recorded"),
     }
 }
 
 /// Answer as the service did. A name that isn't recorded shows that the command cut it wrongly.
 pub(super) fn recorded(call: &Call) -> Reply {
-    let reply = match &*call.path {
-        "/info" => RECORDED["info"].clone(),
-        path @ ("/search" | "/annotate") => {
-            let asked: Value = serde_json::from_str(&call.body).unwrap();
-            let mut reply = RECORDED[recording(path, &asked)].clone();
-            let rows = reply["results"].as_array().unwrap().clone();
-            let row = |name: &Value| {
-                let row = rows.iter().find(|row| row["input"] == *name);
-                row.unwrap_or_else(|| panic!("{name} isn't recorded"))
-                    .clone()
-            };
-            let asked = asked["variants"].as_array().unwrap().iter();
-            reply["results"] = asked.map(row).collect();
-            reply
-        }
-        path => {
-            let gene = path
-                .strip_prefix("/gene/")
-                .and_then(|path| path.split('?').next());
-            let gene = gene.and_then(|gene| RECORDED["genes"].get(gene));
-            gene.unwrap_or_else(|| panic!("{path} isn't recorded"))
-                .clone()
-        }
+    if call.path == "/info" {
+        return (200, RECORDED["info"].to_string(), Vec::new());
+    }
+    let asked: Value = serde_json::from_str(&call.body).unwrap_or_default();
+    let mut reply = RECORDED[recording(&call.path, &asked)].clone();
+    let rows = reply["results"].as_array().unwrap().clone();
+    let row = |name: &Value| {
+        let row = rows.iter().find(|row| row["input"] == *name);
+        row.unwrap_or_else(|| panic!("{name} isn't recorded"))
+            .clone()
     };
+    let asked = asked["variants"].as_array().unwrap().iter();
+    reply["results"] = asked.map(row).collect();
     (200, reply.to_string(), Vec::new())
 }
 
@@ -220,12 +216,11 @@ fn the_same_table_comes_back_with_our_columns_behind_it() {
     let head = "Patient,Age,Gene,Transcript,cDNA change,Protein change,ACMG,Phenotype,hgvs_status,hgvs_note,hgvs_read_as,hgvs_gene,hgvs_c,hgvs_p,hgvs_g,clinvar_id,clinvar_class,clinvar_stars,clinvar_differs,gnomad_frequency,hgvs_data\n";
     assert_eq!(told.lines().next().unwrap(), head.trim_end());
     let day = told.split("asked ").nth(1).unwrap().get(..10).unwrap();
-    let data =
-        format!("\"GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names 2026-12-23, asked {day}\"");
+    let data = format!("\"{}{day}\"", data_prefix());
     let expected = format!(
         "{head}P1 Ada Example,41,KRAS,NM_004985.5,c.34G>A,p.(Gly12Ser),Pathogenic,\"fever, rash\",ok,,NM_004985.5:c.34G>A,KRAS,NM_004985.5:c.34G>A,NP_004976.2:p.(Gly12Ser),NC_000012.12:g.25245351C>T,12584,Pathogenic,2,no,0.00000342331,{data}
 P2 Bob Example,7,BRCA2,NM_000059.4,c.68-7T>A,,VUS,\"said \"\"no\"\"
-twice\",ok,,NM_000059.4:c.68-7T>A,BRCA2,NM_000059.4:c.68-7T>A,,NC_000013.11:g.32319070T>A,52187,Benign,3,yes,0.00246904,{data}
+twice\",ok,\"NM_000059.4: 7 bases from a splice site, so it may affect splicing.\",NM_000059.4:c.68-7T>A,BRCA2,NM_000059.4:c.68-7T>A,,NC_000013.11:g.32319070T>A,52187,Benign,3,yes,0.00246904,{data}
 P3 Cyd Example,63,KRAS,,c.34T>A,,Likely pathogenic,none,not_read,\"NM_004985.5, the default transcript of KRAS, has G there. It fits on none of the others.\",,,,,,,,,,,{data}
 "
     );
@@ -551,7 +546,10 @@ fn address_reply(call: &Call) -> Reply {
     let body: Value = serde_json::from_str(&call.body).unwrap();
     if body["variants"] == json!(["NM_004333.6:c.1799T>A"]) {
         assert_eq!(body, json!({"variants":["NM_004333.6:c.1799T>A"]}));
-        return recorded(call);
+        // This recording is of another day.
+        let mut reply: Value = serde_json::from_str(&recorded(call).1).unwrap();
+        reply["releases"] = replies["search"]["GRCh38"]["releases"].clone();
+        return (200, reply.to_string(), vec![]);
     }
     let name = body["variants"][0].as_str().unwrap();
     let build = body["assembly"].as_str().unwrap_or("GRCh38");

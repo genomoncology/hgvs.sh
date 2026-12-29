@@ -14,9 +14,10 @@ use errors::{err_envelope, failure_to_js, local_error_to_js, ok_envelope};
 use hgvs_sh::{
     AnnotationRequest, BatchItem, BatchRequest, CToGBatchRequest, CToGRequest, CToPBatchRequest,
     CToPRequest, Client, ClientOptions, ErrorEnvelope, Failure, GToCBatchRequest, GToCRequest,
-    GeneRequest, GeneVariant, GeneVariants, NormalizeBatchRequest, NormalizeRequest, ParChromosome,
-    ResolvedSettings, SearchBatchRequest, SearchRequest, Shift, Transcripts,
-    TranscriptsBatchRequest, TranscriptsRequest, ValidationBatchRequest, ValidationRequest,
+    Gene, GeneRequest, GeneVariant, GeneVariants, NormalizeBatchRequest, NormalizeRequest,
+    OpenWith, Opened, ParChromosome, ResolvedSettings, SearchBatchRequest, SearchRequest, Shift,
+    Transcripts, TranscriptsBatchRequest, TranscriptsRequest, ValidationBatchRequest,
+    ValidationRequest,
 };
 use neon::{
     context::Cx,
@@ -503,20 +504,22 @@ fn gene_request(cx: &mut FunctionContext) -> NeonResult<GeneRequest> {
     Ok(request)
 }
 
+/// A gene as JSON, and the fields that this version doesn't know.
+fn gene_texts(mut gene: Gene) -> Result<(String, Option<String>), Failure> {
+    let unknown = gene.take_unknown();
+    let unknown = (!unknown.is_empty())
+        .then(|| json_text(&unknown))
+        .transpose()?;
+    Ok((json_text(&gene)?, unknown))
+}
+
 fn start_gene(mut cx: FunctionContext) -> JsResult<JsObject> {
     let client = cx.argument::<JsBox<NativeClient>>(0)?;
     let request = gene_request(&mut cx)?;
     start_single(
         &mut cx,
         &client,
-        move |c| {
-            let mut gene = c.gene(request)?.result;
-            let unknown = gene.take_unknown();
-            let unknown = (!unknown.is_empty())
-                .then(|| json_text(&unknown))
-                .transpose()?;
-            Ok(Some((json_text(&gene)?, unknown)))
-        },
+        move |c| gene_texts(c.gene(request)?.result).map(Some),
         json_to_js,
     )
 }
@@ -981,7 +984,7 @@ fn start_annotate(mut cx: FunctionContext) -> JsResult<JsObject> {
         Ok(val) => val,
         Err(err) => return failure_err_response(&mut cx, err),
     };
-    let fields = match client.settings.select(fields_arg) {
+    let fields = match client.settings.check_fields(fields_arg) {
         Ok(list) => list,
         Err(err) => return failure_err_response(&mut cx, err),
     };
@@ -993,11 +996,39 @@ fn start_annotate(mut cx: FunctionContext) -> JsResult<JsObject> {
                 AnnotationRequest::new(variant)
                     .assembly_if_named(assembly_arg.as_deref())
                     .transcripts(transcripts)
-                    .fields(fields),
+                    .fields_if_named(fields),
             )
             .map(|r| r.result)
         },
         annotation_result_to_js,
+    )
+}
+
+fn start_open_line(mut cx: FunctionContext) -> JsResult<JsObject> {
+    let client = cx.argument::<JsBox<NativeClient>>(0)?;
+    let variant = cx.argument::<JsString>(1)?.value(&mut cx);
+    let assembly = cx.argument::<JsString>(2)?.value(&mut cx);
+    let open = OpenWith {
+        fields: arg_opt_string_vec(&mut cx, 3)?,
+        transcripts: arg_opt_string(&mut cx, 4)?,
+        address: arg_opt_string(&mut cx, 5)?,
+        ..OpenWith::default()
+    };
+    start_single(
+        &mut cx,
+        &client,
+        move |c| match c.open_with(&variant, &assembly, &open)? {
+            Opened::Variant(answer) => Ok((Some(answer), None)),
+            Opened::Gene(gene) => Ok((None, Some(gene_texts(*gene)?))),
+        },
+        |cx, (variant, gene)| {
+            let obj = json_to_js(cx, gene)?;
+            if let Some(variant) = variant {
+                let variant = annotation_result_to_js(cx, *variant)?;
+                obj.set(cx, "variant", variant)?;
+            }
+            Ok(obj)
+        },
     )
 }
 
@@ -1017,7 +1048,7 @@ fn start_annotate_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
         Ok(val) => val,
         Err(err) => return failure_err_response(&mut cx, err),
     };
-    let fields = match client.settings.select(fields_arg) {
+    let fields = match client.settings.check_fields(fields_arg) {
         Ok(list) => list,
         Err(err) => return failure_err_response(&mut cx, err),
     };
@@ -1030,7 +1061,7 @@ fn start_annotate_batch(mut cx: FunctionContext) -> JsResult<JsObject> {
                     BatchRequest::new(variants)
                         .assembly_if_named(assembly_arg.as_deref())
                         .transcripts(transcripts)
-                        .fields(fields),
+                        .fields_if_named(fields),
                 ),
             )
         },
@@ -1077,6 +1108,7 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     cx.export_function("startSearch", start_search)?;
     cx.export_function("startSearchBatch", start_search_batch)?;
     cx.export_function("startGene", start_gene)?;
+    cx.export_function("startOpenLine", start_open_line)?;
     cx.export_function("startGeneVariants", start_gene_variants)?;
     cx.export_function("startGenePage", start_gene_page)?;
     cx.export_function("closeGeneVariants", close_gene_variants)?;

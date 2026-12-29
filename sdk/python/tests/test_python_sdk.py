@@ -1710,7 +1710,7 @@ def test_one_call_annotate_conformance() -> None:
             assert r12[0].clinvar.records[0].classifications is not None
             assert [(c.kind, c.text) for c in r12[0].clinvar.records[0].classifications] == [
                 ("germline", "Conflicting classifications of pathogenicity"),
-                ("somatic", "Tier I - Strong"),
+                ("somatic_clinical_impact", "Tier I - Strong"),
                 ("oncogenicity", "Oncogenic"),
             ]
             assert r12[1].ok is False and isinstance(r12[1], hgvs.ItemError)

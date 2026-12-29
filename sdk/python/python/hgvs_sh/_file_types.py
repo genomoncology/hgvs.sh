@@ -30,10 +30,10 @@ VCF_COLUMNS: dict[str, tuple[type[Any], str]] = {
     'clinvar.status': (str, 'Says no_match when ClinVar has no record, and where ClinVar has the variant instead if it lists it only together with others or as a haplotype.'),
     'clinvar_id': (str, "Looked up. ClinVar's VariationID."),
     'clinvar_stars': (str, "Looked up. ClinVar's review stars, 0 to 4, for the inherited classification."),
-    'clinvar_tumor': (str, 'Looked up. The whole text of ClinVar\'s somatic or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and "No classification" is a record without one for tumors.'),
-    'clinvar_tumor_stars': (str, 'Looked up. ClinVar\'s review stars, 0 to 4, for the somatic and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = "Oncogenic" it may be the somatic one\'s. A table shows both, in the order of clinvar_tumor, as in 2&1.'),
+    'clinvar_tumor': (str, 'Looked up. The whole text of ClinVar\'s somatic clinical impact or oncogenicity classification, or with has one of its terms. The words for no value are those of clinvar, and "No classification" is a record without one for tumors.'),
+    'clinvar_tumor_stars': (str, 'Looked up. ClinVar\'s review stars, 0 to 4, for the somatic clinical impact and the oncogenicity classification. If a record has both, a filter and a sort use the higher number, so with clinvar_tumor = "Oncogenic" it may be the clinical impact one\'s. A table shows both, in the order of clinvar_tumor, as in 2&1.'),
     'clinvar_tumor_use': (str, "Looked up. What the tier in clinvar_tumor is about. A tier can have several uses, and this finds any of them. The kinds diagnosis, outlook and therapy find every use of their kind. Resistance to a drug has as high a tier as response to one, so name the use if it matters. A lower tier's uses aren't here. It is missing for a variant without a tier, and unknown if the service doesn't say."),
-    'consequence': (str, "Looked up. What the change does on a transcript. Its Sequence Ontology name or code, such as missense_variant or SO:0001583, works too. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown)."),
+    'consequence': (str, "Looked up. The main effect on a transcript. A filter also matches every reported effect by word, Sequence Ontology name or code, such as splice_region, splice_region_variant or SO:0001630. unknown finds variants whose lookup was refused, failed or skipped, distinct from missing where the service returned none. A variant can match consequence = missense (or missing) and consequence = unknown at once when one transcript has an answer and another failed, and this unknown is a real match rather than a variant the filter couldn't judge (alleles_unknown)."),
     'depth': (float, 'Reads at this place in the sample: DP, or the reads for all alleles of the row where a file has no DP.'),
     'error_code': (str, 'Why the lookup failed, as a code.'),
     'error_message': (str, 'The same in words, or why there was no lookup.'),
@@ -44,7 +44,7 @@ VCF_COLUMNS: dict[str, tuple[type[Any], str]] = {
     'father.genotype': (str, "The sample's genotype (GT) for this allele: het if some copies have it, hom if all do, ref if none does, any for every state including missing. Asking for genotype = any lifts the limit to alleles the sample carries on lookups; another person's any, such as father.genotype = any, doesn't. So ref means no copy of this allele, even when the sample carries another one. A half-called genotype such as ./1 counts as missing. hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros."),
     'father.gq': (float, "The sample's genotype quality (GQ)."),
     'filter': (str, 'Any name in the FILTER column, such as PASS. Missing when it is a dot.'),
-    'gene': (str, 'Looked up. The gene symbol of a transcript.'),
+    'gene': (str, 'Looked up. The gene symbol of a transcript. A filter also matches the current symbol when the service supplies it.'),
     'genes_without_canonical': (str, 'The genes here that have no default transcript.'),
     'genotype': (str, "The sample's genotype (GT) for this allele: het if some copies have it, hom if all do, ref if none does, any for every state including missing. Asking for genotype = any lifts the limit to alleles the sample carries on lookups; another person's any, such as father.genotype = any, doesn't. So ref means no copy of this allele, even when the sample carries another one. A half-called genotype such as ./1 counts as missing. hgvs treats a genotype as missing when DP is zero and no AD entry is positive, or when FORMAT omits DP and AD lists only zeros."),
     'gnomad': (str, "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero and gnomad_any_group_af on zero. Both need a large enough group to report 0."),
@@ -109,9 +109,13 @@ VCF_COLUMNS: dict[str, tuple[type[Any], str]] = {
     'x_from_mother': (bool, "A boy has this allele on X, his mother has one copy and his father none. Needs the child and both parents, and the child's sex."),
 }
 
-class VcfPartner(TypedDict):
+class _PartnerPlace(TypedDict):
     row: int
     change: str
+
+
+class VcfPartner(_PartnerPlace, total=False):
+    gene: str
 
 
 VcfRecord = TypedDict("VcfRecord", {
@@ -373,6 +377,8 @@ class Partner:
         self.raw = data
         # The partner's chromosome, position, REF and ALT, separated by vertical bars.
         self.change: str = data['change']
+        # A shared gene when either change overlaps more than one gene.
+        self.gene: str | None = data['gene'] if data.get('gene') is not None else None
         # One-based variant row, including rows excluded by the filter.
         self.row: int = data['row']
 
@@ -576,11 +582,10 @@ class Later:
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.raw = data
-        # The most texts that can follow. It is null if only the answers can tell.
-        self.at_most: int | None = data['atMost'] if data.get('atMost') is not None else None
+        # The most texts that can follow.
+        self.at_most: int = data['atMost']
         self.frequencies: int = data['frequencies']
         self.other_build: int = data['otherBuild']
-        self.other_transcripts: int = data['otherTranscripts']
 
 
 class OneTable:

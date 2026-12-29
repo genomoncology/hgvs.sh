@@ -76,15 +76,12 @@ impl Client {
             .unwrap_or(FIRST_BATCH)
     }
 
-    /// Requests one batch call may have open. Fuller requests need fewer at once,
-    /// and more would crowd out the service's other callers.
+    /// Requests one batch call may have open.
     pub(super) fn open_requests(&self) -> usize {
-        self.parallel
-            .unwrap_or_else(|| match (self.batch_size, self.request_size()) {
-                (Some(_), _) | (None, ..=100) => selection::DEFAULT_PARALLEL,
-                (None, ..500) => 3,
-                (None, _) => 2,
-            })
+        self.parallel.unwrap_or_else(|| match self.batch_size {
+            Some(_) => selection::DEFAULT_PARALLEL,
+            None => limits::open_requests(self.request_size()),
+        })
     }
 
     /// A client that sends `count` variants as one request.

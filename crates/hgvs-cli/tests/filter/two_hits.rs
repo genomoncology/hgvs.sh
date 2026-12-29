@@ -389,7 +389,99 @@ fn check_families(file: &str, expected: &[(usize, Option<usize>)]) {
 }
 
 #[test]
-fn two_hits_uses_only_the_first_overlapping_gene_and_ignores_its_number() {
+fn a_gene_without_a_default_transcript_can_be_shared() {
+    let svc = |call: &Call| {
+        let (status, body, headers) = service(call);
+        let mut reply: serde_json::Value = serde_json::from_str(&body).unwrap();
+        for row in reply["results"].as_array_mut().unwrap() {
+            if row["input"].as_str().unwrap().contains("|101|") {
+                row["names"] = json!([]);
+                row["names_available"] = json!(0);
+                row["genes_without_canonical"] = json!(["Separate"]);
+            }
+        }
+        (status, reply.to_string(), headers)
+    };
+    let (out, _) = pipe(
+        svc,
+        PAIR,
+        &[
+            "--json", "vcf", "-", "--filter", "two_hits", "--fields", "clinvar",
+        ],
+    );
+    assert_eq!(
+        rows(&out)
+            .iter()
+            .map(|r| r["row"].clone())
+            .collect::<Vec<_>>(),
+        [1, 2]
+    );
+}
+
+#[test]
+fn pc_is_shared_even_when_lrfn4_comes_first() {
+    let file = include_str!("../../../../conformance/files/pc.vcf");
+    let replies: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../conformance/files/pc.json")).unwrap();
+    let service = |call: &Call| super::lookups::reply_to(call, &|input| replies[input].clone());
+    let expected = json!([
+        [1, [{"row":2,"change":"11|66851944|C|T","gene":"PC"}]],
+        [2, [{"row":1,"change":"11|66860169|G|T","gene":"PC"}]]
+    ]);
+    let (out, _) = pipe(
+        service,
+        file,
+        &[
+            "--json", "vcf", "-", "--filter", "two_hits", "--fields", "names",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let found: Vec<_> = rows(&out)
+        .iter()
+        .map(|r| json!([r["row"], r["alts"][0]["partners"]]))
+        .collect();
+    assert_eq!(json!(found), expected);
+    let mut page = Page::open(&service, file, &json!({"filter":"two_hits"})).unwrap();
+    let result = page
+        .wait(&json!({"do":"page","from":0,"count":10}))
+        .unwrap();
+    let found: Vec<_> = result["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| json!([e["row"], e["partners"]]))
+        .collect();
+    assert_eq!(json!(found), expected);
+    hgvs_loopback::serve(
+        |call| super::in_a_page::complete(&service, call),
+        |url| {
+            let v =
+                hgvs_sh::Vcf::read_with_cancel(std::io::Cursor::new(file), hgvs_sh::Cancel::new())
+                    .unwrap()
+                    .with_client(&hgvs_sh::Client::new(url).unwrap());
+            let rows = v
+                .rows()
+                .filter("two_hits")
+                .columns(["row"])
+                .collect()
+                .unwrap();
+            let genes: Vec<_> = rows
+                .iter()
+                .map(|r| r.partners.as_ref().unwrap()[0].gene.as_deref())
+                .collect();
+            assert_eq!(genes, [Some("PC"), Some("PC")]);
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+#[test]
+fn two_hits_lists_a_partner_once_even_with_two_shared_genes() {
     let mut file = format!("{HEADER}{COLUMNS}");
     for (i, parents) in ["0/1\t0/0", "0/0\t0/1", "0/0\t0/1", "0/0\t0/1"]
         .iter()
@@ -406,7 +498,12 @@ fn two_hits_uses_only_the_first_overlapping_gene_and_ignores_its_number() {
                 "chr1|3|A|C" => name("OLD", 2, "NM_000001.1"),
                 _ => name("OTHER", 3, "NM_000001.1"),
             };
-            json!({"names":[first,name("SECOND",4,"NM_000002.1")],"clinvar":{"status":"no_match"}})
+            let second = if input == "chr1|4|A|C" {
+                "UNRELATED"
+            } else {
+                "SECOND"
+            };
+            json!({"names":[first,name(second,4,"NM_000002.1")],"clinvar":{"status":"no_match"}})
         })
     };
     let args = [
@@ -423,7 +520,19 @@ fn two_hits_uses_only_the_first_overlapping_gene_and_ignores_its_number() {
         String::from_utf8_lossy(&out.stderr)
     );
     let positions: Vec<_> = rows(&out).iter().map(|r| r["pos"].clone()).collect();
-    assert_eq!(positions, [1, 3]);
+    assert_eq!(positions, [1, 2, 3]);
+    assert_eq!(
+        summary(&out)["alleles_unknown"],
+        0,
+        "row 4 is a definite no"
+    );
+    assert_eq!(
+        rows(&out)[0]["alts"][0]["partners"],
+        json!([
+            {"row":2,"change":"1|2|A|C","gene":"SECOND"},
+            {"row":3,"change":"1|3|A|C","gene":"OLD"}
+        ])
+    );
     let mut page = Page::open(
         &service,
         &file,
@@ -440,7 +549,12 @@ fn two_hits_uses_only_the_first_overlapping_gene_and_ignores_its_number() {
             .iter()
             .map(|e| e["row"].clone())
             .collect::<Vec<_>>(),
-        [1, 3]
+        [1, 2, 3]
+    );
+    assert_eq!(page.progress()["unknown"], 0);
+    assert_eq!(
+        values["entries"][2]["partners"],
+        json!([{"row":1,"change":"1|1|A|C","gene":"OLD"}])
     );
     let args = [&args[..], &["--transcripts", "NM_000003.1"]].concat();
     let (out, _) = pipe(service, &file, &args);
@@ -558,11 +672,7 @@ fn only_the_displayed_overlap_can_supply_a_gene() {
         };
         let line = "transcript in (NM_000002.1, NM_000003.1) and two_hits";
         for scope in ["canonical", "NM_000002.1,NM_000003.1"] {
-            let shared = if scope == "canonical" {
-                !shared
-            } else {
-                shared
-            };
+            let shared = scope == "canonical" || shared;
             let (out, _) = pipe(
                 svc,
                 file,

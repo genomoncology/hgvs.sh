@@ -125,6 +125,17 @@ test("the service's sentences about the reading come through", async () => {
   });
 });
 
+test("where else a name fits comes through", async () => {
+  const body = loadConformance("additions/other-places.json");
+  await withClient({ handler: () => ({ status: 200, body }) }, {}, async (client) => {
+    const found = await client.search(body.results.map((row) => row.input));
+    const { hgvs_g: hgvsG, ...first } = body.results[0].read_as.other_places.first;
+    // The last one states its transcript, so nobody compared.
+    assert.deepEqual(found.map((row) => row.readAs.otherPlaces), [{ count: 2, first: { ...first, hgvsG } }, { count: 0 }, undefined]);
+    assert.ok(found.every((row) => row.readAs.more === undefined));
+  });
+});
+
 test("every release name reaches the caller, including __proto__", async () => {
   const withProto = (obj) => {
     const out = structuredClone(obj);

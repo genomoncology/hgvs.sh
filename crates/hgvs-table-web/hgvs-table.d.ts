@@ -36,24 +36,43 @@ export interface Table {
    */
   plan(choices?: Choices): Promise<Plan>;
 
+  /** What to say to a person before anything goes to the service at the address `to`. */
+  question(to: string): Promise<Question>;
+
+  /** Up to count of the question's texts from start (zero-based), once per build, including retries. */
+  pending(start: number, count: number): Promise<{ assembly: string; text: string }[]>;
+
   /**
-   * The next request to send, with up to `most` texts, 100 if left out. Null when nothing is left.
-   * Later questions depend on the answers to the first ones and come out of the same call. A page
-   * can have several requests open at once.
+   * A person saw what `question` says of this plan, and said yes. With a row, it is a yes to what
+   * they wrote for that one with `correct`, and counts only if they said yes to the service before.
+   * It holds for a name made of their text and of the cells of this row that are sent. A gene from
+   * another row, or from a column that nobody said yes to yet, needs a yes to the whole question, and
+   * so does another plan that sends something else.
+   */
+  agree(row?: number): Promise<void>;
+
+  /**
+   * The next request to send, with up to `most` texts, 100 if left out. Null when nothing is left,
+   * and then there is no reason to contact the service. With a `row`, only what that one needs.
+   * Rejects with `not_agreed` in place of a request that nobody said yes to. Show the question then.
    *
-   * After a failure it waits before it gives the next one. After five in a row, or at once if trying
+   * Later questions depend on the answers to the first ones and come out of the same call. A page
+   * can have several requests open at once, as many as the command has: this waits for a reply when
+   * there are enough.
+   *
+   * After a failure it waits before it gives the next one, at least as long as the service asked. After five in a row, or at once if trying
    * again can't help, it rejects with `service_failed`. All answers stay, and another call goes on
    * where it stopped. It rejects with `nothing_to_ask` if `Plan.fault` is there.
    *
    * With several open, it waits as long as only their replies can tell what is next. So don't wait
    * for it before you have replied to at least one.
    */
-  nextLookup(most?: number): Promise<Lookup | null>;
+  nextLookup(options?: { row?: number; most?: number }): Promise<Lookup | null>;
 
   progress(): Promise<Progress>;
 
-  /** Ask again for the texts that the service failed on, and don't wait any longer. Then go on with
-   *  `nextLookup`. */
+  /** Ask again for the texts that the service failed on. Then go on with `nextLookup`, also for one
+   *  row. Until there is an answer, each row says what failed. */
   retry(): Promise<void>;
 
   /** Why rows are doubtful or not read, with the rows counted. First come the reasons that one
@@ -70,8 +89,9 @@ export interface Table {
 
   /**
    * Read `text` for a row in place of its cells. A gene or a transcript in it goes before those of
-   * the row. Then `nextLookup` asks for it. The person's cells stay. Without a text, the row is read
-   * as the table has it again. Rejects with `no_row`.
+   * the row. Then `agree(row)` and `nextLookup({ row })` ask for it. The person's cells stay. Without
+   * a text, the row is read as the table has it again. That also ends the wait of a `nextLookup` for
+   * the row. Rejects with `no_row`.
    */
   correct(row: number, text?: string): Promise<Row>;
 
@@ -82,6 +102,12 @@ export interface Table {
    * the sheet, and with `nothing_to_ask` if `Plan.fault` is there.
    */
   save(options?: { as?: "csv" | "tsv" }): Promise<Saved>;
+
+  /** The person has the file that `save` made last, as far as the page can tell. */
+  takeFile(): Promise<void>;
+
+  /** What a person wrote with `correct`, on all sheets. */
+  written(): Promise<Written>;
 
   /** Stop the worker and free its memory. Every open call rejects with `closed`. */
   close(): void;
@@ -104,8 +130,9 @@ export interface Choices {
 }
 
 export interface TableChoice {
-  /** Each by its heading, its number from 1, or its letter as in Excel. */
-  columns?: Partial<Record<ColumnUse, string>>;
+  /** Each by its heading, its number from 1, or its letter as in Excel. A number that is no string
+   *  is its place, and no heading is taken for it. */
+  columns?: Partial<Record<ColumnUse, string | number>>;
   /** The row of the headings in the file. */
   headerRow?: number;
   /** A gene or a transcript with its version, for the rows that name none. */
@@ -168,15 +195,47 @@ export interface ToSend {
   places: number;
   /** What can follow. It depends on the answers. */
   later: {
-    /** The most texts that can follow. Null if that can't be known before the answers. */
-    atMost: number | null;
+    /** The most texts that can follow. */
+    atMost: number;
     /** Places to ask gnomAD about. */
     frequencies: number;
-    /** Changes to ask for again on the gene's other transcripts, as many as it has. */
-    otherTranscripts: number;
     /** Places to ask for on the other genome build. */
     otherBuild: number;
   };
+}
+
+export interface Question {
+  /** Nothing at all is left to ask. */
+  isDone: boolean;
+  /** How many variants go out first. Those that the service failed on go again. */
+  texts: number;
+  /** What goes out, and what can follow. Empty if nothing does. */
+  says: string[];
+  /** A name in the first sentence that goes out, as an example. */
+  suchAs?: string;
+  /** In the order of `Plan.tables`. */
+  tables: {
+    /** What each column is called, by its number. If others have its heading, it says which one it is. */
+    called: Record<number, string>;
+    /** Columns, and what is so about them, such as that they stay. */
+    stays: [columns: string, what: string][];
+  }[];
+}
+
+/** What a person wrote. */
+export interface Written {
+  corrections: {
+    /** The name of its sheet. A text has none. */
+    sheet?: string;
+    row: number;
+    text: string;
+    /** Whether a file that is saved now has it. If not, another sheet is read, or the choices leave the row out. */
+    isSaved: boolean;
+  }[];
+  /** What a file that is saved now has of it and what it hasn't, to tell a person. Empty if it has everything. */
+  says: string[];
+  /** Whether something of it is in no file that they took, or was taken back since. */
+  isUnsaved: boolean;
 }
 
 export interface Lookup {
@@ -200,9 +259,11 @@ export interface Progress {
   answered: number;
   all: number;
   /** What is looked up now. The later ones follow from the answers. */
-  stage?: "service" | "names" | "frequencies" | "other_transcripts" | "other_build";
+  stage?: "service" | "names" | "frequencies" | "other_build";
   /** How many texts of this stage are left. */
   left: number;
+  /** The same to tell a person, once the names are read. */
+  says?: string;
   /** Why nothing is sent at the moment, and when it goes on, as `Date.now()` counts. */
   waiting?: { message: string; again: number };
   isDone: boolean;
@@ -303,7 +364,7 @@ export interface Saved {
 /** Rejections have a `code` for the page and a `message` for the person. */
 export class TableError extends Error {
   code:
-    | "not_a_table" | "no_sheet" | "bad_choice" | "not_planned" | "nothing_to_ask" | "service_failed" | "no_row"
+    | "not_a_table" | "no_sheet" | "bad_choice" | "not_planned" | "nothing_to_ask" | "not_agreed" | "service_failed" | "no_row"
     | "no_room" | "not_saved" | "replaced" | "closed" | "load_failed" | "out_of_memory" | "io_error";
   /** With `nothing_to_ask`. */
   missing?: Missing;

@@ -1,0 +1,242 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "results": [
+    {
+      "input": "BRCA1 c.1573G>A p.(Val525Ile)",
+      "status": "ok",
+      "read_as": {
+        "said": [
+          "On `NM_001408508.1:c.1573G>A` the change is V525I. ClinVar lists it as Conflicting classifications of pathogenicity.",
+          "On `NM_001407972.1:c.1573G>A` the change is V525I. ClinVar lists it as Uncertain significance."
+        ],
+        "name": "NM_007294.4:c.1573G>A",
+        "assembly": "GRCh38",
+        "assembly_from": "request",
+        "chose_default_transcript": true,
+        "other_places": {
+          "count": 2,
+          "first": {
+            "name": "NM_001408508.1:c.1573G>A",
+            "hgvs_g": "NC_000017.11:g.43057108C>T",
+            "address": "/variant/GRCh38-17-43057108-C-T?transcripts=NM_001408508.1",
+            "classification": "Conflicting classifications of pathogenicity"
+          }
+        },
+        "protein_agrees": true
+      },
+      "hgvs_g": "NC_000017.11:g.43093958C>T",
+      "address": "/variant/GRCh38-17-43093958-C-T",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "BRCA1",
+          "hgvs_c": "NM_007294.4:c.1573G>A",
+          "label": "mane_select",
+          "location": {
+            "number": 10,
+            "region": "exon",
+            "total": 23
+          },
+          "mane_ensembl": "ENST00000357654.9",
+          "protein": {
+            "hgvs_p": "NP_009225.1:p.(Val525Ile)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_007294.4"
+        }
+      ],
+      "names_available": 375,
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 54298,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Conflicting classifications of pathogenicity",
+                "review_status": "criteria provided, conflicting classifications"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": "KRAS c.34G>A p.Gly12Ser",
+      "status": "ok",
+      "read_as": {
+        "name": "NM_004985.5:c.34G>A",
+        "assembly": "GRCh38",
+        "assembly_from": "request",
+        "chose_default_transcript": true,
+        "other_places": {
+          "count": 0
+        },
+        "protein_agrees": true
+      },
+      "hgvs_g": "NC_000012.12:g.25245351C>T",
+      "address": "/variant/GRCh38-12-25245351-C-T",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "KRAS",
+          "hgvs_c": "NM_004985.5:c.34G>A",
+          "label": "mane_select",
+          "location": {
+            "number": 2,
+            "region": "exon",
+            "total": 5
+          },
+          "mane_ensembl": "ENST00000311936.8",
+          "protein": {
+            "hgvs_p": "NP_004976.2:p.(Gly12Ser)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_004985.5"
+        }
+      ],
+      "names_available": 6,
+      "clinvar": {
+        "records": [
+          {
+            "somatic_only": {
+              "count": 5,
+              "total": 11,
+              "message": "5 of 11 submissions: somatic, not inherited"
+            },
+            "variant_id": 12584,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, multiple submitters, no conflicts"
+              },
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "statements": [
+                  {
+                    "text": "Tier I - Strong",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 1
+                  },
+                  {
+                    "text": "Tier II - Potential",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 1
+                  }
+                ]
+              },
+              {
+                "kind": "oncogenicity",
+                "text": "Oncogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": "NM_004985.5:c.34G>A",
+      "status": "ok",
+      "read_as": {
+        "name": "NM_004985.5:c.34G>A",
+        "assembly": "GRCh38",
+        "assembly_from": "request",
+        "chose_default_transcript": false
+      },
+      "hgvs_g": "NC_000012.12:g.25245351C>T",
+      "address": "/variant/GRCh38-12-25245351-C-T",
+      "names": [
+        {
+          "canonical": true,
+          "catalog": "refseq",
+          "consequence": "missense",
+          "gene": "KRAS",
+          "hgvs_c": "NM_004985.5:c.34G>A",
+          "label": "mane_select",
+          "location": {
+            "number": 2,
+            "region": "exon",
+            "total": 5
+          },
+          "mane_ensembl": "ENST00000311936.8",
+          "protein": {
+            "hgvs_p": "NP_004976.2:p.(Gly12Ser)",
+            "prediction": "known"
+          },
+          "so_terms": [
+            "SO:0001583"
+          ],
+          "strand": "-",
+          "transcript": "NM_004985.5"
+        }
+      ],
+      "names_available": 6,
+      "clinvar": {
+        "records": [
+          {
+            "somatic_only": {
+              "count": 5,
+              "total": 11,
+              "message": "5 of 11 submissions: somatic, not inherited"
+            },
+            "variant_id": 12584,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, multiple submitters, no conflicts"
+              },
+              {
+                "kind": "somatic",
+                "text": "Tier I - Strong",
+                "review_status": "criteria provided, single submitter",
+                "statements": [
+                  {
+                    "text": "Tier I - Strong",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 1
+                  },
+                  {
+                    "text": "Tier II - Potential",
+                    "assertion_type": "diagnostic",
+                    "clinical_significance": "supports diagnosis",
+                    "submissions": 1
+                  }
+                ]
+              },
+              {
+                "kind": "oncogenicity",
+                "text": "Oncogenic",
+                "review_status": "criteria provided, single submitter"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

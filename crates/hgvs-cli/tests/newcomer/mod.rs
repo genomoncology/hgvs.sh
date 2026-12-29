@@ -180,7 +180,7 @@ fn an_unset_address_says_that_the_public_service_is_not_live() {
 }
 
 #[test]
-fn vcf_help_says_that_a_file_without_a_build_is_refused() {
+fn vcf_help_requires_a_build_only_for_lookups() {
     let dir = TempDir::new();
     let vcf = dir.write(
         "no-build.vcf",
@@ -192,13 +192,21 @@ fn vcf_help_says_that_a_file_without_a_build_is_refused() {
         .unwrap();
     assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
 
+    let offline = command()
+        .args(["vcf", &vcf, "--no-lookup", "--tsv", "--columns", "pos"])
+        .output()
+        .unwrap();
+    assert!(offline.status.success(), "{}", stderr(&offline));
+    assert_eq!(offline.stdout, b"pos\n100\n");
+
     let help = command().args(["vcf", "--help"]).output().unwrap();
     let help = String::from_utf8(help.stdout).unwrap();
     let line = help
         .lines()
         .find(|line| line.contains("--assembly"))
         .unwrap();
-    assert!(line.contains("refused"), "{line}");
+    assert!(line.contains("lookups are refused"), "{line}");
+    assert!(line.contains("Without lookups"), "{line}");
 }
 
 #[test]
@@ -407,7 +415,7 @@ fn is_example_prose(line: &str) -> bool {
         "Shows ",
         "Gives ",
         "One screen:",
-        "Every variant,",
+        "Everything the service can list,",
     ];
     line.ends_with('.') && PROSE_STARTS.iter().any(|prefix| line.starts_with(prefix))
 }
@@ -581,7 +589,7 @@ fn parse_reference_examples() -> Vec<DocExample> {
     }
     assert_eq!(
         examples.len(),
-        71,
+        73,
         "docs/commands.md example command count changed"
     );
     let counts = examples.iter().fold([0usize; 5], |mut acc, ex| {
@@ -597,7 +605,7 @@ fn parse_reference_examples() -> Vec<DocExample> {
     });
     assert_eq!(
         counts,
-        [16, 4, 2, 27, 22],
+        [16, 4, 2, 29, 22],
         "docs/commands.md example form counts [exact, excerpt, prompt, described, plain] changed"
     );
     examples
@@ -663,10 +671,11 @@ fn check_shell_prompt(
     let ok = match input {
         "chr7|140753336|A|T" => {
             let lines: Vec<_> = stdout.lines().collect();
-            lines.len() == 3
-                && lines[0] == "ClinVar May 2026"
-                && lines[1].contains("NM_004333.6:c.1799T>A")
-                && lines[2].contains("ClinVar 13961")
+            lines.len() == 9
+                && lines[0].contains("\tfrequency\t")
+                && lines[6] == "ClinVar May 2026"
+                && lines[7].contains("NM_004333.6:c.1799T>A")
+                && lines[8].contains("ClinVar 13961")
         }
         "c-to-p NM_004333.6:c.1799T>A" => stdout == "NP_004324.2:p.(Val600Glu)\n",
         other => {
@@ -875,7 +884,7 @@ fn check_table_written_file(example: &str, dir: &Path) -> Option<Option<String>>
                     "c.50C>T",
                     "p.Ala17Val",
                     "ok",
-                    "The table names no transcript, so this is on NM_138694.4, the gene's default one, and the protein change agrees.",
+                    "NM_138694.4: 3 bases from a splice site, so it may affect splicing. The table names no transcript, so this is on NM_138694.4, the gene's default one, and the protein change agrees.",
                     "NM_138694.4:c.50C>T",
                     "PKHD1",
                     "NM_138694.4:c.50C>T",
@@ -1007,7 +1016,9 @@ fn check_other_command_output(
     } else if example.starts_with("hgvs transcripts ") {
         stdout.contains("NM_") && stdout.contains('\t')
     } else if example.contains(" annotate ") {
-        stdout.contains("NP_004324.2:p.(Val600Glu)") || stdout.contains("ClinVar 13961")
+        stdout.contains("NP_004324.2:p.(Val600Glu)")
+            || stdout.contains("ClinVar 13961")
+            || stdout.contains("\tgnomAD seen\t")
     } else if example == "hgvs filter-fields" {
         stdout.contains("chromosome") && stdout.contains("clinvar")
     } else if example == "hgvs config show" {
@@ -1212,7 +1223,7 @@ fn every_shell_example_in_the_details_and_help_runs_as_printed() {
     let totals = [t1[0] + t2[0], t1[1] + t2[1], t1[2] + t2[2], t1[3] + t2[3]];
     assert_eq!(
         totals,
-        [64, 64, 71, 71],
-        "expected every docs/details.md (64) and docs/commands.md (71) example to run and check output"
+        [64, 64, 73, 73],
+        "expected every docs/details.md (64) and docs/commands.md (73) example to run and check output"
     );
 }

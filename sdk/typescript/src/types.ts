@@ -56,6 +56,7 @@ export interface ServiceInfo extends Part {
   readonly assemblies: readonly AssemblyInfo[];
   readonly transports: readonly string[];
   readonly limits: ServiceLimits;
+  readonly fields?: Readonly<Record<string, string>>;
 }
 
 export interface ParseResult extends Part {
@@ -237,6 +238,7 @@ export interface TranscriptName extends Part {
 }
 
 export interface ClinVarClassification extends Part {
+  /** `germline`, `somatic_clinical_impact` or `oncogenicity`. */
   readonly kind: string;
   readonly text: string | null;
   readonly reviewStatus?: string;
@@ -244,7 +246,7 @@ export interface ClinVarClassification extends Part {
   readonly assertionType?: string;
   /** What that submission says there, such as `resistance`. */
   readonly clinicalSignificance?: string;
-  /** What the submissions behind a tumor tier are about. Only a `somatic` summary has it, and only from a service that says so. */
+  /** What the submissions behind a tumor tier are about. Only a `somatic_clinical_impact` summary has it, and only from a service that says so. */
   readonly statements?: readonly ClinVarStatement[];
 }
 
@@ -361,6 +363,18 @@ export interface ClinVar extends Part {
   readonly onlyTogether?: OnlyTogether;
   readonly asHaplotype?: AsHaplotype;
   readonly listedByName?: readonly ListedByName[];
+  /** On a miss, why the record at this place may describe another change. */
+  readonly atPlace?: AtPlace;
+}
+
+/** A record at this genomic place that may belong to another change on the typed transcript. */
+export interface AtPlace extends Part {
+  /** The service's explanation. */
+  readonly message: string;
+  /** Path to the genomic place. */
+  readonly address: string;
+  /** The change there on the typed transcript, when known. */
+  readonly hgvsC?: string;
 }
 
 /** Which of its four answers gnomAD gives.
@@ -414,6 +428,35 @@ export interface SameNumber extends Part {
   readonly message: string;
 }
 
+/** What to ask to open a line: `fields`, and perhaps `transcripts`, for the same variant, or an `address`. */
+export interface OpenWith extends Part {
+  readonly fields?: readonly string[];
+  readonly transcripts?: string;
+  readonly address?: string;
+}
+
+/** One line of what the page of a variant says at a glance. `openLine` asks for the rest. */
+export interface SummaryLine extends Part {
+  /** What the line is about, in one word, such as `frequency`, `inherited` or `gene`. A new source brings a new word. */
+  readonly about: string;
+  /** For people. The words can change. */
+  readonly finding: string;
+  readonly warnings?: readonly string[];
+  readonly rest?: string;
+  readonly source?: string;
+  /** The word of `Gnomad.status`, on the line about `frequency`. */
+  readonly status?: string;
+  readonly open?: OpenWith;
+  readonly otherGenes?: readonly string[];
+  readonly otherBuild?: string;
+}
+
+/** Something that the service doesn't have, so nobody looked for it. */
+export interface NotHeld extends Part {
+  readonly about: string;
+  readonly finding: string;
+}
+
 export interface AnnotationResult extends Part {
   readonly ok: true;
   readonly status: "ok";
@@ -433,7 +476,13 @@ export interface AnnotationResult extends Part {
   /** Only for a position without its genome build that fits the other build too. Left out when you name the build. */
   readonly sameNumberOnOtherBuild?: SameNumber;
   readonly address?: string;
+  /** What the service doesn't have. Comes with a `summary`. */
+  readonly notHeld?: readonly NotHeld[];
+  /** The sources that were searched without finding anything. Comes with a `summary`. */
+  readonly nothingFound?: readonly SummaryLine[];
   readonly readAs?: ReadAs;
+  /** What the variant is at a glance. One variant has it unless you choose `fields` or all transcripts, a list when you ask for `summary`. Missing from an older service. */
+  readonly summary?: readonly SummaryLine[];
 }
 
 /** One DNA change that gives the protein change. */
@@ -503,6 +552,25 @@ export interface Reading extends Part {
   readonly changes?: readonly DnaChange[];
 }
 
+/** The same DNA change on another transcript of the gene, at another place. */
+export interface OtherPlace extends Part {
+  /** The name on the other transcript. */
+  readonly name: string;
+  readonly hgvsG: string;
+  /** The path of its page. */
+  readonly address: string;
+  /** ClinVar's classification, if it has one. */
+  readonly classification?: string;
+}
+
+/** Where else the DNA change of a name fits, on other transcripts of its gene. */
+export interface OtherPlaces extends Part {
+  /** How many other places ClinVar lists. If the name has a protein change, it agrees there too. 0 means that the service compared and found none. */
+  readonly count: number;
+  /** The one with the most severe classification. */
+  readonly first?: OtherPlace;
+}
+
 /** How a name from a paper was read, and what in it agrees or wasn't compared. */
 export interface ReadAs extends Part {
   /** The exact name that was looked up. */
@@ -528,6 +596,8 @@ export interface ReadAs extends Part {
   readonly said?: readonly string[];
   /** Other variants that ClinVar lists under the text. */
   readonly alsoListed?: readonly AlsoListed[];
+  /** Where else the change fits. Missing if the name states a transcript, or if the service didn't compare. */
+  readonly otherPlaces?: OtherPlaces;
 }
 
 /** The change that stands out and why, in the service's words. */
@@ -581,9 +651,9 @@ export interface GeneStatement extends Part {
   readonly submissions: number;
 }
 
-/** One of ClinVar's classifications of a gene's variant. Only a `somatic` one has `statements`. */
+/** One of ClinVar's classifications of a gene's variant. Only a `somatic_clinical_impact` one has `statements`. */
 export interface GeneClassification extends Part {
-  /** `germline`, `somatic`, `oncogenicity` or `no_classification`. */
+  /** `germline`, `somatic_clinical_impact`, `oncogenicity` or `no_classification`. */
   readonly kind: string;
   readonly text: string | null;
   readonly reviewStatus?: string;
@@ -658,6 +728,7 @@ export interface GeneUse extends Part {
 
 /** How many variants of a gene have one classification. A variant with two uses is in both. */
 export interface GeneCount extends Part {
+  /** `germline`, `somatic_clinical_impact` or `oncogenicity`. */
   readonly kind: string;
   readonly text: string;
   readonly variants: number;
@@ -859,4 +930,10 @@ export interface HgvsClient {
     variants: Iterable<string> | AsyncIterable<string>,
     options?: AnnotateOptions,
   ): AsyncGenerator<AnnotationResult | ItemError, void, undefined>;
+
+  openLine(
+    answer: AnnotationResult,
+    line: SummaryLine,
+    options?: CallOptions,
+  ): Promise<AnnotationResult | Gene>;
 }

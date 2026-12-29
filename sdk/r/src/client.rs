@@ -60,7 +60,7 @@ pub(crate) enum CallOutcome {
     CToP(VectorOutcome<ProteinProjectionResult>),
     Transcripts(VectorOutcome<AnnotationResult>),
     Annotate {
-        fields: Vec<String>,
+        fields: Option<Vec<String>>,
         outcome: VectorOutcome<AnnotationResult>,
     },
 }

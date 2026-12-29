@@ -43,6 +43,7 @@ from ._types import (
     SearchResult,
     ServiceInfo,
     Shift,
+    SummaryLine,
     TranscriptsMode,
     ValidationResult,
 )
@@ -369,10 +370,10 @@ class Client:
         return said
 
     def gene_variants(self, gene: str, *, assembly: str | None = None) -> Iterator[GeneVariant]:
-        """Go through all variants of a gene, in the service's order.
+        """Go through the variants the service can list for a gene, in its order.
 
         The pages are asked for while you read, ``parallel`` at once. A loop that ends without an
-        exception has seen every variant. If a page fails or the service gets new data in the middle,
+        exception has seen every listed variant. If a page fails or the service gets new data in the middle,
         ``HgvsError`` says how far the list got, in its message and in ``first_unfinished``.
         """
         pages = self._ensure_native().gene_variants(gene, assembly)
@@ -585,6 +586,9 @@ class Client:
     ) -> AnnotationResult | list[AnnotationResult | ItemError]:
         """Look up a variant's transcript names, protein change and ClinVar records in one call.
 
+        One variant also comes with its ``summary``, what the variant is at a glance, and ``open_line``
+        opens a line of it. Ask for ``["summary"]`` to get it for a list.
+
         ``transcripts`` is ``"canonical"``, ``"all"`` or a list of accessions. ``fields``
         limits the answer, as in ``["names", "clinvar"]``.
 
@@ -600,6 +604,22 @@ class Client:
         if not items:
             return []
         return native.annotate_batch(items, assembly, tx_arg, fld_list)
+
+    def open_line(self, answer: AnnotationResult, line: SummaryLine) -> AnnotationResult | Gene:
+        """Ask for everything behind a line of ``answer.summary``.
+
+        The line about a gene gives a ``Gene``. Any other gives the variant with the parts that the line
+        is about, or the same variant on another genome build.
+        """
+        native, what = self._ensure_native(), line.open
+        said = native.open_line(
+            answer.input,
+            answer.assembly,
+            what and what.fields,
+            what and what.transcripts,
+            what and what.address,
+        )
+        return Gene._read(json.loads(said)) if isinstance(said, str) else said
 
     def annotate_iter(
         self,
@@ -869,10 +889,10 @@ def gene(gene: str, *, assembly: str | None = None) -> Gene:
 
 
 def gene_variants(gene: str, *, assembly: str | None = None) -> Iterator[GeneVariant]:
-    """Go through all variants of a gene, in the service's order.
+    """Go through the variants the service can list for a gene, in its order.
 
     The pages are asked for while you read, ``parallel`` at once. A loop that ends without an
-    exception has seen every variant. If a page fails or the service gets new data in the middle,
+    exception has seen every listed variant. If a page fails or the service gets new data in the middle,
     ``HgvsError`` says how far the list got, in its message and in ``first_unfinished``.
     """
     return _get_module_client().gene_variants(gene, assembly=assembly)
@@ -1062,6 +1082,9 @@ def annotate(
 ) -> AnnotationResult | list[AnnotationResult | ItemError]:
     """Look up a variant's transcript names, protein change and ClinVar records in one call.
 
+    One variant also comes with its ``summary``, what the variant is at a glance, and ``open_line``
+    opens a line of it. Ask for ``["summary"]`` to get it for a list.
+
     ``transcripts`` is ``"canonical"``, ``"all"`` or a list of accessions. ``fields``
     limits the answer, as in ``["names", "clinvar"]``.
 
@@ -1071,6 +1094,15 @@ def annotate(
     return _get_module_client().annotate(
         variant, assembly=assembly, transcripts=transcripts, fields=fields
     )
+
+
+def open_line(answer: AnnotationResult, line: SummaryLine) -> AnnotationResult | Gene:
+    """Ask for everything behind a line of ``answer.summary``.
+
+    The line about a gene gives a ``Gene``. Any other gives the variant with the parts that the line
+    is about, or the same variant on another genome build.
+    """
+    return _get_module_client().open_line(answer, line)
 
 
 def annotate_iter(

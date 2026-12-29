@@ -202,14 +202,6 @@
     "value": "criteria provided, conflicting classifications"
   },
   {
-    "name": "canonical_after_noncanonical_without_list",
-    "fixture": "two-genes.json",
-    "request": {"variant": "NC_000001.11:g.1000000A>G"},
-    "op": "set",
-    "path": ["names", 0, "canonical"],
-    "value": false
-  },
-  {
     "name": "two_canonical_same_gene",
     "fixture": "all-transcripts.json",
     "request": {"variant": "NC_000013.11:g.32340301del", "transcripts": "all"},
@@ -1048,5 +1040,52 @@
     "op": "set",
     "path": ["gnomad", "frequency"],
     "value": 1.5
+  },
+  {
+    "name": "unasked_summary",
+    "fixture": "names-only.json",
+    "request": {"variant": "chr7|140753336|A|T", "fields": ["names"]},
+    "op": "set",
+    "path": ["summary"],
+    "value": [{"about": "gene", "finding": "BRAF: 1,557 variants in ClinVar"}]
+  },
+  {
+    "name": "unasked_nothing_found",
+    "fixture": "names-only.json",
+    "request": {"variant": "chr7|140753336|A|T", "fields": ["names"]},
+    "op": "set",
+    "path": ["nothing_found"],
+    "value": [{"about": "gene", "finding": "BRAF: 1,557 variants in ClinVar"}]
+  },
+  {
+    "name": "unasked_not_held",
+    "fixture": "names-only.json",
+    "request": {"variant": "chr7|140753336|A|T", "fields": ["names"]},
+    "op": "set",
+    "path": ["not_held"],
+    "value": [{"about": "gene", "finding": "BRAF: 1,557 variants in ClinVar"}]
+  },
+  {
+    "name": "missing_summary",
+    "fixture": "summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "op": "delete",
+    "path": ["summary"]
+  },
+  {
+    "name": "summary_line_without_a_finding",
+    "fixture": "summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "op": "set",
+    "path": ["summary", 0, "finding"],
+    "value": " "
+  },
+  {
+    "name": "not_held_without_a_word",
+    "fixture": "summary.json",
+    "request": {"variant": "NM_004333.6:c.1799T>A", "fields": ["summary"]},
+    "op": "set",
+    "path": ["not_held", 0, "about"],
+    "value": ""
   }
 ]

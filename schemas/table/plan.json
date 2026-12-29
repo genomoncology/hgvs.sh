@@ -132,11 +132,8 @@
       "type": "object",
       "properties": {
         "atMost": {
-          "description": "The most texts that can follow. It is null if only the answers can tell.",
-          "type": [
-            "integer",
-            "null"
-          ],
+          "description": "The most texts that can follow.",
+          "type": "integer",
           "format": "uint",
           "minimum": 0
         },
@@ -149,17 +146,11 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
-        },
-        "otherTranscripts": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
         }
       },
       "required": [
         "atMost",
         "frequencies",
-        "otherTranscripts",
         "otherBuild"
       ]
     },

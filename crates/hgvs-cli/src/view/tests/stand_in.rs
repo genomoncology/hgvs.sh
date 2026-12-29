@@ -145,7 +145,7 @@ pub(super) fn case(name: &str) -> (String, Value) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/files");
     let read = |path: &str| fs::read_to_string(folder.join(path)).unwrap();
     let [text, replies] = match name {
-        "states" | "two_hits" => [format!("{name}.vcf"), format!("{name}.json")],
+        "states" | "two_hits" | "pc" => [format!("{name}.vcf"), format!("{name}.json")],
         _ => [
             format!("{name}/variants.vcf"),
             format!("{name}/replies.json"),

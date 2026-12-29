@@ -1,24 +1,39 @@
 //! Draws an open table.
 
 use super::super::draw::{
-    BOLD, DOUBT, FAULT, Keys, Line, PLAIN, Page, QUIET, count, counted, cut, fact, width, wrap,
+    BOLD, DOUBT, FAULT, Keys, Line, PLAIN, Page, QUIET, Room, count, counted, cut, fact, width,
+    wrap,
 };
 use super::{At, Cursor, Group, Held, Item, Of, Planned, Table, held, saving};
 use hgvs_sh::table::{OneRow, session::words};
+use ratatui::style::Modifier;
 
-pub(in super::super) const HELP: Keys = &[
-    ("In a table", ""),
-    ("← →", "Another column or genome build, or the next row"),
-    ("x", "Take back what you chose or wrote"),
-    ("l", "Look variants up. It asks before it sends"),
-    ("Enter", "Open the rows, or one of them"),
-    (
-        "n",
-        "Write what a row should say. Only that row is asked again",
-    ),
-    ("c", "The columns and the genome build"),
-    ("s", "Save the table under a new name"),
-];
+const SAVE: (&str, &str) = ("s", "Save the table under a new name");
+const CORRECT: (&str, &str) = ("n", "Correct it. Only that row is asked again");
+
+pub(in super::super) fn help(table: &Table) -> Keys {
+    match table.at.last() {
+        Some(At::Plan { .. }) => &[
+            ("Enter  or  l", "Look variants up. It asks before it sends"),
+            ("← →", "Another column or genome build"),
+            ("x", "Take back what you chose"),
+        ],
+        Some(At::Result(_)) => &[
+            ("Enter", "Open the rows, or take the offered answer"),
+            ("l", "Look up what is left. It asks before it sends"),
+            ("c", "The columns and the genome build"),
+            SAVE,
+        ],
+        Some(At::Rows(..)) => &[("Enter", "Everything about the row"), CORRECT, SAVE],
+        Some(At::Row(..)) => &[
+            ("← →", "The row before and after"),
+            CORRECT,
+            ("x", "Take back what you wrote"),
+            SAVE,
+        ],
+        _ => &[("Enter", "The columns of what is marked")],
+    }
+}
 
 /// The lines under a list that say more about the marked one, with the rule above them.
 const ABOUT: usize = 6;
@@ -47,7 +62,7 @@ pub(in super::super) fn draw(table: &Table, notice: Option<&str>, page: &mut Pag
     match table.at.last() {
         Some(At::Held(cursor)) => draw_held(table, plan, *cursor, page),
         Some(At::Plan { .. }) => draw_plan(table, plan, page),
-        Some(At::Result(cursor)) => draw_result(table, plan, *cursor, notice.is_none(), page),
+        Some(At::Result(cursor)) => draw_result(table, plan, *cursor, notice, page),
         Some(At::Rows(group, cursor)) => draw_rows(table, *group, *cursor, page),
         Some(At::Row(row, scroll)) => draw_row(table, *row, *scroll, page),
         None => {}
@@ -55,6 +70,8 @@ pub(in super::super) fn draw(table: &Table, notice: Option<&str>, page: &mut Pag
     // Under a list, and over the keys of a row.
     let y = page.room().height.saturating_sub(match table.at.last() {
         Some(At::Plan { .. } | At::Row(..)) => 2,
+        // That screen has more to say in this line.
+        Some(At::Result(_)) => return,
         _ => ABOUT + 2,
     });
     if let Some(notice) = notice.filter(|_| table.writing.is_none()) {
@@ -281,16 +298,11 @@ fn draw_plan(table: &Table, plan: &Planned, page: &mut Page<'_>) {
         page.put(ANSWER, y, &cut(answer, wide), style);
         let x = ANSWER + wide + 3;
         let room = page.width().saturating_sub(x + 1);
-        page.put(
-            x,
-            y,
-            &cut(&shown.hint, room),
-            match (shown.is_own, shown.hint.starts_with(GUESSED)) {
-                (true, _) => PLAIN,
-                (false, true) => DOUBT,
-                (false, false) => QUIET,
-            },
-        );
+        let style = if shown.is_own { PLAIN } else { QUIET };
+        page.put(x, y, &cut(&shown.hint, room), style);
+        if shown.hint.starts_with(GUESSED) {
+            page.put(x, y, GUESSED, DOUBT.remove_modifier(Modifier::DIM));
+        }
         if is_marked {
             page.put(ANSWER - 2, y, "‹", PLAIN);
             page.put(ANSWER + wide, y, "›", PLAIN);
@@ -349,9 +361,9 @@ fn draw_plan_keys(table: &Table, plan: &Planned, page: &mut Page<'_>) {
         vec![
             ("Enter", look.as_str()),
             ("← →", "change"),
+            ("Esc", "back"),
             ("x", "guess again"),
             ("↑↓", "move"),
-            ("Esc", "back"),
             ("?", "help"),
             ("q", "quit"),
         ]
@@ -364,27 +376,79 @@ fn draw_plan_keys(table: &Table, plan: &Planned, page: &mut Page<'_>) {
 
 /* ---------- Looking up ---------- */
 
-fn draw_question(table: &Table, page: &mut Page<'_>) {
-    page.title("Look variants up?", &table.name);
-    let says = table.plan.iter().flat_map(|plan| &plan.says);
-    let styles = std::iter::once(BOLD).chain(std::iter::repeat(PLAIN));
-    // Whoever comes from a row or a result didn't see which columns are read now.
-    let parts = table.plan.iter().flat_map(|plan| &plan.parts);
-    let stays = parts.flat_map(|part| &part.stays).map(|text| (text, QUIET));
-    let says: Vec<_> = says.zip(styles).chain(stays).collect();
-    let wide = page.width() - 2;
-    let lines: usize = says.iter().map(|(text, _)| wrap(text, wide).len()).sum();
-    let last = page.room().height.saturating_sub(1);
-    // In a small window the texts need the room of the lines between them.
-    let is_roomy = lines + says.len() + 2 <= last;
-    let mut texts = Vec::new();
-    for (text, style) in says {
-        texts.push((text.clone(), style));
-        texts.extend(is_roomy.then(|| (" ".to_owned(), PLAIN)));
+/// Leave the later questions above the names, even when the other sentences need a screen of their own.
+pub(super) fn question_room(plan: &Planned, room: Room) -> (usize, bool) {
+    let wide = room.width.saturating_sub(2);
+    let later = plan.says.iter().skip(1).map(|s| wrap(s, wide).len());
+    let later = later.sum::<usize>();
+    let first = plan.says.first().map_or(0, |s| wrap(s, wide).len());
+    let stays = plan.parts.iter().flat_map(|part| &part.stays);
+    let stays = stays.map(|s| wrap(s, wide).len()).sum::<usize>();
+    let free = room.height.saturating_sub(2 + later);
+    if free > first + stays {
+        (free - first - stays, false)
+    } else {
+        (free.max(1), true)
     }
-    say(texts, if is_roomy { 2 } else { 1 }, last, page);
+}
+
+fn draw_question(table: &Table, page: &mut Page<'_>) {
+    let Some(plan) = &table.plan else { return };
+    page.title("Look variants up?", &table.name);
+    let mut cursor = table.pending.unwrap_or_default();
+    let (room, separate) = question_room(plan, page.room());
+    let shown = cursor.fit(plan.texts, room);
+    let last = page.room().height.saturating_sub(1);
+    let top = last.saturating_sub(room);
+    let styles = std::iter::once(BOLD).chain(std::iter::repeat(PLAIN));
+    let stays = plan.parts.iter().flat_map(|part| &part.stays);
+    let says = plan
+        .says
+        .iter()
+        .zip(styles)
+        .chain(stays.map(|s| (s, QUIET)));
+    let texts = says.map(|(s, style)| (s.clone(), style)).collect();
     let keys = [("y", "yes, look them up"), ("Esc", "no, send nothing")];
-    page.keys(&keys, "");
+    if plan.texts == 0 {
+        say(texts, 1, last, page);
+        return page.keys(&keys, "");
+    }
+    let short = [("y", "yes"), ("Esc", "no"), ("↑↓", "list"), ("←→", "text")];
+    if separate {
+        if table.pending.is_none() {
+            say(texts, 1, last, page);
+            return page.keys(&short, "");
+        }
+        let later = plan.says.iter().skip(1).map(|s| (s.clone(), PLAIN));
+        say(later.collect(), 1, top, page);
+    } else {
+        say(texts, 1, top, page);
+    }
+    if let Some(view) = &table.view
+        && let Ok(names) = view.pending(shown.start, shown.len())
+    {
+        for (at, name) in names.iter().enumerate() {
+            let y = top + at;
+            let marked = shown.start + at == cursor.mark;
+            let wide = page.width().saturating_sub(10);
+            let skip = if marked {
+                table.across.min(name.text.len().saturating_sub(wide))
+            } else {
+                0
+            };
+            let tail = name.text.get(skip..).unwrap_or(name.text);
+            page.put(1, y, name.assembly, QUIET);
+            page.put(9, y, &cut(tail, wide), PLAIN);
+            if marked {
+                page.mark(y);
+            }
+        }
+    }
+    if page.width() < 70 {
+        page.keys(&short, "");
+    } else {
+        page.keys(&[keys[0], keys[1], ("↑↓", "list"), ("←→", "text")], "");
+    }
 }
 
 fn draw_progress(table: &Table, page: &mut Page<'_>) {
@@ -430,7 +494,7 @@ fn draw_result(
     table: &Table,
     plan: &Planned,
     mut cursor: Cursor,
-    says_state: bool,
+    notice: Option<&str>,
     page: &mut Page<'_>,
 ) {
     let Some(found) = &table.found else { return };
@@ -466,10 +530,11 @@ fn draw_result(
     }
     about(texts, page);
     let y = page.room().height.saturating_sub(ABOUT + 2);
-    let state = found.fault.clone().map(|text| (text, FAULT));
+    let state = notice.map(|text| (text.to_owned(), BOLD));
+    let state = state.or(found.fault.clone().map(|text| (text, FAULT)));
     let state = state.or(words::open(summary.open).map(|text| (text, DOUBT)));
-    if let Some((text, style)) = state.filter(|_| says_state) {
-        page.put(1, y, &cut(&text, page.width() - 2), style);
+    if let Some((text, style)) = state {
+        page.put_up(y, y.saturating_sub(items.len() + 2), &text, style);
     }
     let enter = match items.get(cursor.mark) {
         Some(Item::Remark(at)) => {
@@ -563,12 +628,14 @@ fn of_item(table: &Table, item: Item) -> (Option<usize>, String, Says) {
 
 fn draw_rows(table: &Table, group: Group, cursor: Cursor, page: &mut Page<'_>) {
     page.title(&table.name, &counted(table.total, "row"));
-    let wide = page.width();
-    let says = (wide.saturating_sub(26)) * 2 / 5;
     let differs = group == Group::Differ;
-    let half = (wide.saturating_sub(28 + says)) / 2;
     // The row, its status, what the file says, and what was found or both words.
-    let places = [1, 10, 25, 27 + says, 29 + says + half];
+    let last = table.plan.iter().flat_map(|plan| &plan.parts).last();
+    let status = 3 + last.map_or(0, |part| width(&count(part.to))).max(3);
+    let says = status + 15;
+    let wide = page.width().saturating_sub(says) / if differs { 3 } else { 2 };
+    let places = [1, status, says, says + wide, says + 2 * wide];
+    let wide = wide.saturating_sub(2);
     let headings = if differs {
         ["Row", "", "In your file", "Your table", "ClinVar"]
     } else {
@@ -585,15 +652,15 @@ fn draw_rows(table: &Table, group: Group, cursor: Cursor, page: &mut Page<'_>) {
         }
         let style = if row.status == "OK" { PLAIN } else { DOUBT };
         page.put(1, y, &count(row.row), PLAIN);
-        page.put(10, y, row.status, style);
-        page.put(places[2], y, &cut(&row.says, says), PLAIN);
+        page.put(status, y, row.status, style);
+        page.put(places[2], y, &cut(&row.says, wide), PLAIN);
         let found = table.found.as_ref();
         let mut differences = found.into_iter().flat_map(|found| &found.differences);
         let one = differences.find(|one| differs && one.row == row.row);
         let mut more = vec![(row.says.clone(), BOLD)];
         if let Some(one) = one {
-            page.put(places[3], y, &cut(&one.own, half), PLAIN);
-            page.put(places[4], y, &cut(&one.clinvar, half), PLAIN);
+            page.put(places[3], y, &cut(&one.own, wide), PLAIN);
+            page.put(places[4], y, &cut(&one.clinvar, wide), PLAIN);
             more.push((format!("Your table: {}", one.own), PLAIN));
             let stars = match one.stars.as_str() {
                 "" => String::new(),
@@ -601,8 +668,7 @@ fn draw_rows(table: &Table, group: Group, cursor: Cursor, page: &mut Page<'_>) {
             };
             more.push((format!("ClinVar: {}{stars}", one.clinvar), PLAIN));
         } else {
-            let room = wide.saturating_sub(places[3] + 1);
-            page.put(places[3], y, &cut(&row.finds, room), PLAIN);
+            page.put(places[3], y, &cut(&row.finds, wide), PLAIN);
             more.push((row.finds.clone(), PLAIN));
         }
         if y == cursor.mark.saturating_sub(cursor.top) + 2 {
@@ -709,20 +775,20 @@ fn draw_row(table: &Table, row: usize, scroll: usize, page: &mut Page<'_>) {
     }
     let about = if lines.len() > rows {
         let last = lines.len().min(scroll + rows);
-        format!("Lines {} to {} of {}", scroll + 1, last, lines.len())
+        format!("{} to {} of {}", scroll + 1, last, lines.len())
     } else {
         String::new()
     };
     let is_own = table.listed(Group::Corrected).contains(&row);
-    let mut keys = vec![("n", "correct it")];
+    let mut keys = vec![("n", "correct")];
     if is_own {
-        keys.push(("x", "take it back"));
+        keys.push(("x", "undo"));
     }
     keys.extend([
         ("← →", "other rows"),
+        ("Esc", "back"),
         ("↑↓", "scroll"),
         ("s", "save"),
-        ("Esc", "back"),
         ("?", "help"),
         ("q", "quit"),
     ]);

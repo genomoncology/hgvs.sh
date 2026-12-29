@@ -54,7 +54,7 @@ pub(super) fn extract_indices(matches: &clap::ArgMatches) -> InputIndices {
 pub(super) struct Inputs {
     /// Variants to look up, or '-' for standard input. Quote metacharacters such as '>'.
     variants: Vec<String>,
-    /// Read one variant per line from FILE, or '-' for standard input. Repeat or pass a shell glob to read files in order.
+    /// Read FILE or '-' for standard input. Each nonblank line goes to the service, also from a pipe. Give one variant per line, no patient names or numbers. Repeat or use a glob.
     #[arg(short = 'f', long = "file", value_name = "FILE")]
     files: Vec<PathBuf>,
     /// Maximum inputs in one batch request (HGVS_BATCH_SIZE, default 25, or the service's limit in a long job).

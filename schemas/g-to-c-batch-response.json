@@ -88,6 +88,29 @@
         "name"
       ]
     },
+    "AtPlace": {
+      "description": "A record at this genomic place that may belong to another change on the typed transcript.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Path to the genomic place on the service.",
+          "type": "string"
+        },
+        "hgvs_c": {
+          "description": "The change at this place on the typed transcript, when known.",
+          "type": "string"
+        },
+        "message": {
+          "description": "The service's explanation.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "message",
+        "address"
+      ]
+    },
     "ClinVar": {
       "description": "A requested ClinVar result. An omitted source is represented separately.",
       "anyOf": [
@@ -133,6 +156,10 @@
               "description": "ClinVar has the variant only as a named haplotype of this change alone.",
               "$ref": "#/$defs/AsHaplotype"
             },
+            "at_place": {
+              "description": "Why the record at this genomic place may describe another change.",
+              "$ref": "#/$defs/AtPlace"
+            },
             "listed_by_name": {
               "description": "Records that ClinVar lists under a name of the variant.",
               "type": "array",
@@ -172,7 +199,7 @@
           "minLength": 1
         },
         "kind": {
-          "description": "Classification kind as sent by the service, e.g. `germline`. Always present inside a classification.",
+          "description": "Classification kind, e.g. `germline`, `somatic_clinical_impact` or `oncogenicity`.",
           "type": "string"
         },
         "review_status": {
@@ -181,7 +208,7 @@
           "minLength": 1
         },
         "statements": {
-          "description": "What the submissions behind a tumor tier are about. Only a `somatic` summary has it, and\nonly from a service that says so. See [`ClinVarClassification::about`].",
+          "description": "What the submissions behind a tumor tier are about. Only a `somatic_clinical_impact` summary has it, and\nonly from a service that says so. See [`ClinVarClassification::about`].",
           "type": "array",
           "items": {
             "$ref": "#/$defs/ClinVarStatement"
@@ -625,6 +652,54 @@
         "combinations"
       ]
     },
+    "OtherPlace": {
+      "description": "The same DNA change on another transcript, at another place.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Where the service has its page.",
+          "type": "string"
+        },
+        "classification": {
+          "description": "ClinVar's classification, if it has one.",
+          "type": "string"
+        },
+        "hgvs_g": {
+          "description": "Its place on the genome.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name on the other transcript.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "hgvs_g",
+        "address"
+      ]
+    },
+    "OtherPlaces": {
+      "description": "Where else the DNA change of a name fits, on other transcripts of its gene.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many other places ClinVar lists. If the name has a protein change, it agrees there too. Zero\nmeans that the service compared and found none.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "first": {
+          "description": "The first of them, the one with the most severe classification.",
+          "$ref": "#/$defs/OtherPlace"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "count"
+      ]
+    },
     "Problem": {
       "description": "Details of a service refusal or a local failure.",
       "type": "object",
@@ -706,6 +781,10 @@
         "old_name": {
           "description": "The text as ClinVar lists it, if it's an older name of this variant.",
           "type": "string"
+        },
+        "other_places": {
+          "description": "Where else the change fits. It's missing if the name states a transcript, or if the service\ndidn't compare.",
+          "$ref": "#/$defs/OtherPlaces"
         },
         "protein_agrees": {
           "description": "The protein change in the text agrees. A text whose protein change disagrees is refused.",

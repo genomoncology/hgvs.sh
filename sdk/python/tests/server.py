@@ -323,7 +323,17 @@ def conformance_handler(call: RecordedCall) -> ScriptedReply:
         return ScriptedReply(200, one(payload["variant"]))
 
     if call.path == "/annotate":
-        fields: list[str] = payload["fields"]
+        # What a real service gave to one variant without fields, and to the first line of that.
+        recorded = load_conformance("summary/replies.json")
+        known = recorded["answers"].get(payload.get("variant"))
+        if known and payload["assembly"] == "GRCh38" and "fields" not in payload and payload.get("transcripts") != "all":
+            return ScriptedReply(200, known["reply"])
+        counts = recorded["opened"]["frequency"]
+        if payload.get("variant") == counts["input"] and payload.get("fields") == ["gnomad"]:
+            return ScriptedReply(200, counts)
+
+        # One variant can come without them. Then an older service gives these two.
+        fields: list[str] = payload.get("fields", ["names", "clinvar"])
 
         def wants(path: str) -> bool:
             return any(

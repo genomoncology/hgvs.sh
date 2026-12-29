@@ -44,7 +44,7 @@ fn known(variant: &str) -> Value {
             ],
             vec![json!({"variant_id": 13961, "classifications": [
                 {"kind": "germline", "text": "Conflicting classifications of pathogenicity", "review_status": ONE_STAR},
-                {"kind": "somatic", "text": "Tier I - Strong", "review_status": TWO_STARS},
+                {"kind": "somatic_clinical_impact", "text": "Tier I - Strong", "review_status": TWO_STARS},
                 {"kind": "oncogenicity", "text": "Oncogenic", "review_status": ONE_STAR}
             ]})],
         ),
@@ -871,7 +871,7 @@ const CONFLICTING: &str = "Conflicting classifications of pathogenicity";
 pub(super) fn kinds() -> Vec<(&'static str, &'static str)> {
     let kinds = classifications().map(|(field, text, _)| match field {
         "clinvar" => ("germline", text),
-        _ if text.starts_with("Tier ") => ("somatic", text),
+        _ if text.starts_with("Tier ") => ("somatic_clinical_impact", text),
         _ => ("oncogenicity", text),
     });
     kinds.collect()

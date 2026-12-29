@@ -194,7 +194,7 @@ fn faults(job: &str) -> Result<(), Box<dyn Error>> {
             one.correct(2, FIX)?;
             let plan = one.plan()?;
             assert_eq!(plan.to_send.names, [FIX]);
-            assert_eq!(plan.to_send.later.at_most, Some(0));
+            assert_eq!(plan.to_send.later.at_most, 0);
             if job == "more-token" {
                 one = one.with_cancel(Cancel::new());
             }

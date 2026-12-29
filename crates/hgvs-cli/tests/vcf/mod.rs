@@ -784,7 +784,7 @@ fn all_vcf_paths_reply() -> String {
                     "classifications": [
                         {"kind": "germline", "text": "Pathogenic", "review_status": "expert panel"},
                         {"kind": "oncogenicity", "text": null},
-                        {"kind": "somatic", "text": "Likely pathogenic", "review_status": "single submitter"}
+                        {"kind": "somatic_clinical_impact", "text": "Likely pathogenic", "review_status": "single submitter"}
                     ]
                 },
                 {
@@ -836,11 +836,11 @@ fn vcf_output_formats_every_names_and_clinvar_field_path_and_aligns_rows() {
         ("clinvar.records.variant_id", "120|121"),
         (
             "clinvar.records.classifications",
-            "germline:Pathogenic&oncogenicity:&somatic:Likely%20pathogenic|germline:Benign",
+            "germline:Pathogenic&oncogenicity:&somatic_clinical_impact:Likely%20pathogenic|germline:Benign",
         ),
         (
             "clinvar.records.classifications.kind",
-            "germline&oncogenicity&somatic|germline",
+            "germline&oncogenicity&somatic_clinical_impact|germline",
         ),
         (
             "clinvar.records.classifications.text",

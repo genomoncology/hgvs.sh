@@ -25,7 +25,7 @@ pub(super) struct GeneArgs {
     /// Symbol of the gene, such as BRCA1. Upper and lower case are the same.
     #[arg(value_name = "GENE")]
     gene: String,
-    /// List every variant, one line each. Without it: how many there are, and which to read first.
+    /// List every variant the service can list, one per line. Without it, show counts and highlights.
     #[arg(long)]
     all: bool,
     /// Reference assembly (HGVS_ASSEMBLY, default GRCh38).
@@ -149,7 +149,12 @@ fn write_overview(gene: &Gene, names_build: bool, out: &mut Vec<u8>) -> io::Resu
     }
     if gene.variants > 0 {
         write_group("Inherited disease", &gene.inherited, &["germline"], out)?;
-        write_group("Tumors", &gene.tumor, &["somatic", "oncogenicity"], out)?;
+        write_group(
+            "Tumors",
+            &gene.tumor,
+            &["somatic_clinical_impact", "oncogenicity"],
+            out,
+        )?;
         if gene.without_classification > 0 {
             writeln!(
                 out,

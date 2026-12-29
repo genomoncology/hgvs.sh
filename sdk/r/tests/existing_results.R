@@ -102,7 +102,7 @@ NA, NA), names = list(structure(list(transcript = "NM_004333.6",
     NULL, NULL, NULL), clinvar_status = c(NA_character_, NA_character_,
 NA_character_), clinvar = list(structure(list(variant_id = 13961,
     classifications = list(structure(list(kind = c("germline",
-    "somatic", "oncogenicity"), text = c("Conflicting classifications of pathogenicity",
+    "somatic_clinical_impact", "oncogenicity"), text = c("Conflicting classifications of pathogenicity",
     "Tier I - Strong", "Oncogenic"), review_status = c("criteria provided, conflicting classifications",
     "criteria provided, multiple submitters", "criteria provided, single submitter"
     )), class = "data.frame", row.names = c(NA, -3L)))), class = "data.frame", row.names = c(NA,

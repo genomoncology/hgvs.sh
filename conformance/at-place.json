@@ -1,0 +1,1264 @@
+{
+  "info": {
+    "hgvs_version": "21.1.5",
+    "version": "0.1.0",
+    "assemblies": [
+      {
+        "name": "GRCh38",
+        "sequences": "2021-01-29",
+        "transcript_sources": {
+          "alignments": "uta_20210129b",
+          "genes": "ncbi_20210129",
+          "mane": "1.5"
+        },
+        "sources": [
+          "names",
+          "clinvar",
+          "gnomad"
+        ],
+        "fields": [
+          "names.transcript",
+          "names.catalog",
+          "names.gene",
+          "names.strand",
+          "names.canonical",
+          "names.label",
+          "names.mane_ensembl",
+          "names.hgvs_c",
+          "names.protein",
+          "names.protein.prediction",
+          "names.protein.hgvs_p",
+          "names.consequence",
+          "names.so_terms",
+          "names.location",
+          "names.location.region",
+          "names.location.number",
+          "names.location.total",
+          "names.gene_today",
+          "names.from_splice_site",
+          "clinvar.records",
+          "clinvar.records.variant_id",
+          "clinvar.records.classifications",
+          "clinvar.records.classifications.kind",
+          "clinvar.records.classifications.text",
+          "clinvar.records.classifications.review_status",
+          "clinvar.records.conditions",
+          "clinvar.records.submissions",
+          "clinvar.records.somatic_only",
+          "clinvar.listed_by_name",
+          "gnomad.status",
+          "gnomad.reason",
+          "gnomad.counted_on",
+          "gnomad.allele_count",
+          "gnomad.allele_number",
+          "gnomad.frequency",
+          "gnomad.homozygotes",
+          "gnomad.hemizygotes",
+          "gnomad.highest",
+          "gnomad.groups",
+          "gnomad.warnings"
+        ],
+        "releases": {
+          "clinvar": "2026_May",
+          "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28",
+          "gnomad": "4.1 exomes"
+        },
+        "catalogs": [
+          "refseq"
+        ],
+        "transcript_ranking": true
+      },
+      {
+        "name": "GRCh37",
+        "sequences": "2021-01-29",
+        "transcript_sources": {
+          "alignments": "uta_20210129b",
+          "genes": "ncbi_20210129",
+          "mane": "1.5"
+        },
+        "sources": [
+          "names",
+          "clinvar"
+        ],
+        "fields": [
+          "names.transcript",
+          "names.catalog",
+          "names.gene",
+          "names.strand",
+          "names.canonical",
+          "names.label",
+          "names.mane_ensembl",
+          "names.hgvs_c",
+          "names.protein",
+          "names.protein.prediction",
+          "names.protein.hgvs_p",
+          "names.consequence",
+          "names.so_terms",
+          "names.location",
+          "names.location.region",
+          "names.location.number",
+          "names.location.total",
+          "names.gene_today",
+          "names.from_splice_site",
+          "clinvar.records",
+          "clinvar.records.variant_id",
+          "clinvar.records.classifications",
+          "clinvar.records.classifications.kind",
+          "clinvar.records.classifications.text",
+          "clinvar.records.classifications.review_status",
+          "clinvar.records.conditions",
+          "clinvar.records.submissions",
+          "clinvar.records.somatic_only",
+          "clinvar.listed_by_name"
+        ],
+        "releases": {
+          "clinvar": "2026_May",
+          "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28"
+        },
+        "catalogs": [
+          "refseq"
+        ],
+        "transcript_ranking": true
+      }
+    ],
+    "fields": {
+      "address": "The path to this variant on this build. Use it as it stands. Every reply has it.",
+      "clinvar": "Either `records`, or a `status` that says the search found none.",
+      "clinvar.listed_by_name": "Other records that ClinVar lists under a name of this variant. It can stand beside `records` too.",
+      "clinvar.records": "ClinVar's records of this change.",
+      "clinvar.records.classifications": "How ClinVar classifies the change, one for each kind.",
+      "clinvar.records.classifications.kind": "What the classification is about: inherited disease, the clinical impact on a tumor, or oncogenicity.",
+      "clinvar.records.classifications.review_status": "How well the classification was reviewed, in ClinVar's words.",
+      "clinvar.records.classifications.text": "ClinVar's own words.",
+      "clinvar.records.conditions": "The diseases, or other conditions, that ClinVar lists for the variant. Only when you name `clinvar.records.conditions`. Empty when ClinVar lists none.",
+      "clinvar.records.somatic_only": "Present when some submissions filed as germline report only a somatic origin. Do not read those as inherited findings.",
+      "clinvar.records.submissions": "What each submitter told ClinVar. Only when you name `clinvar.records.submissions`.",
+      "clinvar.records.variant_id": "ClinVar's Variation ID.",
+      "gnomad": "How often gnomAD's exomes hold the variant. `seen` and `zero` come with the counts you named, and `not_covered` with its reason.",
+      "gnomad.allele_count": "Copies of the variant.",
+      "gnomad.allele_number": "Alleles read at this place. A `frequency` of only a few alleles says little.",
+      "gnomad.counted_on": "Here when a variant on Y inside a part that X and Y share was answered from X: on `seen`, `zero`, `not_seen`, and `not_covered` for too few people or alleles read. Absent for the reference itself and for unrecorded changes of several bases or 50 bases or more.",
+      "gnomad.frequency": "Copies divided by alleles read, as gnomAD rounds it.",
+      "gnomad.groups": "Every genetic ancestry group.",
+      "gnomad.hemizygotes": "People with a single X or Y who have the variant on it. Only on X and Y, outside their shared ends.",
+      "gnomad.highest": "The group where the variant is most common, as gnomAD picks it. It leaves out Ashkenazi, Finnish and remaining people, so `null` doesn't mean that nobody has it.",
+      "gnomad.homozygotes": "People with two copies. On X and Y it leaves out people with a single one: see `hemizygotes`.",
+      "gnomad.reason": "Why gnomAD can't tell, in words. Only `not_covered` has it.",
+      "gnomad.status": "`seen`: counted at least once. `zero`: listed, but nobody is counted after gnomAD's quality checks, among at least 2,000 alleles of one group. `not_seen`: no record, at a place that was read well. `not_covered`: gnomAD can't tell, so don't take it for rare. A change that gnomAD lists is this too if it has zero copies and no named group reaches 2,000 alleles.",
+      "gnomad.warnings": "Quality checks that the variant failed, by gnomAD's names. `AC0` means that no good reading was left.",
+      "hgvs_g": "The variant's name on the genome. Every reply has it.",
+      "names": "The variant's name on each transcript that you chose, and what it does there.",
+      "names.canonical": "Whether this is the default transcript for its gene.",
+      "names.catalog": "Who publishes the transcript.",
+      "names.consequence": "What the change does, such as `missense`. Only `/annotate` returns it, and leaves it out when it can't tell.",
+      "names.from_splice_site": "Distance in bases from a nearby splice site on this transcript. The change may affect splicing. Absence makes no prediction.",
+      "names.gene": "The transcript's gene, by its name in our transcript data.",
+      "names.gene_today": "Today's HGNC symbol when it differs from the transcript's gene. Use this symbol for a gene lookup.",
+      "names.hgvs_c": "The name on this transcript, `c.` or `n.`.",
+      "names.label": "What makes the transcript a special one: MANE Select, MANE Plus Clinical, or the list of whoever runs the service.",
+      "names.location": "The exon or intron that holds the whole change.",
+      "names.location.number": "Which one, counted from the start of the transcript.",
+      "names.location.region": "Whether the change lies in an exon or an intron.",
+      "names.location.total": "How many of them the transcript has.",
+      "names.mane_ensembl": "The matching Ensembl transcript in MANE.",
+      "names.protein": "What the change does to the protein, as far as the sequence alone can tell.",
+      "names.protein.hgvs_p": "The name of the protein change.",
+      "names.protein.prediction": "Whether `hgvs_p` has a name, or why not.",
+      "names.so_terms": "Sequence Ontology codes. For compound_substitution, complex_deletion and complex_insertion, SO:0001818 (protein_altering_variant) applies only when the predicted protein letters change. A splice region can add SO:0001630. Empty when no term applies.",
+      "names.strand": "The strand of the genome that the transcript is read from.",
+      "names.transcript": "The transcript with its version.",
+      "summary": "What the variant's page says at a glance: a line for each kind of evidence, in the page's order. One variant comes with it, unless you ask for all transcripts. For a list, ask for it. `nothing_found` comes with it, and `not_held` beside `releases`."
+    },
+    "transports": [
+      "json"
+    ],
+    "gene_lists": {
+      "GRCh37": {
+        "listed": 4431727,
+        "not_listed": [
+          {
+            "reason": "conflicting_places",
+            "variants": 4
+          },
+          {
+            "reason": "invalid_input",
+            "variants": 6
+          },
+          {
+            "reason": "limit_exceeded",
+            "variants": 1137
+          },
+          {
+            "reason": "no_change",
+            "variants": 712
+          },
+          {
+            "reason": "no_exact_place",
+            "variants": 87982
+          },
+          {
+            "reason": "no_gene",
+            "variants": 560
+          },
+          {
+            "reason": "no_single_change",
+            "variants": 1557
+          },
+          {
+            "reason": "only_in_another_record",
+            "variants": 727
+          },
+          {
+            "reason": "reference_mismatch",
+            "variants": 3
+          },
+          {
+            "reason": "unsupported_syntax",
+            "variants": 17
+          }
+        ],
+        "records": 4524432,
+        "without_gene": [
+          {
+            "reason": "limit_exceeded",
+            "variants": 57
+          },
+          {
+            "reason": "no_exact_place",
+            "variants": 7127
+          },
+          {
+            "reason": "no_gene",
+            "variants": 560
+          },
+          {
+            "reason": "no_single_change",
+            "variants": 1537
+          },
+          {
+            "reason": "only_in_another_record",
+            "variants": 4
+          },
+          {
+            "reason": "unsupported_syntax",
+            "variants": 12
+          }
+        ]
+      },
+      "GRCh38": {
+        "listed": 4431255,
+        "not_listed": [
+          {
+            "reason": "conflicting_places",
+            "variants": 1
+          },
+          {
+            "reason": "invalid_input",
+            "variants": 2
+          },
+          {
+            "reason": "limit_exceeded",
+            "variants": 935
+          },
+          {
+            "reason": "no_change",
+            "variants": 1064
+          },
+          {
+            "reason": "no_exact_place",
+            "variants": 88298
+          },
+          {
+            "reason": "no_gene",
+            "variants": 580
+          },
+          {
+            "reason": "no_single_change",
+            "variants": 1557
+          },
+          {
+            "reason": "only_in_another_record",
+            "variants": 727
+          },
+          {
+            "reason": "reference_mismatch",
+            "variants": 1
+          },
+          {
+            "reason": "unsupported_syntax",
+            "variants": 12
+          }
+        ],
+        "records": 4524432,
+        "without_gene": [
+          {
+            "reason": "limit_exceeded",
+            "variants": 45
+          },
+          {
+            "reason": "no_change",
+            "variants": 1
+          },
+          {
+            "reason": "no_exact_place",
+            "variants": 7154
+          },
+          {
+            "reason": "no_gene",
+            "variants": 580
+          },
+          {
+            "reason": "no_single_change",
+            "variants": 1537
+          },
+          {
+            "reason": "only_in_another_record",
+            "variants": 4
+          },
+          {
+            "reason": "unsupported_syntax",
+            "variants": 2
+          }
+        ]
+      }
+    },
+    "clinvar_combinations": true,
+    "limits": {
+      "max_batch_size": 500,
+      "max_body_bytes": 524288,
+      "max_exon_to_exon_dup_span": 75000,
+      "max_exon_to_exon_span": 300000,
+      "max_hgvs_len": 4096,
+      "max_indel_span": 50000,
+      "max_literal_insert_len": 1000,
+      "max_reply_bytes": 8000000,
+      "max_request_ms": 20000,
+      "max_slide": 100000,
+      "max_tool_reply_bytes": 40000,
+      "max_transcripts": 100
+    }
+  },
+  "search": {
+    "GRCh37": {
+      "assembly": "GRCh37",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28"
+      },
+      "canonical_set": "mane",
+      "results": [
+        {
+          "input": "NM_000130.5:c.1600_1601delinsTA",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_000130.5:c.1600_1601delinsTA",
+            "assembly": "GRCh37",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000001.10:g.169519050G>A",
+          "address": "/variant/NM_000130.5:c.1600_1601delinsTA?assembly=GRCh37",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "nonsense",
+              "gene": "F5",
+              "hgvs_c": "NM_000130.5:c.1600_1601delinsTA",
+              "label": "mane_select",
+              "location": {
+                "number": 10,
+                "region": "exon",
+                "total": 25
+              },
+              "mane_ensembl": "ENST00000367797.9",
+              "note": {
+                "code": "other_bases",
+                "message": "On GRCh37 the genome has other bases here than NM_000130.5, so a paper can have another name for this change. The protein is worked out from the transcript's bases."
+              },
+              "protein": {
+                "hgvs_p": "NP_000121.2:p.(Arg534Ter)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001587"
+              ],
+              "strand": "-",
+              "transcript": "NM_000130.5"
+            }
+          ],
+          "names_available": 2,
+          "clinvar": {
+            "status": "no_match",
+            "at_place": {
+              "message": "ClinVar has a record at this place for NM_000130.5:c.1600C>T, a different change.",
+              "address": "/variant/GRCh37-1-169519050-G-A",
+              "hgvs_c": "NM_000130.5:c.1600C>T"
+            }
+          }
+        },
+        {
+          "input": "NM_000130.5:c.1600C>T",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_000130.5:c.1600C>T",
+            "assembly": "GRCh37",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000001.10:g.169519050G>A",
+          "address": "/variant/NM_000130.5:c.1600C%3ET?assembly=GRCh37",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "nonsense",
+              "gene": "F5",
+              "hgvs_c": "NM_000130.5:c.1600C>T",
+              "label": "mane_select",
+              "location": {
+                "number": 10,
+                "region": "exon",
+                "total": 25
+              },
+              "mane_ensembl": "ENST00000367797.9",
+              "note": {
+                "code": "other_bases",
+                "message": "On GRCh37 the genome has other bases here than NM_000130.5, so a paper can have another name for this change. The protein is worked out from the transcript's bases."
+              },
+              "protein": {
+                "hgvs_p": "NP_000121.2:p.(Arg534Ter)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001587"
+              ],
+              "strand": "-",
+              "transcript": "NM_000130.5"
+            }
+          ],
+          "names_available": 2,
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 1452773,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "GRCh38": {
+      "assembly": "GRCh38",
+      "releases": {
+        "clinvar": "2026_May",
+        "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+      },
+      "canonical_set": "mane",
+      "results": [
+        {
+          "input": "NM_000130.5:c.1600_1601delinsTA",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_000130.5:c.1600_1601delinsTA",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000001.11:g.169549811_169549812delinsTA",
+          "address": "/variant/GRCh38-1-169549811-CG-TA",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "nonsense",
+              "gene": "F5",
+              "hgvs_c": "NM_000130.5:c.1600_1601delinsTA",
+              "label": "mane_select",
+              "location": {
+                "number": 10,
+                "region": "exon",
+                "total": 25
+              },
+              "mane_ensembl": "ENST00000367797.9",
+              "protein": {
+                "hgvs_p": "NP_000121.2:p.(Arg534Ter)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001587"
+              ],
+              "strand": "-",
+              "transcript": "NM_000130.5"
+            }
+          ],
+          "names_available": 2,
+          "clinvar": {
+            "status": "no_match"
+          }
+        },
+        {
+          "input": "NM_000130.5:c.1600C>T",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_000130.5:c.1600C>T",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000001.11:g.169549812G>A",
+          "address": "/variant/GRCh38-1-169549812-G-A",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "nonsense",
+              "gene": "F5",
+              "hgvs_c": "NM_000130.5:c.1600C>T",
+              "label": "mane_select",
+              "location": {
+                "number": 10,
+                "region": "exon",
+                "total": 25
+              },
+              "mane_ensembl": "ENST00000367797.9",
+              "protein": {
+                "hgvs_p": "NP_000121.2:p.(Arg534Ter)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001587"
+              ],
+              "strand": "-",
+              "transcript": "NM_000130.5"
+            }
+          ],
+          "names_available": 2,
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 1452773,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782_783delinsAT",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_001330214.1:c.782_783delinsAT",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782_783delinsAT",
+          "names": [
+            {
+              "canonical": false,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "STK16",
+              "hgvs_c": "NM_001330214.1:c.782_783delinsAT",
+              "location": {
+                "number": 6,
+                "region": "exon",
+                "total": 6
+              },
+              "note": {
+                "code": "other_bases",
+                "message": "On GRCh38 the genome has other bases here than NM_001330214.1, so a paper can have another name for this change. The protein is worked out from the transcript's bases."
+              },
+              "protein": {
+                "hgvs_p": "NP_001317143.1:p.(Leu261His)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "+",
+              "transcript": "NM_001330214.1"
+            }
+          ],
+          "names_available": 9,
+          "clinvar": {
+            "status": "no_match",
+            "at_place": {
+              "message": "ClinVar has a record at this place for NM_001330214.1:c.782T>A, a different change.",
+              "address": "/variant/GRCh38-2-219248519-T-A",
+              "hgvs_c": "NM_001330214.1:c.782T>A"
+            }
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782T>A",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_001330214.1:c.782T>A",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782T%3EA",
+          "names": [
+            {
+              "canonical": false,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "STK16",
+              "hgvs_c": "NM_001330214.1:c.782T>A",
+              "location": {
+                "number": 6,
+                "region": "exon",
+                "total": 6
+              },
+              "note": {
+                "code": "other_bases",
+                "message": "On GRCh38 the genome has other bases here than NM_001330214.1, so a paper can have another name for this change. The protein is worked out from the transcript's bases."
+              },
+              "protein": {
+                "hgvs_p": "NP_001317143.1:p.(Leu261Gln)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "+",
+              "transcript": "NM_001330214.1"
+            }
+          ],
+          "names_available": 9,
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 3963304,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Uncertain significance",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782_783delinsAT p.Leu261His",
+          "status": "ok",
+          "read_as": {
+            "name": "NM_001330214.1:c.782_783delinsAT",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false,
+            "protein_agrees": true
+          },
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782_783delinsAT",
+          "names": [
+            {
+              "canonical": false,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "STK16",
+              "hgvs_c": "NM_001330214.1:c.782_783delinsAT",
+              "location": {
+                "number": 6,
+                "region": "exon",
+                "total": 6
+              },
+              "note": {
+                "code": "other_bases",
+                "message": "On GRCh38 the genome has other bases here than NM_001330214.1, so a paper can have another name for this change. The protein is worked out from the transcript's bases."
+              },
+              "protein": {
+                "hgvs_p": "NP_001317143.1:p.(Leu261His)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "+",
+              "transcript": "NM_001330214.1"
+            }
+          ],
+          "names_available": 9,
+          "clinvar": {
+            "status": "no_match",
+            "at_place": {
+              "message": "ClinVar has a record at this place for NM_001330214.1:c.782T>A, a different change.",
+              "address": "/variant/GRCh38-2-219248519-T-A",
+              "hgvs_c": "NM_001330214.1:c.782T>A"
+            }
+          }
+        },
+        {
+          "input": "NC_000002.12:g.219248519T>A",
+          "status": "ok",
+          "read_as": {
+            "name": "NC_000002.12:g.219248519T>A",
+            "assembly": "GRCh38",
+            "assembly_from": "request",
+            "chose_default_transcript": false
+          },
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/GRCh38-2-219248519-T-A",
+          "names": [
+            {
+              "canonical": true,
+              "catalog": "refseq",
+              "consequence": "missense",
+              "gene": "STK16",
+              "hgvs_c": "NM_001330213.2:c.878T>A",
+              "label": "mane_select",
+              "location": {
+                "number": 8,
+                "region": "exon",
+                "total": 8
+              },
+              "mane_ensembl": "ENST00000396738.7",
+              "protein": {
+                "hgvs_p": "NP_001317142.1:p.(Leu293His)",
+                "prediction": "known"
+              },
+              "so_terms": [
+                "SO:0001583"
+              ],
+              "strand": "+",
+              "transcript": "NM_001330213.2"
+            }
+          ],
+          "names_available": 9,
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 3963304,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Uncertain significance",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "annotate": {
+    "GRCh38": {
+      "assembly": "GRCh38",
+      "releases": {
+        "gnomad": "4.1 exomes"
+      },
+      "results": [
+        {
+          "input": "NM_000130.5:c.1600_1601delinsTA",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549811_169549812delinsTA",
+          "address": "/variant/GRCh38-1-169549811-CG-TA",
+          "gnomad": {
+            "status": "not_covered",
+            "reason": "gnomAD doesn't list changes of several bases together"
+          }
+        },
+        {
+          "input": "NM_000130.5:c.1600C>T",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549812G>A",
+          "address": "/variant/GRCh38-1-169549812-G-A",
+          "gnomad": {
+            "status": "seen",
+            "allele_count": 12,
+            "allele_number": 1460606,
+            "frequency": 8.21577e-06,
+            "homozygotes": 0,
+            "highest": {
+              "group": "eas",
+              "allele_count": 1,
+              "allele_number": 39668,
+              "frequency": 2.52092e-05,
+              "homozygotes": 0
+            },
+            "groups": [
+              {
+                "group": "afr",
+                "allele_count": 0,
+                "allele_number": 33440,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "amr",
+                "allele_count": 1,
+                "allele_number": 44720,
+                "frequency": 2.23614e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "asj",
+                "allele_count": 1,
+                "allele_number": 26124,
+                "frequency": 3.8279e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "eas",
+                "allele_count": 1,
+                "allele_number": 39668,
+                "frequency": 2.52092e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "fin",
+                "allele_count": 0,
+                "allele_number": 53372,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "mid",
+                "allele_count": 0,
+                "allele_number": 5764,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "nfe",
+                "allele_count": 8,
+                "allele_number": 1110946,
+                "frequency": 7.20107e-06,
+                "homozygotes": 0
+              },
+              {
+                "group": "sas",
+                "allele_count": 1,
+                "allele_number": 86234,
+                "frequency": 1.15964e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "remaining",
+                "allele_count": 0,
+                "allele_number": 60338,
+                "frequency": 0.0,
+                "homozygotes": 0
+              }
+            ],
+            "warnings": []
+          }
+        },
+        {
+          "input": "NC_000001.11:g.169549811_169549812delinsTA",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549811_169549812delinsTA",
+          "address": "/variant/GRCh38-1-169549811-CG-TA",
+          "gnomad": {
+            "status": "not_covered",
+            "reason": "gnomAD doesn't list changes of several bases together"
+          }
+        },
+        {
+          "input": "NC_000001.11:g.169549812G>A",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549812G>A",
+          "address": "/variant/GRCh38-1-169549812-G-A",
+          "gnomad": {
+            "status": "seen",
+            "allele_count": 12,
+            "allele_number": 1460606,
+            "frequency": 8.21577e-06,
+            "homozygotes": 0,
+            "highest": {
+              "group": "eas",
+              "allele_count": 1,
+              "allele_number": 39668,
+              "frequency": 2.52092e-05,
+              "homozygotes": 0
+            },
+            "groups": [
+              {
+                "group": "afr",
+                "allele_count": 0,
+                "allele_number": 33440,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "amr",
+                "allele_count": 1,
+                "allele_number": 44720,
+                "frequency": 2.23614e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "asj",
+                "allele_count": 1,
+                "allele_number": 26124,
+                "frequency": 3.8279e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "eas",
+                "allele_count": 1,
+                "allele_number": 39668,
+                "frequency": 2.52092e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "fin",
+                "allele_count": 0,
+                "allele_number": 53372,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "mid",
+                "allele_count": 0,
+                "allele_number": 5764,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "nfe",
+                "allele_count": 8,
+                "allele_number": 1110946,
+                "frequency": 7.20107e-06,
+                "homozygotes": 0
+              },
+              {
+                "group": "sas",
+                "allele_count": 1,
+                "allele_number": 86234,
+                "frequency": 1.15964e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "remaining",
+                "allele_count": 0,
+                "allele_number": 60338,
+                "frequency": 0.0,
+                "homozygotes": 0
+              }
+            ],
+            "warnings": []
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782_783delinsAT",
+          "status": "ok",
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782_783delinsAT",
+          "gnomad": {
+            "status": "not_covered",
+            "reason": "gnomAD's count at this place is for NM_001330214.1:c.782T>A, a different change"
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782T>A",
+          "status": "ok",
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782T%3EA",
+          "gnomad": {
+            "status": "seen",
+            "allele_count": 17,
+            "allele_number": 1461644,
+            "frequency": 1.16307e-05,
+            "homozygotes": 0,
+            "highest": {
+              "group": "nfe",
+              "allele_count": 16,
+              "allele_number": 1111844,
+              "frequency": 1.43905e-05,
+              "homozygotes": 0
+            },
+            "groups": [
+              {
+                "group": "afr",
+                "allele_count": 0,
+                "allele_number": 33476,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "amr",
+                "allele_count": 0,
+                "allele_number": 44694,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "asj",
+                "allele_count": 0,
+                "allele_number": 26126,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "eas",
+                "allele_count": 0,
+                "allele_number": 39700,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "fin",
+                "allele_count": 0,
+                "allele_number": 53410,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "mid",
+                "allele_count": 0,
+                "allele_number": 5768,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "nfe",
+                "allele_count": 16,
+                "allele_number": 1111844,
+                "frequency": 1.43905e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "sas",
+                "allele_count": 0,
+                "allele_number": 86242,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "remaining",
+                "allele_count": 1,
+                "allele_number": 60384,
+                "frequency": 1.65607e-05,
+                "homozygotes": 0
+              }
+            ],
+            "warnings": []
+          }
+        },
+        {
+          "input": "NC_000002.12:g.219248519T>A",
+          "status": "ok",
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/GRCh38-2-219248519-T-A",
+          "gnomad": {
+            "status": "seen",
+            "allele_count": 17,
+            "allele_number": 1461644,
+            "frequency": 1.16307e-05,
+            "homozygotes": 0,
+            "highest": {
+              "group": "nfe",
+              "allele_count": 16,
+              "allele_number": 1111844,
+              "frequency": 1.43905e-05,
+              "homozygotes": 0
+            },
+            "groups": [
+              {
+                "group": "afr",
+                "allele_count": 0,
+                "allele_number": 33476,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "amr",
+                "allele_count": 0,
+                "allele_number": 44694,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "asj",
+                "allele_count": 0,
+                "allele_number": 26126,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "eas",
+                "allele_count": 0,
+                "allele_number": 39700,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "fin",
+                "allele_count": 0,
+                "allele_number": 53410,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "mid",
+                "allele_count": 0,
+                "allele_number": 5768,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "nfe",
+                "allele_count": 16,
+                "allele_number": 1111844,
+                "frequency": 1.43905e-05,
+                "homozygotes": 0
+              },
+              {
+                "group": "sas",
+                "allele_count": 0,
+                "allele_number": 86242,
+                "frequency": 0.0,
+                "homozygotes": 0
+              },
+              {
+                "group": "remaining",
+                "allele_count": 1,
+                "allele_number": 60384,
+                "frequency": 1.65607e-05,
+                "homozygotes": 0
+              }
+            ],
+            "warnings": []
+          }
+        }
+      ]
+    }
+  },
+  "clinvar": {
+    "GRCh37": {
+      "assembly": "GRCh37",
+      "releases": {
+        "clinvar": "2026_May"
+      },
+      "results": [
+        {
+          "input": "NM_000130.5:c.1600_1601delinsTA",
+          "status": "ok",
+          "hgvs_g": "NC_000001.10:g.169519050G>A",
+          "address": "/variant/NM_000130.5:c.1600_1601delinsTA?assembly=GRCh37",
+          "clinvar": {
+            "status": "no_match",
+            "at_place": {
+              "message": "ClinVar has a record at this place for NM_000130.5:c.1600C>T, a different change.",
+              "address": "/variant/GRCh37-1-169519050-G-A",
+              "hgvs_c": "NM_000130.5:c.1600C>T"
+            }
+          }
+        },
+        {
+          "input": "NM_000130.5:c.1600C>T",
+          "status": "ok",
+          "hgvs_g": "NC_000001.10:g.169519050G>A",
+          "address": "/variant/NM_000130.5:c.1600C%3ET?assembly=GRCh37",
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 1452773,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "GRCh38": {
+      "assembly": "GRCh38",
+      "releases": {
+        "clinvar": "2026_May"
+      },
+      "results": [
+        {
+          "input": "NM_000130.5:c.1600_1601delinsTA",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549811_169549812delinsTA",
+          "address": "/variant/GRCh38-1-169549811-CG-TA",
+          "clinvar": {
+            "status": "no_match"
+          }
+        },
+        {
+          "input": "NM_000130.5:c.1600C>T",
+          "status": "ok",
+          "hgvs_g": "NC_000001.11:g.169549812G>A",
+          "address": "/variant/GRCh38-1-169549812-G-A",
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 1452773,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Pathogenic",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782_783delinsAT",
+          "status": "ok",
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782_783delinsAT",
+          "clinvar": {
+            "status": "no_match",
+            "at_place": {
+              "message": "ClinVar has a record at this place for NM_001330214.1:c.782T>A, a different change.",
+              "address": "/variant/GRCh38-2-219248519-T-A",
+              "hgvs_c": "NM_001330214.1:c.782T>A"
+            }
+          }
+        },
+        {
+          "input": "NM_001330214.1:c.782T>A",
+          "status": "ok",
+          "hgvs_g": "NC_000002.12:g.219248519T>A",
+          "address": "/variant/NM_001330214.1:c.782T%3EA",
+          "clinvar": {
+            "records": [
+              {
+                "variant_id": 3963304,
+                "classifications": [
+                  {
+                    "kind": "germline",
+                    "text": "Uncertain significance",
+                    "review_status": "criteria provided, single submitter"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

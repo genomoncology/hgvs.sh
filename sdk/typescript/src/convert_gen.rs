@@ -70,6 +70,10 @@ pub(crate) fn service_info_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ServiceInfo)
     obj.set(cx, "transports", value)?;
     let value = service_limits_to_js(cx, v.limits)?;
     obj.set(cx, "limits", value)?;
+    if let Some(x) = v.fields {
+        let value = json_to_js::<_, JsValue>(cx, x)?;
+        obj.set(cx, "fields", value)?;
+    }
     Ok(obj)
 }
 
@@ -627,6 +631,20 @@ fn listed_by_name_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ListedByName)
     Ok(obj)
 }
 
+fn at_place_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::AtPlace)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.string(v.message);
+    obj.set(cx, "message", value)?;
+    let value = cx.string(v.address);
+    obj.set(cx, "address", value)?;
+    if let Some(x) = v.hgvs_c {
+        let value = cx.string(x);
+        obj.set(cx, "hgvsC", value)?;
+    }
+    Ok(obj)
+}
+
 fn gnomad_group_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::GnomadGroup)
     -> JsResult<'a, JsObject> {
     let obj = part(cx, v.more)?;
@@ -720,6 +738,72 @@ fn same_number_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SameNumber)
     Ok(obj)
 }
 
+fn open_with_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::OpenWith)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    if let Some(x) = v.fields {
+        let value = string_vec_to_js(cx, x)?;
+        obj.set(cx, "fields", value)?;
+    }
+    if let Some(x) = v.transcripts {
+        let value = cx.string(x);
+        obj.set(cx, "transcripts", value)?;
+    }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    Ok(obj)
+}
+
+fn summary_line_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SummaryLine)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.string(v.about);
+    obj.set(cx, "about", value)?;
+    let value = cx.string(v.finding);
+    obj.set(cx, "finding", value)?;
+    if let Some(x) = v.warnings {
+        let value = string_vec_to_js(cx, x)?;
+        obj.set(cx, "warnings", value)?;
+    }
+    if let Some(x) = v.rest {
+        let value = cx.string(x);
+        obj.set(cx, "rest", value)?;
+    }
+    if let Some(x) = v.source {
+        let value = cx.string(x);
+        obj.set(cx, "source", value)?;
+    }
+    if let Some(x) = v.status {
+        let value = cx.string(x);
+        obj.set(cx, "status", value)?;
+    }
+    if let Some(x) = v.open {
+        let value = open_with_to_js(cx, x)?;
+        obj.set(cx, "open", value)?;
+    }
+    if let Some(x) = v.other_genes {
+        let value = string_vec_to_js(cx, x)?;
+        obj.set(cx, "otherGenes", value)?;
+    }
+    if let Some(x) = v.other_build {
+        let value = cx.string(x);
+        obj.set(cx, "otherBuild", value)?;
+    }
+    Ok(obj)
+}
+
+fn not_held_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::NotHeld)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.string(v.about);
+    obj.set(cx, "about", value)?;
+    let value = cx.string(v.finding);
+    obj.set(cx, "finding", value)?;
+    Ok(obj)
+}
+
 pub(crate) fn annotation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::AnnotationResult)
     -> JsResult<'a, JsObject> {
     let canonical = v.canonical_index();
@@ -764,9 +848,21 @@ pub(crate) fn annotation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Annotatio
         let value = cx.string(x);
         obj.set(cx, "address", value)?;
     }
+    if let Some(x) = v.not_held {
+        let value = list_to_js(cx, x, not_held_to_js)?;
+        obj.set(cx, "notHeld", value)?;
+    }
+    if let Some(x) = v.nothing_found {
+        let value = list_to_js(cx, x, summary_line_to_js)?;
+        obj.set(cx, "nothingFound", value)?;
+    }
     if let Some(x) = v.read_as {
         let value = read_as_to_js(cx, *x)?;
         obj.set(cx, "readAs", value)?;
+    }
+    if let Some(x) = v.summary {
+        let value = list_to_js(cx, x, summary_line_to_js)?;
+        obj.set(cx, "summary", value)?;
     }
     Ok(obj)
 }
@@ -903,6 +999,34 @@ fn reading_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Reading)
     Ok(obj)
 }
 
+fn other_place_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::OtherPlace)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.string(v.name);
+    obj.set(cx, "name", value)?;
+    let value = cx.string(v.hgvs_g);
+    obj.set(cx, "hgvsG", value)?;
+    let value = cx.string(v.address);
+    obj.set(cx, "address", value)?;
+    if let Some(x) = v.classification {
+        let value = cx.string(x);
+        obj.set(cx, "classification", value)?;
+    }
+    Ok(obj)
+}
+
+fn other_places_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::OtherPlaces)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.number(v.count as f64);
+    obj.set(cx, "count", value)?;
+    if let Some(x) = v.first {
+        let value = other_place_to_js(cx, x)?;
+        obj.set(cx, "first", value)?;
+    }
+    Ok(obj)
+}
+
 fn read_as_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ReadAs)
     -> JsResult<'a, JsObject> {
     let obj = part(cx, v.more)?;
@@ -949,6 +1073,10 @@ fn read_as_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::ReadAs)
     if let Some(x) = v.also_listed {
         let value = list_to_js(cx, x, also_listed_to_js)?;
         obj.set(cx, "alsoListed", value)?;
+    }
+    if let Some(x) = v.other_places {
+        let value = other_places_to_js(cx, x)?;
+        obj.set(cx, "otherPlaces", value)?;
     }
     Ok(obj)
 }

@@ -258,7 +258,7 @@ impl Reader {
                 let Some(answer) = queue.pop(|| {}) else {
                     break;
                 };
-                let items = answer.map_err(|e| VcfError::new("connection_error", e.to_string()))?;
+                let items = answer.map_err(VcfError::lookup)?;
                 changed |= self.session.receive_items(items, self.now())?;
                 self.verify()?;
                 // Drain outstanding replies, then restart the whole question.
@@ -530,7 +530,7 @@ impl Vcf {
         mut search: vcf::session::Search,
         filter: Option<&str>,
         keep_unknown: bool,
-    ) -> Result<vcf::session::Explanation> {
+    ) -> Result<(vcf::session::Explanation, vcf::Summary)> {
         self.require_readable()?;
         if search.gene() {
             self.choices("gene")?;
@@ -549,7 +549,7 @@ impl Vcf {
         loop {
             self.cancel.check()?;
             if let Some(found) = reader.session.why(&mut search) {
-                return Ok(found);
+                return Ok((found, reader.session.report_build()));
             }
         }
     }
@@ -645,12 +645,12 @@ impl Vcf {
 
     /// Every available diagram for the same filter. Keep omissions distinct from empty bars.
     #[doc(hidden)]
-    pub fn diagrams(&self, within: Option<&str>) -> Result<Vec<Chart>> {
+    pub fn diagrams(&self, within: Option<&str>) -> Result<(Vec<Chart>, vcf::Summary)> {
         self.stable(|| {
             self.require_readable()?;
             self.ask(self.base.clone(), within)?;
             let kinds = self.reader.borrow().session.diagrams();
-            kinds
+            let charts = kinds
                 .into_iter()
                 .map(|(kind, who)| {
                     let include = self.client.is_some() || kind != DiagramKind::Effects;
@@ -659,7 +659,8 @@ impl Vcf {
                         .transpose()?;
                     Ok((kind, who, data))
                 })
-                .collect()
+                .collect::<Result<_>>()?;
+            Ok((charts, self.reader.borrow().session.report_build()))
         })
     }
 

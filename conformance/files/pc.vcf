@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##PEDIGREE=<ID=K,Father=D,Mother=M>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	K	D	M
+chr11	66860169	.	G	T	.	PASS	.	GT	0/1	0/1	0/0
+chr11	66851944	.	C	T	.	PASS	.	GT	0/1	0/0	0/1

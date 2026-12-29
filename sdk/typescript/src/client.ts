@@ -28,6 +28,7 @@ import type {
   SearchOptions,
   SearchResult,
   ServiceInfo,
+  SummaryLine,
   TranscriptsMode,
   TranscriptsOptions,
   ValidateOptions,
@@ -205,6 +206,14 @@ interface NativeBinding {
     transcripts: string | string[] | undefined,
     fields: string[] | undefined,
   ): NativeEnvelope<NativeStartedCall<AnnotationResult>>;
+  startOpenLine(
+    client: NativeClientHandle,
+    variant: string,
+    assembly: string,
+    fields: string[] | undefined,
+    transcripts: string | undefined,
+    address: string | undefined,
+  ): NativeEnvelope<NativeStartedCall<NativeJson & { variant?: AnnotationResult }>>;
   startAnnotateBatch(
     client: NativeClientHandle,
     variants: string[],
@@ -942,6 +951,25 @@ class ClientImpl implements HgvsClient {
     });
   }
 
+  openLine(
+    answer: AnnotationResult,
+    line: SummaryLine,
+    options?: CallOptions,
+  ): Promise<AnnotationResult | Gene> {
+    return this.safePromise(async () => {
+      const signal = validateSignal(readOptions(options, ["signal"])?.signal);
+      const { fields, transcripts, address } = line.open ?? {};
+      const opened = await this.run(
+        (h) =>
+          native.startOpenLine(
+            h, answer.input, answer.assembly, asStringList(fields, "fields"), transcripts, address,
+          ),
+        signal,
+      );
+      return opened.variant ?? readGene(opened.json ?? "{}", opened.unknown);
+    });
+  }
+
   async *annotateStream(
     variants: Iterable<string> | AsyncIterable<string>,
     options?: AnnotateOptions,
@@ -1195,8 +1223,8 @@ export function gene(gene: string, options?: GeneOptions): Promise<Gene> {
 }
 
 /**
- * Go through all variants of a gene, in the service's order. The pages are asked for while you read,
- * `parallel` at once. A loop that ends without an error has seen every variant. If a page fails or
+ * Go through the variants the service can list for a gene, in its order. The pages are asked for while you read,
+ * `parallel` at once. A loop that ends without an error has seen every listed variant. If a page fails or
  * the service gets new data in the middle, the `HgvsError` says how far the list got, in its message
  * and in `firstUnfinished`.
  */
@@ -1284,6 +1312,19 @@ export function annotate(
       ? client.annotate(variant, options)
       : client.annotate(variant, options),
   );
+}
+
+/**
+ * Ask for everything behind a line of `answer.summary`. The line about a gene gives a `Gene`. Any
+ * other gives the variant with the parts that the line is about, or the same variant on another
+ * genome build.
+ */
+export function openLine(
+  answer: AnnotationResult,
+  line: SummaryLine,
+  options?: CallOptions,
+): Promise<AnnotationResult | Gene> {
+  return withModuleClient((client) => client.openLine(answer, line, options));
 }
 
 export async function* annotateStream(

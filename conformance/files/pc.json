@@ -1,0 +1,272 @@
+{
+  "chr11|66860169|G|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000011.10:g.66860169G>T",
+    "address": "/variant/GRCh38-11-66860169-G-T",
+    "names": [
+      {
+        "canonical": true,
+        "catalog": "refseq",
+        "consequence": "nonsense",
+        "gene": "LRFN4",
+        "hgvs_c": "NM_024036.5:c.1882G>T",
+        "label": "mane_select",
+        "location": {
+          "number": 2,
+          "region": "exon",
+          "total": 2
+        },
+        "mane_ensembl": "ENST00000309602.5",
+        "protein": {
+          "hgvs_p": "NP_076941.2:p.(Glu628Ter)",
+          "prediction": "known"
+        },
+        "so_terms": [
+          "SO:0001587"
+        ],
+        "strand": "+",
+        "transcript": "NM_024036.5"
+      },
+      {
+        "canonical": true,
+        "catalog": "refseq",
+        "consequence": "intronic",
+        "gene": "PC",
+        "hgvs_c": "NM_001040716.2:c.1368+3605C>A",
+        "label": "mane_select",
+        "location": {
+          "number": 12,
+          "region": "intron",
+          "total": 22
+        },
+        "mane_ensembl": "ENST00000393960.7",
+        "protein": {
+          "prediction": "absent"
+        },
+        "so_terms": [
+          "SO:0001627"
+        ],
+        "strand": "-",
+        "transcript": "NM_001040716.2"
+      }
+    ],
+    "names_available": 15,
+    "clinvar": {
+      "records": [
+        {
+          "variant_id": 1030920,
+          "classifications": [
+            {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "criteria provided, single submitter"
+            }
+          ]
+        }
+      ]
+    },
+    "gnomad": {
+      "status": "zero",
+      "allele_count": 0,
+      "allele_number": 1394604,
+      "frequency": 0.0,
+      "homozygotes": 0,
+      "highest": null,
+      "groups": [
+        {
+          "group": "afr",
+          "allele_count": 0,
+          "allele_number": 31676,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "amr",
+          "allele_count": 0,
+          "allele_number": 35846,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "asj",
+          "allele_count": 0,
+          "allele_number": 25164,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "eas",
+          "allele_count": 0,
+          "allele_number": 35864,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "fin",
+          "allele_count": 0,
+          "allele_number": 43526,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "mid",
+          "allele_count": 0,
+          "allele_number": 5698,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "nfe",
+          "allele_count": 0,
+          "allele_number": 1079526,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "sas",
+          "allele_count": 0,
+          "allele_number": 79320,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "remaining",
+          "allele_count": 0,
+          "allele_number": 57984,
+          "frequency": 0.0,
+          "homozygotes": 0
+        }
+      ],
+      "warnings": [
+        "AC0"
+      ]
+    }
+  },
+  "chr11|66851944|C|T": {
+    "status": "ok",
+    "hgvs_g": "NC_000011.10:g.66851944C>T",
+    "address": "/variant/GRCh38-11-66851944-C-T",
+    "names": [
+      {
+        "canonical": true,
+        "catalog": "refseq",
+        "consequence": "missense",
+        "from_splice_site": 3,
+        "gene": "PC",
+        "hgvs_c": "NM_001040716.2:c.1828G>A",
+        "label": "mane_select",
+        "location": {
+          "number": 16,
+          "region": "exon",
+          "total": 23
+        },
+        "mane_ensembl": "ENST00000393960.7",
+        "protein": {
+          "hgvs_p": "NP_001035806.1:p.(Ala610Thr)",
+          "prediction": "known"
+        },
+        "so_terms": [
+          "SO:0001583",
+          "SO:0001630"
+        ],
+        "strand": "-",
+        "transcript": "NM_001040716.2"
+      }
+    ],
+    "names_available": 12,
+    "clinvar": {
+      "records": [
+        {
+          "variant_id": 2094,
+          "classifications": [
+            {
+              "kind": "germline",
+              "text": "Pathogenic",
+              "review_status": "criteria provided, multiple submitters, no conflicts"
+            }
+          ]
+        }
+      ]
+    },
+    "gnomad": {
+      "status": "seen",
+      "allele_count": 2,
+      "allele_number": 1461578,
+      "frequency": 1.36838e-06,
+      "homozygotes": 0,
+      "highest": {
+        "group": "nfe",
+        "allele_count": 2,
+        "allele_number": 1111962,
+        "frequency": 1.79862e-06,
+        "homozygotes": 0
+      },
+      "groups": [
+        {
+          "group": "afr",
+          "allele_count": 0,
+          "allele_number": 33480,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "amr",
+          "allele_count": 0,
+          "allele_number": 44718,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "asj",
+          "allele_count": 0,
+          "allele_number": 26132,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "eas",
+          "allele_count": 0,
+          "allele_number": 39700,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "fin",
+          "allele_count": 0,
+          "allele_number": 53208,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "mid",
+          "allele_count": 0,
+          "allele_number": 5746,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "nfe",
+          "allele_count": 2,
+          "allele_number": 1111962,
+          "frequency": 1.79862e-06,
+          "homozygotes": 0
+        },
+        {
+          "group": "sas",
+          "allele_count": 0,
+          "allele_number": 86256,
+          "frequency": 0.0,
+          "homozygotes": 0
+        },
+        {
+          "group": "remaining",
+          "allele_count": 0,
+          "allele_number": 60376,
+          "frequency": 0.0,
+          "homozygotes": 0
+        }
+      ],
+      "warnings": []
+    }
+  }
+}

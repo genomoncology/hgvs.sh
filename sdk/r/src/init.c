@@ -149,6 +149,10 @@ static SEXP savvy_hgvs_native_annotate__impl(
     );
 }
 
+static SEXP savvy_hgvs_native_open_line__impl(SEXP c_arg__client, SEXP c_arg__opts) {
+    return handle_result(savvy_hgvs_native_open_line__ffi(c_arg__client, c_arg__opts));
+}
+
 static SEXP savvy_hgvs_native_pending_poll__impl(SEXP c_arg__pending, SEXP c_arg__timeout_ms) {
     return handle_result(savvy_hgvs_native_pending_poll__ffi(c_arg__pending, c_arg__timeout_ms));
 }
@@ -184,6 +188,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_hgvs_native_c_to_g__impl", (DL_FUNC) &savvy_hgvs_native_c_to_g__impl, 3},
     {"savvy_hgvs_native_c_to_p__impl", (DL_FUNC) &savvy_hgvs_native_c_to_p__impl, 3},
     {"savvy_hgvs_native_annotate__impl", (DL_FUNC) &savvy_hgvs_native_annotate__impl, 3},
+    {"savvy_hgvs_native_open_line__impl", (DL_FUNC) &savvy_hgvs_native_open_line__impl, 2},
     {"savvy_hgvs_native_pending_poll__impl", (DL_FUNC) &savvy_hgvs_native_pending_poll__impl, 2},
     {"savvy_hgvs_native_pending_cancel__impl", (DL_FUNC) &savvy_hgvs_native_pending_cancel__impl, 1},
     {NULL, NULL, 0}

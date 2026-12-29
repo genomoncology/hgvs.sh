@@ -1,14 +1,13 @@
 //! The new cells of each row.
 
 use super::super::{
-    AlsoListed, BatchItem, Candidates, ClinVar, GnomadStatus, Misfits, Problem, ReadAs, SearchKind,
-    SearchResult, TranscriptName, asides::OTHER_BASES, cells,
+    AlsoListed, BatchItem, Candidates, ClinVar, GnomadStatus, Misfits, OtherPlaces, Problem,
+    ReadAs, SearchKind, SearchResult, TranscriptName, asides::OTHER_BASES, cells,
 };
 use super::{
     HEADINGS,
     beside::{self, AboutColumn},
     cut::whole,
-    genes::is_gene,
     lookup::{Replies, View},
     note::{Note, Reason},
     questions::{Asked, Questions, Row, is_transcript},
@@ -244,146 +243,37 @@ fn choice(asked: &Asked, read: &ReadAs, line: &mut Line) -> Result<(), String> {
     Ok(())
 }
 
-/// The answer on a gene's default transcript that only the protein change speaks for, with the
-/// change and the transcript that was taken.
-pub(super) fn doubtful<'a>(
-    name: &'a str,
-    result: &'a SearchResult,
-) -> Option<(&'a str, &'a str, &'a str)> {
-    let read = result.read_as.as_ref()?;
-    let is_open = read.chose_default_transcript && read.protein_agrees == Some(true);
-    let (gene, change) = name.split_once(' ')?;
-    let taken = read.name.split(':').next().unwrap_or_default();
-    (is_open && change.starts_with("c.")).then_some((gene, change, taken))
-}
-
-/// What the service calls the gene of a transcript.
-pub(super) fn gene_of<'a>(result: &'a SearchResult, transcript: &str) -> Option<&'a str> {
-    let mut names = result.names.iter().flatten();
-    let found = names.find(|name| name.transcript == transcript)?;
-    Some(&found.gene)
-}
-
-/// The same change on the other transcripts of its gene.
-pub(super) enum Others {
-    /// The names to ask for.
-    Names(Vec<String>),
-    /// The service doesn't list the gene's transcripts.
-    NotListed,
-    /// It wasn't asked yet.
-    Open,
-}
-
-/// The same change on all other transcripts of the gene, where they may count in another way. Of
-/// 2,660 names from another transcript of the gene, 123 agreed on the default one too, at another
-/// place.
-pub(super) fn on_others(name: &str, result: &SearchResult, answers: &View<'_>) -> Others {
-    let Some((sent, change, taken)) = doubtful(name, result) else {
-        return Others::Names(Vec::new());
-    };
-    let Some(own) = gene_of(result, taken).filter(|gene| is_gene(gene)) else {
-        return Others::NotListed;
-    };
-    // An earlier name of the gene can still have transcripts of its own.
-    let sent = if is_gene(sent) {
-        answers.gene(sent)
-    } else {
-        Some(None)
-    };
-    let place = result.hgvs_g.as_deref();
-    let item = place.map(|place| answers.transcripts(place));
-    let (Some(listed), Some(sent), None | Some(Some(_))) = (answers.gene(own), sent, item) else {
-        return Others::Open;
-    };
-    let Some(mut others) = listed.cloned() else {
-        return Others::NotListed;
-    };
-    others.extend(sent.into_iter().flatten().cloned());
-    let all = item.flatten().and_then(|item| match item {
-        BatchItem::Ok { result } => result.names.as_deref(),
-        BatchItem::Error { .. } => None,
-    });
-    let all = all.unwrap_or_default();
-    let here = all.iter().filter(|other| other.gene == own);
-    others.extend(here.map(|other| other.transcript.clone()));
-    others.sort_unstable();
-    others.dedup();
-    // One that calls this very place the same way can't mean another.
-    let short = change.split(' ').next();
-    let is_same = |transcript: &String| {
-        let mut names = all.iter().filter(|other| other.transcript == *transcript);
-        names.any(|other| {
-            let name = other.hgvs_c.as_deref();
-            name.and_then(|name| name.split(':').nth(1)) == short
-        })
-    };
-    others.retain(|other| other != taken && is_transcript(other) && !is_same(other));
-    let names = others.into_iter();
-    Others::Names(names.map(|other| format!("{other}:{change}")).collect())
-}
-
-/// Whether ClinVar has it, in a record of its own or in another. A name of it in the record of another
-/// change says nothing.
-fn is_known(result: &SearchResult) -> bool {
-    result.clinvar.as_deref().is_some_and(|found| match found {
-        ClinVar::Records { records, .. } => !records.is_empty(),
-        ClinVar::Empty {
-            only_together,
-            as_haplotype,
-            ..
-        } => only_together.is_some() || as_haplotype.is_some(),
-    })
-}
-
-/// Check that the same change on another transcript of the gene isn't another variant.
-fn compare_others(name: &str, result: &SearchResult, answers: &View<'_>, line: &mut Line) {
-    let others = match on_others(name, result, answers) {
-        Others::Names(others) => others,
-        Others::Open => return,
-        Others::NotListed => {
-            line.check(Reason::OtherTranscript, "The service lists no other transcripts of the gene, so nobody compared whether the same name fits another place on one of them.");
-            return;
-        }
-    };
-    if doubtful(name, result).is_some()
-        && let Some(place) = result.hgvs_g.as_deref()
-        && let Some(BatchItem::Error { error, .. }) = answers.transcripts(place)
-    {
-        // Those that the gene's list lacks are only known from here.
-        if error.is_row_fault() {
-            line.failed("The service failed on the transcripts at this place, so nobody compared whether the same name fits another place on one of them. Ask again.");
-        } else {
-            line.check(Reason::OtherTranscript, "The service doesn't say which transcripts are at this place, so nobody compared whether the same name fits another place on one of them.");
+/// Say where else the service found the same name, on another transcript of the gene.
+fn say_other_places(read: &ReadAs, line: &mut Line) {
+    let Some(OtherPlaces { count, first, .. }) = read.other_places.as_ref() else {
+        // Without a protein change the row is to check anyway.
+        if read.chose_default_transcript && read.protein_agrees == Some(true) {
+            line.check(Reason::OtherTranscript, "The service doesn't say whether the same name fits another place on another transcript of the gene, so look up which one the table counts on.");
         }
         return;
-    }
-    for other in others {
-        let transcript = other.split(':').next().unwrap_or_default();
-        match answers.name(&other) {
-            Some(BatchItem::Ok { result: found }) => {
-                let agrees = found.read_as.as_ref().and_then(|read| read.protein_agrees);
-                if agrees == Some(true) && found.hgvs_g != result.hgvs_g {
-                    let known = match (is_known(result), is_known(found)) {
-                        (true, false) => " ClinVar knows only the place in this row.",
-                        (false, true) => " ClinVar knows only that other place.",
-                        _ => "",
-                    };
-                    line.check(Reason::OtherTranscript, format!(
-                        "On {transcript}, another transcript of the gene, the same name fits another place.{known} Look up which transcript the table counts on."
-                    ));
-                    return;
-                }
-            }
-            Some(BatchItem::Error { error, .. }) if !error.is_row_fault() => {}
-            None => {}
-            _ => {
-                line.failed(format!(
-                    "The service failed on the same name on {transcript}, another transcript of the gene, so ask again."
-                ));
-                return;
-            }
-        }
-    }
+    };
+    let on = first
+        .as_ref()
+        .and_then(|first| first.name.split(':').next());
+    let class = first
+        .as_ref()
+        .and_then(|first| first.classification.as_ref());
+    let class = class.map_or_else(String::new, |class| format!(" as {class}"));
+    let more = match count {
+        0 => return,
+        1 => String::new(),
+        2 => " There is 1 more such place.".to_owned(),
+        _ => format!(" There are {} more such places.", count - 1),
+    };
+    line.check(Reason::OtherTranscript, format!(
+        "On {} the same name fits another place, which ClinVar lists{class}.{more} Look up which transcript the table counts on.",
+        on.unwrap_or("another transcript of the gene")
+    ));
+}
+
+/// Whether the service says with this sentence what we say from its `other_places`.
+fn is_about_places(said: &str) -> bool {
+    said.starts_with("On `") || said.starts_with("and ") && said.ends_with(" more")
 }
 
 /// Which genome build the places in a table fit.
@@ -444,17 +334,10 @@ impl View<'_> {
             None => false,
             Some(BatchItem::Error { .. }) => true,
             Some(BatchItem::Ok { result }) => {
-                let place = result.hgvs_g.as_deref();
-                let has_frequency =
-                    !self.has_gnomad() || place.is_none_or(|place| self.frequency(place).is_some());
-                has_frequency
-                    && match on_others(name, result, self) {
-                        Others::Names(others) => {
-                            others.iter().all(|other| self.name(other).is_some())
-                        }
-                        Others::NotListed => true,
-                        Others::Open => false,
-                    }
+                !self.has_gnomad()
+                    || result
+                        .frequency_key()
+                        .is_none_or(|key| self.frequency(key).is_some())
             }
         };
         let is_own = self.fit(name) == (Some(true), Some(false));
@@ -531,7 +414,7 @@ fn names_for<'r>(result: &'r SearchResult, asked: &Asked) -> Vec<&'r TranscriptN
     if !same.is_empty() {
         return same;
     }
-    let same = on(&|name| asked.gene.as_deref() == Some(name.gene.as_str()));
+    let same = on(&|name| asked.gene.as_ref().is_some_and(|gene| name.has_gene(gene)));
     if same.is_empty() {
         names.iter().collect()
     } else {
@@ -549,14 +432,14 @@ fn joined<'r>(
 }
 
 /// Write how common the variant is, or why nobody knows.
-fn write_frequency(answers: &View<'_>, line: &mut Line) {
+fn write_frequency(answers: &View<'_>, key: Option<&str>, line: &mut Line) {
     if !answers.has_gnomad() {
         // As long as nobody asked what the service has, nobody knows that either.
         line.frequency = answers.offer.map_or("", |_| NOT_AVAILABLE).to_owned();
         return;
     }
-    let gnomad = match answers.frequency(&line.hgvs_g) {
-        None if line.hgvs_g.is_empty() => {
+    let gnomad = match key.and_then(|key| answers.frequency(key)) {
+        None if key.is_none() => {
             line.says(
                 Reason::NotCompared,
                 "It has no single place in the genome, so gnomAD wasn't asked.",
@@ -589,7 +472,12 @@ fn write_frequency(answers: &View<'_>, line: &mut Line) {
         Some((GnomadStatus::Seen, None)) => "seen".to_owned(),
         Some((GnomadStatus::Zero, _)) => "0".to_owned(),
         Some((GnomadStatus::NotSeen, _)) => "not seen".to_owned(),
-        Some((GnomadStatus::NotCovered, _)) => "not covered".to_owned(),
+        Some((GnomadStatus::NotCovered, _)) => {
+            if let Some(reason) = gnomad.and_then(|found| found.reason.as_deref()) {
+                line.says(Reason::Qualification, reason);
+            }
+            "not covered".to_owned()
+        }
     };
 }
 
@@ -632,9 +520,7 @@ fn compare_gene(asked: &Asked, names: &[&TranscriptName], line: &mut Line) {
     }
     if let Some(gene) = &asked.gene
         && !names.is_empty()
-        && !names
-            .iter()
-            .any(|name| name.gene.eq_ignore_ascii_case(gene))
+        && !names.iter().any(|name| name.has_gene(gene))
     {
         let note = format!(
             "The table says {gene}, but this is in {}.",
@@ -662,7 +548,11 @@ fn say_elsewhere(result: &SearchResult, line: &mut Line) {
 /// and ClinVar's classification of this one isn't compared with the table's.
 fn say_listed_by_name(name: &str, clinvar: Option<&ClinVar>, line: &mut Line) {
     let Some(clinvar) = clinvar else { return };
-    let mut said = clinvar.listed_in_full();
+    let mut said: Vec<_> = clinvar
+        .listed_in_full()
+        .into_iter()
+        .map(Note::sentence)
+        .collect();
     let mut listed = clinvar.listed_by_name().iter();
     if listed.any(|one| one.is_another_change() && is_same_name(&one.name, name)) {
         said.push("Check which one the table means.".to_owned());
@@ -727,7 +617,7 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         address: result.address.clone().unwrap_or_default(),
         ..Line::default()
     };
-    write_frequency(answers, &mut line);
+    write_frequency(answers, result.frequency_key(), &mut line);
     say_qualifications(clinvar, &names, &mut line);
     let Some(read) = &result.read_as else {
         line.check(
@@ -742,14 +632,13 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
     {
         return Line::refused(Reason::DefaultTranscript, reason);
     }
-    if let Some(name) = &asked.name {
-        compare_others(name, result, answers, &mut line);
-    }
+    say_other_places(read, &mut line);
     compare_builds(asked, answers, builds, &mut line);
     compare_gene(asked, &names, &mut line);
     say_other_bases(&names, &mut line);
     let said = result.said();
-    for said in said.iter().flatten() {
+    let is_said = |said: &&&str| read.other_places.is_some() && is_about_places(said);
+    for said in said.iter().flatten().filter(|said| !is_said(said)) {
         line.says(Reason::AnotherName, *said);
     }
     if let Some(listed) = read.old_name.as_ref().filter(|_| said.is_none()) {
@@ -1022,7 +911,10 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
         line.check(Reason::NotAsked, PARTLY);
     }
     let is_other = |(_, name): &&(String, String)| {
-        asked.gene.as_ref() != Some(name) && !line.gene.split('|').any(|own| own == name)
+        asked.gene.as_ref() != Some(name)
+            && !line.gene.split('|').any(|own| own == name)
+            && !matches!(item, Some(BatchItem::Ok { result })
+                if names_for(result, asked).iter().any(|row| row.has_gene(name)))
     };
     if let Some((place, name)) = asked.named.iter().find(is_other)
         && !line.gene.is_empty()
@@ -1235,18 +1127,23 @@ impl Questions {
         }
     }
 
-    /// The names to ask for on the other genome build, because of the places beside them.
+    /// The names to ask for on the other genome build, because of the places beside them. Each comes
+    /// behind the table's own name for it.
     pub(super) fn names_beside<'a>(
         &'a self,
         answers: &'a View<'a>,
-    ) -> impl Iterator<Item = String> {
+    ) -> impl Iterator<Item = (&'a str, &'a str)> {
         let tables = self.tables.iter();
         tables.flat_map(move |table| {
             let asked = self.changes_in(table.from..table.end);
-            let names = asked
+            asked
                 .filter(move |one| one.build.unwrap_or(&table.build) == answers.assembly)
-                .filter_map(move |one| table.others.needs_there(one, answers));
-            names.map(str::to_owned)
+                .filter_map(move |one| {
+                    Some((
+                        one.name.as_deref()?,
+                        table.others.needs_there(one, answers)?,
+                    ))
+                })
         })
     }
 
@@ -1289,10 +1186,12 @@ impl Questions {
             .and_then(|one| one.build)
             .unwrap_or(&table.build);
         let answers = replies.on(build);
-        if !asked.is_empty() && !tally.frequencies.contains_key(build) {
-            tally
-                .frequencies
-                .insert(build.to_owned(), answers.has_gnomad());
+        // Before the service said what it has, nobody knows.
+        if !asked.is_empty()
+            && !tally.frequencies.contains_key(build)
+            && let Some(has) = replies.has_frequencies(build)
+        {
+            tally.frequencies.insert(build.to_owned(), has);
         }
         let of = Context {
             answers: &answers,

@@ -106,10 +106,18 @@ fn answer(call: &Call, holds_both: bool) -> (u16, String, Vec<(String, String)>)
         return (200, row.to_string(), Vec::new());
     }
     let variants = body["variants"].as_array().into_iter().flatten();
-    let results: Vec<_> = variants
+    let mut results: Vec<_> = variants
         .map(|variant| answer(variant.as_str().unwrap()))
         .collect();
-    let reply = json!({"assembly": build, "releases": {"clinvar": "2026-01"}, "results": results});
+    let mut releases = json!({"clinvar": "2026-01"});
+    if body["fields"].to_string().contains("names") {
+        releases["names"] = json!("test");
+        for row in results.iter_mut().filter(|r| r["status"] == "ok") {
+            row["names"] = json!([]);
+            row["names_available"] = json!(0);
+        }
+    }
+    let reply = json!({"assembly": build, "releases": releases, "results": results});
     (200, reply.to_string(), Vec::new())
 }
 
@@ -835,4 +843,55 @@ fn a_page_can_overrule_a_wrong_header_when_a_person_says_so() {
     let mut again = open(&saved, None, false).unwrap();
     let header = again.ask(&json!({"do": "header"})).unwrap();
     assert_eq!(header["assembly"], "GRCh37");
+}
+
+#[test]
+fn reports_without_a_connection_exit_four() {
+    for args in [&["--counts"][..], &["--why", "BRAF"]] {
+        let out = command()
+            .args([
+                "--url",
+                "http://127.0.0.1:1",
+                "--max-retries",
+                "0",
+                "--json",
+            ])
+            .args(["vcf", "tests/filter/one-person.vcf", "--assembly", "GRCh38"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(4), "{args:?} {}", said(&out));
+        assert!(out.stdout.is_empty());
+        assert_eq!(super::summary(&out)["error"]["code"], "connection_error");
+    }
+}
+
+#[test]
+fn reports_fail_when_too_many_bases_are_wrong() {
+    for args in [&["--counts"][..], &["--why", "BRAF"]] {
+        for (variants, code) in [(&ON_GRCH37[..3], 0), (&ON_GRCH37[..], 1)] {
+            let out = pipe(
+                both_builds,
+                &file(WRONG, variants),
+                &[&["vcf", "-"], args].concat(),
+            )
+            .0;
+            assert_eq!(out.status.code(), Some(code), "{args:?} {}", said(&out));
+            if code == 1 {
+                assert!(said(&out).contains(MISFITS), "{}", said(&out));
+            }
+        }
+    }
+}
+
+#[test]
+fn reports_still_exit_three_when_the_service_limits_requests() {
+    let busy = json!({"error": {"code": "rate_limited", "message": "Too many requests"}});
+    let (out, _) = pipe(
+        move |_| (429, busy.to_string(), Vec::new()),
+        &file(WRONG, &ON_GRCH37),
+        &["--max-retries", "0", "vcf", "-", "--counts"],
+    );
+    assert_eq!(out.status.code(), Some(3), "{}", said(&out));
+    assert!(said(&out).contains("Too many requests"));
 }

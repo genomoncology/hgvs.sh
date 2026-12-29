@@ -3,6 +3,7 @@
 use super::chosen::Chosen;
 use super::draw::{self, FREQUENCY, Room};
 use super::folder::{About, Folder, Kind};
+use super::line::Line;
 use super::notes::{self, Noting};
 use super::picture::{self, Led, Picture};
 use super::saving::{self, Save};
@@ -11,7 +12,7 @@ use super::table::Table;
 use super::who::{self as roles, Told, Who};
 use super::writing::{After, Writing};
 use hgvs_sh::{
-    Client, LookingUp, PedFile, Roles, Selection, VcfError, VcfView, ViewRow, shown_path,
+    Client, LookingUp, PedFile, Roles, Selection, VcfView, ViewRow, shown_path,
     vcf::{InFile, Record, ViewColumn},
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -164,7 +165,7 @@ pub(super) struct File {
     pub(super) goal: Option<Goal>,
     pub(super) restore: Option<Place>,
     /// A row, place or gene while somebody types it.
-    pub(super) asks: Option<String>,
+    pub(super) asks: Option<Line>,
     /// The lines on the screen, from the top of the cursor on, as far as they are read.
     pub(super) rows: Vec<ViewRow>,
     pub(super) panel: Option<Panel>,
@@ -339,14 +340,12 @@ impl File {
     }
 
     /// The line under the table that explains a star beside a frequency. It is kept free while no
-    /// star is there, so that no row jumps.
+    /// star is there, so that no row jumps. Why the service is silent needs it too.
     pub(super) fn star_line(&self, room: Room) -> usize {
         let mut columns = self.view.columns().iter();
         let has_frequency = columns.any(|column| column.name == FREQUENCY);
-        // Beside the circles of a small window, a row is worth more.
-        let has_circles = self.picture.height(&self.view, room) > 0;
-        let fewest = if has_circles { 8 } else { 1 };
-        usize::from(has_frequency && self.most(room) > fewest)
+        let is_silent = self.view.look_ups().now == LookingUp::Silent;
+        usize::from((has_frequency || is_silent) && self.most(room) > 1)
     }
 
     /// Other rows stand there now, so begin with the first.
@@ -766,13 +765,12 @@ impl App {
             return self.answer(code);
         }
         let is_typing = self.is_typing();
-        let is_saving = matches!(
-            self.file().and_then(|file| file.panel.as_ref()),
-            Some(Panel::Save(_))
-        );
+        let panel = self.file().and_then(|file| file.panel.as_ref());
+        let is_saving = matches!(panel, Some(Panel::Save(_)));
+        let has_panel = panel.is_some();
         match code {
             KeyCode::Char('q') if !is_typing => return self.leave_by(Way::Quit(0)),
-            KeyCode::Char('?') if !is_typing => return self.helps = true,
+            KeyCode::Char('?') if !is_typing && !has_panel => return self.helps = true,
             KeyCode::Char('l') if !is_typing && !is_saving => return self.look_up(),
             _ => {}
         }
@@ -863,18 +861,16 @@ impl App {
             return folder.cursor.go(way, page);
         }
         match code {
-            KeyCode::Char(letter) if folder.is_typing => {
-                folder.narrow.push(letter);
-                folder.cursor = Cursor::default();
-            }
-            KeyCode::Backspace if folder.is_typing => {
-                folder.narrow.pop();
-                folder.cursor = Cursor::default();
-            }
-            KeyCode::Char('/') => folder.is_typing = true,
-            KeyCode::Esc if folder.is_typing || !folder.narrow.is_empty() => {
+            KeyCode::Esc if folder.is_typing || !folder.narrow.text.is_empty() => {
                 folder.widen();
             }
+            _ if folder.is_typing && code != KeyCode::Enter => {
+                let is_other = folder.narrow.press(code);
+                if is_other {
+                    folder.cursor = Cursor::default();
+                }
+            }
+            KeyCode::Char('/') => folder.is_typing = true,
             KeyCode::Esc => self.back(),
             KeyCode::Left => {
                 if let Some(above) = folder.path.parent().map(Path::to_owned) {
@@ -906,7 +902,10 @@ impl App {
             Some((of, About::Reading(view) | About::Known(view, _))) if of == path => Ok(*view),
             _ => VcfView::open(&path),
         };
-        self.show(path, view);
+        // If it can't be read, the lines under the list say why.
+        if let Ok(view) = view {
+            self.show(path, view);
+        }
     }
 
     pub(super) fn open_table(&mut self, path: PathBuf) {
@@ -915,15 +914,10 @@ impl App {
         self.screens.push(Screen::Table(Box::new(table)));
     }
 
-    fn show(&mut self, path: PathBuf, view: Result<VcfView, VcfError>) {
-        match view {
-            Ok(view) => {
-                let earlier = self.asked.remove(&path);
-                let file = File::new(path, view, earlier, self.service.for_file());
-                self.screens.push(Screen::File(Box::new(file)));
-            }
-            Err(error) => self.notice = Some(error.to_string()),
-        }
+    fn show(&mut self, path: PathBuf, view: VcfView) {
+        let earlier = self.asked.remove(&path);
+        let file = File::new(path, view, earlier, self.service.for_file());
+        self.screens.push(Screen::File(Box::new(file)));
     }
 
     /// Show another folder. If one just came from there, that is the way back.
@@ -975,7 +969,7 @@ impl App {
                 file.goal = None;
                 file.whole = Some(Whole::default());
             }
-            KeyCode::Char('/') => file.asks = Some(String::new()),
+            KeyCode::Char('/') => file.asks = Some(Line::default()),
             KeyCode::Esc if file.goal.is_some() => file.goal = None,
             KeyCode::Esc if matches!(looks_up, LookingUp::Waits | LookingUp::Runs) => {
                 file.view.stop_looking_all_up();
@@ -1060,7 +1054,7 @@ impl App {
             KeyCode::Enter => match file.view.reopen() {
                 Ok(view) => {
                     self.leave();
-                    self.show(path, Ok(view));
+                    self.show(path, view);
                 }
                 Err(error) => self.notice = Some(error.to_string()),
             },

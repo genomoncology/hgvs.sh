@@ -75,7 +75,7 @@ enum Action {
     /// Print the configuration file path that would be read, even when it does not exist yet.
     #[command(after_help = offline::CONFIG_PATH)]
     Path,
-    /// Write a commented template with every setting (mode 0600 in a 0700 folder). Refuses to overwrite.
+    /// Write a commented template without overwriting. On Unix the file gets mode 0600 and a new folder gets 0700. Existing folders keep their permissions.
     #[command(after_help = offline::CONFIG_INIT)]
     Init,
 }

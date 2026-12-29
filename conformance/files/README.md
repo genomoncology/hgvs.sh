@@ -29,6 +29,8 @@ Use the single sample offline for `invalid`. For `broken` and `interrupt`, keep 
 
 The `menuAnswers` cases give a check independent of filtering for every field in `fields`. Compare the exact counts by label or the two ends of a numeric range. A field absent from the missing-count map has zero gaps counted as missing. A refused request in `states.json` makes the answer unavailable for one allele. It adds nothing to the missing count.
 
+For the invented family in `pc.vcf`, `pc.json` holds the demo's GRCh38 `POST /annotate` results keyed by input, with canonical transcripts and fields `names`, `clinvar` and `gnomad`. Both changes reach PC even though the first lists LRFN4 first.
+
 `two_hits.tsv` is a hand-written family exercise, including the expected answers. Use GRCh38, REF A, GT with optional child PS and the filter `pass and two_hits`. The last two columns give partner positions and ALTs for each sex. Commas separate partners and a semicolon separates the answers for successive ALTs. `?` means unknown, `out` fails the earlier filter and a dot stands for a missing gene.
 
 `two_hits.vcf` and `two_hits.json` are the first pair from that exercise and its invented service replies. Each allele names the other row and change.

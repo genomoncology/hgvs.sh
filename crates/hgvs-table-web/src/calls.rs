@@ -24,7 +24,20 @@ enum Call {
     /// The plan, once the table is read.
     Planned,
     Step,
+    /// What to say to a person before anything goes to this address.
+    Question {
+        to: String,
+    },
+    Pending {
+        start: usize,
+        count: usize,
+    },
+    /// A person said yes to that, or to what they wrote for one row.
+    Agree {
+        row: Option<usize>,
+    },
     NextRequest {
+        row: Option<usize>,
         most: Option<usize>,
         /// The page's time, in milliseconds. Here and below.
         #[serde(default)]
@@ -63,6 +76,10 @@ enum Call {
     },
     /// The finished file, once it is made.
     Saved,
+    /// A person took that file.
+    TakeFile,
+    /// What a person wrote, and whether a file has it.
+    Written,
 }
 
 #[derive(Serialize)]
@@ -134,7 +151,11 @@ fn answer(session: &mut Session, call: Call) -> String {
         Call::Plan { choices } => write(session.plan(choices)),
         Call::Planned => write(session.planned()),
         Call::Step => write(Ok(session.step())),
-        Call::NextRequest { most, now } => write(session.next_request(most, now)),
+        Call::Pending { start, count } => write(session.pending(start, count)),
+        Call::Question { to } => write(session.question(&to)),
+        Call::Agree { row: None } => write(session.agree()),
+        Call::Agree { row: Some(row) } => write(session.agree_to_row(row)),
+        Call::NextRequest { row, most, now } => write(session.next_request(row, most, now)),
         Call::Reply {
             id,
             status,
@@ -171,5 +192,10 @@ fn answer(session: &mut Session, call: Call) -> String {
         Call::Summary => write(session.summary()),
         Call::Save { form } => write(session.save(form.as_deref())),
         Call::Saved => write(session.saved()),
+        Call::TakeFile => {
+            session.take_file();
+            write(Ok(()))
+        }
+        Call::Written => write(session.written()),
     }
 }

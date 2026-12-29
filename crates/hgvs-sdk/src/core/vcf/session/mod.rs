@@ -1014,6 +1014,18 @@ impl Session {
         Ok(())
     }
 
+    /// Compare all replies, including those needed only for a diagram or a gene search.
+    #[doc(hidden)]
+    pub fn report_build(&self) -> Summary {
+        let mut summary = Summary::default();
+        summary.count_misfits(self.replies.misfits());
+        if let Some(header) = self.known_header() {
+            summary.read_as(header);
+            summary.compare_builds(header);
+        }
+        summary
+    }
+
     pub fn progress(&self) -> Option<Progress<'_>> {
         let run = self.run.as_ref()?;
         let mut summary = run.summary();

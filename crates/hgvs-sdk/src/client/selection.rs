@@ -25,7 +25,7 @@ pub(super) const DEFAULT_BATCH_SIZE: usize = crate::limits::FIRST_BATCH;
 
 const TOP_LEVEL_KEYS: &str = "url, allow_insecure_http, assembly, batch_size, parallel, format, profile, profiles, fields, max_retries, timeout_ms";
 const PROFILE_KEYS: &str = "url, allow_insecure_http, assembly, batch_size, parallel, format, fields, max_retries, timeout_ms";
-const ALLOWED_FIELDS: &str = "names, names.mane_ensembl, names.protein, names.protein.hgvs_p, names.location, clinvar, clinvar.records.variant_id, clinvar.records.classifications, clinvar.records.conditions, clinvar.records.submissions, gnomad, gnomad.status, gnomad.frequency, gnomad.groups";
+const ALLOWED_FIELDS: &str = "summary, hgvs_g, address, names, names.mane_ensembl, names.protein, names.protein.hgvs_p, names.location, clinvar, clinvar.records.variant_id, clinvar.records.classifications, clinvar.records.conditions, clinvar.records.submissions, gnomad, gnomad.status, gnomad.frequency, gnomad.groups";
 
 /// Output format for CLI and prompt commands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -462,17 +462,15 @@ pub(super) fn check_fields_arg(fields: &[String]) -> Result<(), Failure> {
     check_fields(fields, "the fields argument", SettingOrigin::Flag).map_err(|err| err.failure)
 }
 
-pub(super) fn resolve_fields(
-    default: &[String],
+/// The fields that a call or the settings chose, or none if nobody did.
+pub(super) fn chosen_fields(
+    settings: Option<&Vec<String>>,
     fields: Option<Vec<String>>,
-) -> Result<Vec<String>, Failure> {
-    match fields {
-        Some(fields) => {
-            check_fields_arg(&fields)?;
-            Ok(fields)
-        }
-        None => Ok(default.to_vec()),
+) -> Result<Option<Vec<String>>, Failure> {
+    if let Some(fields) = &fields {
+        check_fields_arg(fields)?;
     }
+    Ok(fields.or_else(|| settings.cloned()))
 }
 
 pub(super) fn check_transcripts_arg(transcripts: &Transcripts) -> Result<(), Failure> {
@@ -1190,12 +1188,7 @@ impl ClientOptions {
             active.fields,
             config.fields,
         )
-        .unwrap_or_else(|| {
-            (
-                defaults::FIELDS.iter().map(|f| (*f).to_owned()).collect(),
-                SettingOrigin::Default,
-            )
-        });
+        .unwrap_or_else(|| (defaults::fields(), SettingOrigin::Default));
         check_fields(
             &fields,
             &origin_noun(fields_origin, "fields", "HGVS_FIELDS", false),
@@ -1247,7 +1240,7 @@ impl ResolvedSettings {
                 self.assembly_origin,
                 SettingOrigin::Flag | SettingOrigin::Session
             ),
-            fields: self.fields.clone(),
+            fields: self.chosen_fields().cloned(),
         });
         let own = |origin, value: NonZeroUsize, default| {
             (origin != SettingOrigin::Default || value.get() != default).then_some(value)
@@ -1263,9 +1256,17 @@ impl ResolvedSettings {
         Ok(client.with_retry_policy(self.retry))
     }
 
-    /// Resolve per-call `fields` overrides on top of this client's defaults.
-    pub fn select(&self, fields: Option<Vec<String>>) -> Result<Vec<String>, Failure> {
-        resolve_fields(&self.fields, fields)
+    /// The fields that somebody set. Without any, one variant comes with its summary.
+    pub fn chosen_fields(&self) -> Option<&Vec<String>> {
+        (self.fields_origin != SettingOrigin::Default).then_some(&self.fields)
+    }
+
+    /// Check the `fields` of a call.
+    pub fn check_fields(
+        &self,
+        fields: Option<Vec<String>>,
+    ) -> Result<Option<Vec<String>>, Failure> {
+        chosen_fields(None, fields)
     }
 
     /// Validate a per-call `transcripts` argument and return it when valid.

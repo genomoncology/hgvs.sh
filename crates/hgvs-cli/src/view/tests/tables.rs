@@ -34,21 +34,12 @@ pub(super) fn answer(call: &Call) -> Action {
     };
     let body = if call.path.ends_with("/info") {
         RECORDED["info"].clone()
-    } else if let Some((_, gene)) = call.path.split_once("/gene/") {
-        let (gene, asked) = gene.split_once('?').unwrap_or((gene, ""));
-        let known = &RECORDED["genes"];
-        let mut reply = known.get(gene).unwrap_or(&known["KRAS"]).clone();
-        if asked.contains("GRCh37") {
-            reply["assembly"] = json!("GRCh37");
-        }
-        reply
     } else {
         let asked: Value = serde_json::from_str(&call.body).unwrap();
         let is_search = call.path.ends_with("/search");
         let kind = match is_search {
             true if asked["assembly"] == "GRCh37" => "on_grch37",
             true => "search",
-            false if asked["fields"] == json!(["names"]) => "transcripts",
             false => "annotate",
         };
         let usual = if is_search {
@@ -243,6 +234,14 @@ fn it_says_what_is_which_column_and_what_goes_out_before_anything_does() {
             let line = line.unwrap_or_else(|| panic!("{use_of} in\n{}", seen.text()));
             assert!(line.contains(heading) && line.contains(sample), "{line}");
         }
+        // Only the word has a color, and not the sample beside it.
+        let cells = seen.terminal.backend().buffer().content().iter();
+        let yellow = cells.filter(|cell| cell.fg == ratatui::style::Color::Yellow);
+        let yellow: String = yellow.map(|cell| cell.symbol()).collect();
+        assert!(
+            yellow.replace("guessed", "").is_empty() && !yellow.is_empty(),
+            "{yellow}"
+        );
         assert_eq!(
             seen.having(BUILD)[0]
                 .split_whitespace()
@@ -290,7 +289,7 @@ fn the_result_counts_the_rows_and_groups_them_by_reason() {
         );
         seen.assert_has(&["Row 7, for example"]);
         seen.press(KeyCode::Enter)
-            .assert_has(&["7        Not read", "unknown"]);
+            .assert_has(&["7    Not read", "unknown"]);
         seen.press(KeyCode::Enter).assert_has(&[
             "Row 7",
             "cDNA change        unknown",
@@ -306,7 +305,11 @@ fn the_result_counts_the_rows_and_groups_them_by_reason() {
         ]);
         // All rows, and one of them that is well.
         seen.keys(&[KeyCode::End, KeyCode::Enter]);
-        seen.assert_has(&["4        OK", "NM_004985.5:c.34G>A", "1 of 4"]);
+        seen.assert_has(&[
+            "4    OK             KRAS NM_004985.5 c.34G>A p",
+            "NM_004985.5:c.34G>A",
+            "1 of 4",
+        ]);
         seen.press(KeyCode::Enter).assert_has(&[
             "Row 4",
             "Status             OK",
@@ -330,6 +333,36 @@ fn the_result_counts_the_rows_and_groups_them_by_reason() {
             }
         }
     }
+}
+
+#[test]
+fn at_place_in_the_row_details() {
+    let desk = Desk::new();
+    let path = desk.put("changes.tsv", "Variant\nNM_001330214.1:c.782_783delinsAT\n");
+    let data: Value =
+        serde_json::from_str(include_str!("../../../../../conformance/at-place.json")).unwrap();
+    with(
+        |_, call| {
+            let mut body = match call.path.as_str() {
+                "/info" => data["info"].clone(),
+                "/search" => data["search"]["GRCh38"].clone(),
+                _ => data["annotate"]["GRCh38"].clone(),
+            };
+            if let Some(rows) = body["results"].as_array_mut() {
+                rows.retain(|row| row["input"] == "NM_001330214.1:c.782_783delinsAT");
+            }
+            Action::Reply {
+                status: 200,
+                body: body.to_string(),
+            }
+        },
+        |url| {
+            let mut seen = desk.table(url, &path, 120, 40);
+            seen.look()
+                .keys(&[KeyCode::End, KeyCode::Enter, KeyCode::Enter]);
+            seen.assert_has(&["ClinVar has a record at this place for NM_001330214.1:c.782T>A, a different change."]);
+        },
+    );
 }
 
 /// Both words stand side by side, and nothing says which one is right.
@@ -855,6 +888,22 @@ fn a_service_that_fails_in_the_middle_leaves_its_answers() {
     }
 }
 
+#[test]
+fn scroll_the_names_before_answering() {
+    let calls = both("long.csv", &long(120), |seen, _| {
+        seen.press(KeyCode::Enter)
+            .assert_has(&["GRCh38  NM_004985.5:c.1A>G"]);
+        seen.press(KeyCode::End)
+            .assert_has(&["GRCh38  NM_004985.5:c.11A>C", "Depending on the answers"]);
+        seen.press(KeyCode::Esc).assert_has(&[BUILD]);
+        seen.keys(&[KeyCode::Enter, KeyCode::End, KeyCode::Char('y')])
+            .assert_has(&[" OK "]);
+    });
+    for calls in calls {
+        assert_eq!(searched(&calls).last().unwrap(), "NM_004985.5:c.11A>C");
+    }
+}
+
 /// No key waits for the table, whatever is done with it.
 #[test]
 fn no_key_waits_for_twenty_thousand_rows() {
@@ -977,6 +1026,57 @@ fn a_correction_outlasts_a_service_that_is_away() {
     );
 }
 
+/// Every screen of a small window names the way to the help and the way out, and the help has the
+/// keys of that screen.
+#[test]
+fn each_screen_of_a_table_has_its_own_help() {
+    let desk = Desk::new();
+    let folder = desk.folder.join("a folder with a long name".repeat(4));
+    fs::create_dir(&folder).unwrap();
+    let path = folder.join("people.tsv");
+    fs::write(&path, PEOPLE).unwrap();
+    let all = [
+        "Another column or genome build",
+        "Look up what is left",
+        "Everything about the row",
+        "The row before and after",
+    ];
+    with(
+        |_, call| answer(call),
+        |url| {
+            let mut seen = desk.table(url, &path, 80, 24);
+            for (at, own) in all.iter().enumerate() {
+                match at {
+                    0 => &mut seen,
+                    1 => seen.look(),
+                    2 => seen.keys(&[KeyCode::End, KeyCode::Enter]),
+                    _ => seen.press(KeyCode::Enter),
+                };
+                assert!(
+                    seen.lines()[23].contains("? help  q quit"),
+                    "{}",
+                    seen.text()
+                );
+                seen.press(KeyCode::Char('?')).assert_has(&[own]);
+                let others: Vec<_> = all.iter().filter(|one| *one != own).copied().collect();
+                seen.assert_lacks(&others);
+                seen.press(KeyCode::Esc);
+            }
+            // With a correction there are more keys and more lines.
+            seen.write("n!").press(KeyCode::Enter);
+            let keys = seen.lines()[23].clone();
+            assert!(
+                keys.contains("x undo") && keys.contains("? help  q quit"),
+                "{keys}"
+            );
+            // The folder is cut at its start, in one line.
+            seen.press(KeyCode::Char('s'));
+            assert_eq!(seen.having("a long name").len(), 1);
+            seen.assert_has(&["In …"]);
+        },
+    );
+}
+
 /// Only the corrected row is asked for, even where the others still wait for their answers.
 #[test]
 fn a_correction_asks_for_no_other_row() {
@@ -994,6 +1094,8 @@ fn a_correction_asks_for_no_other_row() {
         |url| {
             let mut seen = desk.table(url, &path, 80, 24);
             seen.look().assert_has(&["Not looked up"]);
+            // Nobody knows yet what the service has.
+            seen.assert_lacks(&["has no gnomAD frequencies"]);
             seen.keys(&[KeyCode::End, KeyCode::Enter, KeyCode::Down, KeyCode::Down]);
             assert!(seen.marked().contains("c.34T>A"));
             is_away.store(false, Ordering::Relaxed);

@@ -5,7 +5,7 @@ mod saving;
 mod screen;
 mod work;
 
-pub(super) use screen::{HELP, draw};
+pub(super) use screen::{draw, help};
 
 use super::app::{Cursor, Move};
 use super::draw::{Line as Drawn, Room};
@@ -176,6 +176,8 @@ pub(super) struct Table {
     saving: Option<Saving>,
     /// Whether what the plan says may go to the service, until somebody answers.
     asks: bool,
+    pending: Option<Cursor>,
+    across: usize,
     /// What a person wrote for rows, as the package has it.
     corrections: Vec<Correction>,
     /// The files that were saved, the last one at the end.
@@ -214,6 +216,8 @@ impl Table {
             writing: None,
             saving: None,
             asks: false,
+            pending: None,
+            across: 0,
             corrections: Vec::new(),
             files: Vec::new(),
             is_over: false,
@@ -841,9 +845,28 @@ impl Table {
     /// A key. False once somebody leaves the table.
     pub(super) fn press(&mut self, code: KeyCode, room: Room, notice: &mut Option<String>) -> bool {
         if self.asks {
-            self.asks = !matches!(code, KeyCode::Char('y') | KeyCode::Char('n') | KeyCode::Esc);
-            if code == KeyCode::Char('y') {
-                self.give(Task::LookUp(true), notice);
+            if matches!(code, KeyCode::Char('y') | KeyCode::Char('n') | KeyCode::Esc) {
+                self.asks = false;
+                self.pending = None;
+                self.across = 0;
+                if code == KeyCode::Char('y') {
+                    self.give(Task::LookUp(true), notice);
+                }
+            } else if let Some(plan) = &self.plan {
+                if let Some(way) = Move::of(code, false) {
+                    let (page, separate) = screen::question_room(plan, room);
+                    let mut cursor = self.pending.unwrap_or_default();
+                    if !separate || self.pending.is_some() || matches!(way, Move::End) {
+                        cursor.go(way, page);
+                    }
+                    cursor.fit(plan.texts, page);
+                    self.pending = Some(cursor);
+                    self.across = 0;
+                } else if code == KeyCode::Right {
+                    self.across = self.across.saturating_add(room.width / 2);
+                } else if code == KeyCode::Left {
+                    self.across = self.across.saturating_sub(room.width / 2);
+                }
             }
             return true;
         }

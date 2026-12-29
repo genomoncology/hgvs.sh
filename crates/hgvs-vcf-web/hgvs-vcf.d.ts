@@ -858,8 +858,9 @@ export interface Page {
 }
 
 export interface Entry {
-  /** Other changes on the opposite copy, only for the two_hits filter. */
-  partners?: {row: number, change: string}[];
+  /** Other changes on the opposite copy, only for the two_hits filter. When either change
+   *  overlaps several genes, gene names one they share. */
+  partners?: {row: number, change: string, gene?: string}[];
   /** The number of its row in the file, for `line`. */
   row: number;
   /** The alternate allele, because a row can be here twice. */

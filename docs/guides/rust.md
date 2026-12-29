@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text
 BRAF NP_004324.2:p.(Val600Glu)
 germline - Conflicting classifications of pathogenicity
-somatic - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
+somatic_clinical_impact - Tier I - Strong, for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5)
 oncogenicity - Oncogenic
 ```
 
@@ -78,7 +78,7 @@ NM_004333.6:c.1799G>A - You wrote G. The reference here is T. Did you mean `NM_0
 
 A refused variant is a `BatchItem::Error` in its place in the list. `result.clinvar` has what ClinVar says.
 
-## All variants of a gene
+## List a gene’s variants
 
 This prints the variants of a gene that have a tumor tier:
 
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let variant = variant?;
         let name = variant.name.as_ref().and_then(|name| name.hgvs_c.as_ref());
         for classification in &variant.clinvar.classifications {
-            if classification.kind == "somatic" {
+            if classification.kind == "somatic_clinical_impact" {
                 println!("{} - {}", name.unwrap_or(&variant.hgvs_g), classification.summary());
             }
         }
@@ -110,7 +110,7 @@ NM_002107.7:c.103G>T - Tier I - Strong, for diagnosis (1)
 NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 ```
 
-`variants.gene()` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the last item is an error, so without one the loop has seen every variant.
+`variants.gene()` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, the last item is an error, so without one the loop has seen everything the service can list.
 
 ## A VCF file
 
@@ -173,6 +173,9 @@ use hgvs_sh::Table;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut table = Table::open("variants.csv")?;
     let plan = table.plan()?;
+    let later = plan.to_send.later;
+    let limit: usize = later.at_most;
+    assert_eq!(limit, later.frequencies + later.other_build);
     for name in &plan.to_send.names {
         println!("{name}");
     }
@@ -186,7 +189,7 @@ NM_004333.6:c.1799T>A
 
 The same calls work with TSV, JSON Lines and Excel. For JSON Lines use a .jsonl or .ndjson file with one object per line. Its keys form row 1, so the first object is row 2. A table stays in memory. The default features include the table reader.
 
-To look up the names and write a copy, add `let client = hgvs_sh::Client::from_env()?;` and `table.annotate(&client)?.save("checked.csv")?;` before returning. Use a new file name with the same extension to keep an Excel workbook. The plan’s `to_send.later` bounds follow-up questions about frequencies, other transcripts and the same names on the other build, with `at_most` set to `None` (JSON `null`) when only the replies can tell how many transcripts there are. The plan counts logical questions, so splitting or retrying a request can send the same text twice. See `not_sent` on each table for columns kept local.
+To look up the names and write a copy, add `let client = hgvs_sh::Client::from_env()?;` and `table.annotate(&client)?.save("checked.csv")?;` before returning. Use a new file name with the same extension to keep an Excel workbook. In `to_send.later`, `at_most` is the upper limit on follow-up questions. It’s a `usize`, the sum of `frequencies` and `other_build`. The plan counts logical questions, so splitting or retrying a request can send the same text twice. See `not_sent` on each table for columns kept local.
 
 Inspect `table.rows()?`, `table.reasons()?`, `table.differences()?` and `table.summary()?` locally. Use `table.correct(2, "NM_004333.6:c.1798_1799delinsAA")?;` to change how row 2 is read. Check the plan and annotate again with the same client. Only outstanding questions are sent. The saved file keeps the original cell beside the new answers. Use `table.restore(2)?;` to undo the correction.
 
@@ -196,7 +199,7 @@ When switching clients or using a configured build, preview with `table.plan_for
 
 - **No record in ClinVar, `ClinVar::Empty { .. }`, doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name()` says if it lists your name for another change.
 - **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't. `summary()` says it.
-- **It's for research only,** not for commercial or clinical use. The service doesn't keep the variants that you send.
+- **It's for research only,** not for commercial or clinical use. The default service, hgvs.sh, doesn't keep your variants. Other services have their own rules. Check the address in your program and the settings in `hgvs config show`.
 
 [What an answer means](../answers.md) has the rest in two minutes.
 

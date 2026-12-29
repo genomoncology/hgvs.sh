@@ -41,7 +41,7 @@ See the [R guide](guides/r.md) for a VCF you can try offline. The three openers 
 
 - `hgvs_open_vcf` reads plain or compressed VCFs. Set `ped`, `sample`, family or tumor roles, `transcripts` and `assembly` at open. Use `hgvs_vcf_count`, `hgvs_vcf_choices` and `hgvs_vcf_rows` for repeated questions. Rows accept `filter`, `columns` and `order`. See `?hgvs_vcf_columns` for field types. An integer outside R's integer range raises an error. A gap is a typed `NA` with the reason in a companion column such as `gene_state`.
 - `hgvs_family_counts`, `hgvs_tumor_normal_counts`, `hgvs_share_bars` and `hgvs_effect_bars` return lists of counts and the filters behind them. Use `within` for a subset.
-- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
+- With the `two_hits` filter, each indexed result adds `partners`, the list of original data row numbers (`row`, starting at one) and changes (`change`) on the opposite copy. If either change overlaps several genes, `gene` names one they share. Each partner appears once. A stream carries the same list on each alternate allele. In the diagrams, only `whole` and `total` keep their filters with `two_hits` because another condition would retest both partners.
 - `hgvs_vcf_set_note` takes a one-based data row, alternate allele and note. Check `hgvs_vcf_notes` and `hgvs_vcf_note_counts` before closing. `hgvs_vcf_save` writes a new file. Only a successful save clears the unsaved count.
 - `hgvs_stream_vcf` accepts a path or `"-"` for standard input. Save before reading or use `hgvs_next_batch` until it returns `NULL`. Batches hold up to 65,536 records, including list columns for alternate alleles and filter matches. A stream delivers completed records before signalling the first unfinished row.
 - `hgvs_open_table` accepts a sheet, build, default gene or transcript, header row and column headings. Inspect `hgvs_table_plan` locally, use `hgvs_table_correct` or `hgvs_table_restore` on the one-based file row, then call `hgvs_table_annotate`. Read `hgvs_table_rows`, `hgvs_table_summary`, `hgvs_table_reasons` and `hgvs_table_differences` before `hgvs_table_save`. Lists preserve the reader's field names, including `toSend` in a plan.
@@ -107,6 +107,25 @@ stopifnot(ann$clinvar[[1L]]$variant_id[1L] == 13961)
 close(client)
 ```
 
+## What a variant is at a glance
+
+```r
+library(hgvssh)
+
+client <- hgvs_client(url = Sys.getenv("HGVS_URL", "https://hgvs.sh"))
+answer <- hgvs_annotate("NM_004333.6:c.1799T>A", client = client)
+lines <- answer$summary[[1L]]
+print(lines[c("about", "finding")])
+if ("frequency" %in% lines$about) {
+  print(hgvs_open_line(answer, which(lines$about == "frequency"), client = client)$gnomad_status)
+}
+close(client)
+```
+
+`summary` holds a table for each variant, with a row for each kind of evidence, as on the variant's web page. `hgvs_open_line()` takes the answer and the number of a row, and asks for everything behind it in one call: it returns a list as `hgvs_gene()` does for the row about a gene, and otherwise a table as `hgvs_annotate()` does. A row without `open` has nothing more. `rest` is the rest of the line, and `source` says who found it. `nothing_found` has the sources that were searched without a finding, and `not_held` what the service doesn't have. `hgvs_flatten()` puts each into one text.
+
+One variant has its summary unless you choose `fields` or all transcripts. For several, name `summary` in `fields`. The three columns always have a slot for each input, with `NULL` for a refusal or a list the service did not send. `about` is open: a new source brings a new word. `hgvs_info()$fields` says what each path in `fields` means.
+
 ## Find a variant by its protein change
 
 `hgvs_search()` takes a gene and a protein change, or the name that a paper gives a variant:
@@ -142,7 +161,7 @@ Several DNA changes can give one protein change. `hgvs_search()` lists them all,
 
 ## List a gene's variants
 
-`hgvs_gene()` returns what ClinVar holds for a gene, and `hgvs_gene_variants()` a `data.frame` of all its variants:
+`hgvs_gene()` returns what ClinVar holds for a gene, and `hgvs_gene_variants()` a `data.frame` of everything the service can list. Check `not_listed` in the gene summary for counts of records left out by reason.
 
 ```r
 library(hgvssh)
@@ -160,7 +179,7 @@ The rows are in the service's order: along the gene's default transcript. **The 
 
 ## Columns, per-row errors, and `NA`
 
-Pass any character vector to get back a `data.frame` with one row per input in order, with no factor conversion and a fixed column set and types so separate calls combine cleanly with `rbind()`:
+A character vector gives a `data.frame` in input order. You get one row per input except that `hgvs_search()` can give several candidates. Join by `row`, as in `cbind(mine[found$row, ], found)`. Fixed columns and types let you combine calls with `rbind()`.
 
 ```r
 library(hgvssh)
@@ -207,7 +226,7 @@ A refused variant keeps its row. Its `error_code` and `error_message` say why, `
 
 ## Save, join and filter results
 
-Some columns of a result are lists, and `write.csv()` can't save a list. `hgvs_flatten()` turns any result into a plain table with one row for each variant, or one for each transcript with `rows = "transcript"`. The table works with `write.csv()`, `merge()` and dplyr:
+Some columns of a result are lists, and `write.csv()` can't save a list. `hgvs_flatten()` keeps the rows of the result, including each search candidate. Join by `row` as above. With `rows = "transcript"` an annotation gets a row per transcript. The table works with `write.csv()`, `merge()` and dplyr:
 
 ```r
 library(hgvssh)
@@ -235,7 +254,7 @@ Read a saved table with `colClasses = "character"`. Plain `read.csv()` turns a c
 
 `canonical` identifies the default transcript. The first applicable `label` comes from this ordered list of values, starting with `mane_select` (MANE Select), `mane_plus_clinical` (MANE Plus Clinical), `refseq_select` (NCBI RefSeq Select outside MANE), `listed` (a private service operator's list). R keeps unfamiliar labels as sent. Ask for `names` or `names.mane_ensembl` to see the paired Ensembl accession when one exists. Missing text is `NA_character_`.
 
-`hgvs_c_to_p()` reports `"known"`, `"unknown"` or `"absent"` in `protein_prediction`. An absent prediction leaves `hgvs_p` as `NA_character_`. The first or second base of a splice site gives `p.?`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/) knows no better name for a protein that nobody can predict. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `protein_prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `hgvs_annotate()` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name. A refusal sets the row's `error_code`. An annotation can keep the transcript name alongside a `"refused"` protein prediction and its `protein_error_code`, where the genome has more or fewer bases than the transcript. In a `names` table, `consequence` is `NA_character_` and the `so_terms` entry is `NULL` when the service does not send them. An entry of `character(0)` means no term matches. `hgvs_info()` gives `NA` for `limits$max_transcripts` when the service does not report it. Read exon or intron positions in `location_region`, `location_number` and `location_total`.
+`hgvs_c_to_p()` reports `"known"`, `"unknown"` or `"absent"` in `protein_prediction`. An absent prediction leaves `hgvs_p` as `NA_character_`. A change at the first or second base of a splice site usually gives [`p.?`](https://hgvs-nomenclature.org/stable/recommendations/RNA/splicing/). A donor that changes from GT to GC can still work. For `NM_004333.6:c.1860+2T>C` the consequence is `splice_donor` but the prediction is `absent`. A changed start codon gives `p.(Met1?)`, because [HGVS](https://hgvs-nomenclature.org/stable/recommendations/protein/substitution/) says that its effect is unknown and doesn't allow a name such as `p.(Met1Val)`. Both have the prediction `unknown`, so read `protein_prediction` and don't search the name for a question mark. An insertion or duplication exactly between an exon and its intron, such as `c.1860_1860+1insA` or `c.1860dup`, gives `p.?` too, because nobody knows whether the new base ends up in the exon. So does one that changes or copies the first two bases of a splice site. For others inside an exon, close to its edge, the service names a protein. A name that you type on a transcript keeps its protein where the genome has another base there: on GRCh37, `hgvs_annotate()` gives `NM_000051.4:c.5947dup` the protein `p.(Ser1983LysfsTer6)`. An older service refuses that name. A refusal sets the row's `error_code`. An annotation can keep the transcript name alongside a `"refused"` protein prediction and its `protein_error_code`, where the genome has more or fewer bases than the transcript. In a `names` table, `consequence` is `NA_character_` and the `so_terms` entry is `NULL` when the service does not send them. An entry of `character(0)` means no term matches. `hgvs_info()` gives `NA` for `limits$max_transcripts` when the service does not report it. Read exon or intron positions in `location_region`, `location_number` and `location_total`.
 
 A `clinvar` table has the list columns `conditions` and `submissions` only when you name `clinvar.records.conditions` or `clinvar.records.submissions`, which `clinvar` doesn't cover. Each entry is a table with one row per condition or submission. A submission's `conditions` are `NULL` when the service can't tell them.
 
@@ -245,7 +264,11 @@ A `clinvar` table has the list columns `conditions` and `submissions` only when 
 
 **`no_match` doesn't always mean that ClinVar lacks the change.** It has some only together with others, or as a haplotype. `clinvar_status` then says `Only together with others` or `As the haplotype CYP2C19*10`. The table in `clinvar` has no row, and its attribute `only_together` or `as_haplotype` has the numbers of the records and the other changes. ClinVar's classification there isn't about the change alone.
 
+A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `attr(result$clinvar[[1]], "at_place")`. Its `message` explains, `address` opens the genomic place and `hgvs_c` names the change there when known. Older services omit this field.
+
 **ClinVar lists some names for another change** than the one that the name means. *COL18A1* `NM_001379500.1:c.2832A>C` is one. `note` then says so, with the number and the address of the other record, also in a table from `hgvs_flatten()`. Read it before the classification: whoever typed that name may mean the other change. The table in `clinvar` has the attribute `listed_by_name`, with a row for each such record: `variant_id`, `name`, `change`, `place` and `bases`. A row with a `place` says why nobody can tell whether it's another change.
+
+A tumor tier has `kind` set to `somatic_clinical_impact`. A submission can have `somatic` in `origins` even when its classification is `germline`.
 
 **A tumor tier is about one use:** diagnosis, outlook or a drug. "Tier I - Strong" can also stand for resistance to a drug, or for a poorer outlook, so never show it alone. In a table of `classifications`, `about` says it, as in `for resistance to a drug (1)`, with the number of submissions, and `statements` has ClinVar's own words. `hgvs_flatten()` and `hgvs_search()` have the same text in `clinvar_statements`. `NA` beside a tier means that the service doesn't say.
 
