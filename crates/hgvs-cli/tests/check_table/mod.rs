@@ -156,7 +156,24 @@ fn text(bytes: &[u8]) -> &str {
 }
 
 /// The rows below the headings, each by the names of its columns.
+///
+/// Most rows here are about KRAS and BRAF, which ClinVar has classes for tumors of. `beside/files.rs`
+/// and the shared examples look at that sentence, so the notes come without it.
 fn rows(out: &Output, delimiter: char) -> Vec<BTreeMap<String, String>> {
+    let mut found = whole_rows(out, delimiter);
+    for note in found.iter_mut().filter_map(|row| row.get_mut("hgvs_note")) {
+        while let Some(middle) = note.find(" for tumors: ") {
+            let start = note[..middle].rfind("ClinVar ").unwrap();
+            let end = middle + note[middle..].find('.').unwrap() + 1;
+            let before = note[..start].trim_end().len();
+            note.replace_range(before..end, "");
+        }
+        *note = note.trim_start().to_owned();
+    }
+    found
+}
+
+fn whole_rows(out: &Output, delimiter: char) -> Vec<BTreeMap<String, String>> {
     let mut lines = text(&out.stdout).lines().map(|line| line.split(delimiter));
     let heads: Vec<&str> = lines.next().unwrap().collect();
     let row = |cells: std::str::Split<'_, char>| {
@@ -217,8 +234,9 @@ fn the_same_table_comes_back_with_our_columns_behind_it() {
     assert_eq!(told.lines().next().unwrap(), head.trim_end());
     let day = told.split("asked ").nth(1).unwrap().get(..10).unwrap();
     let data = format!("\"{}{day}\"", data_prefix());
+    let tumors = "ClinVar 12584 for tumors: somatic_clinical_impact: Tier I - Strong (for diagnosis (1); also Tier II - Potential, for diagnosis (1)), oncogenicity: Oncogenic.";
     let expected = format!(
-        "{head}P1 Ada Example,41,KRAS,NM_004985.5,c.34G>A,p.(Gly12Ser),Pathogenic,\"fever, rash\",ok,,NM_004985.5:c.34G>A,KRAS,NM_004985.5:c.34G>A,NP_004976.2:p.(Gly12Ser),NC_000012.12:g.25245351C>T,12584,Pathogenic,2,no,0.00000342331,{data}
+        "{head}P1 Ada Example,41,KRAS,NM_004985.5,c.34G>A,p.(Gly12Ser),Pathogenic,\"fever, rash\",ok,\"{tumors}\",NM_004985.5:c.34G>A,KRAS,NM_004985.5:c.34G>A,NP_004976.2:p.(Gly12Ser),NC_000012.12:g.25245351C>T,12584,Pathogenic,2,no,0.00000342331,{data}
 P2 Bob Example,7,BRCA2,NM_000059.4,c.68-7T>A,,VUS,\"said \"\"no\"\"
 twice\",ok,\"NM_000059.4: 7 bases from a splice site, so it may affect splicing.\",NM_000059.4:c.68-7T>A,BRCA2,NM_000059.4:c.68-7T>A,,NC_000013.11:g.32319070T>A,52187,Benign,3,yes,0.00246904,{data}
 P3 Cyd Example,63,KRAS,,c.34T>A,,Likely pathogenic,none,not_read,\"NM_004985.5, the default transcript of KRAS, has G there. It fits on none of the others.\",,,,,,,,,,,{data}
@@ -327,8 +345,21 @@ fn every_byte_that_was_there_stays() {
     for (made, given) in made.iter().zip(&given) {
         assert!(made.starts_with(given), "{given} became {made}");
     }
-    let shape: Vec<_> = made.iter().map(|line| line.split(';').count()).collect();
-    assert_eq!(shape, [17, 1, 17, 17, 17, 17, 1]);
+    // The note has a semicolon of its own, in quotes.
+    let count = |line: &&str| {
+        line.split('"')
+            .step_by(2)
+            .flat_map(|part| part.split(';'))
+            .count()
+    };
+    let shape: Vec<_> = made.iter().map(count).collect();
+    assert!(
+        made[3].contains(";\"The table names no transcript"),
+        "{}",
+        made[3]
+    );
+    // The title has a quoted word, which starts another part, and so does the quoted note.
+    assert_eq!(shape, [18, 1, 17, 18, 17, 17, 1]);
 }
 
 #[test]

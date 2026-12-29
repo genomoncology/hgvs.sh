@@ -4,9 +4,9 @@
 //! in it goes before those of the row, which count only for a text that names none.
 
 use super::{
-    cut::{Found, read_changes, read_proteins},
+    cut::{Found, read_changes, read_only_proteins, read_proteins, take_numbers},
     genes::is_gene,
-    questions::{Asked, On, Questions, Row, no_change, pair},
+    questions::{Asked, On, Questions, Row, add_numbers, no_change, pair},
     sheet::Sheet,
     whose::{Names, known_genes},
 };
@@ -76,21 +76,16 @@ impl Questions {
         let Some(table) = self.table_of(row) else {
             return Vec::new();
         };
+        let mut numbers = Vec::new();
+        let text = &*take_numbers(text, &mut numbers);
         let mut read = read_changes(text);
         if read.found.is_empty() {
-            let proteins = read_proteins(text, true);
+            let proteins = read_only_proteins(text, true);
             read.unread = proteins.unread;
-            read.found = proteins
-                .found
-                .into_iter()
-                .map(|protein| Found {
-                    protein: Some(protein),
-                    ..Found::default()
-                })
-                .collect();
+            read.found = proteins.found.into_iter().map(Found::only).collect();
         }
         if read.found.is_empty() {
-            return vec![no_change(text)];
+            return vec![no_change(text, !numbers.is_empty())];
         }
         let genes = known_genes(text);
         let has_own = !genes.is_empty()
@@ -105,14 +100,20 @@ impl Questions {
         let has_protein = read.found.iter().any(|one| one.protein.is_some());
         let found = if is_dna && !has_protein && of.dna.is_some() {
             let cell = of.protein.map_or("", |column| sheet.cell(row, column));
-            pair(read.found, &read_proteins(cell, of.bare_protein).found)
+            // This cell stays, and so does its number.
+            let cell = take_numbers(cell, &mut numbers);
+            pair(read.found, &read_proteins(&cell, of.bare_protein).found)
         } else {
             read.found
+        };
+        let with_numbers = |mut asked: Vec<Asked>| {
+            add_numbers(&numbers, read.unread.as_deref(), &mut asked);
+            asked
         };
         if !has_own {
             let names = table.names_at(sheet, row);
             let ask = |(at, one)| reader.ask_for(row, names, one, at, found.len());
-            return found.iter().enumerate().map(ask).collect();
+            return with_numbers(found.iter().enumerate().map(ask).collect());
         }
         let only = match genes.as_slice() {
             [first, others @ ..] if others.iter().all(|gene| gene == first) => Some(first),
@@ -123,6 +124,6 @@ impl Questions {
             let beside = before.or(only.map(String::as_str));
             reader.ask(Names::default(), one, at, found.len(), beside)
         };
-        found.iter().enumerate().map(ask).collect()
+        with_numbers(found.iter().enumerate().map(ask).collect())
     }
 }

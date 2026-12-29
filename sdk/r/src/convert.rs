@@ -11,7 +11,7 @@ use hgvs_sh::{
     GeneVariant, Gnomad, GnomadGroup, ListedByName, NameLocation, NormalizeResult, NotHeld,
     OnlyTogether, OpenWith, ParseResult, Problem, ProteinProjectionResult, ReferenceCheck,
     SameNumber, SearchResult, ServiceInfo, SomaticOnly, SummaryLine, TranscriptName,
-    ValidationIssue, ValidationResult, cells, wants_path,
+    ValidationIssue, ValidationResult, Way, cells, wants_path,
 };
 use savvy::{
     NullSexp, OwnedIntegerSexp, OwnedListSexp, OwnedLogicalSexp, OwnedRealSexp, OwnedStringSexp,
@@ -451,7 +451,13 @@ fn build_names_cols(
             RowOutcome::Ok(res) => {
                 set_opt_str(&mut canonical_set, i, res.canonical_set.as_deref())?;
                 if let Some(list) = &res.names {
-                    names.set_value(i, transcript_names_to_df(list)?)?;
+                    let mut table = transcript_names_to_df(list)?;
+                    // A note on one transcript belongs to its row alone when the result is flattened.
+                    if list.iter().any(|name| name.note.is_some()) {
+                        let of_row = |name: &_| own_notes(res, res.notes_of_row(Some(name)));
+                        table.set_attrib("notes", Sexp(note_col(list, of_row)?.inner()))?;
+                    }
+                    names.set_value(i, table)?;
                 }
                 match res.names_available {
                     Some(avail) => names_available.set_elt(i, exact_double(avail)?)?,
@@ -630,23 +636,53 @@ fn same_number_cols(
     Ok(cols)
 }
 
-/// The sentences about each variant, as in `note` of a search. The one about the same number on the
-/// other build has a column of its own.
-fn note_col(rows: &[RowOutcome<AnnotationResult>]) -> Result<OwnedStringSexp> {
+/// A `note` for each row, `NA` where there is nothing to say.
+fn note_col<T>(rows: &[T], notes: impl Fn(&T) -> Vec<String>) -> Result<OwnedStringSexp> {
     let mut column = OwnedStringSexp::new(rows.len())?;
     for (i, row) in rows.iter().enumerate() {
-        let said = match row {
-            RowOutcome::Ok(res) => {
-                let number = res.same_number_on_other_build.as_ref();
-                let mut said = res.notes_for_table();
-                said.retain(|one| number.is_none_or(|there| *one != there.message));
-                said.join(" ")
-            }
-            RowOutcome::Refused { .. } => String::new(),
-        };
+        let said = notes(row).join(" ");
         set_opt_str(&mut column, i, Some(&*said).filter(|said| !said.is_empty()))?;
     }
     Ok(column)
+}
+
+/// Leave out the sentence about the same number on the other build, which has a column of its own.
+fn own_notes(res: &AnnotationResult, mut said: Vec<String>) -> Vec<String> {
+    let number = res.same_number_on_other_build.as_ref();
+    said.retain(|one| number.is_none_or(|there| *one != there.message));
+    said
+}
+
+/// The sentences about each variant, as in `note` of a search.
+fn notes_of_variant(row: &RowOutcome<AnnotationResult>) -> Vec<String> {
+    let RowOutcome::Ok(res) = row else {
+        return Vec::new();
+    };
+    let said = res.notes_on(Way::Table).into_iter();
+    own_notes(res, said.map(|one| one.text).collect())
+}
+
+/// Put `note` behind the columns of a command with one name for each input.
+fn with_note<T>(
+    notes: fn(&T) -> Vec<String>,
+    to_df: fn(Vec<RowOutcome<T>>) -> Result<OwnedListSexp>,
+) -> impl Fn(Vec<RowOutcome<T>>) -> Result<OwnedListSexp> {
+    move |rows| {
+        let note = note_col(&rows, |row| match row {
+            RowOutcome::Ok(res) => notes(res),
+            RowOutcome::Refused { .. } => Vec::new(),
+        })?;
+        let count = rows.len();
+        // The table keeps its columns safe from R's collector until they stand in the new one.
+        let table = to_df(rows)?;
+        let columns = table.as_read_only();
+        let mut df = OwnedListSexp::new(table.len() + 1, true)?;
+        for (i, (name, column)) in columns.iter().enumerate() {
+            df.set_name_and_value(i, name, column)?;
+        }
+        df.set_name_and_value(table.len(), "note", note)?;
+        make_data_frame(df, count)
+    }
 }
 
 /// Keep one slot per input. Missing lists and refused rows leave NULL in the column.
@@ -762,7 +798,10 @@ fn annotate_rows_to_df(
         for (name, column) in same_number_cols(&places.collect::<Vec<_>>())? {
             last.push((name, OwnedValue::String(column)));
         }
-        last.push(("note", OwnedValue::String(note_col(rows)?)));
+        last.push((
+            "note",
+            OwnedValue::String(note_col(rows, notes_of_variant)?),
+        ));
     }
     last.push(("address", OwnedValue::String(address)));
     if is_annotation {
@@ -1211,12 +1250,12 @@ fn convert_outcome(outcome: CallOutcome) -> Result<OwnedListSexp> {
         CallOutcome::Validate(vec) => finish_vector(
             vec,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            validate_rows_to_df,
+            with_note(ValidationResult::notes, validate_rows_to_df),
         ),
         CallOutcome::Normalize(vec) => finish_vector(
             vec,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            normalize_rows_to_df,
+            with_note(NormalizeResult::notes, normalize_rows_to_df),
         ),
         CallOutcome::Search(vec) => finish_vector(vec, search_unknown, search_rows_to_df),
         CallOutcome::Gene(Ok(gene)) => ok_envelope(gene_to_owned(&gene)?),
@@ -1231,17 +1270,17 @@ fn convert_outcome(outcome: CallOutcome) -> Result<OwnedListSexp> {
         CallOutcome::GToC(vec) => finish_vector(
             vec,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            g_to_c_rows_to_df,
+            with_note(GToCResult::notes, g_to_c_rows_to_df),
         ),
         CallOutcome::CToG(vec) => finish_vector(
             vec,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            c_to_g_rows_to_df,
+            with_note(CToGResult::notes, c_to_g_rows_to_df),
         ),
         CallOutcome::CToP(vec) => finish_vector(
             vec,
             |row| with_reading(row.unknown(), row.read_as.as_deref()),
-            c_to_p_rows_to_df,
+            with_note(ProteinProjectionResult::notes, c_to_p_rows_to_df),
         ),
         CallOutcome::Transcripts(outcome) => finish_vector(
             outcome,

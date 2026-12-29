@@ -132,6 +132,7 @@ Real examples are responses recorded from a service on GRCh38 on December 23–2
 
 | File | Example | Source and rule |
 |---|---|---|
+| [additions/beside.json](additions/beside.json) | Real | The answers of December 28 and 29, 2026, to 75 questions that get a note, a warning or a flag beside the answer, as they came. `described` has the service's own words about each field of every reply, so a new one is noticed. |
 | [additions/extra-fields.json](additions/extra-fields.json) | Invented | One added field in a valid reply, for every operation and `/info`. |
 | [additions/other-places.json](additions/other-places.json) | Real | The answers of December 28, 2026, to three names: one that fits two other places on other transcripts of its gene, one that fits none, and one that states its transcript, so that the service didn't compare. |
 | [additions/read-as.json](additions/read-as.json) | Changed by hand | The recorded answer to `BRCA2 6174delT`, with `said` added in `read_as`. No service sends that field yet. |

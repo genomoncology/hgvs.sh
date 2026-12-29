@@ -436,7 +436,9 @@ fn a_table_shows_where_each_number_comes_from() {
             "gnomad.status",
             "gnomad.groups",
             "gnomad.frequency",
-            "gnomad.homozygotes"
+            "gnomad.homozygotes",
+            // What makes a frequency doubtful comes with it.
+            "gnomad.warnings"
         ])
     );
 }
@@ -1426,8 +1428,8 @@ fn rare_works_as_a_column_like_pass_and_gnomad_max_af() {
     let body: Value = serde_json::from_str(&calls[0].body).unwrap();
     assert_eq!(
         body["fields"],
-        json!(["gnomad.groups"]),
-        "columns rare requests only gnomad.groups"
+        json!(["gnomad.groups", "gnomad.warnings"]),
+        "columns rare requests only gnomad.groups and gnomAD's own doubts"
     );
 
     // With gnomad status column: not_covered stays empty, too few read still says so.

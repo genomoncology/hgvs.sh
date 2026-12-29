@@ -2456,7 +2456,10 @@ impl Session {
         }
         let answers = run.plan.selection.is_some().then_some(answers.as_slice());
         let outcomes: Vec<_> = outcomes.iter().collect();
-        output.annotated.line(&row, answers, &outcomes, text);
+        let header = &self.contents.header;
+        output
+            .annotated
+            .line(header, &row, answers, &outcomes, text);
         // Unchanged fields already came from NoteField::read. For a rewritten
         // field, take the text from the INFO values we just wrote.
         if info.is_some() {

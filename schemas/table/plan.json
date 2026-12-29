@@ -313,6 +313,12 @@
             "type": "string"
           }
         },
+        "numbers": {
+          "description": "Different rs numbers, each beside a change.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "places": {
           "type": "integer",
           "format": "uint",
@@ -335,6 +341,7 @@
         "transcripts",
         "changes",
         "places",
+        "numbers",
         "later"
       ]
     },

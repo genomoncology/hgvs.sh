@@ -235,8 +235,8 @@ fn text_names_each_other_variant_with_the_name_once() {
     assert_eq!(
         dna[..2],
         [
-            "BRCA2 c.6174delT\tread as NM_000059.4:c.6174delT on GRCh38\tthe gene's default transcript, and the paper may mean another",
             "BRCA2 c.6174delT\tnote: ClinVar also lists 6174delT as another name for NM_000059.4:c.5946del (p.Ser1982fs)\tClinVar 9325\t[germline: \"Pathogenic\" (\"reviewed by expert panel\")]\t84 submissions",
+            "BRCA2 c.6174delT\tread as NM_000059.4:c.6174delT on GRCh38\tthe gene's default transcript, and the paper may mean another",
         ]
     );
     // Only one meaning of the X has such a name, and the note stands with that one.
@@ -374,21 +374,29 @@ fn text_says_what_disagrees_and_what_was_not_compared() {
         let service = |_: &Call| (200, reply.to_string(), Vec::new());
         let out = ask(service, &["search", &name], "");
         assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-        text(&out.stdout).lines().nth(1).unwrap().to_owned()
+        let lines = text(&out.stdout);
+        let lines = lines
+            .lines()
+            .skip(1)
+            .take_while(|line| !line.contains("\tBRCA2\t"));
+        lines.map(str::to_owned).collect::<Vec<_>>()
     };
     let start = "BRCA2 c.5946delT\tread as NM_000059.4:c.5946delT on GRCh38\tthe gene's default transcript, and the paper may mean another";
-    assert_eq!(said(&reply), start);
+    assert_eq!(said(&reply), [start]);
     reply["read_as"]["rsid_agrees"] = json!(false);
     reply["read_as"]["also_fits"] = json!("GRCh37");
     reply["read_as"]["not_compared"] = json!(["*4", "exon 11"]);
     assert_eq!(
         said(&reply),
-        format!(
-            "{start}\tClinVar gives another rs number\tthis number also fits on GRCh37, so check the paper's build\tnot compared: *4; exon 11"
-        )
+        [
+            "BRCA2 c.5946delT\tnote: ClinVar gives another rs number.".to_owned(),
+            format!(
+                "{start}\tthis number also fits on GRCh37, so check the paper's build\tnot compared: *4; exon 11"
+            )
+        ]
     );
     reply["read_as"]["rsid_agrees"] = json!(true);
-    assert!(said(&reply).contains("\tthe rs number agrees\t"));
+    assert!(said(&reply)[0].contains("\tthe rs number agrees\t"));
 }
 
 #[test]
@@ -428,7 +436,7 @@ fn a_table_has_columns_for_where_else_a_name_fits() {
 const WITH_SENTENCES: &str = include_str!("../../../../conformance/additions/read-as.json");
 
 #[test]
-fn the_services_sentences_about_the_reading_stand_before_the_answer_and_replace_ours() {
+fn the_services_sentences_about_the_reading_stand_before_the_answer_with_what_they_leave_out() {
     let mut reply: Value = serde_json::from_str(WITH_SENTENCES).unwrap();
     let name = "BRCA2 6174delT";
     let show = |reply: &Value, format: &str| {
@@ -440,10 +448,12 @@ fn the_services_sentences_about_the_reading_stand_before_the_answer_and_replace_
     let read = |reply: &Value| text(&show(reply, "text").stdout);
     let first = "ClinVar lists 6174delT as another name for this variant.";
     let second = "By today's numbers 6174delT would be another variant.";
+    // The service's sentence doesn't say which variant, so ours stays.
+    let ours = "By today's numbers the text would mean NM_000059.4:c.6174delT.";
     let said = read(&reply);
     let answer = said
         .strip_prefix(&format!(
-            "{CLINVAR}\n{name}\tnote: {first}\n{name}\tnote: {second}\n"
+            "{CLINVAR}\n{name}\tnote: {first}\n{name}\tnote: {second}\n{name}\tnote: {ours}\n"
         ))
         .unwrap_or_else(|| panic!("{said}"));
     assert!(
@@ -458,10 +468,11 @@ fn the_services_sentences_about_the_reading_stand_before_the_answer_and_replace_
     reply["read_as"]["said"] = json!(["\u{1b}[31mred"]);
     assert!(!read(&reply).contains('\u{1b}'));
     assert!(!text(&show(&reply, "tsv").stdout).contains('\u{1b}'));
-    // The service has nothing to say. An empty sentence says nothing either.
+    // Without a sentence of the service, or with an empty one, ours say all that it sent.
     for nothing in [json!([]), json!(["", " "])] {
         reply["read_as"]["said"] = nothing;
-        assert_eq!(read(&reply), format!("{CLINVAR}\n{answer}"));
+        let ours = format!("{name}\tnote: {ours}\n{name}\tnote: {first}\n");
+        assert_eq!(read(&reply), format!("{CLINVAR}\n{ours}{answer}"));
     }
     // Which other variants have that name is a fact of its own.
     let other = single("BRCA2 c.6174delT", "GRCh38")["reply"].clone();

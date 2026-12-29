@@ -33,6 +33,7 @@ const VALIDATE_COLUMNS: &[&str] = &[
     "observed_ref",
     "error_code",
     "error_message",
+    "note",
 ];
 
 const NORMALIZE_COLUMNS: &[&str] = &[
@@ -51,6 +52,7 @@ const NORMALIZE_COLUMNS: &[&str] = &[
     "right_bound",
     "error_code",
     "error_message",
+    "note",
 ];
 
 const G_TO_C_COLUMNS: &[&str] = &[
@@ -74,6 +76,7 @@ const G_TO_C_COLUMNS: &[&str] = &[
     "releases",
     "error_code",
     "error_message",
+    "note",
 ];
 
 const C_TO_G_COLUMNS: &[&str] = &[
@@ -88,6 +91,7 @@ const C_TO_G_COLUMNS: &[&str] = &[
     "allele_key.alt",
     "error_code",
     "error_message",
+    "note",
 ];
 
 const C_TO_P_COLUMNS: &[&str] = &[
@@ -106,6 +110,7 @@ const C_TO_P_COLUMNS: &[&str] = &[
     "location.total",
     "error_code",
     "error_message",
+    "note",
 ];
 
 const INFO_COLUMNS: &[&str] = &[
@@ -126,12 +131,21 @@ const INFO_COLUMNS: &[&str] = &[
 ];
 
 pub(super) trait TsvRow {
-    fn tsv_column_count(annotate_fields: &[String]) -> usize;
+    /// The headers, if they are the same whatever was asked for.
+    const COLUMNS: &'static [&'static str] = &[];
+
+    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
+        Self::COLUMNS.len()
+    }
+
     fn write_tsv_header(
-        annotate_fields: &[String],
+        _annotate_fields: &[String],
         include_source_file: bool,
         out: &mut dyn Write,
-    ) -> io::Result<()>;
+    ) -> io::Result<()> {
+        write_tsv_cells_with_source(Self::COLUMNS, header_source_cell(include_source_file), out)
+    }
+
     fn write_tsv_rows(
         &self,
         annotate_fields: &[String],
@@ -144,30 +158,25 @@ pub(super) fn header_source_cell(include_source_file: bool) -> Option<&'static s
     include_source_file.then_some("source_file")
 }
 
-pub(super) fn write_tsv_error_row(
+pub(super) fn write_tsv_error_row<T: TsvRow>(
     input: &str,
     source_file: Option<&str>,
-    column_count: usize,
+    annotate_fields: &[String],
     error: &Problem,
     out: &mut dyn Write,
 ) -> io::Result<()> {
-    let cells = cells::error(input, column_count, error);
+    let mut cells = cells::error(input, T::tsv_column_count(annotate_fields), error);
+    // The two cells of a refusal come last, or before the note.
+    if T::COLUMNS.last() == Some(&"note") {
+        cells.remove(2);
+        cells.push(String::new());
+    }
     let cells: Vec<_> = cells.iter().map(String::as_str).collect();
     write_tsv_cells_with_source(&cells, source_file, out)
 }
 
 impl TsvRow for ParseResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        PARSE_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(PARSE_COLUMNS, header_source_cell(include_source_file), out)
-    }
+    const COLUMNS: &'static [&'static str] = PARSE_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -202,21 +211,7 @@ impl TsvRow for ParseResult {
 }
 
 impl TsvRow for ValidationResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        VALIDATE_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(
-            VALIDATE_COLUMNS,
-            header_source_cell(include_source_file),
-            out,
-        )
-    }
+    const COLUMNS: &'static [&'static str] = VALIDATE_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -260,6 +255,7 @@ impl TsvRow for ValidationResult {
                 self.observed_ref.as_deref().unwrap_or(""),
                 "",
                 "",
+                &self.notes().join(" "),
             ],
             source_file,
             out,
@@ -268,21 +264,7 @@ impl TsvRow for ValidationResult {
 }
 
 impl TsvRow for NormalizeResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        NORMALIZE_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(
-            NORMALIZE_COLUMNS,
-            header_source_cell(include_source_file),
-            out,
-        )
-    }
+    const COLUMNS: &'static [&'static str] = NORMALIZE_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -313,6 +295,7 @@ impl TsvRow for NormalizeResult {
                 &right_bound,
                 "",
                 "",
+                &self.notes().join(" "),
             ],
             source_file,
             out,
@@ -321,17 +304,7 @@ impl TsvRow for NormalizeResult {
 }
 
 impl TsvRow for GToCResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        G_TO_C_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(G_TO_C_COLUMNS, header_source_cell(include_source_file), out)
-    }
+    const COLUMNS: &'static [&'static str] = G_TO_C_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -362,6 +335,7 @@ impl TsvRow for GToCResult {
                 &cells::known_releases(&self.releases),
                 "",
                 "",
+                &self.notes().join(" "),
             ],
             source_file,
             out,
@@ -370,17 +344,7 @@ impl TsvRow for GToCResult {
 }
 
 impl TsvRow for CToGResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        C_TO_G_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(C_TO_G_COLUMNS, header_source_cell(include_source_file), out)
-    }
+    const COLUMNS: &'static [&'static str] = C_TO_G_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -402,6 +366,7 @@ impl TsvRow for CToGResult {
                 &self.allele_key.alt,
                 "",
                 "",
+                &self.notes().join(" "),
             ],
             source_file,
             out,
@@ -410,17 +375,7 @@ impl TsvRow for CToGResult {
 }
 
 impl TsvRow for ProteinProjectionResult {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        C_TO_P_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells_with_source(C_TO_P_COLUMNS, header_source_cell(include_source_file), out)
-    }
+    const COLUMNS: &'static [&'static str] = C_TO_P_COLUMNS;
 
     fn write_tsv_rows(
         &self,
@@ -449,6 +404,7 @@ impl TsvRow for ProteinProjectionResult {
                 &total,
                 "",
                 "",
+                &self.notes().join(" "),
             ],
             source_file,
             out,
@@ -483,12 +439,9 @@ impl TsvRow for AnnotationResult {
         source_file: Option<&str>,
         out: &mut dyn Write,
     ) -> io::Result<()> {
-        let notes = self.notes_for_table();
         for (i, cells) in self.table_lines(annotate_fields).into_iter().enumerate() {
             let name = self.names.as_ref().and_then(|rows| rows.get(i));
-            let mut said = notes.clone();
-            said.extend(name.into_iter().flat_map(|row| row.warnings()));
-            let cells = with_note(cells, said.join(" "));
+            let cells = with_note(cells, self.notes_of_row(name).join(" "));
             let cells: Vec<_> = cells.iter().map(String::as_str).collect();
             write_tsv_cells_with_source(&cells, source_file, out)?;
         }
@@ -497,17 +450,7 @@ impl TsvRow for AnnotationResult {
 }
 
 impl TsvRow for ServiceInfo {
-    fn tsv_column_count(_annotate_fields: &[String]) -> usize {
-        INFO_COLUMNS.len()
-    }
-
-    fn write_tsv_header(
-        _annotate_fields: &[String],
-        _include_source_file: bool,
-        out: &mut dyn Write,
-    ) -> io::Result<()> {
-        write_tsv_cells(INFO_COLUMNS, out)
-    }
+    const COLUMNS: &'static [&'static str] = INFO_COLUMNS;
 
     fn write_tsv_rows(
         &self,

@@ -305,11 +305,11 @@ fn the_default_workbook_keeps_every_transcript_and_the_release_in_both_rust_read
         let book = Workbook::open(fs::read(&out).unwrap()).unwrap();
         let mut grid = book.read(0).unwrap();
         assert_eq!(grid.rows[0].last().unwrap(), "warnings");
-        for row in [1, 3, 4] {
-            assert_eq!(
-                grid.rows[row].last().unwrap(),
-                "2 bases from a splice site, so it may affect splicing."
-            );
+        let near = "2 bases from a splice site, so it may affect splicing.";
+        assert_eq!(grid.rows[1].last().unwrap(), near);
+        // Both transcripts of the allele have it.
+        for row in [3, 4] {
+            assert_eq!(*grid.rows[row].last().unwrap(), near);
         }
         // Excel omits empty cells after the last value.
         for row in &mut grid.rows {

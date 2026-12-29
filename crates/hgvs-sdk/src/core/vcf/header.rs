@@ -176,6 +176,7 @@ pub struct Header {
     told: Told,
     origin: super::caller::Origin,
     notes: NoteField,
+    has_other_warnings: bool,
     /// The build that a person says it is, or said when the file was saved. It counts more than
     /// the rest of the header.
     read_as: Option<&'static str>,
@@ -254,6 +255,11 @@ impl Header {
     /// The field with a person's own notes.
     pub fn notes(&self) -> &NoteField {
         &self.notes
+    }
+
+    /// Whether somebody else has a field with the name of our warnings.
+    pub(super) fn has_other_warnings(&self) -> bool {
+        self.has_other_warnings
     }
 
     /// Look for a person's own notes in a row, as [`NoteField::see`] says.
@@ -461,6 +467,7 @@ fn inspect_meta_line(line: &str, info: &mut Header) {
     {
         let fields = meta_fields(inner);
         info.notes.declare(&fields);
+        info.has_other_warnings |= super::annotated::describes_other_warnings(&fields);
         info.origin.info(&fields);
     } else if let Some(name) = line.strip_prefix("##tumor_sample=") {
         info.told.sample(Role::Tumor, name);

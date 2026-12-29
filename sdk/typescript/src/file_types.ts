@@ -330,6 +330,8 @@ export type Sent = {
   readonly later: Later;
   /** Pending input texts, once per genome build. Later questions depend on service replies. */
   readonly names?: Array<string>;
+  /** Different rs numbers, each beside a change. */
+  readonly numbers: number;
   readonly places: number;
   readonly texts: number;
   readonly transcripts: number;

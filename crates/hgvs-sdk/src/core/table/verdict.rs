@@ -1,7 +1,7 @@
 //! What a table and ClinVar call a variant, compared by group.
 
 use super::{
-    super::{ClinVar, ClinVarRecord, vcf},
+    super::{ClinVar, ClinVarClassification, ClinVarRecord, vcf},
     hidden::plain,
     is_nothing,
 };
@@ -148,12 +148,18 @@ pub(super) fn compare(cell: &str, is_shared: bool, clinvar: Option<&ClinVar>) ->
     }
 }
 
-/// The id, the classification and the stars of each record.
-pub(super) fn cells(clinvar: Option<&ClinVar>) -> [String; 3] {
+/// The id, the classification and the stars of each record. `has_names` is whether the service can tell
+/// that ClinVar has no record.
+pub(super) fn cells(clinvar: Option<&ClinVar>, has_names: bool) -> [String; 3] {
     let records = match clinvar {
         Some(ClinVar::Records { records, .. }) => records,
         Some(found @ ClinVar::Empty { .. }) => {
-            let said = found.elsewhere().unwrap_or("not in ClinVar".into());
+            let none = if has_names {
+                "not in ClinVar"
+            } else {
+                "not found in ClinVar"
+            };
+            let said = found.elsewhere().unwrap_or(none.into());
             return [String::new(), said.into_owned(), String::new()];
         }
         None => return Default::default(),
@@ -167,11 +173,8 @@ pub(super) fn cells(clinvar: Option<&ClinVar>) -> [String; 3] {
             return texts.join(", ");
         }
         // ClinVar may know the variant from tumors only.
-        let others = record.classifications.iter().flatten().filter_map(|entry| {
-            let about = entry.about().map(|about| format!(" ({about})"));
-            let (kind, text) = (&entry.kind, entry.text.as_ref()?);
-            Some(format!("{kind}: {text}{}", about.unwrap_or_default()))
-        });
+        let others = record.classifications.iter().flatten();
+        let others = others.filter_map(ClinVarClassification::with_kind);
         others.collect::<Vec<_>>().join(", ")
     };
     let stars = |record: &ClinVarRecord| {

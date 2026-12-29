@@ -60,6 +60,7 @@ impl Sent {
             (self.genes, "gene"),
             (self.transcripts, "transcript"),
             (self.changes, "change"),
+            (self.numbers, "rs number"),
         ];
         let kinds = kinds.into_iter().filter(|(count, _)| *count > 0);
         let mut what: Vec<_> = kinds.map(|(count, one)| counted(count, one)).collect();

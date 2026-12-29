@@ -310,7 +310,7 @@ pub use annotate::{
     TranscriptName, Transcripts, VALID_FIELDS, wants_path,
 };
 mod asides;
-pub use asides::{NameNote, SameNumber, SomaticOnly};
+pub use asides::{Apart, Aside, NameNote, SameNumber, SomaticOnly, Way};
 pub(crate) mod defaults;
 mod gene;
 pub(crate) mod glance;

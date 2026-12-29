@@ -33,7 +33,7 @@ use hgvs_sh::{
     OtherAssembly, OutputFormat, ParseResult, ReferenceCheck, ResolvedSettings, ServiceInfo,
     SettingFailure, SettingOrigin, Shift, TranscriptName, Transcripts, TranscriptsBatchRequest,
     TranscriptsRequest, ValidationBatchRequest, ValidationIssue, ValidationRequest,
-    ValidationResult, WrongBases,
+    ValidationResult, Way, WrongBases,
     cells::{escaped as escape_service_text, problem, sanitize},
     clinvar_month,
 };
@@ -433,8 +433,8 @@ trait Row {
     }
 
     /// Notes for commands that promise one stdout line per name.
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        None
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        ("", Vec::new())
     }
 
     /// What stands first in the plain text, above ClinVar's month.
@@ -662,8 +662,9 @@ impl Row for AnnotationResult {
                 escape_service_text(self.canonical_set.as_deref().unwrap_or("none"))
             )?;
         }
-        for note in self.notes() {
-            writeln!(out, "{input}\tnote: {}", escape_service_text(&note))?;
+        // A search has said them, with how the name was read.
+        if command != "search" {
+            search::write_asides(input, self.notes_on(Way::Text), out)?;
         }
         if let Some(names) = &self.names {
             let missing = self
@@ -793,8 +794,8 @@ fn write_clinvar_summary(record: &ClinVarRecord, out: &mut dyn Write) -> io::Res
     if let Some(classes) = &record.classifications {
         write_classifications(classes, out)?;
     }
-    if let Some(note) = &record.somatic_only {
-        write!(out, "\t{}", escape_service_text(&note.message))?;
+    for note in record.notes() {
+        write!(out, "\t{}", escape_service_text(note))?;
     }
     let count = |size: usize| u64::try_from(size).unwrap_or(u64::MAX);
     let submissions = record.submissions.as_ref().map(|list| count(list.len()));
@@ -959,15 +960,6 @@ fn input_label(file: Option<&str>, number: usize, input: &str) -> String {
     format!("{file}input {number} '{}'", format_input_excerpt(input))
 }
 
-fn notes_for<'a>(
-    input: &'a str,
-    read: Option<&hgvs_sh::ReadAs>,
-    more: impl IntoIterator<Item = String>,
-) -> Option<(&'a str, Vec<String>)> {
-    let notes: Vec<_> = hgvs_sh::ReadAs::notes(read, more).collect();
-    (!notes.is_empty()).then_some((input, notes))
-}
-
 fn write_notes(file: Option<&str>, number: usize, (input, notes): (&str, Vec<String>)) {
     let label = input_label(file, number, input);
     for note in notes {
@@ -976,8 +968,8 @@ fn write_notes(file: Option<&str>, number: usize, (input, notes): (&str, Vec<Str
 }
 
 impl Row for NormalizeResult {
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        notes_for(&self.input, self.read_as.as_deref(), [])
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        (&self.input, self.notes())
     }
 
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
@@ -986,8 +978,8 @@ impl Row for NormalizeResult {
 }
 
 impl Row for ValidationResult {
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        notes_for(&self.input, self.read_as.as_deref(), [])
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        (&self.input, self.notes())
     }
 
     fn negative(&self) -> bool {
@@ -1086,9 +1078,7 @@ fn write_single<T: Serialize, R: Row + TsvRow>(
                 result.write_tsv_rows(&output.annotate_fields, None, &mut buf)?;
             }
             OutputFormat::Text => {
-                if let Some(notes) = result.stderr_notes() {
-                    write_notes(None, 1, notes);
-                }
+                write_notes(None, 1, result.stderr_notes());
                 result.glance(&output, &mut buf)?;
                 buf.extend(clinvar_heading(result.clinvar_from()).bytes());
                 result.text(output.command, &mut buf)?;
@@ -1253,8 +1243,8 @@ impl BatchWriter {
                         result.write_tsv_rows(&self.output.annotate_fields, tsv_source, buf)?;
                     }
                     BatchItem::Error { input, error, .. } => {
-                        let cols = T::tsv_column_count(&self.output.annotate_fields);
-                        write_tsv_error_row(&input, tsv_source, cols, &error, buf)?;
+                        let fields = &self.output.annotate_fields;
+                        write_tsv_error_row::<T>(&input, tsv_source, fields, &error, buf)?;
                     }
                 }
                 self.header_written = true;
@@ -1265,7 +1255,8 @@ impl BatchWriter {
                     self.write_refusal(source_file, &item);
                     return Ok(());
                 };
-                if let Some(notes) = result.stderr_notes() {
+                let notes = result.stderr_notes();
+                if !notes.1.is_empty() {
                     out.flush()?;
                     self.progress.clear();
                     write_notes(source_file, self.seen, notes);

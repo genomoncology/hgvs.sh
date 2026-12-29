@@ -898,7 +898,7 @@ fn assert_long_tsv_output(tsv_text: &str) {
             "KRAS",
             "c.35G>A",
             "check",
-            super::KRAS_G12S[1],
+            "The table names no transcript, so this is on NM_004985.5, the gene's default one, and nothing confirms it. ClinVar 12582 for tumors: somatic_clinical_impact: Tier I - Strong (for diagnosis (7), a better outlook (1); also Tier II - Potential, for diagnosis (3)), oncogenicity: Oncogenic.",
             "NM_004985.5:c.35G>A",
             "KRAS",
             "NM_004985.5:c.35G>A",

@@ -6,7 +6,7 @@ use super::{
     write_clinvar_summary,
 };
 use hgvs_sh::{
-    AlsoListed, Candidates, Client, ClinVar, DnaChange, ReadAs, SearchBatchRequest, SearchKind,
+    AlsoListed, Aside, Candidates, Client, ClinVar, DnaChange, SearchBatchRequest, SearchKind,
     SearchRequest, SearchResult, StandsOut,
     cells::{escaped, problem, sanitize},
 };
@@ -30,71 +30,33 @@ pub(super) fn run(client: &Client, plan: InputPlan, output: Output) -> io::Resul
     )
 }
 
+/// The sentences about an answer, in the order of the core. ClinVar's records of another variant stand
+/// behind the sentence that names it.
+pub(super) fn write_asides(
+    input: &str,
+    notes: Vec<Aside<'_>>,
+    out: &mut dyn Write,
+) -> io::Result<()> {
+    for note in notes {
+        write!(out, "{input}\tnote: {}", escaped(&note.text))?;
+        write_clinvar(note.clinvar, out)?;
+        writeln!(out)?;
+    }
+    Ok(())
+}
+
 fn write_meaning(
     input: &str,
     of: &Candidates<'_>,
     answer: &mut Option<&StandsOut>,
     out: &mut dyn Write,
 ) -> io::Result<()> {
-    if let Some(rename) = of.rename() {
-        writeln!(out, "{input}\tnote: {}", escaped(&rename))?;
-    }
-    let variant = escaped(of.variant);
-    let means = match of.means {
-        "stop" => Some("X may mean a stop.".to_owned()),
-        "any_change" => Some("X may mean any change there.".to_owned()),
-        _ => of.another_name(),
-    };
-    if let Some(means) = means {
-        writeln!(
-            out,
-            "{input}\tnote: {means} These are the changes for {variant}:"
-        )?;
-    }
-    if let Some(has) = of.canonical_has {
-        let there = match &has.amino_acid {
-            Some(amino_acid) => format!("which has {} there", escaped(amino_acid)),
-            None => "whose protein is shorter".to_owned(),
-        };
-        let transcript = escaped(&has.transcript);
-        writeln!(
-            out,
-            "{input}\tnote: not on the default transcript {transcript}, {there}"
-        )?;
-    }
-    if !of.older_count.is_empty() {
-        let names = of.older_names().join(" or ");
-        writeln!(
-            out,
-            "{input}\tnote: a paper with an older count may mean {names}"
-        )?;
-    }
-    write_also_listed(input, of.also_listed, out)?;
-    if of.changes.is_empty() {
-        writeln!(out, "{input}\tnote: no DNA change was found for this")?;
-    }
+    write_asides(input, of.notes(), out)?;
     for change in of.changes {
         write_change(input, of.gene, change, out)?;
         if let Some(one) = answer.take_if(|one| change.address.as_ref() == Some(&one.address)) {
             write!(out, "\tanswer: {}", escaped(&one.because))?;
         }
-        writeln!(out)?;
-    }
-    Ok(())
-}
-
-/// Each other variant that ClinVar lists under the name, on a line of its own.
-fn write_also_listed(input: &str, others: &[AlsoListed], out: &mut dyn Write) -> io::Result<()> {
-    for other in others {
-        let (name, variant) = (escaped(&other.name), escaped(&other.variant));
-        write!(
-            out,
-            "{input}\tnote: ClinVar also lists {name} as another name for {variant}"
-        )?;
-        if let Some(protein) = &other.protein {
-            write!(out, " ({})", escaped(protein))?;
-        }
-        write_clinvar(other.clinvar.as_ref(), out)?;
         writeln!(out)?;
     }
     Ok(())
@@ -153,54 +115,6 @@ fn write_change(
     write_clinvar(change.clinvar.as_ref(), out)
 }
 
-/// How the name of one variant was read, on one line, and the other variants with that name. `on`
-/// says on which transcript its protein change fits, if not on the gene's default one.
-fn reading(input: &str, read: &ReadAs, on: Option<&str>, out: &mut dyn Write) -> io::Result<()> {
-    let (name, assembly) = (escaped(&read.name), escaped(&read.assembly));
-    write!(out, "{input}\tread as {name} on {assembly}")?;
-    if read.assembly_from == "text" {
-        write!(out, ", as written")?;
-    }
-    if let Some(listed) = &read.old_name {
-        let listed = escaped(listed);
-        write!(out, "\tClinVar lists {listed} as another name for it")?;
-    }
-    if let Some(today) = &read.by_todays_numbers {
-        let today = escaped(today);
-        write!(out, "\tby today's numbers the text would mean {today}")?;
-    }
-    if read.chose_default_transcript {
-        write!(
-            out,
-            "\tthe gene's default transcript, and the paper may mean another"
-        )?;
-    }
-    match (read.protein_agrees, on) {
-        (_, Some(said)) => write!(out, "\t{}", escaped(said))?,
-        (Some(true), None) => write!(out, "\tthe protein name agrees")?,
-        (Some(false), None) => write!(out, "\tthe protein name differs")?,
-        (None, None) => {}
-    }
-    match read.rsid_agrees {
-        Some(true) => write!(out, "\tthe rs number agrees")?,
-        Some(false) => write!(out, "\tClinVar gives another rs number")?,
-        None => {}
-    }
-    if let Some(other) = &read.also_fits {
-        let other = escaped(other);
-        write!(
-            out,
-            "\tthis number also fits on {other}, so check the paper's build"
-        )?;
-    }
-    if let Some(parts) = read.not_compared.as_ref().filter(|parts| !parts.is_empty()) {
-        let parts: Vec<_> = parts.iter().map(|part| escaped(part)).collect();
-        write!(out, "\tnot compared: {}", parts.join("; "))?;
-    }
-    writeln!(out)?;
-    write_also_listed(input, read.also_listed.as_deref().unwrap_or_default(), out)
-}
-
 impl Row for SearchResult {
     fn clinvar_from(&self) -> Option<&str> {
         let has_some = |others: &[AlsoListed]| others.iter().any(|other| other.clinvar.is_some());
@@ -228,8 +142,11 @@ impl Row for SearchResult {
 
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
         let input = &sanitize(&self.input);
-        for said in self.said().into_iter().flatten() {
-            writeln!(out, "{input}\tnote: {}", escaped(said))?;
+        let (notes, read) = self.told();
+        write_asides(input, notes, out)?;
+        if !read.is_empty() {
+            let read: Vec<_> = read.iter().map(|part| escaped(part)).collect();
+            writeln!(out, "{input}\t{}", read.join("\t"))?;
         }
         match self.kind() {
             SearchKind::Changes | SearchKind::Readings => {
@@ -239,26 +156,10 @@ impl Row for SearchResult {
                 }
                 Ok(())
             }
-            SearchKind::Variant => {
-                match &self.read_as {
-                    Some(read) if read.said.is_some() => {
-                        write_also_listed(
-                            input,
-                            read.also_listed.as_deref().unwrap_or_default(),
-                            out,
-                        )?;
-                    }
-                    Some(read) => reading(input, read, self.says_protein_on().as_deref(), out)?,
-                    None => writeln!(
-                        out,
-                        "{input}\tnote: this service doesn't say how it read this name"
-                    )?,
-                }
-                match self.record() {
-                    Some(record) => record.text("search", out),
-                    None => Ok(()),
-                }
-            }
+            SearchKind::Variant => match self.record() {
+                Some(record) => record.text("search", out),
+                None => Ok(()),
+            },
             SearchKind::Number => {
                 for variant in self.variants.as_deref().unwrap_or_default() {
                     write!(out, "{input}")?;

@@ -229,6 +229,13 @@ impl ClinVarClassification {
             .map_or_else(|| text.to_owned(), |about| format!("{text}, {about}"))
     }
 
+    /// `oncogenicity: Oncogenic`, with what a tumor tier is about in brackets. None without a text.
+    pub(super) fn with_kind(&self) -> Option<String> {
+        let about = self.about().map(|about| format!(" ({about})"));
+        let (kind, text) = (&self.kind, self.text.as_ref()?);
+        Some(format!("{kind}: {text}{}", about.unwrap_or_default()))
+    }
+
     /// The same summary from the JSON of an entry, for a package whose entries are its own objects.
     #[doc(hidden)]
     pub fn summary_of_json(entry: &str) -> Result<String, String> {

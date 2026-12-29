@@ -722,6 +722,13 @@ pub(super) fn classifications<'v>(
     entries.filter(|entry| kinds.contains(&entry.kind.as_str()))
 }
 
+/// The classifications for a tumor.
+pub(in super::super) fn tumor(
+    record: &ClinVarRecord,
+) -> impl Iterator<Item = &ClinVarClassification> {
+    classifications(record, TUMOR)
+}
+
 /// The classifications for inherited disease.
 pub(in super::super) fn inherited(
     record: &ClinVarRecord,

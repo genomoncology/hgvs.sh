@@ -144,7 +144,7 @@ table_types <- list(
     ),
     error_types(),
     error_fact_types(),
-    list(matching_assembly = "character", matching_name = "character")
+    list(matching_assembly = "character", matching_name = "character", note = "character")
   ),
   normalize = c(
     list(
@@ -154,7 +154,7 @@ table_types <- list(
     ),
     error_types(),
     error_fact_types(),
-    list(address = "character")
+    list(address = "character", note = "character")
   ),
   transcripts = annotate_types(clinvar = FALSE, same_number = FALSE),
   search = c(
@@ -194,7 +194,7 @@ table_types <- list(
     location_types,
     error_types(),
     error_fact_types(),
-    list(address = "character", from_splice_site = "double", gene_today = "character")
+    list(address = "character", from_splice_site = "double", gene_today = "character", note = "character")
   ),
   c_to_g = c(
     list(
@@ -203,7 +203,7 @@ table_types <- list(
     ),
     error_types(),
     error_fact_types(),
-    list(address = "character")
+    list(address = "character", note = "character")
   ),
   c_to_p = c(
     list(
@@ -213,7 +213,8 @@ table_types <- list(
     ),
     location_types,
     error_types(),
-    error_fact_types()
+    error_fact_types(),
+    list(note = "character")
   ),
   annotate = annotate_types(),
   info_assemblies = list(
@@ -1456,14 +1457,14 @@ flat_types <- list(
       issues_code = "character", issues_message = "character"
     ),
     flat_error_types(),
-    list(matching_assembly = "character", matching_name = "character")
+    list(matching_assembly = "character", matching_name = "character", note = "character")
   ),
   normalize = c(
     list(row = "integer", input = "character", assembly = "character", hgvs_g = "character", shift = "character"),
     flat_allele_types,
     list(edit_kind = "character", moved_by = "integer", left_bound = "integer", right_bound = "integer"),
     flat_error_types(),
-    list(address = "character")
+    list(address = "character", note = "character")
   ),
   transcripts = flat_annotate_types(as_text(flat_name_types), clinvar = FALSE),
   g_to_c = c(
@@ -1475,13 +1476,13 @@ flat_types <- list(
     ),
     location_types,
     flat_error_types(),
-    list(address = "character", from_splice_site = "double", gene_today = "character")
+    list(address = "character", from_splice_site = "double", gene_today = "character", note = "character")
   ),
   c_to_g = c(
     list(row = "integer", input = "character", assembly = "character", releases = "character", hgvs_g = "character"),
     flat_allele_types,
     flat_error_types(),
-    list(address = "character")
+    list(address = "character", note = "character")
   ),
   c_to_p = c(
     list(
@@ -1490,7 +1491,8 @@ flat_types <- list(
       so_terms = "character", codon = "integer"
     ),
     location_types,
-    flat_error_types()
+    flat_error_types(),
+    list(note = "character")
   ),
   annotate = flat_annotate_types(as_text(flat_name_types))
 )
@@ -1812,6 +1814,7 @@ run_test("columns_from_before_keep_name_type_position_and_value", function() {
     if ("hgvs_g" %in% names(old)) added <- c(added, "address")
     if ("note" %in% added) added <- c(added, "summary", "nothing_found", "not_held")
     if (name == "g_to_c") added <- c(added, "from_splice_site", "gene_today")
+    if (name %in% c("validate", "normalize", "g_to_c", "c_to_g", "c_to_p")) added <- c(added, "note")
     assert_eq(names(now[[name]]), c("row", names(old), added), paste(name, "columns"))
     for (i in which(!vapply(old$names, is.null, TRUE))) {
       inner <- old$names[[i]]
@@ -2421,7 +2424,56 @@ run_test("the_notes_of_the_service_have_columns_and_a_named_build_leaves_one_out
   assert_true(startsWith(hgvs_flatten(found)$note, other), "the note in the plain table")
   control_enqueue(server_url, replies[[4L]])
   found <- hgvs_search("chr8:g.145738770del p.Leu765fs", assembly = "GRCh37", client = cli)
-  assert_eq(unique(found$note), other, "the note in a search")
+  # The table has no column for why there is no protein name, so the note says that too.
+  no_protein <- "On GRCh37 the genome has more or fewer bases here than NM_004260.4. They can shift the reading frame or undo a shift, so our protein name could be wrong."
+  assert_eq(unique(found$note), paste(other, no_protein), "the note in a search")
+})
+
+run_test("a_note_says_what_the_service_puts_beside_an_answer", function() {
+  code <- paste(
+    "import json, os, sys",
+    "root = json.load(open(os.path.join(sys.argv[1], 'conformance/additions/beside.json')))",
+    "for typed in sys.argv[2:]:",
+    "    one = next(one for one in root['answers'] if f\"{one['operation']} {one['request']['variant']}\" == typed)",
+    "    print(json.dumps([{'body': one['reply']}]))",
+    sep = "\n"
+  )
+  mapped <- c(
+    "g-to-c NC_000022.10:g.51113008C>A", "c-to-p NM_000157.4:c.1226A>G",
+    "normalize NC_012920.1(MT-ND5):m.12706T>C (p.Phe124Leu)", "annotate NC_000009.12:g.133257521T>C"
+  )
+  numbers <- c("BRAF V600E rs121913529", "HBB c.20A>T p.E6V", "TMEM230 L88fs", "RAG1 c.987del", "rs121913529")
+  replies <- python_lines(code, repo_root, c(paste("search", numbers), "annotate NM_000448.3:c.987del", mapped))
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  look_up <- function(at, typed) {
+    control_enqueue(server_url, replies[[at]])
+    hgvs_search(typed, client = cli)$note
+  }
+  assert_true(all(startsWith(look_up(1L, numbers[[1L]]), "ClinVar lists rs121913529 for NM_004985.5:c.35G>A, ")), "another change's number")
+  assert_eq(unique(look_up(2L, numbers[[2L]])), "A protein name in the text counts without the first amino acid. Today it's p.(Glu7Val).", "an older count")
+  assert_true(all(grepl("but a report may mean another one.", look_up(3L, numbers[[3L]]), fixed = TRUE)), "a frameshift")
+  filed <- "ClinVar 624577: classified as a haplotype of this change alone"
+  assert_eq(unique(look_up(4L, numbers[[4L]])), filed, "a haplotype")
+  shared <- look_up(5L, numbers[[5L]])
+  assert_true(length(unique(shared)) > 1L && any(grepl("submissions: somatic, not inherited", shared, fixed = TRUE)), "each change has its own")
+  control_enqueue(server_url, replies[[6L]])
+  assert_eq(hgvs_annotate("NM_000448.3:c.987del", client = cli)$note, filed, "an annotation")
+  control_enqueue(server_url, replies[[7L]])
+  placed <- hgvs_g_to_c("NC_000022.10:g.51113008C>A", assembly = "GRCh37", client = cli)
+  other <- "On GRCh37 the genome has other bases here than NM_001372044.2, so a paper can have another name for this change."
+  assert_eq(placed$note, other, "a name that leads elsewhere")
+  assert_eq(hgvs_flatten(placed)$note, other, "flattened")
+  control_enqueue(server_url, replies[[8L]])
+  assert_eq(hgvs_c_to_p("NM_000157.4:c.1226A>G", client = cli)$note, "2 bases from a splice site, so it may affect splicing.", "a protein")
+  control_enqueue(server_url, replies[[9L]])
+  assert_eq(hgvs_normalize("NC_012920.1(MT-ND5):m.12706T>C (p.Phe124Leu)", client = cli)$note, "p.Phe124Leu and MT-ND5 weren't compared.", "a normalized name")
+  control_enqueue(server_url, replies[[10L]])
+  both <- hgvs_annotate("NC_000009.12:g.133257521T>C", transcripts = "all", fields = "names", client = cli)
+  about <- "On GRCh38 the genome has other bases here than NM_020469.2"
+  per_transcript <- hgvs_flatten(both, rows = "transcript")$note
+  assert_eq(grepl(about, per_transcript, fixed = TRUE), c(TRUE, FALSE), "a note in the row of its transcript")
+  assert_true(startsWith(hgvs_flatten(both)$note, about), "a note on the variant")
 })
 
 run_test("warnings_stay_with_the_record_or_transcript", function() {

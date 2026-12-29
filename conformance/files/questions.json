@@ -203,5 +203,5 @@
     "added":["hgvs_status","hgvs_note","hgvs_read_as","hgvs_gene","hgvs_c","hgvs_p","hgvs_g","clinvar_id","clinvar_class","clinvar_stars","clinvar_differs","gnomad_frequency","hgvs_data"],
     "releasePrefix":"GRCh38, clinvar 2026_May, gnomad 4.1 exomes, names 2026-12-23, asked ",
     "formats":["csv","tsv","jsonl","xlsx"],"header":["Gene","cDNA"],"row":["KRAS","c.34G>A"],"how":"The recorded default transcript has no independent confirmation. Keep both cells and mark check.",
-    "expected":["check","The table names no transcript, so this is on NM_004985.5, the gene's default one, and nothing confirms it.","NM_004985.5:c.34G>A","KRAS","NM_004985.5:c.34G>A","NP_004976.2:p.(Gly12Ser)","NC_000012.12:g.25245351C>T","12584","Pathogenic","2","","0.00000342331"]}
+    "expected":["check","The table names no transcript, so this is on NM_004985.5, the gene's default one, and nothing confirms it. ClinVar 12584 for tumors: somatic_clinical_impact: Tier I - Strong (for diagnosis (1); also Tier II - Potential, for diagnosis (1)), oncogenicity: Oncogenic.","NM_004985.5:c.34G>A","KRAS","NM_004985.5:c.34G>A","NP_004976.2:p.(Gly12Ser)","NC_000012.12:g.25245351C>T","12584","Pathogenic","2","","0.00000342331"]}
 }

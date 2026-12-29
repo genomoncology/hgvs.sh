@@ -11,6 +11,7 @@ use super::{
         other_build::other_than,
     },
     answer::fits,
+    cut::take_numbers,
     questions::{Questions, each_once},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,6 +45,8 @@ pub(super) struct Offer {
     /// The releases of its data.
     pub(super) releases: BTreeMap<String, String>,
     pub(super) has_gnomad: bool,
+    /// Whether it can tell that ClinVar has no record of a change.
+    has_names: bool,
 }
 
 /// What it said about each text of one kind.
@@ -212,6 +215,7 @@ impl Replies {
             let offer = Offer {
                 releases: build.releases.clone(),
                 has_gnomad: build.sources.iter().any(|source| source == GNOMAD),
+                has_names: info.has_combinations(),
             };
             (build.name.clone(), offer)
         });
@@ -323,6 +327,10 @@ impl<'r> View<'r> {
 
     pub(super) fn has_gnomad(&self) -> bool {
         self.offer.is_some_and(|offer| offer.has_gnomad)
+    }
+
+    pub(super) fn has_names(&self) -> bool {
+        self.offer.is_some_and(|offer| offer.has_names)
     }
 
     /// Whether a name of a place could be from the other build. `is_said` tells whether anything
@@ -512,6 +520,7 @@ impl Questions {
     ) -> ToSend {
         let mut all = ToSend::default();
         let (mut genes, mut transcripts) = (BTreeSet::new(), BTreeSet::new());
+        let mut numbers = BTreeSet::new();
         for build in self.builds() {
             let again = if retry { Again::All } else { Again::Marked };
             let view = replies.view(build, again);
@@ -519,6 +528,9 @@ impl Questions {
             for name in view.pending(names.iter().copied()) {
                 told(build, name, false);
                 all.texts += 1;
+                let mut own = Vec::new();
+                take_numbers(name, &mut own);
+                numbers.extend(own);
                 let (reference, gene) = (name.split_once(':'), name.split_once(' '));
                 match (reference, gene) {
                     _ if super::address(name).is_some() => all.places += 1,
@@ -570,6 +582,7 @@ impl Questions {
         }
         all.genes = genes.len();
         all.transcripts = transcripts.len();
+        all.numbers = numbers.len();
         all
     }
 
@@ -601,6 +614,8 @@ pub struct ToSend {
     pub changes: usize,
     /// Texts with a place on a chromosome.
     pub places: usize,
+    /// Different rs numbers in them, each beside a change.
+    pub numbers: usize,
     /// What can follow, which depends on the answers.
     pub later: Later,
 }

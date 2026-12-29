@@ -193,6 +193,8 @@ export interface ToSend {
   /** Texts with a change on a transcript or of a protein, and texts with a place on a chromosome. */
   changes: number;
   places: number;
+  /** Different rs numbers in these texts, each beside its change. */
+  numbers: number;
   /** What can follow. It depends on the answers. */
   later: {
     /** The most texts that can follow. */

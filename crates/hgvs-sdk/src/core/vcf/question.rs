@@ -10,6 +10,8 @@ pub struct Question {
     pub transcripts: Transcripts,
     /// The parts of a reply that the output shows.
     pub fields: Vec<String>,
+    /// The same with what must stand beside them.
+    kept: Vec<String>,
     /// Those that the sort reads too, and those that the filter reads about each line of a table.
     pub sorted: Vec<String>,
     /// Those that the filter reads too.
@@ -20,16 +22,17 @@ pub struct Question {
 
 impl Question {
     /// `fields` and `transcripts` are what the output shows. `is_table` says that it has a line for
-    /// each transcript.
+    /// each transcript, and `has_columns` that a person chose its columns.
     pub fn new(
         fields: Vec<String>,
         transcripts: Transcripts,
         filter: Option<&RowFilter>,
         order: Option<&SortOrder>,
-        is_table: bool,
+        (is_table, has_columns): (bool, bool),
     ) -> Self {
         let sorted = order.iter().flat_map(|order| order.reply_fields());
-        let mut sorted = with_fields(fields.clone(), sorted);
+        let kept = with_doubts(fields.clone(), !has_columns);
+        let mut sorted = with_fields(kept.clone(), sorted);
         let read = || filter.iter().flat_map(|filter| filter.reply_fields());
         if filter.is_some_and(|f| f.pairs.is_some() && f.needs_every_transcript())
             && matches!(transcripts, Transcripts::List(_))
@@ -44,6 +47,7 @@ impl Question {
         Self {
             transcripts,
             fields,
+            kept,
             sorted,
             asked,
             every_transcript: filter.is_some_and(RowFilter::needs_every_transcript),
@@ -83,10 +87,27 @@ impl Question {
 
     /// Cut a reply to the parts that the output shows.
     pub fn cut_fields(&self, result: &mut AnnotationResult) {
-        if self.asked.len() > self.fields.len() {
-            result.keep_only(&self.fields);
+        if self.asked.len() > self.kept.len() {
+            result.keep_only(&self.kept);
         }
     }
+}
+
+/// `fields`, gnomAD's own doubts if they have any of its numbers, and what a tumor tier is about if they
+/// have its text. No service sends the latter beside the text alone. Among the columns that a person
+/// chooses it's one of its own.
+fn with_doubts(fields: Vec<String>, has_room: bool) -> Vec<String> {
+    const DOUBTS: &str = "gnomad.warnings";
+    const TEXT: &str = "clinvar.records.classifications.text";
+    const CLASSES: &str = "clinvar.records.classifications";
+    let is_shown = fields.iter().any(|field| field.starts_with("gnomad."));
+    let doubts = is_shown && !wants_path(&fields, DOUBTS);
+    let is_text = has_room && fields.iter().any(|field| field == TEXT);
+    let more = [(doubts, DOUBTS), (is_text, CLASSES)].into_iter();
+    with_fields(
+        fields,
+        more.filter_map(|(is_wanted, field)| is_wanted.then_some(field)),
+    )
 }
 
 /// `fields`, and those of `more` that they don't name yet. A parent isn't enough: a service that

@@ -523,7 +523,7 @@ impl Plans {
             self.transcripts.clone(),
             filter,
             order.as_ref(),
-            true,
+            (true, self.columns.is_some()),
         );
         let assembly = match self.build(header) {
             Err(fault) if !question.asked.is_empty() => return Err(fault),
@@ -593,7 +593,7 @@ impl Plans {
             self.transcripts.clone(),
             Some(&rows.filter),
             None,
-            true,
+            (true, self.columns.is_some()),
         );
         let plan = Plan {
             family: None,

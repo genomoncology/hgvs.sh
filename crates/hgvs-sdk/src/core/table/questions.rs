@@ -4,7 +4,10 @@ use super::{
     Missing, Refusal,
     beside::{Given, LeftOut, Others, Own, Pair},
     columns::{self, Columns},
-    cut::{self, Found, accessions, changes, read_changes, read_proteins, shown},
+    cut::{
+        self, Found, accessions, changes, read_changes, read_only_proteins, read_proteins, shown,
+        take_numbers,
+    },
     facts::Fact,
     genes::is_gene,
     grammar,
@@ -22,6 +25,7 @@ use std::{
 };
 
 const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
+const ONLY_NUMBER: &str = "An rs number can stand for several changes, so a table doesn't look one up. Write the change beside it, such as c.76A>T.";
 const NO_GENE: &str = "The row names no gene and no transcript.";
 const ONLY_PROTEIN: &str =
     "A protein change alone is looked up by its gene, and the row names none.";
@@ -190,11 +194,12 @@ fn unreadable(text: String) -> Note {
     Note::doubt(reason, text)
 }
 
-/// Say why nothing was found in a cell with a text.
-pub(super) fn no_change(cell: &str) -> Asked {
+/// Say why nothing was found in a cell with a text. `has_number` is whether an rs number stood there.
+pub(super) fn no_change(cell: &str, has_number: bool) -> Asked {
+    let without = || if has_number { ONLY_NUMBER } else { NO_CHANGE }.to_owned();
     let text = cut::nearly(cell);
     Asked {
-        refused: Some(unreadable(text.unwrap_or_else(|| NO_CHANGE.to_owned()))),
+        refused: Some(unreadable(text.unwrap_or_else(without))),
         ..Asked::default()
     }
 }
@@ -205,6 +210,36 @@ fn share<T>(items: &[T], at: usize, of: usize) -> Option<&T> {
         [only] => Some(only),
         _ if items.len() == of => items.get(at),
         _ => None,
+    }
+}
+
+/// Send the rs number of a row with its change. With several of either nobody can tell from here whose
+/// a number is, so none is sent, and the row is to check. A number can make a protein change sure, so
+/// with it goes only one whose cell was read to the end. `unread` is what was left there.
+pub(super) fn add_numbers(numbers: &[String], unread: Option<&str>, asked: &mut [Asked]) {
+    let (Some((last, first)), count) = (numbers.split_last(), asked.len()) else {
+        return;
+    };
+    for one in asked {
+        let Some(name) = &mut one.name else { continue };
+        let is_address = super::address(name).is_some();
+        let why = if count > 1 || name.contains('/') && !is_address {
+            ", because the row has more than one change".to_owned()
+        } else if !first.is_empty() {
+            ", because the row has more than one number".to_owned()
+        } else if is_address {
+            ", because it can't go with an address".to_owned()
+        } else if let Some(text) = unread.filter(|_| one.only_protein) {
+            format!(", because '{}' in the cell wasn't read", shown(text))
+        } else {
+            *name += &format!(" {last}");
+            continue;
+        };
+        let text = match first {
+            [] => format!("{last} wasn't compared{why}."),
+            _ => format!("{} and {last} weren't compared{why}.", first.join(", ")),
+        };
+        one.doubt(Reason::NotCompared, text);
     }
 }
 
@@ -374,6 +409,10 @@ impl<'a> Reader<'a> {
         if is_heading(self.columns.dna, dna) || is_heading(self.columns.protein, protein) {
             return Vec::new();
         }
+        // The changes are read as if no rs number stood beside them, so that it can hide none of them.
+        let mut numbers = Vec::new();
+        let [dna, protein] = [dna, protein].map(|cell| take_numbers(cell, &mut numbers));
+        let (dna, protein) = (&*dna, &*protein);
         let is_swapped = changes(dna).is_empty()
             && !read_proteins(dna, false).found.is_empty()
             && !changes(protein).is_empty();
@@ -382,10 +421,10 @@ impl<'a> Reader<'a> {
         } else {
             (dna, protein)
         };
-        let mut beside = read_proteins(protein, self.columns.bare_protein);
         let own = read_changes(dna);
         if !own.found.is_empty() {
-            let unread = own.unread.into_iter().chain(beside.unread).next();
+            let beside = read_proteins(protein, self.columns.bare_protein);
+            let unread = own.unread.or(beside.unread);
             let unread = unread.filter(|text| !text.contains(is_hidden));
             let unread = unread.map(|text| {
                 format!(
@@ -397,46 +436,33 @@ impl<'a> Reader<'a> {
             let differ = differ(&own.found, &beside);
             let found = pair(own.found, &beside);
             let mut asked = self.asked(row, names, &found, beside.len());
-            if is_swapped {
-                for one in &mut asked {
+            for one in &mut asked {
+                if is_swapped {
                     one.says(Reason::Swapped, SWAPPED);
                 }
-            }
-            for one in &mut asked {
-                if let Some(differ) = &differ {
-                    one.notes.push(differ.clone());
-                }
+                one.notes.extend(differ.clone());
                 if let Some(unread) = &unread {
                     one.doubt(Reason::UnreadWord, unread);
                 }
             }
+            add_numbers(&numbers, None, &mut asked);
             return asked;
         }
         let only = if is_nothing(dna) {
-            if self.columns.bare_protein
-                && let Some(list) = grammar::alternatives(protein)
-            {
-                beside.found = vec![list];
-            }
-            beside
+            read_only_proteins(protein, self.columns.bare_protein)
         } else {
             read_proteins(dna, false)
         };
         if !only.found.is_empty() {
-            let found: Vec<_> = only
-                .found
-                .into_iter()
-                .map(|protein| Found {
-                    protein: Some(protein),
-                    ..Found::default()
-                })
-                .collect();
-            return self.asked(row, names, &found, 0);
+            let found: Vec<_> = only.found.into_iter().map(Found::only).collect();
+            let mut asked = self.asked(row, names, &found, 0);
+            add_numbers(&numbers, only.unread.as_deref(), &mut asked);
+            return asked;
         }
-        if is_nothing(dna) {
+        if is_nothing(dna) && numbers.is_empty() {
             return Vec::new();
         }
-        vec![no_change(dna)]
+        vec![no_change(dna, !numbers.is_empty())]
     }
 
     fn asked(&self, row: usize, names: Names<'_>, found: &[Found], beside: usize) -> Vec<Asked> {

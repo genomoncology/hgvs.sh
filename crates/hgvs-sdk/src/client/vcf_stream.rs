@@ -566,6 +566,7 @@ impl Options {
             header_lines,
         } = stream.input;
         let client = stream.client;
+        let has_columns = self.columns.is_some();
         let (selection, table) = self.selection(cast, &header, client.is_some());
         let sample = cast.and_then(|cast| cast.samples().first().copied());
         let Options {
@@ -582,7 +583,7 @@ impl Options {
             transcripts,
             selection.as_ref().map(|rows| &rows.filter),
             order.as_ref(),
-            out_format.is_table(),
+            (out_format.is_table(), has_columns),
         );
         let sink = match order {
             Some(order) => OutputSink::Sorted(Box::new(Sorter::new(order, sample)), Box::new(sink)),
@@ -1329,7 +1330,8 @@ impl VcfRunner<'_> {
                 let outcomes: Vec<_> = entries.iter().map(|entry| &entry.outcome).collect();
                 self.scratch.clear();
                 let line = &mut self.scratch;
-                self.annotated.line(row, answers, &outcomes, line);
+                self.annotated
+                    .line(&self.header, row, answers, &outcomes, line);
                 if self.header_written || matches!(self.sink, OutputSink::Sorted(..)) {
                     self.sink.write_all(line.as_bytes())?;
                 } else {

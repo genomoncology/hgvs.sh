@@ -187,6 +187,8 @@ pub struct Sent {
     pub transcripts: usize,
     pub changes: usize,
     pub places: usize,
+    /// Different rs numbers, each beside a change.
+    pub numbers: usize,
     pub later: Later,
 }
 
@@ -335,6 +337,7 @@ impl From<ToSend> for Sent {
             transcripts: all.transcripts,
             changes: all.changes,
             places: all.places,
+            numbers: all.numbers,
             later: Later {
                 at_most: later.at_most(),
                 frequencies: later.frequencies,

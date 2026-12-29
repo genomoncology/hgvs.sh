@@ -496,13 +496,14 @@ fn tsv_validate_good_negative_unchecked_refused_and_repeated() {
             "observed_ref",
             "error_code",
             "error_message",
+            "note",
         ]
     );
     assert_eq!(rows.len(), 5);
     assert_eq!(
         rows[1],
         [
-            G1, "ok", "GRCh38", "true", "true", "true", "", "", "", "", ""
+            G1, "ok", "GRCh38", "true", "true", "true", "", "", "", "", "", ""
         ]
     );
     assert_eq!(rows[2][3], "false");
@@ -596,6 +597,7 @@ fn tsv_normalize_good_refused_and_repeated() {
             "right_bound",
             "error_code",
             "error_message",
+            "note",
         ]
     );
     assert_eq!(rows.len(), 4);
@@ -615,6 +617,7 @@ fn tsv_normalize_good_refused_and_repeated() {
             "0",
             "140753336",
             "140753336",
+            "",
             "",
             "",
         ]
@@ -736,6 +739,7 @@ fn tsv_g_to_c_c_to_g_and_c_to_p_good_refused_and_repeated() {
             "releases",
             "error_code",
             "error_message",
+            "note",
         ]
     );
     assert_eq!(rows.len(), 4);
@@ -771,6 +775,7 @@ fn tsv_g_to_c_c_to_g_and_c_to_p_good_refused_and_repeated() {
             "allele_key.alt",
             "error_code",
             "error_message",
+            "note",
         ]
     );
     assert_eq!(rows.len(), 4);
@@ -812,6 +817,7 @@ fn tsv_c_to_p_good_refused_and_repeated() {
             "location.total",
             "error_code",
             "error_message",
+            "note",
         ]
     );
     assert_eq!(rows.len(), 4);

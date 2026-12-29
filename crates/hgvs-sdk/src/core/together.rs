@@ -4,7 +4,7 @@
 //! change's classification.
 
 use super::{
-    ClinVar, SearchResult,
+    ClinVar, ReadAs, SearchResult,
     annotate::MAX_SAFE_INT,
     objects, optional,
     table::typed_protein,
@@ -177,8 +177,14 @@ impl SearchResult {
     /// On which transcript the change gives the protein change in the text, if the gene's default
     /// one has another there. Others may give it too, so never say that it is the only one.
     pub fn says_protein_on(&self) -> Option<String> {
-        let on = self.read_as.as_ref()?.protein_agrees_on.as_deref()?;
-        let typed = typed_protein(&self.input).unwrap_or("The protein change in the text");
+        self.read_as.as_ref()?.says_protein_on(&self.input)
+    }
+}
+
+impl ReadAs {
+    pub(super) fn says_protein_on(&self, input: &str) -> Option<String> {
+        let on = self.protein_agrees_on.as_deref()?;
+        let typed = typed_protein(input).unwrap_or("The protein change in the text");
         Some(format!("{typed} is what this change gives on {on}"))
     }
 }

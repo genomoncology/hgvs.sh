@@ -196,7 +196,8 @@ def test_a_table_asks_no_name_on_another_transcript(tmp_path: Any) -> None:
             table.save(tmp_path / "checked.csv")
     assert calls == [("/info", None), ("/search", names)]
     checked = (tmp_path / "checked.csv").read_text().splitlines()
-    assert "On NM_001408508.1 the same name fits another place" in checked[1]
+    assert "On `NM_001408508.1:c.1573G>A` the change is V525I." in checked[1]
+    assert "The same name fits 2 other places too" in checked[1]
     assert "another place" not in "".join(checked[2:])
 
 

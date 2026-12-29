@@ -7,7 +7,7 @@ use super::{
     grammar,
     hidden::{self, is_hidden, visible},
 };
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
 /// A DNA change in a cell, with what the cell says about it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -25,6 +25,16 @@ pub(super) struct Found {
     pub(super) has_bases: bool,
     /// Why the change can't be asked for.
     pub(super) problem: Option<String>,
+}
+
+impl Found {
+    /// A protein change alone.
+    pub(super) fn only(protein: String) -> Self {
+        Self {
+            protein: Some(protein),
+            ..Self::default()
+        }
+    }
 }
 
 /// The most signs of a cell that a note repeats.
@@ -561,6 +571,95 @@ const USUAL: &[&str] = &[
 /// Words that a number can follow.
 const PARTS: [&str; 4] = ["exon", "intron", "ex", "int"];
 
+/// Whether a sign ends a word that can be an rs number. In `ref_rs334_x` and `rs33.4` there is none.
+fn ends_number(sign: char) -> bool {
+    sign.is_whitespace() || ",;/()[]{}".contains(sign)
+}
+
+/// The rs number that a whole word is, in small letters. `RS1` is a gene.
+fn rs_number(word: &str) -> Option<String> {
+    let word: String = visible(word).into_iter().collect();
+    let small = word.to_lowercase();
+    let digits = small.strip_prefix("rs")?;
+    let is_number =
+        (1..=10).contains(&digits.len()) && digits.bytes().all(|sign| sign.is_ascii_digit());
+    (is_number && !is_gene(&word)).then_some(small)
+}
+
+/// The cell as if no rs number had ever stood there. Each goes into `found`, once.
+pub(super) fn take_numbers<'c>(cell: &'c str, found: &mut Vec<String>) -> Cow<'c, str> {
+    // No cell of a long table is cut into words for nothing.
+    if !cell.contains(['s', 'S'])
+        || !cell
+            .split(ends_number)
+            .any(|word| rs_number(word).is_some())
+    {
+        return cell.into();
+    }
+    let mut rest = String::new();
+    // The signs between two words that stay, and whether a number stood among them.
+    let (mut between, mut is_cut) = (String::new(), false);
+    let mut put = |between: &mut String, is_cut: bool, word: &str| {
+        if is_cut {
+            between.replace_range(.., &without_gap(between, rest.is_empty(), word.is_empty()));
+        }
+        rest.push_str(between);
+        rest.push_str(word);
+        between.clear();
+    };
+    for part in cell.split_inclusive(ends_number) {
+        let word = part.trim_end_matches(ends_number);
+        if let Some(number) = rs_number(word) {
+            is_cut = true;
+            if !found.contains(&number) {
+                found.push(number);
+            }
+        } else if !word.is_empty() {
+            put(&mut between, is_cut, word);
+            is_cut = false;
+        }
+        between.push_str(part.split_at(word.len()).1);
+    }
+    put(&mut between, is_cut, "");
+    rest.into()
+}
+
+/// The signs around a number that was cut out, without those that stood there only for it.
+fn without_gap(signs: &str, is_start: bool, is_end: bool) -> String {
+    const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+    let is_mark = |sign: char| matches!(sign, ',' | ';' | '/');
+    let mut left = String::new();
+    for sign in signs.chars() {
+        let last = left.trim_end().chars().last();
+        if sign.is_whitespace() {
+            left.push(sign);
+        } else if is_mark(sign) {
+            // One mark is enough between two words.
+            if last.map_or(!is_start, |last| !is_mark(last) && !"([{".contains(last)) {
+                left.truncate(left.trim_end().len());
+                left.push(sign);
+            }
+        } else if let Some((open, _)) = PAIRS.iter().find(|(_, close)| *close == sign) {
+            left.truncate(left.trim_end().trim_end_matches(is_mark).trim_end().len());
+            let last = left.chars().last();
+            if last == Some(*open) {
+                left.pop();
+                left.push(' ');
+            } else {
+                left.push(sign);
+            }
+        } else {
+            left.push(sign);
+        }
+    }
+    if is_end {
+        left.truncate(left.trim_end().trim_end_matches(is_mark).len());
+    } else if left.is_empty() && !is_start {
+        left.push(' ');
+    }
+    left
+}
+
 fn is_usual(word: &str, before: &str) -> bool {
     let small = word.to_lowercase();
     let is_number = |text: &str| {
@@ -569,9 +668,6 @@ fn is_usual(word: &str, before: &str) -> bool {
     let is_product = word.starts_with("NP_") || word.starts_with("XP_") || word.starts_with("ENSP");
     USUAL.contains(&small.as_str())
         || is_gene(word)
-        || small.strip_prefix("rs").is_some_and(|rest| {
-            (1..=10).contains(&rest.len()) && rest.bytes().all(|sign| sign.is_ascii_digit())
-        })
         || is_product && word.bytes().filter(u8::is_ascii_digit).count() <= 13
         || is_number(word) && PARTS.contains(&before)
         || PARTS
@@ -810,6 +906,17 @@ pub(super) fn read_proteins(cell: &str, bare: bool) -> Read<String> {
     Read {
         unread: unread(&signs, &read),
         found,
+    }
+}
+
+/// The same for a cell without a DNA change. Several amino acids for one place are one name.
+pub(super) fn read_only_proteins(cell: &str, bare: bool) -> Read<String> {
+    match grammar::alternatives(cell).filter(|_| bare) {
+        Some(list) => Read {
+            found: vec![list],
+            unread: None,
+        },
+        None => read_proteins(cell, bare),
     }
 }
 

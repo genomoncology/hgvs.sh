@@ -350,6 +350,8 @@ mod annotate;
 #[cfg(test)]
 mod batches;
 #[cfg(test)]
+mod beside;
+#[cfg(test)]
 mod check_table;
 #[cfg(test)]
 mod config;

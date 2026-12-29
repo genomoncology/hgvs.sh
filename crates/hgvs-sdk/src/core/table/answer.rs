@@ -1,8 +1,10 @@
 //! The new cells of each row.
 
 use super::super::{
-    AlsoListed, BatchItem, Candidates, ClinVar, GnomadStatus, Misfits, OtherPlaces, Problem,
-    ReadAs, SearchKind, SearchResult, TranscriptName, asides::OTHER_BASES, cells,
+    Aside, BatchItem, Candidates, ClinVar, Gnomad, GnomadStatus, Misfits, Problem, ReadAs,
+    SearchKind, SearchResult, TranscriptName,
+    asides::{Kind, OTHER_BASES},
+    cells,
 };
 use super::{
     HEADINGS,
@@ -243,37 +245,80 @@ fn choice(asked: &Asked, read: &ReadAs, line: &mut Line) -> Result<(), String> {
     Ok(())
 }
 
-/// Say where else the service found the same name, on another transcript of the gene.
-fn say_other_places(read: &ReadAs, line: &mut Line) {
-    let Some(OtherPlaces { count, first, .. }) = read.other_places.as_ref() else {
-        // Without a protein change the row is to check anyway.
-        if read.chose_default_transcript && read.protein_agrees == Some(true) {
-            line.check(Reason::OtherTranscript, "The service doesn't say whether the same name fits another place on another transcript of the gene, so look up which one the table counts on.");
-        }
-        return;
-    };
-    let on = first
-        .as_ref()
-        .and_then(|first| first.name.split(':').next());
-    let class = first
-        .as_ref()
-        .and_then(|first| first.classification.as_ref());
-    let class = class.map_or_else(String::new, |class| format!(" as {class}"));
-    let more = match count {
-        0 => return,
-        1 => String::new(),
-        2 => " There is 1 more such place.".to_owned(),
-        _ => format!(" There are {} more such places.", count - 1),
-    };
-    line.check(Reason::OtherTranscript, format!(
-        "On {} the same name fits another place, which ClinVar lists{class}.{more} Look up which transcript the table counts on.",
-        on.unwrap_or("another transcript of the gene")
-    ));
+/// Say that the service didn't look for another place where the same name fits.
+fn say_places_open(read: &ReadAs, line: &mut Line) {
+    // Without a protein change the row is to check anyway.
+    if read.other_places.is_none()
+        && read.chose_default_transcript
+        && read.protein_agrees == Some(true)
+    {
+        line.check(Reason::OtherTranscript, "The service doesn't say whether the same name fits another place on another transcript of the gene, so look up which one the table counts on.");
+    }
 }
 
-/// Whether the service says with this sentence what we say from its `other_places`.
-fn is_about_places(said: &str) -> bool {
-    said.starts_with("On `") || said.starts_with("and ") && said.ends_with(" more")
+/// The group of a sentence that stands beside an answer. If several fields say it, it's the one that
+/// makes the row one to check, and else one that says more than that the service has a sentence.
+fn reason_of(aside: &Aside<'_>) -> Reason {
+    let all = || aside.fields();
+    let field = all().find(|field| is_to_check(field));
+    let field = field.or_else(|| all().find(|field| *field != "read_as.said"));
+    match field.unwrap_or(&aside.field) {
+        "read_as.said"
+        | "read_as.old_name"
+        | "read_as.also_listed"
+        | "also_listed"
+        | "read_as.numbers_beside"
+        | "numbers_beside"
+        | "read_as.rsid_agrees"
+        | "clinvar.listed_by_name" => Reason::AnotherName,
+        "read_as.protein_agrees" | "read_as.protein_agrees_on" => Reason::OtherProtein,
+        "read_as.other_places" => Reason::OtherTranscript,
+        "read_as.by_todays_numbers" | "read_as.older_count" | "older_count" | "means" => {
+            Reason::OldNumbers
+        }
+        "canonical_has" => Reason::DefaultTranscript,
+        "read_as.also_fits" => Reason::Build,
+        "read_as.not_compared" => Reason::NotCompared,
+        "clinvar.only_together" | "clinvar.at_place" | "clinvar.status" => Reason::NoOwnRecord,
+        _ if aside.code == OTHER_BASES => Reason::OtherBases,
+        _ => Reason::Qualification,
+    }
+}
+
+/// Whether a person has to look at the row because of a sentence beside its answer: if it contradicts
+/// what the row says, or if the row can mean another variant. All else is only to know.
+fn needs_check(aside: &Aside<'_>) -> bool {
+    aside.kind == Kind::Contradiction || aside.fields().any(is_to_check)
+}
+
+/// Whether the row can mean another variant if the answer has this field.
+fn is_to_check(field: &str) -> bool {
+    matches!(
+        field,
+        "read_as.other_places"
+            | "read_as.by_todays_numbers"
+            | "read_as.also_listed"
+            | "read_as.also_fits"
+            | "read_as.not_compared"
+            | "also_listed"
+            | "older_count"
+            | "canonical_has"
+    )
+}
+
+fn note_of(aside: Aside<'_>) -> Note {
+    Note {
+        is_doubt: needs_check(&aside),
+        ..Note::says(reason_of(&aside), aside.text)
+    }
+}
+
+/// Put what contradicts the question in front, and return the rest.
+fn contradictions_first<'a>(asides: Vec<Aside<'a>>, line: &mut Line) -> Vec<Aside<'a>> {
+    let is_first = |aside: &Aside<'_>| aside.kind == Kind::Contradiction;
+    let (first, rest): (Vec<_>, Vec<_>) = asides.into_iter().partition(is_first);
+    line.notes.splice(0..0, first.into_iter().map(note_of));
+    rest
 }
 
 /// Which genome build the places in a table fit.
@@ -431,12 +476,16 @@ fn joined<'r>(
     texts.join("|")
 }
 
-/// Write how common the variant is, or why nobody knows.
-fn write_frequency(answers: &View<'_>, key: Option<&str>, line: &mut Line) {
+/// Write how common the variant is, or why nobody knows. Returns what gnomAD says.
+fn write_frequency<'r>(
+    answers: &View<'r>,
+    key: Option<&str>,
+    line: &mut Line,
+) -> Option<&'r Gnomad> {
     if !answers.has_gnomad() {
         // As long as nobody asked what the service has, nobody knows that either.
         line.frequency = answers.offer.map_or("", |_| NOT_AVAILABLE).to_owned();
-        return;
+        return None;
     }
     let gnomad = match key.and_then(|key| answers.frequency(key)) {
         None if key.is_none() => {
@@ -448,7 +497,7 @@ fn write_frequency(answers: &View<'_>, key: Option<&str>, line: &mut Line) {
         }
         None => {
             NOT_YET.clone_into(&mut line.frequency);
-            return;
+            return None;
         }
         Some(BatchItem::Ok { result }) => {
             if result.gnomad.is_none() {
@@ -472,39 +521,9 @@ fn write_frequency(answers: &View<'_>, key: Option<&str>, line: &mut Line) {
         Some((GnomadStatus::Seen, None)) => "seen".to_owned(),
         Some((GnomadStatus::Zero, _)) => "0".to_owned(),
         Some((GnomadStatus::NotSeen, _)) => "not seen".to_owned(),
-        Some((GnomadStatus::NotCovered, _)) => {
-            if let Some(reason) = gnomad.and_then(|found| found.reason.as_deref()) {
-                line.says(Reason::Qualification, reason);
-            }
-            "not covered".to_owned()
-        }
+        Some((GnomadStatus::NotCovered, _)) => "not covered".to_owned(),
     };
-}
-
-/// Name the other variants that ClinVar lists under what the table says. If the protein change
-/// confirms today's variant, nobody has to look.
-fn compare_listed(others: Option<&[AlsoListed]>, is_confirmed: bool, line: &mut Line) {
-    for other in others.unwrap_or_default() {
-        let protein = other.protein.as_ref();
-        let protein = protein.map(|protein| format!(" ({protein})"));
-        let said = format!(
-            "ClinVar also lists {} as another name for {}{}",
-            other.name,
-            other.variant,
-            protein.unwrap_or_default()
-        );
-        if is_confirmed {
-            line.says(
-                Reason::AnotherName,
-                format!("{said}, but the table's protein change fits this one."),
-            );
-        } else {
-            line.check(
-                Reason::AnotherName,
-                format!("{said}. Check which one the table means."),
-            );
-        }
-    }
+    gnomad
 }
 
 /// Say it if the answer isn't in the gene that the table names.
@@ -530,39 +549,6 @@ fn compare_gene(asked: &Asked, names: &[&TranscriptName], line: &mut Line) {
     }
 }
 
-/// Say where ClinVar has a variant without a record of its own, and on which
-/// transcript the change gives the table's protein change, if not on the gene's default one.
-fn say_elsewhere(result: &SearchResult, line: &mut Line) {
-    if let Some(said) = result.says_protein_on().filter(|_| result.said().is_none()) {
-        line.says(Reason::OtherProtein, format!("{said}."));
-    }
-    let release = result.releases.get("clinvar").map(String::as_str);
-    let clinvar = result.clinvar.as_deref();
-    if let Some(said) = clinvar.and_then(|found| found.elsewhere_in_full(release)) {
-        line.says(Reason::NoOwnRecord, said);
-    }
-}
-
-/// Say what else ClinVar lists under a name of the variant. If the row's own name is ClinVar's name for
-/// another change, nobody can tell from here which of the two the table means. So a person has to look,
-/// and ClinVar's classification of this one isn't compared with the table's.
-fn say_listed_by_name(name: &str, clinvar: Option<&ClinVar>, line: &mut Line) {
-    let Some(clinvar) = clinvar else { return };
-    let mut said: Vec<_> = clinvar
-        .listed_in_full()
-        .into_iter()
-        .map(Note::sentence)
-        .collect();
-    let mut listed = clinvar.listed_by_name().iter();
-    if listed.any(|one| one.is_another_change() && is_same_name(&one.name, name)) {
-        said.push("Check which one the table means.".to_owned());
-        line.check(Reason::AnotherName, said.join(" "));
-        line.differs = Verdict::Nothing;
-    } else if !said.is_empty() {
-        line.says(Reason::AnotherName, said.join(" "));
-    }
-}
-
 /// Whether two names are the same change on the same transcript, in any of its versions.
 fn is_same_name(one: &str, other: &str) -> bool {
     let parts = |name: &str| {
@@ -573,33 +559,71 @@ fn is_same_name(one: &str, other: &str) -> bool {
     parts(one).is_some_and(|parts_of_one| parts(other) == Some(parts_of_one))
 }
 
-/// Say that the genome has other bases than the row's transcript: beside a name, or in place of one.
-fn say_other_bases(names: &[&TranscriptName], line: &mut Line) {
-    for name in names {
-        let note = name.note.as_ref().map(|note| (&note.code, &note.message));
-        let refusal = name
-            .error
-            .as_ref()
-            .map(|error| (&error.code, &error.message));
-        let found = [note, refusal].into_iter().flatten();
-        for (_, message) in found.filter(|(code, _)| *code == OTHER_BASES) {
-            line.says(Reason::OtherBases, message);
+/// Say what else the service puts beside the answer. If ClinVar lists a name of the row for another
+/// variant too, nobody can tell from here which of the two the table means, unless the protein change
+/// confirms this one.
+fn say_asides(asides: Vec<Aside<'_>>, result: &SearchResult, line: &mut Line) {
+    const WHICH: &str = "Check which one the table means.";
+    let read = result.read_as.as_ref();
+    let is_confirmed = read.is_some_and(|read| read.protein_agrees == Some(true));
+    let places = read.and_then(|read| read.other_places.as_ref());
+    // A sentence of the service's can name the place in place of ours.
+    let is_said = asides
+        .iter()
+        .any(|aside| aside.field == "read_as.other_places");
+    let places = places.map_or(0, |places| if is_said { 0 } else { places.count });
+    let mut advice = (places > 0).then(|| {
+        let fits = match places {
+            1 => "another place".to_owned(),
+            count => format!("{count} other places"),
+        };
+        format!("The same name fits {fits} too, so look up which transcript the table counts on.")
+    });
+    let is_own_name = read.is_some_and(|read| lists_for_another(&read.name, result));
+    let last = asides
+        .iter()
+        .rposition(|aside| aside.field == "clinvar.listed_by_name");
+    for (at, aside) in asides.into_iter().enumerate() {
+        let field = aside.field.clone();
+        if field != "read_as.said"
+            && let Some(advice) = advice.take()
+        {
+            line.check(Reason::OtherTranscript, advice);
         }
+        let mut note = note_of(aside);
+        match field.as_str() {
+            "read_as.other_places" => {
+                note.text += " Look up which transcript the table counts on.";
+            }
+            "read_as.also_listed" if is_confirmed => {
+                note.text += " The table's protein change fits this one.";
+                note.is_doubt = false;
+            }
+            "read_as.also_listed" => note.text = format!("{} {WHICH}", note.text),
+            "clinvar.listed_by_name" if is_own_name => {
+                note.is_doubt = true;
+                if last == Some(at) {
+                    note.text = format!("{} {WHICH}", note.text);
+                }
+            }
+            _ => {}
+        }
+        line.notes.push(note);
+    }
+    if let Some(advice) = advice {
+        line.check(Reason::OtherTranscript, advice);
+    }
+    if is_own_name {
+        // So ClinVar's classification of this one isn't compared with the table's.
+        line.differs = Verdict::Nothing;
     }
 }
 
-fn say_qualifications(clinvar: Option<&ClinVar>, names: &[&TranscriptName], line: &mut Line) {
-    for note in clinvar.into_iter().flat_map(ClinVar::tumor_notes) {
-        line.says(Reason::Qualification, note);
-    }
-    for name in names {
-        for note in name.warnings() {
-            line.says(
-                Reason::Qualification,
-                format!("{}: {note}", name.transcript),
-            );
-        }
-    }
+/// Whether the name that was read is ClinVar's name for another change.
+fn lists_for_another(name: &str, result: &SearchResult) -> bool {
+    let clinvar = result.clinvar.as_deref();
+    let mut listed = clinvar.into_iter().flat_map(ClinVar::listed_by_name);
+    listed.any(|one| one.is_another_change() && is_same_name(&one.name, name))
 }
 
 fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Builds) -> Line {
@@ -611,19 +635,21 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         gene: joined(&names, |name| Some(&name.gene)),
         hgvs_c: joined(&names, |name| name.hgvs_c.as_deref()),
         hgvs_p: joined(&names, |name| name.protein.as_ref()?.hgvs_p.as_deref()),
-        clinvar: verdict::cells(clinvar),
+        clinvar: verdict::cells(clinvar, answers.has_names()),
         differs: verdict::compare(&asked.class, asked.shares_class, clinvar),
         hgvs_g: place,
         address: result.address.clone().unwrap_or_default(),
         ..Line::default()
     };
-    write_frequency(answers, result.frequency_key(), &mut line);
-    say_qualifications(clinvar, &names, &mut line);
+    let gnomad = write_frequency(answers, result.frequency_key(), &mut line);
+    let asides = result.notes_in_check(&names, gnomad, answers.has_names());
+    let asides = contradictions_first(asides, &mut line);
     let Some(read) = &result.read_as else {
         line.check(
             Reason::NewerService,
             "This service doesn't say how it read the name.",
         );
+        say_asides(asides, result, &mut line);
         return line;
     };
     line.read_as.clone_from(&read.name);
@@ -632,71 +658,11 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
     {
         return Line::refused(Reason::DefaultTranscript, reason);
     }
-    say_other_places(read, &mut line);
+    say_places_open(read, &mut line);
     compare_builds(asked, answers, builds, &mut line);
     compare_gene(asked, &names, &mut line);
-    say_other_bases(&names, &mut line);
-    let said = result.said();
-    let is_said = |said: &&&str| read.other_places.is_some() && is_about_places(said);
-    for said in said.iter().flatten().filter(|said| !is_said(said)) {
-        line.says(Reason::AnotherName, *said);
-    }
-    if let Some(listed) = read.old_name.as_ref().filter(|_| said.is_none()) {
-        line.says(
-            Reason::AnotherName,
-            format!("ClinVar lists {listed} as another name for this variant."),
-        );
-    }
-    if let Some(today) = &read.by_todays_numbers {
-        line.check(
-            Reason::OldNumbers,
-            format!("By today's numbers it would be {today}."),
-        );
-    }
-    say_elsewhere(result, &mut line);
-    say_listed_by_name(&read.name, clinvar, &mut line);
-    let is_confirmed = read.protein_agrees == Some(true);
-    compare_listed(read.also_listed.as_deref(), is_confirmed, &mut line);
-    if let Some(other) = &read.also_fits {
-        line.check(
-            Reason::Build,
-            format!("The place also fits {other}, so check the table's genome build."),
-        );
-    }
-    if let Some(parts) = read.not_compared.as_ref().filter(|parts| !parts.is_empty()) {
-        line.check(
-            Reason::NotCompared,
-            format!("{} in the table couldn't be compared.", parts.join(", ")),
-        );
-    }
+    say_asides(asides, result, &mut line);
     line
-}
-
-/// Say what is so for this protein change alone. That comes first, because every row of a table of
-/// proteins is to check, and all of them go on with the same sentence.
-fn say_meaning(meaning: &Candidates<'_>, line: &mut Line) {
-    // Every field by its name, so that a new one doesn't get lost here.
-    let Candidates {
-        variant,
-        also_listed,
-        // `another_name` says these.
-        means: _,
-        left_out: _,
-        clinvar_lists: _,
-        is_beside: _,
-        // The caller says these for all meanings together.
-        older_count: _,
-        gene: _,
-        gene_today: _,
-        fits_canonical: _,
-        canonical_has: _,
-        changes: _,
-    } = *meaning;
-    if let Some(said) = meaning.another_name() {
-        variant.clone_into(&mut line.read_as);
-        line.check(Reason::OldNumbers, said);
-    }
-    compare_listed(Some(also_listed), false, line);
 }
 
 /// A list of substitutions gives no reason to prefer one of them, even if only one has a codon.
@@ -724,15 +690,32 @@ fn alternatives(meanings: &[Candidates<'_>]) -> Option<String> {
     Some(note)
 }
 
-fn say_candidates(meanings: &[Candidates<'_>], line: &mut Line) {
-    for note in meanings.iter().filter_map(Candidates::rename) {
-        line.says(Reason::Qualification, note);
+/// Say what is so for each meaning, and return what is so for each of their changes. `is_list` is
+/// whether the row says itself which names it lists.
+fn say_meanings<'a>(
+    meanings: &[Candidates<'a>],
+    is_list: bool,
+    release: Option<&str>,
+    line: &mut Line,
+) -> Vec<Aside<'a>> {
+    // What is so for one meaning comes first, because every row of a table of proteins is to check, and
+    // all of them go on with the same sentence.
+    let (mut about, of_changes) = Candidates::notes_in_check(meanings, release);
+    if is_list {
+        // The sentence on a list names each of its changes.
+        about.retain(|one| one.field != "means");
+    } else if let Some(other) = meanings.iter().rfind(|one| one.another_name().is_some()) {
+        other.variant.clone_into(&mut line.read_as);
     }
-    for change in meanings.iter().flat_map(|m| m.changes).take(LISTED) {
-        for note in change.warnings() {
-            line.says(Reason::Qualification, format!("{}: {note}", change.hgvs_c));
+    for one in contradictions_first(about, line) {
+        let is_listed = one.field == "also_listed";
+        let mut note = note_of(one);
+        if is_listed {
+            note.text += " Check which one the table means.";
         }
+        line.notes.push(note);
     }
+    of_changes
 }
 
 /// What a protein change can mean. One of several DNA changes is never the answer.
@@ -777,36 +760,30 @@ fn protein(asked: &Asked, result: &SearchResult) -> Line {
         },
         ..Line::default()
     };
-    if let Some(said) = Candidates::older_meanings(&meanings) {
-        line.check(Reason::OldNumbers, said);
-    }
+    let release = result.releases.get("clinvar").map(String::as_str);
+    let of_changes = say_meanings(&meanings, alternatives.is_some(), release, &mut line);
     let listed = listed.join(", ");
-    if let Some(note) = alternatives {
-        for meaning in &meanings {
-            compare_listed(Some(meaning.also_listed), false, &mut line);
+    // The service has such a note where it can't list every change that gives the protein change.
+    let is_partial = meanings
+        .iter()
+        .any(|meaning| meaning.more.contains_key("note"));
+    let said = match (alternatives, changes.len()) {
+        (Some(note), _) => format!("{note} Possible DNA changes: {listed}."),
+        (None, _) if is_partial => {
+            format!("The table gives only the protein change. The service found {listed}.")
         }
-        line.check(
-            Reason::OnlyProtein,
-            format!("{note} Possible DNA changes: {listed}."),
-        );
-    } else {
-        for meaning in &meanings {
-            say_meaning(meaning, &mut line);
-        }
-        let can = if changes.len() == 1 {
-            "one DNA change can give it".to_owned()
-        } else {
-            format!("{} DNA changes can give it", changes.len())
-        };
-        line.check(
-            Reason::OnlyProtein,
-            format!("The table gives only the protein change, and {can}: {listed}."),
-        );
-    }
-    say_candidates(&meanings, &mut line);
+        (None, 1) => format!(
+            "The table gives only the protein change, and one DNA change can give it: {listed}."
+        ),
+        (None, count) => format!(
+            "The table gives only the protein change, and {count} DNA changes can give it: {listed}."
+        ),
+    };
+    line.check(Reason::OnlyProtein, said);
+    line.notes.extend(of_changes.into_iter().map(note_of));
     if meanings
         .iter()
-        .any(|meaning| meaning.fits_canonical == Some(false))
+        .any(|meaning| meaning.fits_canonical == Some(false) && meaning.canonical_has.is_none())
     {
         line.check(
             Reason::DefaultTranscript,

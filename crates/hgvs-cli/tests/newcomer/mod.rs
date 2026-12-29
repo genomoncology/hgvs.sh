@@ -884,7 +884,7 @@ fn check_table_written_file(example: &str, dir: &Path) -> Option<Option<String>>
                     "c.50C>T",
                     "p.Ala17Val",
                     "ok",
-                    "NM_138694.4: 3 bases from a splice site, so it may affect splicing. The table names no transcript, so this is on NM_138694.4, the gene's default one, and the protein change agrees.",
+                    "The table names no transcript, so this is on NM_138694.4, the gene's default one, and the protein change agrees. NM_138694.4: 3 bases from a splice site, so it may affect splicing.",
                     "NM_138694.4:c.50C>T",
                     "PKHD1",
                     "NM_138694.4:c.50C>T",

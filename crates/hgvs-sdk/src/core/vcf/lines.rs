@@ -190,7 +190,7 @@ impl Table {
     /// The columns someone chose when warnings about their values would be left out.
     pub fn hides_warnings(&self) -> bool {
         !self.says(&[WARNINGS]) && self.sources.iter().any(|source| {
-            matches!(source, Source::Reply(field) if field.starts_with("clinvar.") || matches!(*field, "names.gene" | "names.consequence"))
+            matches!(source, Source::Reply(field) if field.starts_with("clinvar.") || field.starts_with("gnomad.") || matches!(*field, "names.gene" | "names.consequence"))
         })
     }
 

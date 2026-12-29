@@ -106,8 +106,8 @@ impl Mapping {
 }
 
 impl Row for GToCResult {
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        super::notes_for(&self.input, self.read_as.as_deref(), self.name().warnings())
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        (&self.input, self.notes())
     }
 
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
@@ -116,8 +116,8 @@ impl Row for GToCResult {
 }
 
 impl Row for CToGResult {
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        super::notes_for(&self.input, self.read_as.as_deref(), [])
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        (&self.input, self.notes())
     }
 
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {
@@ -180,8 +180,8 @@ impl Protein {
 }
 
 impl Row for ProteinProjectionResult {
-    fn stderr_notes(&self) -> Option<(&str, Vec<String>)> {
-        super::notes_for(&self.input, self.read_as.as_deref(), [])
+    fn stderr_notes(&self) -> (&str, Vec<String>) {
+        (&self.input, self.notes())
     }
 
     fn text(&self, _command: &str, out: &mut dyn Write) -> io::Result<()> {

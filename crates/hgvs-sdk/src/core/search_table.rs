@@ -4,6 +4,7 @@ use super::{
     AlsoListed, CanonicalHas, ClinVar, DnaChange, OlderCount, Reading, SearchKind, SearchResult,
     TranscriptName, cells,
 };
+use serde_json::{Map, Value};
 
 const COLUMNS: &[&str] = &[
     "input",
@@ -87,6 +88,8 @@ pub struct Candidates<'a> {
     pub also_listed: &'a [AlsoListed],
     /// The DNA changes.
     pub changes: &'a [DnaChange],
+    /// Fields about this meaning that this version doesn't know.
+    pub more: &'a Map<String, Value>,
 }
 
 fn said(answer: Option<bool>) -> String {
@@ -110,12 +113,6 @@ fn has_number(text: &str, name: &str) -> bool {
 /// One row by its columns. A column without a value stays empty.
 #[derive(Default)]
 struct Line(Vec<(&'static str, String)>);
-
-fn other_warnings(others: &[AlsoListed]) -> impl Iterator<Item = String> {
-    others
-        .iter()
-        .flat_map(|other| other.clinvar.iter().flat_map(ClinVar::tumor_notes))
-}
 
 impl Line {
     fn cells(&self) -> Vec<String> {
@@ -219,25 +216,20 @@ impl Candidates<'_> {
         })
     }
 
-    /// That a paper with an older count may mean another name than today's.
-    pub fn older_name(&self) -> Option<String> {
-        Self::older_meanings(std::slice::from_ref(self))
-    }
-
-    pub(crate) fn older_meanings(meanings: &[Self]) -> Option<String> {
-        let names: Vec<_> = meanings.iter().flat_map(Self::older_names).collect();
-        (!names.is_empty()).then(|| {
-            let names = names.join(" or ");
-            format!("A paper with an older count may mean {names}.")
-        })
-    }
-
-    /// The names that a paper with an older count may mean, each with what ClinVar says about it.
-    pub fn older_names(&self) -> Vec<String> {
+    /// The names that a paper with an older count may mean, each with what ClinVar says about it and the
+    /// notes on its records.
+    pub(super) fn older_names(&self) -> Vec<String> {
         let names = self.older_count.iter().map(|older| {
             let variant = cells::sanitize(&older.variant);
-            let [_, _, mut classes, ..] = cells::clinvar(older.clinvar.as_ref());
-            for note in older.clinvar.iter().flat_map(ClinVar::tumor_notes) {
+            let mut classes = String::new();
+            if let Some(ClinVar::Records { records, .. }) = &older.clinvar {
+                classes = cells::join_clinvar_classifications(records, |one, out| {
+                    let text = format!("{}:{}", one.kind, one.summary());
+                    out.push_str(&cells::sanitize(&text));
+                    true
+                });
+            }
+            for note in older.clinvar.iter().flat_map(ClinVar::record_notes) {
                 classes.push_str(&format!(" ({note})"));
             }
             if classes.is_empty() {
@@ -253,18 +245,6 @@ impl Candidates<'_> {
     pub fn rename(&self) -> Option<String> {
         self.gene_today
             .map(|today| super::asides::renamed(self.gene, today))
-    }
-
-    /// What to say about a row, that it belongs to another name first.
-    fn notes(&self, more: impl Iterator<Item = String>) -> String {
-        let mut notes: Vec<_> = self.another_name().into_iter().collect();
-        if self.older_count.iter().any(|older| older.clinvar.is_some()) {
-            notes.extend(self.older_name());
-        }
-        notes.extend(other_warnings(self.also_listed));
-        notes.extend(self.rename());
-        notes.extend(more);
-        notes.join(" ")
     }
 
     fn line(&self, change: Option<&DnaChange>) -> Line {
@@ -291,7 +271,7 @@ impl Candidates<'_> {
         }
         line.also_listed(self.also_listed);
         let Some(change) = change else {
-            line.0.push(("note", self.notes(std::iter::empty())));
+            line.0.push(("note", self.note_of_row(None)));
             return line;
         };
         line.0.extend([
@@ -314,7 +294,7 @@ impl Candidates<'_> {
             ]);
         }
         line.clinvar(change.clinvar.as_ref());
-        line.0.push(("note", self.notes(change.warnings())));
+        line.0.push(("note", self.note_of_row(Some(change))));
         line
     }
 }
@@ -353,6 +333,7 @@ impl SearchResult {
                 older_count: self.older_count.as_deref().unwrap_or_default(),
                 also_listed: self.also_listed.as_deref().unwrap_or_default(),
                 changes: self.changes.as_deref().unwrap_or_default(),
+                more: &self.more,
             }];
         };
         let readings = readings.iter().map(|reading| {
@@ -368,7 +349,7 @@ impl SearchResult {
                 older_count,
                 also_listed,
                 changes,
-                more: _,
+                more,
             } = reading;
             Candidates {
                 means,
@@ -386,6 +367,7 @@ impl SearchResult {
                 older_count: older_count.as_deref().unwrap_or_default(),
                 also_listed: also_listed.as_deref().unwrap_or_default(),
                 changes,
+                more,
             }
         });
         readings.collect()
@@ -433,7 +415,7 @@ impl SearchResult {
                             "hgvs_g_on_y",
                             variant.hgvs_g_on_y.clone().unwrap_or_default(),
                         ),
-                        ("note", variant.notes().join(" ")),
+                        ("note", variant.note(self)),
                     ]);
                     if !matches!(variant.clinvar, Some(ClinVar::Records { .. })) {
                         line.0
@@ -494,7 +476,6 @@ impl SearchResult {
                 ("hgvs_p", text(protein.and_then(|p| p.hgvs_p.as_ref()))),
             ]);
         }
-        let mut notes = self.notes();
         if let Some(read) = &self.read_as {
             let parts = read.not_compared.as_deref().unwrap_or_default();
             let agrees = self.says_protein_on();
@@ -538,13 +519,10 @@ impl SearchResult {
                     text(read.by_todays_numbers.as_ref()),
                 ),
             ]);
-            let others = read.also_listed.as_deref().unwrap_or_default();
-            line.also_listed(others);
-            notes.extend(other_warnings(others));
+            line.also_listed(read.also_listed.as_deref().unwrap_or_default());
         }
         line.clinvar(self.clinvar.as_deref());
-        notes.extend(name.into_iter().flat_map(TranscriptName::warnings));
-        line.0.push(("note", notes.join(" ")));
+        line.0.push(("note", self.note_of_row(name)));
         line
     }
 }

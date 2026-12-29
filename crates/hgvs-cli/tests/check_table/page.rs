@@ -800,6 +800,32 @@ fn a_corrected_row_below_another_gene_stays_doubtful() {
     assert_eq!(row["status"], "ok", "{row}");
 }
 
+/// A correction of the DNA change leaves the cell with the protein change, and what stands in it.
+#[test]
+fn a_corrected_row_keeps_the_number_in_the_cell_that_stays() {
+    let typed = b"DNA\tProtein\nNM_004333.6:c.1799T>A\tp.V600E rs334\n";
+    let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    let before = page.rows(&json!({"row": 2}))[0]["names"].clone();
+    let name = "NM_004333.6:c.1799T>A p.V600E";
+    let with = format!("{name} rs334");
+    assert_eq!(before, json!([with]));
+    for (text, asked) in [
+        ("NM_004333.6:c.1799T>A", &*with),
+        ("NM_004333.6:c.1799T>A rs334", &with),
+        ("BRAF c.1799T>A", "BRAF c.1799T>A p.V600E rs334"),
+        // Two numbers in the row now, so none is sent.
+        ("NM_004333.6:c.1799T>A rs12", name),
+        // This one replaces the other cell too.
+        (name, name),
+    ] {
+        let call = json!({"do": "correct", "row": 2, "text": text});
+        assert_eq!(page.once(&call).unwrap()["names"], json!([asked]), "{text}");
+    }
+    let call = json!({"do": "correct", "row": 2});
+    assert_eq!(page.once(&call).unwrap()["names"], before);
+}
+
 /// A call that waits for nothing says so, and doesn't wait for ever.
 #[test]
 fn a_call_that_can_have_no_answer_is_refused() {

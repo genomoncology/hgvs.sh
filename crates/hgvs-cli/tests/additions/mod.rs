@@ -991,6 +991,10 @@ fn check_recording(case: &Case, words: &[&[&str]]) {
             assert!(rows.next().unwrap().starts_with("input\tstatus\t"));
         } else if case.operation == "search" {
             assert_eq!(rows.next(), Some("ClinVar May 2026"));
+            if let Some(all) = case.good["combinations"].as_array() {
+                let note = rows.next().unwrap();
+                assert!(note.contains(&format!("\tnote: {} ClinVar records of ", all.len())));
+            }
         }
         let rows: Vec<_> = rows.collect();
         assert_eq!(rows.len(), words.len(), "{format}: {shown}");

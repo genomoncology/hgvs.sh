@@ -6,7 +6,7 @@ use super::{
     beside::{Beside, Others},
     builds::{build_of, glued},
     columns::{self, Choice, Columns},
-    cut::{proteins, read_changes, shown},
+    cut::{proteins, read_changes, shown, take_numbers},
     facts::Fact,
     note::Reason,
     questions::{Asked, Learning, On, Questions, Reader, Row},
@@ -592,7 +592,11 @@ fn headless(sheet: &Sheet, header: usize) -> Option<usize> {
         let first = text.split_whitespace().next().unwrap_or_default();
         let is_name = !read_changes(first).found.is_empty()
             || columns::gene_of(first).is_ok_and(|genes| !genes.is_empty());
-        is_alone(row) && !is_name && read_changes(text).unread.is_some()
+        is_alone(row)
+            && !is_name
+            && read_changes(&take_numbers(text, &mut Vec::new()))
+                .unread
+                .is_some()
     };
     let holds = |row: &usize| change_in(sheet, *row).is_some() && !is_title(*row);
     let first = (0..header).find(holds)?;

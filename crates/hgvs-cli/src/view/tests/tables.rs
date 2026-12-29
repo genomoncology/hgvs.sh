@@ -275,6 +275,27 @@ fn it_says_what_is_which_column_and_what_goes_out_before_anything_does() {
     assert!(calls.iter().all(Vec::is_empty), "{calls:?}");
 }
 
+/// An rs number beside a change goes out with it, so it's counted.
+#[test]
+fn it_says_that_an_rs_number_goes_out() {
+    let desk = Desk::new();
+    let file = desk.put(
+        "numbers.tsv",
+        "Gene\tcDNA\nKRAS\tc.34G>A rs121913530\nKRAS\tc.35G>A\n",
+    );
+    for (width, height) in SIZES {
+        let mut seen = desk.table("http://127.0.0.1:9", &file, width, height);
+        seen.press(KeyCode::Enter);
+        let said = seen.lines().join(" ");
+        let said: Vec<_> = said.split_whitespace().collect();
+        let said = said.join(" ");
+        assert!(
+            said.contains("1 gene, 2 changes and 1 rs number, such as KRAS c.34G>A rs121913530."),
+            "{said}"
+        );
+    }
+}
+
 /// The counts, the reasons and what differs are those of the website. Everything that goes out was
 /// said before.
 #[test]
@@ -312,7 +333,11 @@ fn the_result_counts_the_rows_and_groups_them_by_reason() {
         ]);
         seen.press(KeyCode::Enter).assert_has(&[
             "Row 4",
+            "ClinVar 12584 for tumors: somatic_clinical_impact: Tier I - Strong (for",
             "Status             OK",
+        ]);
+        // The answer goes on below the note where the window is small.
+        seen.press(KeyCode::PageDown).assert_has(&[
             "DNA change         NM_004985.5:c.34G>A",
             "ClinVar            Pathogenic",
         ]);
@@ -1101,7 +1126,7 @@ fn a_correction_asks_for_no_other_row() {
             is_away.store(false, Ordering::Relaxed);
             seen.press(KeyCode::Char('n'));
             seen.keys(&[KeyCode::Backspace; 7]).write("c.35G>A");
-            seen.press(KeyCode::Enter)
+            seen.keys(&[KeyCode::Enter, KeyCode::PageDown])
                 .assert_has(&["NM_004985.5:c.35G>A"]);
             seen.press(KeyCode::Esc);
             assert_eq!(seen.having("Not looked up").len(), 2);

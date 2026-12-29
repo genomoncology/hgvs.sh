@@ -2,7 +2,7 @@
 
 use super::super::cells::{gnomad_cell, join_clinvar_classifications, join_clinvar_ids};
 use super::super::filter::Answer;
-use super::super::{AnnotationResult, ClinVar, ClinVarRecord, TranscriptName};
+use super::super::{AnnotationResult, ClinVar, ClinVarRecord, TranscriptName, Way};
 use super::{Header, Outcome, Row, meta_fields};
 use std::fmt::Write as _;
 
@@ -11,6 +11,11 @@ const STATUS_KEY: &str = "HGVS_status";
 /// Only a row that has something to say has it.
 const ELSEWHERE_KEY: &str = "HGVS_clinvar_status";
 const ELSEWHERE_LINE: &str = "##INFO=<ID=HGVS_clinvar_status,Number=A,Type=String,Description=\"Where ClinVar has the change if it has no record of its own, from hgvs, such as 'Only together with others'; '.' if there is nothing to say\">";
+/// The same.
+const WARNINGS_KEY: &str = "HGVS_warnings";
+const WARNINGS_LINE: &str = "##INFO=<ID=HGVS_warnings,Number=A,Type=String,Description=\"What to know beside the answer for the allele, from hgvs, percent-encoded; '.' if there is nothing to say\">";
+/// The fields that a sentence among the warnings can be about.
+const QUALIFIED: [&str; 3] = ["HGVS_names", "HGVS_clinvar", "HGVS_gnomad"];
 const RELEASE: &str = "##HGVS_clinvar_release=";
 /// Every reply about gnomAD has it.
 const GNOMAD_STATUS: &str = "gnomad.status";
@@ -71,6 +76,10 @@ impl AnnotatedVcf {
                     out.push_str(ELSEWHERE_LINE);
                     out.push('\n');
                 }
+                if !self.fields.is_empty() {
+                    out.push_str(WARNINGS_LINE);
+                    out.push('\n');
+                }
             } else if has_clinvar && line.starts_with(RELEASE) {
                 continue;
             } else if let Some(id) = meta_info_id(line) {
@@ -92,11 +101,14 @@ impl AnnotatedVcf {
     fn writes(&self, key: &str) -> bool {
         self.keys.iter().any(|(written, _)| written == key)
             || key == ELSEWHERE_KEY && self.has_clinvar()
+            || key == WARNINGS_KEY && !self.fields.is_empty()
     }
 
-    /// Add a row to `out`. There is an answer for each allele if there is a filter.
+    /// Add a row to `out`. There is an answer for each allele if there is a filter. If a value of an
+    /// earlier lookup stays, so does what was said about it.
     pub fn line(
         &self,
+        header: &Header,
         row: &Row<'_>,
         answers: Option<&[Answer]>,
         outcomes: &[&Outcome],
@@ -108,11 +120,16 @@ impl AnnotatedVcf {
             out.push_str(row.info);
         } else {
             let start = out.len();
+            let (mut earlier, mut has_earlier) = ("", false);
             for entry in row.info.split(';') {
-                let key = entry.split_once('=').map_or(entry, |(key, _)| key);
+                let (key, value) = entry.split_once('=').unwrap_or((entry, ""));
+                if key == WARNINGS_KEY && !header.has_other_warnings() {
+                    earlier = value;
+                }
                 if matches!(entry, "" | ".") || self.writes(key) {
                     continue;
                 }
+                has_earlier |= QUALIFIED.iter().any(|part| key.starts_with(part));
                 separate(out, start, ';');
                 out.push_str(entry);
             }
@@ -131,7 +148,21 @@ impl AnnotatedVcf {
                     write_value(key, field, answer, outcome, out);
                 }
             }
-            write_elsewhere(outcomes, out);
+            let elsewhere = outcomes.iter().map(|outcome| {
+                let clinvar = outcome.reply()?.clinvar.as_ref()?;
+                clinvar.elsewhere().map(|said| encoded(&said))
+            });
+            write_if_any(ELSEWHERE_KEY, elsewhere, out);
+            let earlier = if has_earlier { earlier } else { "" };
+            let mut earlier = earlier.splitn(outcomes.len(), ',');
+            let warnings = outcomes.iter().map(|outcome| {
+                let earlier = earlier.next().filter(|text| *text != ".");
+                let new = outcome.reply().map(|reply| reply.notes_on(Way::File));
+                let new = new.into_iter().flatten().map(|one| encoded(&one.text));
+                let said = joined(earlier.unwrap_or_default(), new);
+                (!said.is_empty()).then_some(said)
+            });
+            write_if_any(WARNINGS_KEY, warnings, out);
         }
         if let Some(tail) = row.tail {
             out.push('\t');
@@ -141,24 +172,33 @@ impl AnnotatedVcf {
     }
 }
 
-/// Where ClinVar has the alleles of a row that have no record of their own.
-fn write_elsewhere(outcomes: &[&Outcome], out: &mut String) {
-    let said = outcomes.iter().map(|outcome| {
-        let clinvar = outcome.reply()?.clinvar.as_ref()?;
-        clinvar.elsewhere()
-    });
+/// What was said before with the new sentences behind it, each once. All are encoded.
+fn joined(earlier: &str, new: impl Iterator<Item = String>) -> String {
+    const SPACE: &str = "%20";
+    let mut said = earlier.to_owned();
+    for one in new {
+        let has = format!("{SPACE}{said}{SPACE}").contains(&format!("{SPACE}{one}{SPACE}"));
+        if !has {
+            if !said.is_empty() {
+                said.push_str(SPACE);
+            }
+            said.push_str(&one);
+        }
+    }
+    said
+}
+
+/// A field that only a row has where something is to say about one of its alleles. The texts are encoded.
+fn write_if_any(key: &str, said: impl Iterator<Item = Option<String>>, out: &mut String) {
     let said: Vec<_> = said.collect();
     if said.iter().all(Option::is_none) {
         return;
     }
-    let _ = write!(out, ";{ELSEWHERE_KEY}=");
+    let _ = write!(out, ";{key}=");
     let start = out.len();
     for said in said {
         separate(out, start, ',');
-        match said {
-            Some(said) => percent_encode_vcf(&said, out),
-            None => out.push('.'),
-        }
+        out.push_str(said.as_deref().unwrap_or("."));
     }
 }
 
@@ -232,7 +272,7 @@ fn info_description_for_field(field: &str) -> String {
                 .to_owned()
         }
         "clinvar.records.classifications" => {
-            "ClinVar classifications from hgvs (kind:text); '|' separates records (empty when a record has none) and '&' separates classifications within one record"
+            "ClinVar classifications from hgvs (kind:text, and behind the text of a tumor tier what it is about); '|' separates records (empty when a record has none) and '&' separates classifications within one record"
                 .to_owned()
         }
         "clinvar.records.classifications.kind"
@@ -279,9 +319,28 @@ fn info_keys(filtered: bool, fields: Option<&[String]>) -> Vec<(String, String)>
     keys
 }
 
+/// Whether an INFO line of the header with the name of ours describes another field.
+pub(super) fn describes_other_warnings(fields: &[(&str, &str)]) -> bool {
+    let is_ours = || {
+        let line = WARNINGS_LINE.strip_prefix("##INFO=<");
+        let ours = line.and_then(|line| line.strip_suffix('>'));
+        let ours = meta_fields(ours.unwrap_or_default());
+        ours.iter().all(|field| fields.contains(field))
+    };
+    fields.contains(&("ID", WARNINGS_KEY)) && !is_ours()
+}
+
+fn encoded(text: &str) -> String {
+    let mut out = String::new();
+    percent_encode_vcf(text, &mut out);
+    out
+}
+
+/// Encode what would end the value, and every sign that steers a terminal.
 pub(super) fn percent_encode_vcf(raw: &str, out: &mut String) {
     for ch in raw.chars() {
-        if matches!(ch, '%' | ',' | ';' | '=' | '|' | '&') || ch.is_whitespace() {
+        let is_mark = matches!(ch, '%' | ',' | ';' | '=' | '|' | '&');
+        if is_mark || ch.is_whitespace() || ch.is_control() {
             let mut bytes = [0u8; 4];
             for &byte in ch.encode_utf8(&mut bytes).as_bytes() {
                 let _ = write!(out, "%{byte:02X}");
@@ -296,8 +355,9 @@ fn vcf_clinvar_classifications(records: &[ClinVarRecord]) -> String {
     join_clinvar_classifications(records, |entry, out| {
         percent_encode_vcf(&entry.kind, out);
         out.push(':');
-        if let Some(text) = &entry.text {
-            percent_encode_vcf(text, out);
+        if entry.text.is_some() {
+            // One tier can stand for response to a drug or for resistance.
+            percent_encode_vcf(&entry.summary(), out);
         }
         true
     })
@@ -313,7 +373,7 @@ fn vcf_clinvar_kind(records: &[ClinVarRecord]) -> String {
 fn vcf_clinvar_text(records: &[ClinVarRecord]) -> String {
     join_clinvar_classifications(records, |entry, out| {
         if let Some(text) = &entry.text {
-            percent_encode_vcf(text, out);
+            percent_encode_vcf(&entry.summary(), out);
             !text.is_empty()
         } else {
             false

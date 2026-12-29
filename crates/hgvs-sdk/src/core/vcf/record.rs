@@ -1,10 +1,11 @@
 //! Everything that a service says about one variant, in the words of the website's opened row.
 
+use super::super::asides::{NO_RECORD_FOUND, quality_warning};
 use super::super::filter::Value;
 use super::super::tumor::plain_use;
 use super::super::{
     AnnotationResult, ClinVar, ClinVarClassification, ClinVarRecord, ClinVarSubmission, Gnomad,
-    GnomadStatus, TranscriptName, clinvar_month,
+    GnomadStatus, TranscriptName, Way, clinvar_month,
 };
 use super::frequency::{LARGE, LEFT_OUT, frequency};
 use super::in_file::{capital, grouped};
@@ -100,6 +101,8 @@ impl Record {
         let (usual, others): (Vec<_>, Vec<_>) = all.iter().partition(|name| name.canonical);
         names.extend(usual.iter().flat_map(|name| default_name(name)));
         names.push(fact(&reply.assembly, &*reply.hgvs_g));
+        let notes = reply.notes_on(Way::Viewer).into_iter();
+        names.extend(notes.map(|note| alone(note.text)));
         parts.push(part("Names", names));
         if let Some(partners) = shown.partners.as_ref().filter(|all| !all.is_empty()) {
             let partners = partners.iter().map(|one| {
@@ -219,12 +222,8 @@ fn other_name(name: &TranscriptName) -> (String, String) {
     if let Some(label) = label(name) {
         said += &format!(", {label}");
     }
-    if name
-        .note
-        .as_ref()
-        .is_some_and(|note| note.code == "other_bases")
-    {
-        said += ", genome differs";
+    if let Some(note) = &name.note {
+        said += &format!(". {}", note.message);
     }
     alone(said)
 }
@@ -319,10 +318,13 @@ fn how_common(
             }
         });
         said.extend((!copies.is_empty()).then(|| counted.collect::<Vec<_>>().join(" ")));
-        if let Some(warnings) = gnomad.warnings.as_ref().filter(|all| !all.is_empty()) {
-            let all = warnings.join(", ");
-            said.push(format!("gnomAD’s quality warning: {all}"));
-        }
+    }
+    // The sentence about no copies says what `AC0` means.
+    let is_said = |one: &&String| gnomad.status == GnomadStatus::Zero && *one == "AC0";
+    let warnings = gnomad.warnings.iter().flatten().filter(|one| !is_said(one));
+    let warnings: Vec<_> = warnings.map(String::as_str).collect();
+    if !warnings.is_empty() {
+        said.push(quality_warning(&warnings).replace('\'', "’"));
     }
     if gnomad.more.get("counted_on").and_then(|on| on.as_str()) == Some("X") {
         said.push("gnomAD counts this part on X.".to_owned());
@@ -358,7 +360,9 @@ fn clinvar(reply: &AnnotationResult, has_names: bool) -> Option<RecordPart> {
                     said.push(alone(""));
                 }
                 if is_haplotype(&record) {
-                    said.push(alone("ClinVar classifies this change as a haplotype of its own."));
+                    said.push(alone(
+                        "ClinVar classifies this change as a haplotype of its own.",
+                    ));
                 }
                 said.extend(one_record(record));
             }
@@ -366,7 +370,7 @@ fn clinvar(reply: &AnnotationResult, has_names: bool) -> Option<RecordPart> {
         ClinVar::Empty { .. } if said.is_empty() => said.push(alone(if has_names {
             "ClinVar has no record of this change.".to_owned()
         } else {
-            "We found no record of this change. This service doesn’t have ClinVar’s list of names, so there may be one.".to_owned()
+            NO_RECORD_FOUND.replace('\'', "’")
         })),
         ClinVar::Empty { .. } => {}
     }

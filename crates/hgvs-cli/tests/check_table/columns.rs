@@ -490,7 +490,9 @@ fn the_services_sentences_about_the_reading_stand_in_the_note_and_change_no_stat
     let (notes, ours) = (notes(&mut found), notes(&mut before));
     assert_eq!(found, before);
     let said = "It is an old name. So it's this one.";
-    assert_eq!(notes[1], said);
+    // What the service leaves out stands behind its sentences.
+    let other = "ClinVar lists 20210G-A as another name for this variant.";
+    assert_eq!(notes[1], format!("{said} {other}"));
     // What makes a person look at the row stays, because it says why.
     assert!(
         notes[0].contains(said) && notes[0].ends_with(" Check which one the table means."),
@@ -510,18 +512,29 @@ fn a_name_that_fits_another_place_is_checked() {
     let status = found.iter().map(|row| row["hgvs_status"].as_str());
     let status: Vec<_> = status.collect();
     assert_eq!(status, ["check", "check", "check", "ok", "ok", "ok"]);
-    let way_on = "Look up which transcript the table counts on.";
+    // The service names the first of these places itself.
+    let way_on = "so look up which transcript the table counts on.";
     for (row, note) in [
-        "On NM_001135823.1 the same name fits another place, which ClinVar lists as Uncertain significance.",
-        "On NM_001408508.1 the same name fits another place, which ClinVar lists as Conflicting classifications of pathogenicity. There is 1 more such place.",
-        "On NM_001354899.2 the same name fits another place, which ClinVar lists as Pathogenic. There are 4 more such places.",
+        (
+            "NM_001135823.1:c.166C>G",
+            format!("The same name fits another place too, {way_on}"),
+        ),
+        (
+            "NM_001408508.1:c.1573G>A",
+            format!("The same name fits 2 other places too, {way_on}"),
+        ),
+        (
+            "NM_001354899.2:c.3682C>T",
+            format!("The same name fits 5 other places too, {way_on}"),
+        ),
     ]
     .iter()
     .enumerate()
     {
         let said = &found[row]["hgvs_note"];
-        // The service's own sentences say the same once more.
-        assert!(said.ends_with(&format!("{note} {way_on}")), "{said}");
+        let (place, note) = note;
+        assert!(said.ends_with(note), "{said}");
+        assert_eq!(said.matches(place).count(), 1, "{said}");
     }
     assert_eq!(found[1]["hgvs_g"], "NC_000017.11:g.43093958C>T");
     for row in &found[3..] {
@@ -739,6 +752,8 @@ fn a_persons_own_notes_stay_and_change_no_answer() {
     }
 }
 
+const TUMORS: &str = "ClinVar 12584 for tumors: somatic_clinical_impact: Tier I - Strong (for diagnosis (1); also Tier II - Potential, for diagnosis (1)), oncogenicity: Oncogenic.";
+
 #[test]
 fn header_row_transcript_and_class_column_options_and_refusals() {
     let titled = "Gene\tTranscript\tcDNA\nGene\tTranscript\tcDNA\nKRAS\tNM_004985.5\tc.34G>A\n";
@@ -766,7 +781,7 @@ fn header_row_transcript_and_class_column_options_and_refusals() {
         .collect();
     assert_eq!(heads, want_heads, "row 2 headings mismatch");
     let cells: Vec<_> = lines[2].split('\t').collect();
-    let want_row: Vec<_> = ["KRAS", "NM_004985.5", "c.34G>A", "ok", ""]
+    let want_row: Vec<_> = ["KRAS", "NM_004985.5", "c.34G>A", "ok", TUMORS]
         .into_iter()
         .chain(super::KRAS_G12S[2..].iter().copied())
         .collect();

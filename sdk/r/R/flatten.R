@@ -45,6 +45,8 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
     name <- names(x)[[i]]
     added <- if (name == "names" && is.list(x[[i]])) {
       .hgvs_flatten_names(x[[i]], rows)
+    } else if (name == "note" && rows == "transcript") {
+      list(note = .hgvs_flatten_notes(x[[i]], tables))
     } else {
       lapply(.hgvs_flatten_column(name, x[[i]]), `[`, variant)
     }
@@ -135,6 +137,16 @@ hgvs_flatten <- function(x, rows = c("variant", "transcript")) {
       sprintf("Column %s is a list that this package did not make. Remove it from x first.", name)
     )
   )
+}
+
+# The note of each transcript, where the package wrote one, or that of the variant.
+.hgvs_flatten_notes <- function(notes, tables) {
+  counts <- .hgvs_row_counts(tables)
+  own <- lapply(seq_along(tables), function(i) {
+    of_rows <- attr(tables[[i]], "notes")
+    if (length(of_rows) == counts[[i]]) of_rows else rep(notes[[i]], counts[[i]])
+  })
+  c(character(0), unlist(own, use.names = FALSE))
 }
 
 .hgvs_flatten_names <- function(tables, rows) {

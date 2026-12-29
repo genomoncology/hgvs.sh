@@ -80,8 +80,5 @@ fn a_protein_change_that_the_service_withholds_is_to_be_checked() {
     let found = answers(recorded, &["--assembly", "GRCh37"], typed);
     assert_eq!(cells(&found, "hgvs_status"), ["check"]);
     let note = cells(&found, "hgvs_note")[0];
-    assert!(
-        note.contains("p.Leu765fs in the table couldn't be compared."),
-        "{note}"
-    );
+    assert!(note.contains("Not compared: p.Leu765fs."), "{note}");
 }

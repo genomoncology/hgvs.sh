@@ -17,6 +17,7 @@ type Reply = (u16, String, Vec<(String, String)>);
 const TP53: &str = "Read on GRCh38. On GRCh37 the same number is TP53 c.743G>A.";
 const EIF4A1: &str = "Read on GRCh37. On GRCh38 the same number is EIF4A1 c.769-31C>T.";
 pub(super) const RECQL4: &str = "On GRCh37 the genome has other bases here than NM_004260.4, so a paper can have another name for this change.";
+const SHIFTED: &str = "On GRCh37 the genome has more or fewer bases here than NM_004260.4. They can shift the reading frame or undo a shift, so our protein name could be wrong.";
 pub(super) const ATM: &str = "On GRCh37 the genome has other bases here than NM_000051.4, so our name on it would be another change.";
 /// A place that fits both builds, one that fits only this build, one of the other build, and one
 /// that fits neither.
@@ -84,6 +85,11 @@ pub(super) fn answer(recorded: &Value, call: &Call) -> Reply {
 
 /// A service that reads no row with its build, and has neither of the two notes.
 pub(super) fn older(call: &Call) -> Reply {
+    before_builds(call, false)
+}
+
+/// A service that doesn't take a build beside a row, with or without its notes on names.
+fn before_builds(call: &Call, has_notes: bool) -> Reply {
     let (status, body, headers) = recorded(call);
     let mut reply: Value = serde_json::from_str(&body).unwrap();
     for row in reply["results"].as_array_mut().into_iter().flatten() {
@@ -95,7 +101,7 @@ pub(super) fn older(call: &Call) -> Reply {
         let row = row.as_object_mut().unwrap();
         row.remove("same_number_on_other_build");
         let names = row.get_mut("names").and_then(Value::as_array_mut);
-        for name in names.into_iter().flatten() {
+        for name in names.into_iter().flatten().filter(|_| !has_notes) {
             name.as_object_mut().unwrap().remove("note");
         }
     }
@@ -138,8 +144,11 @@ fn a_position_without_its_build_names_the_place_that_it_is_on_the_other_one() {
             "hgvs_c": "NM_000546.6:c.743G>A", "message": TP53,
         });
         assert_eq!(json_of(&lookup)["same_number_on_other_build"], there);
+        // A search has no column for a gene that got no name.
         let rows = told(&[&["--tsv"][..], &lookup].concat(), "");
-        assert_eq!(table(&rows)[0]["note"], TP53);
+        let left_out = " The service has no canonical transcript of SENP3-EIF4A1.";
+        let left_out = if lookup[0] == "search" { left_out } else { "" };
+        assert_eq!(table(&rows)[0]["note"], format!("{TP53}{left_out}"));
     }
     // No default transcript lies at the other place, so the note gives the place alone.
     let found = json_of(&["search", "chr8:g.128000000del"]);
@@ -212,7 +221,8 @@ fn a_name_where_the_genome_has_other_bases_says_so_once() {
         let note = json!({"code": "other_bases", "message": RECQL4});
         assert_eq!(json_of(&args)["names"][0]["note"], note);
         let rows = told(&[&["--tsv"][..], &args].concat(), "");
-        assert_eq!(table(&rows)[0]["note"], RECQL4);
+        // The text has the reason without a protein name on the line of the transcript.
+        assert_eq!(table(&rows)[0]["note"], format!("{RECQL4} {SHIFTED}"));
     }
 }
 
@@ -229,7 +239,10 @@ fn a_name_that_is_not_placed_for_that_reason_says_so_once() {
         let rows = told(&[&["--tsv"][..], &args].concat(), "");
         // A search says it on each of its rows, as it does the ClinVar records.
         let first = &table(&rows)[0];
-        assert_eq!(first.values().filter(|cell| **cell == ATM).count(), 1);
+        let said: Vec<_> = first.values().filter(|cell| cell.contains(ATM)).collect();
+        let left_out = " The service has no canonical transcript of C11orf65.";
+        let left_out = if lookup[0] == "search" { left_out } else { "" };
+        assert_eq!(said, [&format!("{ATM}{left_out}")]);
     }
 }
 
@@ -274,7 +287,8 @@ fn a_vcf_sends_each_row_with_its_build_and_a_refused_one_again_without() {
     assert!(noted.contains("GRCh37"), "{noted}");
 }
 
-/// The older service answers every row as it was asked before this command sent builds.
+/// The older service answers every row as it was asked before this command sent builds. What the
+/// service says about a transcript stays, because the rows go on without our page.
 #[test]
 fn a_vcf_comes_out_as_it_did_before() {
     for (vcf, build) in [(VCF, "GRCh38"), (VCF_37, "GRCh37")] {
@@ -288,13 +302,19 @@ fn a_vcf_comes_out_as_it_did_before() {
         ] {
             let args = &[&["--assembly", build], args].concat();
             let (rows, noted, _) = vcf_as(recorded, vcf, args);
-            let (before, noted_before, _) = vcf_as(older, vcf, args);
+            let (before, noted_before, _) = vcf_as(|call| before_builds(call, true), vcf, args);
             assert_eq!(rows, before, "{args:?}");
             assert_eq!(noted, noted_before, "{args:?}");
             let all = rows + &noted;
-            for never in ["same number", "can have another name", "|GRCh3"] {
+            for never in ["same number", "|GRCh3"] {
                 assert!(!all.contains(never), "{never} in {all}");
             }
+            // Where the columns leave the warnings out, stderr gives an example.
+            let is_noted = build == "GRCh37" && !args.contains(&"--filter");
+            let said = all
+                .replace("%20", " ")
+                .contains("genome has other bases here than");
+            assert_eq!(said, is_noted, "{args:?}: {all}");
         }
     }
 }
@@ -501,7 +521,12 @@ fn protein_beside_a_name_is_explained_once_on_each_answer() {
             answer = first.clone();
             answer.as_object_mut().unwrap().remove("read_as");
             assert_eq!(single, run(&answer, &[command, TITLE], "").0);
-            assert_eq!(tsv, run(&answer, &[command, TITLE, "--tsv"], "").0);
+            // The table has it in the last column.
+            let plain = run(&answer, &[command, TITLE, "--tsv"], "").0;
+            assert_eq!(
+                tsv,
+                format!("{}{STOP}\n", plain.strip_suffix('\n').unwrap())
+            );
         }
         let (json, diagnostic) = run(&first, &[command, TITLE, "--json"], "");
         assert_eq!(diagnostic, "");

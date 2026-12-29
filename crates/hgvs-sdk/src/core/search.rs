@@ -792,14 +792,6 @@ fn check_changes(changes: &[DnaChange]) -> bool {
 }
 
 impl DnaChange {
-    pub(super) fn warnings(&self) -> impl Iterator<Item = String> {
-        self.clinvar
-            .iter()
-            .flat_map(ClinVar::listed_in_full)
-            .chain(self.clinvar.iter().flat_map(ClinVar::tumor_notes))
-            .chain(self.splice_site())
-    }
-
     /// The distance the service gave for this candidate.
     pub fn splice_site(&self) -> Option<String> {
         self.from_splice_site.map(super::asides::splice_site)
@@ -807,18 +799,6 @@ impl DnaChange {
 }
 
 impl ReadAs {
-    /// The reading followed by qualifications belonging to this particular answer.
-    pub fn notes(
-        read: Option<&Self>,
-        more: impl IntoIterator<Item = String>,
-    ) -> impl Iterator<Item = String> {
-        read.and_then(Self::sentences)
-            .into_iter()
-            .flatten()
-            .map(str::to_owned)
-            .chain(more)
-    }
-
     /// The service's sentences, in order, without blanks or repetitions.
     pub fn sentences(&self) -> Option<Vec<&str>> {
         self.said.as_deref().map(super::asides::once)

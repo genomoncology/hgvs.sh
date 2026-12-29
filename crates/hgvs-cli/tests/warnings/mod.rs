@@ -11,6 +11,8 @@ static RECORDED: LazyLock<Value> = LazyLock::new(|| {
 });
 
 const TUMOR: &str = "28 of 44 submissions: somatic, not inherited";
+/// The same where the ClinVar record isn't named beside it.
+const OF_RECORD: &str = "ClinVar 13652: 28 of 44 submissions: somatic, not inherited";
 const NEAR: &str = "2 bases from a splice site";
 const DNA: &str = "NM_006218.4:c.3140A>G\nNM_000157.4:c.1226A>G\nNM_000116.5:c.590G>T\nNM_012203.2:c.866_867del\n";
 
@@ -145,7 +147,7 @@ fn warnings_leave_the_original_vcf_values_alone() {
         assert_eq!(few[i]["warnings"], all[i]["warnings"]);
         assert_eq!(notes[i]["warnings"], all[i]["warnings"]);
     }
-    assert_eq!(all[0]["warnings"], TUMOR);
+    assert_eq!(all[0]["warnings"], OF_RECORD);
     assert_eq!(all[1]["warnings"], "");
     assert!(all[2]["warnings"].contains("GBA is GBA1 today."));
     assert!(all[2]["warnings"].contains(NEAR));
@@ -290,7 +292,7 @@ fn warnings_requested_by_field_are_kept_in_vcf_output() {
         ],
         vcf,
     );
-    assert_eq!(table(&only)[0]["warnings"], TUMOR);
+    assert_eq!(table(&only)[0]["warnings"], OF_RECORD);
     assert_eq!(table(&only)[0]["clinvar.status"], "");
 }
 
@@ -302,11 +304,13 @@ fn warnings_in_a_protein_table_name_the_candidate_without_picking_it() {
     );
     let rows = table(&text);
     assert!(
-        rows[0]["hgvs_note"].contains(&format!("NM_006218.4:c.3140A>G: ClinVar 13652: {TUMOR}.")),
+        rows[0]["hgvs_note"].contains(&format!("NM_006218.4:c.3140A>G: {OF_RECORD}.")),
         "{text}"
     );
     assert_eq!(text.matches(TUMOR).count(), 1);
-    assert!(rows[1]["hgvs_note"].contains(&format!("NM_000157.4:c.1226A>G: {NEAR}")));
+    assert!(rows[1]["hgvs_note"].contains(&format!(
+        "NM_000157.4:c.1226A>G and NM_000157.4:c.1226_1227inv: {NEAR}"
+    )));
     assert!(rows[2]["hgvs_note"].contains("TAZ is TAFAZZIN today"));
     for row in rows {
         assert_eq!(row["clinvar_class"], "");

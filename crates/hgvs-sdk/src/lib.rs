@@ -35,8 +35,6 @@ pub use client::{tsv, vcf_stream};
 #[cfg(feature = "excel")]
 #[doc(hidden)]
 pub use core::excel;
-#[doc(hidden)]
-pub use core::grouped;
 pub use core::vcf::Roles;
 pub use core::{
     AlleleKey, AlsoListed, Annotation, AnnotationBatchItem, AnnotationBatchResponse,
@@ -63,3 +61,5 @@ pub use core::{
     ValidationResponse, ValidationResult, WrongBases, cells, clinvar_month, excerpt, filter,
     limits, shown_path, table, vcf, wants_path,
 };
+#[doc(hidden)]
+pub use core::{Apart, Aside, Way, grouped};

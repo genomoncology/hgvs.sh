@@ -171,6 +171,9 @@ where the genome has other bases than the transcript.
 The column \code{note} of \code{hgvs_annotate()} and \code{hgvs_search()} has that
 sentence too, and the one about a name that ClinVar lists for another change. It
 is \code{NA} if there is nothing to say.
+\code{hgvs_validate()}, \code{hgvs_normalize()}, \code{hgvs_g_to_c()},
+\code{hgvs_c_to_g()} and \code{hgvs_c_to_p()} have such a \code{note} as their
+last column.
 
 \code{clinvar_status} is \code{NA} beside records and \code{"no_match"} if ClinVar
 has nothing on the change. ClinVar has some changes only in another record, which

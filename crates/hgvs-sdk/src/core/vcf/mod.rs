@@ -68,7 +68,7 @@ pub use people_fault::{Child, PeopleFault, Statement};
 pub use question::Question;
 pub use record::{Record, RecordPart};
 pub use reply::{NearMiss, OtherRecord};
-pub(super) use reply::{inherited, inherited_stars};
+pub(super) use reply::{inherited, inherited_stars, tumor};
 pub(super) use row::changed_bases;
 pub use row::{Lookup, Row, Sample, on_build};
 use samples::listed;

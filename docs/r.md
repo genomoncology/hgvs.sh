@@ -267,6 +267,8 @@ A `clinvar` table has the list columns `conditions` and `submissions` only when 
 
 A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `attr(result$clinvar[[1]], "at_place")`. Its `message` explains, `address` opens the genomic place and `hgvs_c` names the change there when known. Older services omit this field.
 
+**`note` is where to look first.** It begins with what contradicts your question. For `BRAF V600E rs121913529` it says that ClinVar lists that number for other changes. When several changes share an rs number, each row of `hgvs_search()` has the note about its own classification, such as “1 of 1 submissions: somatic, not inherited”. `hgvs_validate()`, `hgvs_normalize()`, `hgvs_g_to_c()`, `hgvs_c_to_g()` and `hgvs_c_to_p()` have the column too, as their last one. `hgvs_flatten(rows = "transcript")` puts a note on one transcript into the row of that transcript.
+
 **ClinVar lists some names for another change** than the one that the name means. *COL18A1* `NM_001379500.1:c.2832A>C` is one. `note` then says so, with the number and the address of the other record, also in a table from `hgvs_flatten()`. Read it before the classification: whoever typed that name may mean the other change. The table in `clinvar` has the attribute `listed_by_name`, with a row for each such record: `variant_id`, `name`, `change`, `place` and `bases`. A row with a `place` says why nobody can tell whether it's another change.
 
 A tumor tier has `kind` set to `somatic_clinical_impact`. A submission can have `somatic` in `origins` even when its classification is `germline`.
