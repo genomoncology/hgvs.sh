@@ -322,6 +322,20 @@ record!(annotation_result_to_py, AnnotationResult, py, module, v,
     "summary" => v.summary.map(|x| list_to_py(py, module, x, summary_line_to_py)).transpose()?,
 );
 
+record!(numbered_variant_to_py, NumberedVariant, py, module, v,
+    v.variant_id.get(),
+    v.gene,
+    v.hgvs_g,
+    v.address,
+    v.address_on_y,
+    v.hgvs_g_on_y,
+    v.hgvs_c,
+    v.hgvs_p,
+    v.clinvar_name,
+    v.only_on,
+    v.clinvar.map(|x| clin_var_to_py(py, module, x)).transpose()?,
+);
+
 record!(dna_change_to_py, DnaChange, py, module, v,
     v.bases_changed,
     v.transcript,
@@ -428,4 +442,7 @@ record!(search_result_to_py, SearchResult, py, module, v,
     "address" => v.address,
     "gene_today" => v.gene_today,
     "answer" => v.answer.map(|x| stands_out_to_py(py, module, *x)).transpose()?,
+    "combinations" => v.combinations.map(Vec::from),
+    "number" => v.number.map(String::from),
+    "variants" => v.variants.map(Vec::from).map(|x| list_to_py(py, module, x, numbered_variant_to_py)).transpose()?,
 );

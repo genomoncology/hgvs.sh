@@ -644,7 +644,10 @@ impl VcfView {
 
     /// How far the reading is, and how many lines the table has so far.
     pub fn progress(&self) -> super::VcfProgress {
-        self.reader.progress()
+        let mut progress = self.reader.progress();
+        // Include failures of the charts and the rows on screen, even with no filter.
+        progress.failed = self.reader.session.failed_lookups().len();
+        progress
     }
 
     /// The lines of the file that couldn't be read as a variant.

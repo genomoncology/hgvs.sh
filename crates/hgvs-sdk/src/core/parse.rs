@@ -143,8 +143,8 @@ impl ParseResult {
 }
 
 impl ParseBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
-    pub fn matches(&self, inputs: &[String]) -> bool {
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String]) -> bool {
         self.check_rows(inputs, check_parse_row)
     }
 }

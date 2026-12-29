@@ -148,7 +148,7 @@ variants that ClinVar lists under the same name. \code{kind} is \code{"changes"}
 (for an \code{X} that can mean a stop or any change, with \code{means}, or for a
 number that isn't today's, where \code{means} is \code{"another_count"},
 \code{read_as_name} holds today's name and \code{note} says how it counts),
-\code{"variant"} for one variant, or \code{"unknown"} for an answer that is newer
+\code{"number"} for several changes under one number, each with its own ClinVar record, \code{"variant"} for one variant, or \code{"unknown"} for an answer that is newer
 than this package, with its fields as JSON in \code{more}. The \code{read_as_}
 columns say how a name was read. \code{read_as_protein_agrees_on} names a
 transcript on which the protein change agrees, if the gene's default one has

@@ -8,22 +8,6 @@
     "value": "chr1|100|A|G"
   },
   {
-    "name": "wrong_input_batch_ok_row",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0, "input"],
-    "value": "chr1|100|A|G"
-  },
-  {
-    "name": "wrong_input_batch_error_row",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "chr1|100|A|G"
-  },
-  {
     "name": "missing_names_release_single",
     "fixture": "names-only.json",
     "request": {"variant": "chr7|140753336|A|T", "fields": ["names"]},
@@ -282,14 +266,6 @@
     "value": 9007199254740992
   },
   {
-    "name": "unsafe_int_error_details",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 1, "error", "details"],
-    "value": {"pos": 9007199254740992}
-  },
-  {
     "name": "protein_refused_missing_error",
     "fixture": "protein-refused.json",
     "request": {"variant": "NC_000009.12:g.133257521T>C", "fields": ["names"]},
@@ -329,15 +305,6 @@
     "op": "set",
     "path": ["names", 1, "canonical"],
     "value": true
-  },
-  {
-    "name": "transcripts_batch_wrong_error_input",
-    "operation": "transcripts",
-    "fixture": "transcripts/mixed-batch.json",
-    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NC_000001.11:g.1A>G"
   },
   {
     "name": "g_to_c_wrong_input",
@@ -399,15 +366,6 @@
     "path": ["location", "total"]
   },
   {
-    "name": "g_to_c_batch_wrong_error_input",
-    "operation": "g-to-c",
-    "fixture": "map/to-transcript-batch.json",
-    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NC_000001.11:g.1A>G"
-  },
-  {
     "name": "c_to_g_missing_names_release",
     "operation": "c-to-g",
     "fixture": "map/to-genome.json",
@@ -441,15 +399,6 @@
     "op": "set",
     "path": ["allele_key", "pos"],
     "value": 9007199254740992
-  },
-  {
-    "name": "c_to_g_batch_wrong_error_input",
-    "operation": "c-to-g",
-    "fixture": "map/to-genome-batch.json",
-    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NM_000000.1:c.2A>T"
   },
   {
     "name": "c_to_p_missing_names_release",
@@ -495,15 +444,6 @@
     "value": 19
   },
   {
-    "name": "c_to_p_batch_wrong_error_input",
-    "operation": "c-to-p",
-    "fixture": "map/protein-batch.json",
-    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NM_004333.6:c.1A>T"
-  },
-  {
     "name": "normalize_wrong_assembly",
     "operation": "normalize",
     "fixture": "normalize/shift-3prime.json",
@@ -522,15 +462,6 @@
     "value": 9007199254740992
   },
   {
-    "name": "normalize_batch_wrong_error_input",
-    "operation": "normalize",
-    "fixture": "normalize/mixed-batch.json",
-    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NC_000001.11:g.1A>G"
-  },
-  {
     "name": "validate_batch_wrong_assembly",
     "operation": "validate",
     "fixture": "validate/mixed-batch.json",
@@ -540,15 +471,6 @@
     "value": "GRCh37"
   },
   {
-    "name": "validate_batch_wrong_error_input",
-    "operation": "validate",
-    "fixture": "validate/mixed-batch.json",
-    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "NC_000001.11:g.1A>G"
-  },
-  {
     "name": "parse_empty_hgvs",
     "operation": "parse",
     "fixture": "parse/genomic.json",
@@ -556,15 +478,6 @@
     "op": "set",
     "path": ["hgvs"],
     "value": ""
-  },
-  {
-    "name": "parse_batch_wrong_error_input",
-    "operation": "parse",
-    "fixture": "parse/mixed-batch.json",
-    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
-    "op": "set",
-    "path": ["results", 1, "input"],
-    "value": "bad"
   },
   {
     "name": "info_ranking_without_catalogs",
@@ -750,67 +663,6 @@
     "op": "set",
     "path": ["error"],
     "value": {"code": "invalid_input", "message": "Both an answer and an error."}
-  },
-  {
-    "name": "ok_row_with_error",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0, "error"],
-    "value": {"code": "invalid_input", "message": "Both an answer and an error."}
-  },
-  {
-    "name": "error_row_without_error",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "delete",
-    "path": ["results", 1, "error"]
-  },
-  {
-    "name": "row_missing_hgvs_g",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "delete",
-    "path": ["results", 0, "hgvs_g"]
-  },
-  {
-    "name": "row_missing_status",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "delete",
-    "path": ["results", 0, "status"]
-  },
-  {
-    "name": "row_status_number",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0, "status"],
-    "value": 0
-  },
-  {
-    "name": "row_strand_number",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0, "names", 0, "strand"],
-    "value": 1
-  },
-  {
-    "name": "unfamiliar_row_without_input",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0],
-    "value": {"status": "deferred"}
-  },
-  {
-    "name": "unfamiliar_row_for_another_input",
-    "fixture": "mixed-batch.json",
-    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
-    "op": "set",
-    "path": ["results", 0],
-    "value": {"status": "deferred", "input": "chr1|100|A|G"}
   },
   {
     "name": "clinvar_records_and_no_match",

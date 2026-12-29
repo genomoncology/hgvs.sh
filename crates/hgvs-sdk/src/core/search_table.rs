@@ -319,6 +319,22 @@ impl Candidates<'_> {
     }
 }
 
+impl super::NumberedVariant {
+    /// Qualifications of this change, including a name or build supplied only by ClinVar.
+    pub fn notes(&self) -> Vec<String> {
+        let mut notes = Vec::new();
+        if let Some(build) = &self.only_on {
+            notes.push(format!("Only on {}.", cells::sanitize(build)));
+        }
+        if let Some(name) = &self.clinvar_name
+            && Some(name) != self.hgvs_c.as_ref()
+        {
+            notes.push(format!("ClinVar lists {}.", cells::sanitize(name)));
+        }
+        notes
+    }
+}
+
 impl SearchResult {
     /// The candidates of each meaning. A name with one meaning has one entry.
     pub fn meanings(&self) -> Vec<Candidates<'_>> {
@@ -398,6 +414,35 @@ impl SearchResult {
                     lines.collect()
                 }
             }
+            SearchKind::Number => self
+                .variants
+                .as_deref()
+                .unwrap_or_default()
+                .iter()
+                .map(|variant| {
+                    let mut line = Line(vec![
+                        (
+                            "read_as.name",
+                            self.number.as_deref().unwrap_or_default().to_owned(),
+                        ),
+                        ("gene", variant.gene.clone().unwrap_or_default()),
+                        ("hgvs_c", variant.hgvs_c.clone().unwrap_or_default()),
+                        ("hgvs_p", variant.hgvs_p.clone().unwrap_or_default()),
+                        ("hgvs_g", variant.hgvs_g.clone().unwrap_or_default()),
+                        (
+                            "hgvs_g_on_y",
+                            variant.hgvs_g_on_y.clone().unwrap_or_default(),
+                        ),
+                        ("note", variant.notes().join(" ")),
+                    ]);
+                    if !matches!(variant.clinvar, Some(ClinVar::Records { .. })) {
+                        line.0
+                            .push(("clinvar.records.variant_id", variant.variant_id.to_string()));
+                    }
+                    line.clinvar(variant.clinvar.as_ref());
+                    line
+                })
+                .collect(),
             SearchKind::Unknown => vec![Line(vec![
                 ("gene", self.gene.clone().unwrap_or_default()),
                 ("more", self.more_text()),

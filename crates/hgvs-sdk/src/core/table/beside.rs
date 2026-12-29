@@ -119,11 +119,7 @@ fn edit(change: &str) -> Option<(char, Edit)> {
 
 /// An accession without its version.
 fn base(name: &str) -> &str {
-    // Compare transcript changes on the inner accession of NC_...(NM_...).
-    let name = name
-        .strip_suffix(')')
-        .and_then(|s| s.split_once('('))
-        .map_or(name, |(_, inner)| inner);
+    let name = crate::core::transcripts::transcript(name).unwrap_or(name);
     name.split('.').next().unwrap_or_default()
 }
 
@@ -1036,5 +1032,13 @@ impl Others {
             }
         }
         (open, None)
+    }
+}
+
+#[test]
+fn qualified_accession_for_comparison() {
+    for name in ["NM_004333.6(BRAF.1)", "NC_000007.14(NM_004333.6)"] {
+        assert_eq!(base(name), "NM_004333");
+        assert!(super::questions::is_transcript(name));
     }
 }

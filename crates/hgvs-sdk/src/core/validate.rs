@@ -270,9 +270,13 @@ fn check_validation_row(row: &ValidationResult, check_ref: bool) -> bool {
     }
     match (row.syntax_ok, check_ref, row.reference_ok) {
         (true, true, ReferenceCheck::Checked(true)) | (true, false, ReferenceCheck::Unchecked) => {
-            row.valid && no_bases
+            row.valid && no_bases && row.input.split_once(':').is_none_or(|(name, change)| {
+                !(change.starts_with("c.") || change.starts_with("n."))
+                    || super::transcripts::transcript(name).is_some()
+            })
         }
-        (false, _, ReferenceCheck::Unchecked) => {
+        // A syntactically sound name can still be refused before comparing bases.
+        (false, _, ReferenceCheck::Unchecked) | (true, true, ReferenceCheck::Unchecked) => {
             !row.valid
                 && no_bases
                 && row.issues.iter().all(|issue| {
@@ -303,8 +307,8 @@ impl ValidationResult {
 }
 
 impl ValidationBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
-    pub fn matches(&self, inputs: &[String], assembly: &str, check_ref: bool) -> bool {
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String], assembly: &str, check_ref: bool) -> bool {
         self.assembly == assembly
             && self.check_rows(inputs, |row| check_validation_row(row, check_ref))
     }

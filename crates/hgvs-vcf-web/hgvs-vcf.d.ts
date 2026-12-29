@@ -523,6 +523,8 @@ export interface MyNote {
 }
 
 export interface Choices {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   /** Why no counts are available for this question. */
   omitted?: string;
   /** `file` if no condition is on another field, so that the counts are about all variants. */
@@ -572,6 +574,8 @@ export interface Choices {
 /** What one filter finds, as the command counts it. The numbers are final. A row can have several
  *  variants. */
 export interface Count {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   /** Variants that match, as `Progress.results`. */
   results: number;
   /** Variants that nobody can judge, as `Progress.unknown` without `keepUnknown`. */
@@ -648,6 +652,8 @@ export interface QuestionCounts {
 
 /** Family circle counts. */
 export interface FamilyCounts {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
   whole: Bucket;
   parts: Slice<FamilyPart>[];
@@ -660,6 +666,8 @@ export interface FamilyCounts {
 
 /** Tumor and normal circle counts. */
 export interface TumorNormalCounts {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   /** Every variant within `within` (`parts`, `unsettled`, and `none` together) with its exact filter line. */
   whole: Bucket;
   parts: Slice<TumorNormalPart>[];
@@ -672,6 +680,8 @@ export interface TumorNormalCounts {
 
 /** Share-of-reads chart bars. */
 export interface ShareBars {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   sample?: string;
   /** Variants carried by `sample` within `within` (the population shared with `EffectBars`), with their exact filter line. */
   total: Bucket;
@@ -680,6 +690,8 @@ export interface ShareBars {
 }
 
 export interface EffectBars {
+  /** Failed lookups for this result, omitted when zero. */
+  failed?: number;
   sample?: string;
   /** Variants carried by `sample` within `within` (the population shared with `ShareBars`), with their exact filter line. */
   total: Bucket;

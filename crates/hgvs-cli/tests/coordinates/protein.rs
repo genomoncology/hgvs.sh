@@ -122,7 +122,7 @@ fn unknown_absent_and_refused() {
 }
 
 #[test]
-fn mixed_batch_does_not_emit_an_inconsistent_chunk() {
+fn mixed_batch_refuses_only_the_inconsistent_prediction() {
     let inputs = [C, UNKNOWN, WRONG, ABSENT, C];
     let request = json!({"variants":inputs,"three_letter":true,"predicted":true});
     let result: Value = serde_json::from_str(KNOWN).unwrap();
@@ -152,7 +152,8 @@ fn mixed_batch_does_not_emit_an_inconsistent_chunk() {
     rows[4]["protein"]["prediction"] = json!(0);
     let out = call("c-to-p", &inputs, 200, &crate::chunk(&rows), request).unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "partial chunk escaped");
+    rows[4] = crate::damaged(C);
+    crate::assert_rows(&out, &rows);
 }
 
 #[test]

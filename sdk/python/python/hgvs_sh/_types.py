@@ -19,7 +19,7 @@ Shift = Literal["3prime", "5prime"]
 GnomadStatus = Literal["seen", "zero", "not_seen", "not_covered"]
 Strand = Literal["+", "-"]
 TranscriptsMode = Literal["canonical", "all"]
-SearchKind = Literal["changes", "readings", "variant", "unknown"]
+SearchKind = Literal["changes", "readings", "variant", "number", "unknown"]
 ParChromosome = Literal["X", "Y"]
 
 
@@ -1028,6 +1028,23 @@ def _plain(value: Any) -> Any:
 
 
 @dataclass(frozen=True)
+class NumberedVariant(_Part):
+    """One change under a shared number. Only another build has it when only_on is set."""
+
+    variant_id: int
+    gene: str | None = None
+    hgvs_g: str | None = None
+    address: str | None = None
+    address_on_y: str | None = None
+    hgvs_g_on_y: str | None = None
+    hgvs_c: str | None = None
+    hgvs_p: str | None = None
+    clinvar_name: str | None = None
+    only_on: str | None = None
+    clinvar: ClinVar | None = None
+
+
+@dataclass(frozen=True)
 class DnaChange(_Part):
     """One DNA change that gives the protein change.
 
@@ -1180,7 +1197,9 @@ class SearchResult(_Part):
 
     ``kind`` says which fields to read: ``changes`` lists the DNA changes that give a protein
     change, ``readings`` lists several meanings with their own changes, and ``variant`` is the
-    one variant in ``hgvs_g``, ``names`` and ``clinvar``, with ``read_as`` beside it. An answer
+    one variant in ``hgvs_g``, ``names`` and ``clinvar``, with ``read_as`` beside it. For
+    ``number``, ``variants`` lists all changes under that number and ``combinations``
+    holds the IDs of combination records that also have it. An answer
     that is newer than this client is ``unknown``, and all its fields are in ``more``. In the
     other kinds, ``more`` has the fields that are newer. If one change stands out among
     ``changes`` or ``readings``, ``answer`` gives its address and the service's reason.
@@ -1207,6 +1226,9 @@ class SearchResult(_Part):
     address: str | None = None
     gene_today: str | None = None
     answer: StandsOut | None = None
+    combinations: list[int] | None = None
+    number: str | None = None
+    variants: list[NumberedVariant] | None = None
 
     @property
     def ok(self) -> Literal[True]:
@@ -1222,6 +1244,8 @@ class SearchResult(_Part):
             return "readings"
         if self.changes is not None:
             return "changes"
+        if self.variants is not None and self.number is not None:
+            return "number"
         return "unknown" if self.hgvs_g is None else "variant"
 
     def to_dict(self) -> dict[str, Any]:

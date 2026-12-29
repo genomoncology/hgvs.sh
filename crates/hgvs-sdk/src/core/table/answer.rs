@@ -944,6 +944,10 @@ fn answer(asked: &Asked, answers: &View<'_>, builds: Builds, tally: &mut Tally) 
             match result.kind() {
                 SearchKind::Variant => variant(asked, result, answers, builds),
                 SearchKind::Changes | SearchKind::Readings => protein(asked, result),
+                SearchKind::Number => Line::without(Note::doubt(
+                    Reason::NotCompared,
+                    "Several changes have this number. Check which change was meant.",
+                )),
                 SearchKind::Unknown => Line::refused(
                     Reason::NewerService,
                     "This kind of answer is newer than this program.",

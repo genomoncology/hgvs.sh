@@ -52,7 +52,7 @@ impl Client {
             &self.info_endpoint,
             None,
             INFO_RESPONSE_LIMIT,
-            |_: &Reported| true,
+            |_: &mut Reported| true,
         );
         if self.is_cancelled() {
             return;

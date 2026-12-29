@@ -164,9 +164,8 @@ impl On {
 
 /// Whether the service can look a transcript up by this name.
 pub(super) fn is_transcript(name: &str) -> bool {
-    let name = match name.strip_suffix(')').and_then(|s| s.split_once('(')) {
-        Some((outer, inner)) if is_chromosome(outer) => inner,
-        _ => name,
+    let Some(name) = crate::core::transcripts::transcript(name) else {
+        return false;
     };
     ["NM_", "NR_", "XM_", "XR_"]
         .iter()

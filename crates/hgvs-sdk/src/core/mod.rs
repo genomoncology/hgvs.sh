@@ -230,28 +230,32 @@ macro_rules! flat_result_and_batch {
         impl $batch {
             // Each ok row is checked as the single reply it stands for.
             fn check_rows(
-                &self,
+                &mut self,
                 inputs: &[String],
                 mut check_ok: impl FnMut(&$res) -> bool,
             ) -> bool {
-                self.results.len() == inputs.len()
-                    && self
-                        .results
-                        .iter()
-                        .zip(inputs)
-                        .all(|(item, expected)| match item {
-                            $item::Ok { $( $row_field, )+ .. } => {
-                                let row = $res {
-                                    $( $env_field: self.$env_field.clone(), )*
-                                    $( $row_field: $row_field.clone(), )+
-                                    more: super::Map::new(),
-                                };
-                                row.input == *expected && check_ok(&row)
-                            }
-                            $item::Error { input, error, .. } => {
-                                input == expected && super::annotate::valid_problem(error)
-                            }
-                        })
+                if self.results.len() != inputs.len() {
+                    return false;
+                }
+                for (item, expected) in self.results.iter_mut().zip(inputs) {
+                    let valid = match item {
+                        $item::Ok { $( $row_field, )+ .. } => {
+                            let row = $res {
+                                $( $env_field: self.$env_field.clone(), )*
+                                $( $row_field: $row_field.clone(), )+
+                                more: super::Map::new(),
+                            };
+                            row.input == *expected && check_ok(&row)
+                        }
+                        $item::Error { input, error, .. } => {
+                            input == expected && super::annotate::valid_problem(error)
+                        }
+                    };
+                    if !valid {
+                        *item = super::Row::unreadable(expected.clone(), super::unreadable_answer());
+                    }
+                }
+                true
             }
 
             /// Expand this validated chunk into uniform `BatchItem` entries.
@@ -353,9 +357,9 @@ pub use validate::{
 };
 pub(crate) mod search;
 pub use search::{
-    AlsoListed, CanonicalHas, DnaChange, OlderCount, OtherPlace, OtherPlaces, ReadAs, Reading,
-    SearchBatchItem, SearchBatchRequest, SearchBatchResponse, SearchKind, SearchRequest,
-    SearchResponse, SearchResult, StandsOut,
+    AlsoListed, CanonicalHas, DnaChange, NumberedVariant, OlderCount, OtherPlace, OtherPlaces,
+    ReadAs, Reading, SearchBatchItem, SearchBatchRequest, SearchBatchResponse, SearchKind,
+    SearchRequest, SearchResponse, SearchResult, StandsOut,
 };
 mod search_table;
 pub use search_table::Candidates;
@@ -370,6 +374,25 @@ use serde::{
     de::{self, DeserializeOwned, IgnoredAny},
 };
 use serde_json::{Map, Value, value::RawValue};
+
+pub(crate) fn decode<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    let mut decoder = serde_json::Deserializer::from_slice(bytes);
+    let reply = object(&mut decoder)?;
+    decoder.end()?;
+    Ok(reply)
+}
+
+// An answer never carries an error beside it, so `error` isn't a field to ignore.
+pub(crate) fn decode_answer<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    #[derive(Deserialize)]
+    struct Head {
+        error: Option<IgnoredAny>,
+    }
+    if decode::<Head>(bytes)?.error.is_some() {
+        return Err(de::Error::custom("an answer carries an error"));
+    }
+    decode(bytes)
+}
 
 // Missing fields are omitted. Explicit null would lose information on re-encoding.
 pub(crate) fn optional<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
@@ -450,15 +473,18 @@ pub(crate) trait Row: DeserializeOwned {
     }
 }
 
-// An unfamiliar value fails only the row it is in. Any other fault fails the whole reply.
-pub(crate) fn rows<'de, T: Row, D: Deserializer<'de>>(decoder: D) -> Result<Vec<T>, D::Error> {
-    Vec::<Box<RawValue>>::deserialize(decoder)?
-        .iter()
-        .map(|json| row(json.get()).map_err(de::Error::custom))
-        .collect()
+fn unreadable_answer() -> Problem {
+    ErrorEnvelope::new("invalid_response", &unfamiliar("answer", "")).error
 }
 
-fn row<T: Row>(json: &str) -> serde_json::Result<T> {
+// Decode separately so even a row of the wrong JSON type occupies its original position.
+// The request check supplies the input if the echo is missing or wrong.
+pub(crate) fn rows<'de, T: Row, D: Deserializer<'de>>(decoder: D) -> Result<Vec<T>, D::Error> {
+    let raw = Vec::<Box<RawValue>>::deserialize(decoder)?;
+    Ok(raw.iter().map(|json| row(json.get())).collect())
+}
+
+fn row<T: Row>(json: &str) -> T {
     #[derive(Deserialize)]
     struct Head {
         input: String,
@@ -466,20 +492,21 @@ fn row<T: Row>(json: &str) -> serde_json::Result<T> {
         error: Option<IgnoredAny>,
     }
 
-    let head: Head = object(&mut serde_json::Deserializer::from_str(json))?;
-    let message = match head.status.as_str() {
-        // The status says which shape the row has. An answer never carries an error.
-        "ok" if head.error.is_some() => {
-            return Err(de::Error::custom("an ok row carries an error"));
-        }
-        "ok" | "error" => match T::read(json) {
-            Ok(row) => return Ok(row),
-            Err(error) => unfamiliar_message(&error).ok_or(error)?,
-        },
-        other => unfamiliar("status", other),
+    let Ok(head) = object::<Head, _>(&mut serde_json::Deserializer::from_str(json)) else {
+        return T::unreadable(String::new(), unreadable_answer());
     };
-    let ErrorEnvelope { error, .. } = ErrorEnvelope::new("invalid_response", &message);
-    Ok(T::unreadable(head.input, error))
+    let message = match head.status.as_str() {
+        "ok" if head.error.is_some() => None,
+        "ok" | "error" => match T::read(json) {
+            Ok(row) => return row,
+            Err(error) => unfamiliar_message(&error),
+        },
+        other => Some(unfamiliar("status", other)),
+    };
+    let error = message.map_or_else(unreadable_answer, |text| {
+        ErrorEnvelope::new("invalid_response", &text).error
+    });
+    T::unreadable(head.input, error)
 }
 
 /// Marker for a successfully completed lookup.
@@ -644,7 +671,7 @@ parts! {
     GeneReason; GeneStatement; GeneTranscript; GeneUse; GnomadGroup; ListedByName; NameLocation;
     NameNote; ParseResult; Problem; ProjectedProtein; SameNumber; SomaticOnly; ServiceLimits; StandsOut; OtherPlace;
 
-    AlsoListed clinvar; OlderCount clinvar; DnaChange clinvar error; GeneVariant name clinvar;
+    AlsoListed clinvar; OlderCount clinvar; DnaChange clinvar error; NumberedVariant clinvar; GeneVariant name clinvar;
     ClinVarClassification statements; ClinVarSubmission classifications; OnlyTogether combinations;
     ClinVarRecord classifications conditions submissions somatic_only; ClinVarCombination with;
     GeneClassification statements; GeneRecord classifications somatic_only listed_by_name; GeneCount uses; GeneGroup counts top;
@@ -656,6 +683,6 @@ parts! {
     AnnotationResult summary nothing_found not_held names clinvar gnomad same_number_on_other_build read_as;
     NormalizeResult allele_key read_as; CToGResult allele_key read_as;
     Reading canonical_has older_count also_listed changes;
-    SearchResult answer canonical_has older_count also_listed changes readings read_as names clinvar
+    SearchResult variants answer canonical_has older_count also_listed changes readings read_as names clinvar
         same_number_on_other_build;
 }

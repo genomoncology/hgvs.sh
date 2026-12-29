@@ -78,6 +78,8 @@ class RTestLoopbackServer:
             elif name == "noGnomad":
                 q = load_conformance("files/questions.json")[name]
                 self.file_handler = lambda call: ScriptedReply(q["status"], q["reply"])
+            elif name == "damaged":
+                self.file_handler = _PY_SERVER.replies(_PY_SERVER.FILES / "states.json", damaged=True)
             elif name == "outage":
                 q = load_conformance("files/questions.json")["outage"]
                 answer = _PY_SERVER.replies(_PY_SERVER.FILES / q["file"].replace(".vcf", ".json"))

@@ -59,7 +59,7 @@ impl Client {
         gene: &str,
         rest: &str,
         assembly: &str,
-        valid: impl FnOnce(&T) -> bool,
+        valid: impl FnOnce(&mut T) -> bool,
     ) -> Result<T, Failure> {
         let gene = encoded(gene)?;
         let endpoint: Uri = format!("{}{gene}{rest}?assembly={assembly}", self.gene_endpoint)
@@ -76,7 +76,7 @@ impl Client {
         let request = request.into();
         let name = check_name(&request.gene)?;
         let assembly = self.resolve_assembly(request.assembly.as_deref())?;
-        let valid = |answer: &GeneResponse| answer.matches(assembly);
+        let valid = |answer: &mut GeneResponse| answer.matches(assembly);
         let mut answer = self
             .get_gene(name, "", assembly, valid)
             .map_err(explain_missing)?;
@@ -128,7 +128,7 @@ impl Client {
 fn fetch_page(client: &Client, gene: &Gene, number: &str) -> Result<GenePage, Failure> {
     let page = number.parse().unwrap_or_default();
     let rest = format!("/variants/{number}");
-    let valid = |answer: &GenePage| answer.matches(&gene.assembly, page);
+    let valid = |answer: &mut GenePage| answer.matches(&gene.assembly, page);
     client.get_gene(&gene.gene, &rest, &gene.assembly, valid)
 }
 

@@ -208,7 +208,8 @@ impl Row for SearchResult {
             .read_as
             .as_ref()
             .and_then(|read| read.also_listed.as_deref());
-        let is_said = self.clinvar.is_some()
+        let is_said = self.variants.is_some()
+            || self.clinvar.is_some()
             || of_read.is_some_and(has_some)
             || self.meanings().iter().any(|meaning| {
                 has_some(meaning.also_listed)
@@ -257,6 +258,32 @@ impl Row for SearchResult {
                     Some(record) => record.text("search", out),
                     None => Ok(()),
                 }
+            }
+            SearchKind::Number => {
+                for variant in self.variants.as_deref().unwrap_or_default() {
+                    write!(out, "{input}")?;
+                    for text in [
+                        &variant.gene,
+                        &variant.hgvs_c,
+                        &variant.hgvs_p,
+                        &variant.hgvs_g,
+                        &variant.hgvs_g_on_y,
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        write!(out, "\t{}", escaped(text))?;
+                    }
+                    for note in variant.notes() {
+                        write!(out, "\t{}", escaped(&note))?;
+                    }
+                    if !matches!(variant.clinvar, Some(ClinVar::Records { .. })) {
+                        write!(out, "\tClinVar {}", variant.variant_id)?;
+                    }
+                    write_clinvar(variant.clinvar.as_ref(), out)?;
+                    writeln!(out)?;
+                }
+                Ok(())
             }
             SearchKind::Unknown => writeln!(
                 out,

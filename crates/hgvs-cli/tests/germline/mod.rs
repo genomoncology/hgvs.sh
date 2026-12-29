@@ -230,7 +230,7 @@ fn raw_sdk_rejects_invalid_fields_before_sending_any_input() {
 }
 
 #[test]
-fn withhold_a_chunk_when_the_final_hit_lacks_requested_classifications() {
+fn refuse_only_the_hit_lacking_requested_classifications() {
     let body = json!({
         "assembly": "GRCh38",
         "releases": {"clinvar": "example"},
@@ -244,5 +244,5 @@ fn withhold_a_chunk_when_the_final_hit_lacks_requested_classifications() {
     let (out, calls) = replay(&mut cmd, 200, &body.to_string()).unwrap();
     assert_eq!(calls.len(), 1);
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "unverified chunk escaped");
+    crate::assert_rows(&out, &[crate::first_answer(&body), crate::damaged("two")]);
 }

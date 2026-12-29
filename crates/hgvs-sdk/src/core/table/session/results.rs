@@ -253,7 +253,9 @@ impl Judged {
                 )
             };
             let more = more.into_iter().map(count).filter(|(count, _)| *count > 0);
-            always.into_iter().map(count).chain(more).collect()
+            let failed = self.tallies.iter().map(|tally| tally.faults).sum::<usize>();
+            let label = if failed == 1 { "lookup failed" } else { "lookups failed" };
+            always.into_iter().map(count).chain(more).chain((failed > 0).then_some((failed, label))).collect()
         }
     }
 

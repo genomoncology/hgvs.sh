@@ -10,7 +10,7 @@ export type Strand = "+" | "-";
 export type TranscriptsMode = "canonical" | "all";
 export type ParChromosome = "X" | "Y";
 /** Which kind of answer a search gave. `unknown` is newer than this package. */
-export type SearchKind = "changes" | "readings" | "variant" | "unknown";
+export type SearchKind = "changes" | "readings" | "variant" | "number" | "unknown";
 
 /** A part of an answer. `more` has the fields that are newer than this package, as the service sent them. */
 export interface Part {
@@ -485,6 +485,22 @@ export interface AnnotationResult extends Part {
   readonly summary?: readonly SummaryLine[];
 }
 
+/** One change among several listed under the same number. */
+export interface NumberedVariant extends Part {
+  readonly variantId: number;
+  readonly gene?: string;
+  readonly hgvsG?: string;
+  readonly address?: string;
+  readonly addressOnY?: string;
+  readonly hgvsGOnY?: string;
+  readonly hgvsC?: string;
+  readonly hgvsP?: string;
+  readonly clinvarName?: string;
+  /** The other build when this one has no place for the change. */
+  readonly onlyOn?: string;
+  readonly clinvar?: ClinVar;
+}
+
 /** One DNA change that gives the protein change. */
 export interface DnaChange extends Part {
   readonly basesChanged: number;
@@ -640,7 +656,12 @@ export interface SearchResult extends Part {
   readonly address?: string;
   /** The change the service singles out among `changes` or `readings`, if any. */
   readonly answer?: StandsOut;
+  /** Records for combinations that also have the number. */
+  readonly combinations?: readonly number[];
   readonly geneToday?: string;
+  readonly number?: string;
+  /** All changes sharing `number`, in service order. */
+  readonly variants?: readonly NumberedVariant[];
 }
 
 /** How many submissions give a tumor tier for the same use. */

@@ -310,8 +310,8 @@ impl NormalizeResult {
 }
 
 impl NormalizeBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
-    pub fn matches(&self, inputs: &[String], assembly: &str, shift: Shift) -> bool {
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String], assembly: &str, shift: Shift) -> bool {
         self.assembly == assembly && self.check_rows(inputs, |row| check_normalize_row(row, shift))
     }
 }

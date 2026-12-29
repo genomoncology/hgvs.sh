@@ -140,7 +140,7 @@ impl Client {
             variant: name,
             assembly,
         };
-        let valid = |answer: &SearchResponse| answer.result.matches(name, expected);
+        let valid = |answer: &mut SearchResponse| answer.result.matches(name, expected);
         let mut answer = self
             .post(&self.search_endpoint, &wire, valid)
             .map_err(|failure| typed::refused(self.explain_missing(failure), &request.variant))?;
@@ -175,11 +175,11 @@ impl Client {
                     variants.first().map_or("", String::as_str),
                 );
                 let chunk = WireSearchBatchRequest { variants, assembly };
-                let valid = |reply: &SearchBatchResponse| reply.matches(variants, expected);
+                let valid = |reply: &mut SearchBatchResponse| reply.matches(variants, expected);
                 let reply = client
                     .post(&client.search_endpoint, &chunk, valid)
                     .map_err(|failure| client.explain_missing(failure))?;
-                let mut items = reply.into_checked_items();
+                let mut items = reply.into_items();
                 if names_build {
                     for item in &mut items {
                         if let BatchItem::Ok { result } = item {

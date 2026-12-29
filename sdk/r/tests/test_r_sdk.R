@@ -940,6 +940,33 @@ enqueue_fixtures <- function(paths) {
   control_enqueue(server_url, paste0("[", paste(replies, collapse = ","), "]"))
 }
 
+run_test("recorded_projection", function() {
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  enqueue_fixtures("map/protein-gene.json")
+  assert_eq(hgvs_c_to_p("NM_004333.6(BRAF):c.1799T>A", client = cli)$hgvs_p, "NP_004324.2:p.(Val600Glu)")
+})
+
+run_test("recorded_wrong_gene", function() {
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  enqueue_fixtures("validate/wrong-gene.json")
+  v <- hgvs_validate("NM_004333.6(TP53):c.1799T>A", client = cli)
+  assert_eq(c(v$valid, v$syntax_ok, v$reference_ok), c(FALSE, TRUE, NA))
+  assert_eq(v$issues[[1]]$code, "invalid_input")
+})
+
+run_test("recorded_number", function() {
+  cli <- hgvs_client(url = server_url)
+  on.exit(close(cli), add = TRUE)
+  enqueue_fixtures("search/number.json")
+  v <- hgvs_search("rs334", client = cli)
+  assert_eq(v$kind, c("number", "number"))
+  assert_eq(v$hgvs_c, c("NM_000518.5:c.20A>C", "NM_000518.5:c.20A>T"))
+  assert_eq(v$clinvar_variant_id, c("15175", "15333"))
+  assert_eq(v$address, c("/variant/GRCh38-11-5227002-T-G", "/variant/GRCh38-11-5227002-T-A"))
+})
+
 # The fixture sources and rules are in conformance/README.md.
 run_test("shared_mixed_batches_and_name_kinds", function() {
   cli <- hgvs_client(url = server_url)
@@ -1200,7 +1227,7 @@ enqueue_table <- function(rel, good_first = FALSE) {
     "    tx_str = '' if transcript is None else (transcript if isinstance(transcript, str) else ','.join(transcript))",
     "    flds = req.get('fields')",
     "    flds_str = '' if flds is None else ','.join(flds)",
-    "    specs.append('\\t'.join([entry['name'], operation, ';'.join(variants), tx_str, flds_str, str(entry.get('row', '')), entry.get('message', ''), '|'.join(newer(body, entry['path'], entry['value'])) if sys.argv[4] == 'TRUE' else '.']))",
+    "    specs.append('\\t'.join([entry['name'], operation, ';'.join(variants), tx_str, flds_str, str(entry.get('row', '')), entry.get('message', ''), '|'.join(newer(body, entry['path'], entry['value'])) if sys.argv[4] == 'TRUE' and 'row' not in entry else '.']))",
     "req_http = urllib.request.Request(sys.argv[2] + '/_control/enqueue', data=json.dumps(queue).encode(), method='POST', headers={'Content-Type': 'application/json'})",
     "urllib.request.urlopen(req_http).read()",
     "print('\\n'.join(specs))",

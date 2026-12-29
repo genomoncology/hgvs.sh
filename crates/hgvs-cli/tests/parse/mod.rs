@@ -104,19 +104,20 @@ fn mixed_batch() {
 #[test]
 fn reject_unverified_results() {
     let reversed = json!({"results":[row(PROTEIN),row(GENOMIC)]}).to_string();
-    for (mut cmd, body) in [(parse(&[G]), PROTEIN), (parse(&[G, P]), reversed.as_str())] {
-        let (out, _) = replay(&mut cmd, 200, body).unwrap();
-        assert_eq!(out.status.code(), Some(4));
-        assert!(out.stdout.is_empty(), "unverified result escaped");
-        assert_eq!(
-            serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],
-            "invalid_response"
-        );
-    }
+    let (out, _) = replay(&mut parse(&[G]), 200, PROTEIN).unwrap();
+    assert_eq!(out.status.code(), Some(4));
+    assert!(out.stdout.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],
+        "invalid_response"
+    );
+    let (out, _) = replay(&mut parse(&[G, P]), 200, &reversed).unwrap();
+    assert_eq!(out.status.code(), Some(4));
+    crate::assert_rows(&out, &[crate::damaged(G), crate::damaged(P)]);
 }
 
 #[test]
-fn reject_noncanonical_wire_shapes_before_emitting_any_rows() {
+fn reject_noncanonical_wire_shapes_at_their_own_level() {
     let mut status: Value = serde_json::from_str(GENOMIC).unwrap();
     status["status"] = json!({"ok":null});
     let result = row(GENOMIC);
@@ -142,6 +143,11 @@ fn reject_noncanonical_wire_shapes_before_emitting_any_rows() {
         let (out, calls) = replay(&mut cmd, 200, &body.to_string()).unwrap();
         assert_eq!(calls.len(), 1);
         assert_eq!(out.status.code(), Some(4));
+        if let Some(rows) = body.get("results") {
+            let second = if rows[1].is_array() { G } else { ZERO };
+            crate::assert_rows(&out, &[row(PROTEIN), crate::damaged(second)]);
+            continue;
+        }
         assert!(out.stdout.is_empty(), "malformed chunk escaped");
         assert_eq!(
             serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],

@@ -42,6 +42,15 @@
       "description": "ClinVar records of that variant, or an explicit no-match.",
       "$ref": "#/$defs/ClinVar"
     },
+    "combinations": {
+      "description": "ClinVar records of combinations that also have the number.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "uint64",
+        "minimum": 0
+      }
+    },
     "fits_canonical": {
       "description": "Whether the name fits on the gene's default transcript. Missing for a gene without one.",
       "type": "boolean"
@@ -82,6 +91,10 @@
       "format": "uint64",
       "minimum": 0
     },
+    "number": {
+      "description": "Number shared by several changes.",
+      "type": "string"
+    },
     "older_count": {
       "description": "What a paper with an older count may mean.",
       "type": "array",
@@ -114,6 +127,14 @@
     "status": {
       "description": "Completion marker.",
       "$ref": "#/$defs/Success"
+    },
+    "variants": {
+      "description": "Each change that ClinVar lists under this number, in service order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NumberedVariant"
+      },
+      "minItems": 2
     }
   },
   "$comment": "This schema is open: the service may add fields, so ignore any that it doesn't list. An unfamiliar value in a fixed list is an error, in its own row of a batch.",
@@ -726,6 +747,62 @@
           "type": "string",
           "const": "no_match"
         }
+      ]
+    },
+    "NumberedVariant": {
+      "description": "One change among several that ClinVar lists under a number.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Path to the change on this build.",
+          "type": "string"
+        },
+        "address_on_y": {
+          "description": "Path to its second place on Y.",
+          "type": "string"
+        },
+        "clinvar": {
+          "description": "ClinVar records of this change.",
+          "$ref": "#/$defs/ClinVar"
+        },
+        "clinvar_name": {
+          "description": "Name supplied by ClinVar.",
+          "type": "string"
+        },
+        "gene": {
+          "description": "Gene symbol.",
+          "type": "string"
+        },
+        "hgvs_c": {
+          "description": "Name on the default transcript.",
+          "type": "string"
+        },
+        "hgvs_g": {
+          "description": "Genomic name on this build.",
+          "type": "string"
+        },
+        "hgvs_g_on_y": {
+          "description": "Genomic name on Y.",
+          "type": "string"
+        },
+        "hgvs_p": {
+          "description": "Protein name.",
+          "type": "string"
+        },
+        "only_on": {
+          "description": "Other build when this one has no place for the change.",
+          "type": "string"
+        },
+        "variant_id": {
+          "description": "ClinVar record of this change.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "variant_id"
       ]
     },
     "OlderCount": {

@@ -842,6 +842,30 @@ fn add_text_column(
     }
 }
 
+fn search_paths(
+    found: &SearchResult,
+    end: usize,
+    addresses: &mut Vec<String>,
+    on_y: &mut Vec<String>,
+) {
+    for meaning in found.meanings() {
+        if meaning.changes.is_empty() && found.readings.is_some() {
+            addresses.push(String::new());
+            on_y.push(String::new());
+        }
+        for change in meaning.changes {
+            addresses.push(change.address.clone().unwrap_or_default());
+            on_y.push(change.address_on_y.clone().unwrap_or_default());
+        }
+    }
+    for variant in found.variants.as_deref().unwrap_or_default() {
+        addresses.push(variant.address.clone().unwrap_or_default());
+        on_y.push(variant.address_on_y.clone().unwrap_or_default());
+    }
+    addresses.resize(end, found.address.clone().unwrap_or_default());
+    on_y.resize(end, String::new());
+}
+
 /// A row for each candidate, so that several DNA changes for one name can't be overlooked.
 fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSexp> {
     let header = SearchResult::table_header();
@@ -860,22 +884,10 @@ fn search_rows_to_df(rows: Vec<RowOutcome<SearchResult>>) -> Result<OwnedListSex
                 let read = found.read_as.as_ref();
                 agrees_on = read.and_then(|read| read.protein_agrees_on.clone());
                 lines.extend(found.table_lines(true).into_iter().map(|line| (line, None)));
-                let count = lines.len() - known;
-                for meaning in found.meanings() {
-                    if meaning.changes.is_empty() && found.readings.is_some() {
-                        addresses.push(String::new());
-                        on_y.push(String::new());
-                    }
-                    for change in meaning.changes {
-                        addresses.push(change.address.clone().unwrap_or_default());
-                        on_y.push(change.address_on_y.clone().unwrap_or_default());
-                    }
-                }
+                search_paths(&found, lines.len(), &mut addresses, &mut on_y);
                 if let Some(answer) = found.answer {
                     answers.push((known..lines.len(), answer));
                 }
-                addresses.resize(known + count, found.address.unwrap_or_default());
-                on_y.resize(known + count, String::new());
                 Some(found.input)
             }
             RowOutcome::Refused { input, error, .. } => {

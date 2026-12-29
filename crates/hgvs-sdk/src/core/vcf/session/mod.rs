@@ -1017,7 +1017,19 @@ impl Session {
     /// Compare all replies, including those needed only for a diagram or a gene search.
     #[doc(hidden)]
     pub fn report_build(&self) -> Summary {
+        self.report_after(&BTreeSet::new())
+    }
+
+    native_only! {
+        /// Distinct failed alleles for the current question, including its charts.
+        pub(crate) fn failed_lookups(&self) -> &BTreeSet<Box<str>> {
+            &self.replies.failures
+        }
+    }
+
+    pub(crate) fn report_after(&self, failed: &BTreeSet<Box<str>>) -> Summary {
         let mut summary = Summary::default();
+        summary.faults = failed.union(&self.replies.failures).count();
         summary.count_misfits(self.replies.misfits());
         if let Some(header) = self.known_header() {
             summary.read_as(header);

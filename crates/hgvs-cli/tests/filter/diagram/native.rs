@@ -1104,3 +1104,30 @@ fn returning_to_a_discarded_release_is_a_data_change() {
         .unwrap();
     }
 }
+
+#[test]
+fn damaged_package_counts() {
+    let dir = ScratchDir::new("damaged");
+    let path = dir.0.join("file.vcf");
+    fs::write(&path, data(2)).unwrap();
+    serve(super::super::counts::damaged, |url| {
+        let file = Vcf::open(&path).unwrap().with_client(&client(url));
+        assert_eq!(file.count(Some("gene = TP53")).unwrap(), 0);
+        assert_eq!(file.progress().failed, 2);
+        let choices = json!(file.choices("gene").unwrap());
+        assert_eq!(choices["failed"], 2);
+        assert!(
+            json!(file.choices("position").unwrap())
+                .get("failed")
+                .is_none()
+        );
+        let (charts, summary) = file.diagrams(Some("gene = TP53")).unwrap();
+        assert_eq!(summary.faults(), 2);
+        for (_, _, chart) in charts {
+            assert_eq!(json!(chart.unwrap())["failed"], 2);
+        }
+        assert_eq!(file.count(Some("pass")).unwrap(), 2);
+        Ok(())
+    })
+    .unwrap();
+}

@@ -22,7 +22,7 @@ impl<T: Part> Part for Option<T> {
     }
 }
 
-impl<T: Part> Part for Box<T> {
+impl<T: Part + ?Sized> Part for Box<T> {
     fn rest(&self) -> Option<Value> {
         T::rest(self)
     }
@@ -41,6 +41,16 @@ fn collect_vec(all: Vec<Option<Value>>) -> Option<Value> {
 }
 
 impl<T: Part> Part for Vec<T> {
+    fn rest(&self) -> Option<Value> {
+        self.as_slice().rest()
+    }
+
+    fn take_rest(&mut self) -> Option<Value> {
+        self.as_mut_slice().take_rest()
+    }
+}
+
+impl<T: Part> Part for [T] {
     fn rest(&self) -> Option<Value> {
         collect_vec(self.iter().map(T::rest).collect())
     }

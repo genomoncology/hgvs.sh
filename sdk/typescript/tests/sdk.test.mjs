@@ -1974,7 +1974,7 @@ function goodAndChanged(table) {
     { status: 200, body: loadConformance(entry.fixture) },
     {
       status: 200,
-      body: applyMutation(loadConformance(entry.fixture), "set", entry.path, entry.value),
+      body: applyMutation(loadConformance(entry.fixture), entry.op ?? "set", entry.path, entry.value),
     },
   ]);
 }

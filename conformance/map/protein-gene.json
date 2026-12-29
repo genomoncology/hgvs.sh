@@ -1,0 +1,23 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "input": "NM_004333.6(BRAF):c.1799T>A",
+  "status": "ok",
+  "codon": 600,
+  "consequence": "missense",
+  "location": {
+    "number": 15,
+    "region": "exon",
+    "total": 18
+  },
+  "protein": {
+    "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+    "prediction": "known"
+  },
+  "so_terms": [
+    "SO:0001583"
+  ],
+  "transcript": "NM_004333.6"
+}

@@ -23,6 +23,23 @@ wire_enum! {
     }
 }
 
+/// In NC_...(NM_...) the transcript is inside. In NM_...(gene) it is outside,
+/// even if the gene itself ends in a dot and digits.
+pub(super) fn transcript(name: &str) -> Option<&str> {
+    let Some((outer, rest)) = name.split_once('(') else {
+        return (!name.contains(')')).then_some(name);
+    };
+    let inner = rest.strip_suffix(')')?;
+    if inner.trim().is_empty() || inner.contains(['(', ')']) || outer.is_empty() {
+        return None;
+    }
+    if outer.starts_with("NC_") || outer.starts_with("NG_") || outer.starts_with("chr") {
+        Some(inner)
+    } else {
+        Some(outer)
+    }
+}
+
 pub(super) fn versioned(accession: &str) -> bool {
     accession.split_once('.').is_some_and(|(name, version)| {
         !name.is_empty()

@@ -1835,7 +1835,7 @@ def _ask(client: Any, entry: dict[str, Any]) -> Any:
 def _good_and_changed(entry: dict[str, Any]) -> list[ScriptedReply]:
     good = load_conformance(entry["fixture"])
     changed = _apply_mutation(
-        load_conformance(entry["fixture"]), "set", entry["path"], entry["value"]
+        load_conformance(entry["fixture"]), entry.get("op", "set"), entry["path"], entry.get("value")
     )
     return [ScriptedReply(200, good), ScriptedReply(200, changed)]
 

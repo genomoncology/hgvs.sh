@@ -136,7 +136,9 @@ fn duplicate_around_refusal() {
     )
     .unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "unverified row was emitted");
+    rows[0] = crate::damaged(inputs[0]);
+    rows[2] = crate::damaged(inputs[2]);
+    crate::assert_rows(&out, &rows);
 }
 
 #[test]
@@ -195,7 +197,7 @@ fn reject_inconsistent_keys_before_emitting_a_chunk() {
             replay(&mut normalize(&[START, START]), 200, &reply.to_string()).unwrap();
         assert_eq!(calls.len(), 1);
         assert_eq!(out.status.code(), Some(4), "{kind}");
-        assert!(out.stdout.is_empty(), "unverified key escaped");
+        crate::assert_rows(&out, &[good.clone(), crate::damaged(START)]);
     }
 }
 
@@ -266,6 +268,6 @@ fn buffered_batch_requires_literal_tags_and_named_keys() {
         let reply = super::chunk(&[good.clone(), bad]);
         let (out, _) = replay(&mut normalize(&[START, START]), 200, &reply.to_string()).unwrap();
         assert_eq!(out.status.code(), Some(4), "{field}");
-        assert!(out.stdout.is_empty(), "partial invalid chunk escaped");
+        crate::assert_rows(&out, &[good.clone(), crate::damaged(START)]);
     }
 }

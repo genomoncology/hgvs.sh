@@ -92,6 +92,7 @@ export type {
   NormalizeResult,
   NotHeld,
   OlderCount,
+  NumberedVariant,
   OtherPlace,
   OtherPlaces,
   ListedByName,

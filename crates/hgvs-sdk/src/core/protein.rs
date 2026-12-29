@@ -322,11 +322,10 @@ flat_result_and_batch! {
 }
 
 fn check_c_to_p_row(row: &ProteinProjectionResult, predicted: bool) -> bool {
-    let expected_tx = row.input.split_once(":c.").map(|(name, _)| {
-        name.strip_suffix(')')
-            .and_then(|part| part.rsplit_once('('))
-            .map_or(name, |(_, tx)| tx)
-    });
+    let expected_tx = row
+        .input
+        .split_once(":c.")
+        .and_then(|(name, _)| super::transcripts::transcript(name));
     expected_tx == Some(row.transcript.as_str())
         && versioned(&row.transcript)
         && !row.consequence.trim().is_empty()
@@ -346,8 +345,8 @@ impl ProteinProjectionResult {
 }
 
 impl CToPBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
-    pub fn matches(&self, inputs: &[String], assembly: &str, predicted: bool) -> bool {
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String], assembly: &str, predicted: bool) -> bool {
         let mut has_ok = false;
         self.assembly == assembly
             && self.check_rows(inputs, |row| {

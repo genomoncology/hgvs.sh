@@ -7,6 +7,12 @@
     {
       "type": "object",
       "properties": {
+        "failed": {
+          "description": "Failed lookups needed for these counts.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "none": {
           "$ref": "#/$defs/Slice"
         },
@@ -64,6 +70,12 @@
           "items": {
             "$ref": "#/$defs/Slice"
           }
+        },
+        "failed": {
+          "description": "Failed lookups needed for these counts.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         },
         "notCounted": {
           "$ref": "#/$defs/Slice"

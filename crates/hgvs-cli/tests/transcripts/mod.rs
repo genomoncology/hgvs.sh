@@ -133,7 +133,9 @@ fn duplicate_and_empty_across_a_refusal() {
     rows.swap(0, 2);
     let (out, _) = replay(&mut transcripts(&inputs), 200, &chunk(&rows).to_string()).unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "wrong row identity escaped");
+    rows[0] = crate::damaged(inputs[0]);
+    rows[2] = crate::damaged(inputs[2]);
+    crate::assert_rows(&out, &rows);
 }
 
 #[test]

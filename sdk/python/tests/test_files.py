@@ -32,6 +32,21 @@ def service(monkeypatch):
         yield server
 
 
+def test_failed_lookup_leaves_the_other_counts(monkeypatch):
+    with LoopbackServer(handler=replies(FILES / "states.json", damaged=True)) as server:
+        monkeypatch.setenv("HGVS_URL", server.url)
+        with hgvs.open_vcf(FILES / "states.vcf") as vcf:
+            assert vcf.count(filter="gene = TP53") == 1
+            assert vcf.progress().failed == 1
+            menu = vcf.choices("gene")
+            assert menu.failed == 1
+            assert [(v.value, v.count) for v in menu.values] == [("TP53", 1)]
+            assert vcf.choices("position").failed is None
+            bars = vcf.effect_bars()
+            assert bars.failed == 1
+            assert any(bar.id == "missense" and bar.count == 1 for bar in bars.bars)
+
+
 def test_count_and_filter_without_sending(service, tmp_path):
     q = CASES["counts"]
     path = tmp_path / "case.vcf.gz"

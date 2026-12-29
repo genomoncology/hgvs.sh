@@ -224,3 +224,18 @@ test("a change shared by X and Y keeps both addresses once", async () => {
     assert.equal(change.more, undefined);
   });
 });
+
+for (const [method, fixture] of [
+  ["cToP", "map/protein-gene.json"],
+  ["validate", "validate/wrong-gene.json"],
+  ["search", "search/number.json"],
+]) {
+  test(`recorded answer for ${fixture}`, async () => {
+    const body = loadConformance(fixture);
+    await withClient({ replies: [{ status: 200, body }] }, {}, async (client) => {
+      const answer = await client[method](body.input);
+      const kind = method === "search" ? { kind: "number" } : {};
+      assert.deepEqual(answer, { ok: true, ...kind, ...renamed(body) });
+    });
+  });
+}

@@ -40,8 +40,9 @@ No transcript is ever chosen because it came first.
 
 ## What a search answers
 
-`POST /search` takes `variant` or `variants`, and `assembly`. It answers in one of three kinds. The fields present say which one it is:
+`POST /search` takes `variant` or `variants`, and `assembly`. It answers in one of four kinds. The fields present say which one it is:
 
+- `number` and `variants` give every change listed under one number, with its own `variant_id`. A change can have a `clinvar_name` without a genomic place on this build. The optional `only_on` names the other build. The optional `combinations` lists record IDs for combinations that share the number. Their classifications do not belong to the individual changes.
 - `changes`: every DNA change that gives a protein change, with `gene`. `fits_canonical` is false when the name fits only on another transcript, and `canonical_has` then says what the default one has there. `older_count` lists names that a paper with an older count may mean, each with ClinVar's records of it. `also_listed` holds other variants that ClinVar lists under the name, each with the exact name to send and its ClinVar records. A change without a single place on the genome has an `error` in place of `hgvs_g` and `clinvar`.
 - `readings`: an `X` can mean a stop or any change. Each reading says what it `means`, and has its own `variant`, `gene` and `changes`, and `also_listed` if ClinVar lists that meaning for another variant. One reading alone, which means `another_count`, is a name whose number isn't today's: `variant` is today's name, `left_out` how many amino acids the older count leaves out, and `clinvar_lists` the name as ClinVar lists it.
 - `read_as`: one variant, with the fields of an annotation. `read_as` says which name and build it was read on, whether that is the default transcript, what else in the text agrees, and what wasn't compared. Its `old_name` is the text as ClinVar lists it, if it's an older name of this variant, and `by_todays_numbers` is what it would mean today. Its `said` holds sentences for people about this reading. A client that shows text prints those, each once, in place of its own. Its `also_listed` holds other variants with that name. If the text states no transcript, `other_places` has the `count` of other places in ClinVar where the DNA change fits another transcript of the gene, and the `first` of them. 0 means that the service compared and found none. Without the field it didn't compare.
@@ -103,7 +104,7 @@ Each line of [filter/classifications.tsv](filter/classifications.tsv) has a filt
 
 Clients pass on a key they don't know, at any depth, including in `releases` and inside `error` objects. `--json` shows it in its place, typed results hold it in `more`, and tables leave it out. A key beside `results` goes into each answer as `envelope`, an object of its own, so that it can't take the place of one of the answer's keys. Each entry of the [extra fields table](additions/extra-fields.json) adds one key to a good fixture. The result must hold that key and otherwise equal the result of the fixture.
 
-A value that a client doesn't know in a fixed list fails the batch row it is in, with the code `invalid_response`, and the other rows keep their answers. In a single reply it fails the call. The fixed lists are `status`, `strand`, `region`, `prediction`, `shift`, `edit_kind` and the `code` of a validation issue. Each entry of the [unknown values table](additions/unknown-values.json) gives the `message`, and for a batch the `row` that fails.
+An unreadable row, an echo for the wrong input or an unfamiliar value in a fixed list fails just that batch position, with the original input and the code `invalid_response`, and the other rows keep their answers. In a single reply it fails the call. A wrong number of results, invalid shared fields or malformed JSON still fails the request. The fixed lists are `status`, `strand`, `region`, `prediction`, `shift`, `edit_kind` and the `code` of a validation issue. Each entry of the [unknown values table](additions/unknown-values.json) gives the `message`, and for a batch the `row` that fails.
 
 Two keys still tell shapes apart. An answer with an `error` beside it is refused, and so is a `clinvar` object with both `records` and `status` or with neither.
 
@@ -199,3 +200,7 @@ Real examples are responses recorded from a service on GRCh38 on December 23–2
 ## Another change at the same place
 
 [at-place.json](at-place.json) uses replies recorded on December 28, 2026. The service used for recording had no `at_place` yet. For the two replacements with an `other_bases` note we substituted the documented ClinVar miss and, where counts are available, the documented gnomAD `not_covered` reply. The other answers are recorded. Beside `no_match`, `at_place.message` explains whose record this may be, `address` opens the genomic place and `hgvs_c` names the change there when known.
+
+## Genes and numbers
+
+On December 28, 2026 we recorded [a projection with the gene](map/protein-gene.json), [a check with the wrong gene](validate/wrong-gene.json) and [the changes under rs334](search/number.json). Each request sent the reply's `input` as `variant` and `GRCh38` as `assembly`. The 100-name test varies the position in the recorded parse example and deliberately removes one edit.

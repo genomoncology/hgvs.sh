@@ -45,7 +45,12 @@ fn cases(table: &str) -> Vec<Case> {
             let good = load_fixture(entry["fixture"].as_str().unwrap());
             let mut changed = good.clone();
             let path = entry["path"].as_array().unwrap();
-            mutate_value(&mut changed, "set", path, entry.get("value"));
+            mutate_value(
+                &mut changed,
+                entry["op"].as_str().unwrap_or("set"),
+                path,
+                entry.get("value"),
+            );
             Case {
                 name: entry["name"].as_str().unwrap().to_owned(),
                 operation: entry["operation"].as_str().unwrap().to_owned(),
@@ -144,7 +149,9 @@ fn ask_both(case: &Case) -> (Value, Result<Value, Failure>) {
     let ((good, changed), calls) = scripted(
         &[(200, replies[0].as_str()), (200, replies[1].as_str())],
         |url| {
-            let client = Client::new(url).map_err(std::io::Error::other)?;
+            let client = Client::new(url)
+                .map_err(std::io::Error::other)?
+                .with_batch_size(100.try_into().unwrap());
             Ok((ask(&client, case), ask(&client, case)))
         },
     )
@@ -958,4 +965,279 @@ fn every_schema_part_reports_its_unknown_fields() {
         total_probes > 200,
         "expected deep coverage across all schemas, placed only {total_probes} probes"
     );
+}
+
+fn recorded(operation: &str, fixture: &str) -> Case {
+    let good = load_fixture(fixture);
+    Case {
+        name: fixture.into(),
+        operation: operation.into(),
+        request: json!({"variant": good["input"]}),
+        good,
+        changed: Value::Null,
+        path: vec![],
+        added: Value::Null,
+        row: None,
+        message: Value::Null,
+    }
+}
+
+fn check_recording(case: &Case, words: &[&[&str]]) {
+    for format in ["text", "tsv"] {
+        let out = run(case, format, &case.good);
+        let shown = String::from_utf8(out.stdout).unwrap();
+        let mut rows = shown.lines();
+        if format == "tsv" {
+            assert!(rows.next().unwrap().starts_with("input\tstatus\t"));
+        } else if case.operation == "search" {
+            assert_eq!(rows.next(), Some("ClinVar May 2026"));
+        }
+        let rows: Vec<_> = rows.collect();
+        assert_eq!(rows.len(), words.len(), "{format}: {shown}");
+        for (line, expected) in rows.iter().zip(words) {
+            for word in *expected {
+                assert!(line.contains(word), "{format}: {word} missing in {line}");
+            }
+        }
+    }
+    assert_eq!(
+        lines(&run(case, "json", &case.good).stdout),
+        std::slice::from_ref(&case.good)
+    );
+}
+
+#[test]
+fn recorded_projection() {
+    check_recording(
+        &recorded("c-to-p", "map/protein-gene.json"),
+        &[&["NP_004324.2:p.(Val600Glu)"]],
+    );
+}
+
+#[test]
+fn recorded_wrong_gene() {
+    let case = recorded("validate", "validate/wrong-gene.json");
+    check_recording(
+        &case,
+        &[&["NM_004333.6 is a transcript of BRAF, not TP53."]],
+    );
+    let out = run(&case, "text", &case.good);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("reference unchecked")
+    );
+}
+
+#[test]
+fn recorded_number() {
+    check_recording(
+        &recorded("search", "search/number.json"),
+        &[
+            &[
+                "rs334",
+                "HBB",
+                "NM_000518.5:c.20A>C",
+                "NP_000509.1:p.(Glu7Ala)",
+                "Likely benign",
+                "15175",
+            ],
+            &[
+                "rs334",
+                "HBB",
+                "NM_000518.5:c.20A>T",
+                "NP_000509.1:p.(Glu7Val)",
+                "Pathogenic",
+                "15333",
+            ],
+        ],
+    );
+}
+
+#[test]
+fn recorded_rust_number() {
+    let case = recorded("search", "search/number.json");
+    scripted(&[(200, &case.good.to_string())], |url| {
+        let client = Client::new(url).unwrap();
+        let result = client.search("rs334").unwrap().result;
+        assert_eq!(result.kind().to_string(), "number");
+        let rows = result.table_lines(true);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].contains(&"NM_000518.5:c.20A>C".to_owned()));
+        assert!(rows[1].contains(&"NM_000518.5:c.20A>T".to_owned()));
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn rust_recording(case: Case) {
+    scripted(&[(200, &case.good.to_string())], |url| {
+        let client = Client::new(url).unwrap();
+        assert_eq!(ask(&client, &case).unwrap(), case.good);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn recorded_rust_gene() {
+    rust_recording(recorded("validate", "validate/wrong-gene.json"));
+}
+
+#[test]
+fn recorded_rust_projection() {
+    rust_recording(recorded("c-to-p", "map/protein-gene.json"));
+}
+
+#[test]
+fn recorded_hundred_names() {
+    let mut case = recorded("parse", "parse/mixed-batch.json");
+    let mut rows = Vec::new();
+    let mut names = Vec::new();
+    for number in 1..=100 {
+        let mut row = case.good["results"][0].clone();
+        let name = format!("NC_000001.11:g.{number}A>T");
+        row["input"] = json!(name);
+        row["hgvs"] = json!(name);
+        row["location"]["point"]["anchor"]["number"] = json!(number);
+        rows.push(row);
+        names.push(name);
+    }
+    case.request = json!({"variants":names});
+    case.good = json!({"results":rows});
+    case.changed = case.good.clone();
+    case.changed["results"][49]
+        .as_object_mut()
+        .unwrap()
+        .remove("edit");
+    rows[49] = crate::damaged(&names[49]);
+    let args = cli_args_for_request("parse", &case.request);
+    let (out, calls) = replay(
+        command().env("HGVS_BATCH_SIZE", "100").args(args),
+        200,
+        &case.changed.to_string(),
+    )
+    .unwrap();
+    assert_eq!(calls.len(), 1, "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(lines(&out.stdout), rows);
+    assert_eq!(ask_both(&case).1.unwrap(), json!(rows));
+}
+
+fn rejected(mut case: Case) {
+    let out = run(&case, "json", &case.good);
+    assert_eq!(out.status.code(), Some(4), "{:?}", case.request);
+    assert_eq!(lines(&out.stderr)[0]["error"]["code"], "invalid_response");
+    let input = case.good["input"].as_str().unwrap();
+    case.request = json!({"variants":[input, "bad"]});
+    let other = crate::refusal_row("bad", "invalid_input", "Bad name.");
+    crate::assert_rows(
+        &run(
+            &case,
+            "json",
+            &crate::chunk(&[case.good.clone(), other.clone()]),
+        ),
+        &[crate::damaged(input), other],
+    );
+}
+
+#[test]
+fn damaged_number_records() {
+    let mut case = recorded("search", "search/number.json");
+    let rows = &mut case.good["variants"];
+    let other = rows[0]["clinvar"].take();
+    rows[0]["clinvar"] = rows[1]["clinvar"].take();
+    rows[1]["clinvar"] = other;
+    rejected(case);
+}
+
+fn retarget(case: &mut Case, input: &str) {
+    case.good["input"] = json!(input);
+    case.request["variant"] = json!(input);
+}
+
+#[test]
+fn damaged_number_identity() {
+    for name in ["rs113488022", "dbSNP: RS 03340", "HBB (rs3340)"] {
+        let mut case = recorded("search", "search/number.json");
+        retarget(&mut case, name);
+        rejected(case);
+    }
+}
+
+#[test]
+fn qualified_number_identity() {
+    for name in [
+        "rs334",
+        "dbSNP: RS 0334",
+        "HBB (rs334)",
+        "rs３３４",
+        "https://www.ncbi.nlm.nih.gov/snp/rs334",
+    ] {
+        let mut case = recorded("search", "search/number.json");
+        retarget(&mut case, name);
+        assert_eq!(lines(&run(&case, "json", &case.good).stdout), [case.good]);
+    }
+}
+
+fn projection(name: &str, transcript: &str) -> Case {
+    let mut case = recorded("c-to-p", "map/protein-gene.json");
+    retarget(&mut case, &format!("{name}:c.1799T>A"));
+    case.good["transcript"] = json!(transcript);
+    case
+}
+
+#[test]
+fn damaged_chromosome() {
+    rejected(projection("NC_000007.14(NM_004333)", "NC_000007.14"));
+}
+
+#[test]
+fn damaged_empty_gene() {
+    rejected(projection("NM_004333.6()", "NM_004333.6"));
+}
+
+#[test]
+fn damaged_dotted_gene() {
+    rejected(projection("NM_004333.6(BRAF.1)", "BRAF.1"));
+}
+
+#[test]
+fn qualified_dotted_gene() {
+    for name in ["NM_004333.6(BRAF.1)", "NC_000007.14(NM_004333.6)"] {
+        let case = projection(name, "NM_004333.6");
+        assert_eq!(lines(&run(&case, "json", &case.good).stdout), [case.good]);
+    }
+}
+
+#[test]
+fn damaged_validation() {
+    let mut case = recorded("validate", "validate/wrong-gene.json");
+    retarget(&mut case, "NM_004333.6():c.1799T>A");
+    case.good["valid"] = json!(true);
+    case.good["reference_ok"] = json!(true);
+    case.good["issues"] = json!([]);
+    rejected(case);
+}
+
+#[test]
+fn qualified_transcript_name() {
+    let mut case = recorded("g-to-c", "map/to-transcript.json");
+    for name in ["NM_004333.6(BRAF.1)", "NC_000007.14(NM_004333.6)"] {
+        case.good["hgvs_c"] = json!(format!("{name}:c.1799T>A"));
+        assert_eq!(
+            lines(&run(&case, "json", &case.good).stdout),
+            [case.good.clone()]
+        );
+    }
+}
+
+#[test]
+fn damaged_number_in_a_link() {
+    let mut case = recorded("search", "search/number.json");
+    retarget(
+        &mut case,
+        "https://www.ncbi.nlm.nih.gov/snp/rs113488022#see/rs334",
+    );
+    rejected(case);
 }

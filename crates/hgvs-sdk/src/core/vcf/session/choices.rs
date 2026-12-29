@@ -50,6 +50,7 @@ impl Wish {
         let more = values.len().saturating_sub(self.most.unwrap_or(USUAL));
         values.truncate(values.len() - more);
         Choices {
+            failed: run.map_or(0, |r| r.lookups().failed),
             scope: "file",
             values,
             more,
@@ -94,6 +95,9 @@ pub struct Range {
 /// The answer.
 #[derive(Debug, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Choices {
+    /// Failed lookups of this field.
+    #[serde(skip_serializing_if = "super::is_zero")]
+    pub failed: usize,
     /// Why no counts are available for this question.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub omitted: Option<&'static str>,
@@ -291,13 +295,8 @@ impl Count {
         };
         // Beside a condition that needs a lookup only the alleles that the sample carries count, so
         // nobody knows how many of the others there are.
-        let filter = self
-            .watch
-            .run
-            .plan
-            .selection
-            .as_ref()
-            .map(|rows| &rows.filter);
+        let plan = &self.watch.run.plan;
+        let filter = plan.selection.as_ref().map(|rows| &rows.filter);
         let is_narrow = column == Column::Genotype && filter.is_some_and(RowFilter::only_carried);
         let others = (is_counted && is_narrow).then(|| ((None, NO_COPY.to_owned()), None));
         let values = values.into_iter().chain(others);
@@ -319,6 +318,12 @@ impl Count {
         let more = values.len().saturating_sub(self.wish.most.unwrap_or(USUAL));
         values.truncate(values.len() - more);
         Choices {
+            // A file column needs no service reply, even beside a filter that does.
+            failed: if column.reply_field().is_some() {
+                self.watch.run.lookups().failed
+            } else {
+                0
+            },
             omitted: None,
             scope: if self.watch.run.is_filtered() {
                 "filter"

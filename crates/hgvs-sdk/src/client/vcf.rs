@@ -532,9 +532,12 @@ impl Vcf {
         keep_unknown: bool,
     ) -> Result<(vcf::session::Explanation, vcf::Summary)> {
         self.require_readable()?;
-        if search.gene() {
+        let failed = if search.gene() {
             self.choices("gene")?;
-        }
+            self.reader.borrow().session.failed_lookups().clone()
+        } else {
+            Default::default()
+        };
         let mut ask = self.base.clone();
         ask.filter = filter.map(str::to_owned);
         ask.keep_unknown = keep_unknown;
@@ -549,12 +552,13 @@ impl Vcf {
         loop {
             self.cancel.check()?;
             if let Some(found) = reader.session.why(&mut search) {
-                return Ok((found, reader.session.report_build()));
+                return Ok((found, reader.session.report_after(&failed)));
             }
         }
     }
 
     /// Number of matching alleles. None selects the whole file.
+    /// Check [progress](Self::progress) for failed lookups after counting.
     pub fn count(&self, filter: Option<&str>) -> Result<usize> {
         self.stable(|| {
             let mut ask = self.base.clone();

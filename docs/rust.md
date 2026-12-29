@@ -219,7 +219,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Several DNA changes can give one protein change. A search lists those that we found. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`. `kind` says which answer you have: `Changes`, `Readings` for an `X` that can mean a stop or any change, `Variant` for one variant with `read_as` beside it, or `Unknown` for an answer that is newer than this client, with its fields in `more`. `search_batch` keeps the order of a list, with each refusal in its place. `input` is the name as you typed it. `annotate` takes exact names only.
+For a shared number such as `rs334`, read each `NumberedVariant` with its own ClinVar record. The first change has no priority. The optional `combinations` lists ClinVar IDs for combinations under the same number.
+
+Several DNA changes can give one protein change. A search lists those that we found. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`. `kind` says which answer you have: `Changes`, `Readings` for an `X` that can mean a stop or any change, `Number` for multiple changes under one `number` in `variants`, `Variant` for one variant with `read_as` beside it, or `Unknown` for an answer that is newer than this client, with its fields in `more`. `search_batch` keeps the order of a list, with each refusal in its place. `input` is the name as you typed it. `annotate` takes exact names only.
 
 A record at the same genomic place may describe another change on the transcript you named. On a ClinVar miss, look for `clinvar.at_place()`. Its `message` explains, `address` opens the genomic place and `hgvs_c` names the change there when known. Older services omit this field.
 

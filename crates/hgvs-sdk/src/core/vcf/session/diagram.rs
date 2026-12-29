@@ -84,6 +84,9 @@ pub struct QuestionCounts {
 pub enum DiagramData {
     #[serde(rename_all = "camelCase")]
     Circles {
+        /// Failed lookups needed for these counts.
+        #[serde(skip_serializing_if = "super::is_zero")]
+        failed: usize,
         whole: Slice,
         parts: Vec<Slice>,
         unsettled: Slice,
@@ -98,6 +101,9 @@ pub enum DiagramData {
     },
     #[serde(rename_all = "camelCase")]
     Bars {
+        /// Failed lookups needed for these counts.
+        #[serde(skip_serializing_if = "super::is_zero")]
+        failed: usize,
         #[serde(skip_serializing_if = "Option::is_none")]
         sample: Option<String>,
         total: Slice,
@@ -265,7 +271,9 @@ impl Diagrams {
         let Some(one) = slot.as_ref().filter(|d| ready && d.watch.run.counted(c)) else {
             return Ok(None);
         };
-        let data = one.body.data.clone();
+        let mut data = one.body.data.clone();
+        let (DiagramData::Circles { failed, .. } | DiagramData::Bars { failed, .. }) = &mut data;
+        *failed = one.watch.run.lookups().failed;
         Ok(Some(match one.watch.waiting() {
             0 => DiagramResult::Final(data),
             to_look_up => DiagramResult::Waiting {
@@ -582,6 +590,7 @@ fn build_data(
         let not_counted = built.pop().unwrap_or_default();
         let total = slice(None, base);
         DiagramData::Bars {
+            failed: 0,
             sample,
             total,
             bars: built,
@@ -595,6 +604,7 @@ fn build_data(
         let unsettled = built.pop().unwrap_or_default();
         let questions = trio.map(|_| make_questions(&base, pairs, kind));
         DiagramData::Circles {
+            failed: 0,
             whole: slice(None, base),
             parts: built,
             unsettled,

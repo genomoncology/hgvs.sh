@@ -1,0 +1,71 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "input": "rs334",
+  "status": "ok",
+  "number": "rs334",
+  "variants": [
+    {
+      "variant_id": 15175,
+      "gene": "HBB",
+      "hgvs_g": "NC_000011.10:g.5227002T>G",
+      "address": "/variant/GRCh38-11-5227002-T-G",
+      "hgvs_c": "NM_000518.5:c.20A>C",
+      "hgvs_p": "NP_000509.1:p.(Glu7Ala)",
+      "clinvar_name": "NM_000518.5:c.20A>C",
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 15175,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Likely benign",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "submission_count": 2
+          }
+        ]
+      }
+    },
+    {
+      "variant_id": 15333,
+      "gene": "HBB",
+      "hgvs_g": "NC_000011.10:g.5227002T>A",
+      "address": "/variant/GRCh38-11-5227002-T-A",
+      "hgvs_c": "NM_000518.5:c.20A>T",
+      "hgvs_p": "NP_000509.1:p.(Glu7Val)",
+      "clinvar_name": "NM_000518.5:c.20A>T",
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 15333,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Pathogenic",
+                "review_status": "criteria provided, multiple submitters, no conflicts"
+              }
+            ],
+            "submission_count": 71
+          }
+        ]
+      }
+    }
+  ],
+  "combinations": [
+    446730,
+    446731,
+    446735,
+    446736,
+    446737,
+    446738,
+    446747,
+    446748
+  ]
+}

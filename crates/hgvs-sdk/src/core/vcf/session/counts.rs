@@ -19,6 +19,9 @@ pub struct Wish {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
+    /// Failed lookups needed by this filter.
+    #[serde(skip_serializing_if = "super::is_zero")]
+    failed: usize,
     /// Rows with an allele that matches.
     rows: usize,
     /// Rows that nobody can judge.
@@ -130,6 +133,7 @@ impl Counting {
                 let run = &watch.run;
                 let rows = run.row_counts();
                 let found = Found {
+                    failed: run.lookups().failed,
                     rows: rows.kept,
                     rows_unknown: rows.unknown,
                     rows_not_well_read: rows.not_well_read,

@@ -153,7 +153,7 @@ fn write(need: &Need) -> (&'static str, String, Option<String>) {
 }
 
 fn read<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, Miss> {
-    serde_json::from_str(body).map_err(|_| unreadable())
+    crate::core::decode_answer(body.as_bytes()).map_err(|_| unreadable())
 }
 
 fn unreadable() -> Miss {
@@ -388,11 +388,11 @@ impl Lookups {
                 self.replies.hear(&info);
             }
             Stage::Names | Stage::OtherBuild => {
-                let reply: SearchBatchResponse = read(body)?;
+                let mut reply: SearchBatchResponse = read(body)?;
                 if !reply.matches(texts, assembly) {
                     return Err(unreadable());
                 }
-                let items = reply.into_checked_items();
+                let items = reply.into_items();
                 let releases = items.iter().filter_map(|item| match item {
                     BatchItem::Ok { result } => Some(&result.releases),
                     BatchItem::Error { .. } => None,
@@ -408,7 +408,7 @@ impl Lookups {
                 }
             }
             Stage::Frequencies => {
-                let reply: AnnotationBatchResponse = read(body)?;
+                let mut reply: AnnotationBatchResponse = read(body)?;
                 let fields = [GNOMAD.to_owned()];
                 if !reply.matches(texts, assembly, &Transcripts::Canonical, &fields) {
                     return Err(unreadable());

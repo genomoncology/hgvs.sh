@@ -149,11 +149,8 @@ fn mixed_batch_checks_every_canonical_row_before_emitting_a_chunk() {
     rows[3]["names"][1]["canonical"] = true.into();
     let (out, _) = replay(&mut transcripts(&inputs), 200, &chunk(&rows).to_string()).unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "unverified chunk escaped");
-    assert_eq!(
-        serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],
-        "invalid_response"
-    );
+    rows[3] = crate::damaged(OVERLAP);
+    crate::assert_rows(&out, &rows);
 }
 
 #[test]
@@ -184,5 +181,8 @@ fn sdk_separates_canonical_status_from_placement_and_rejects_a_wrong_version() {
     assert_eq!(canonical.transcript, SECOND);
     assert_eq!(canonical.label.as_deref(), Some("listed"));
     assert_eq!(canonical.error.as_ref().unwrap().code, "mapping_failed");
-    assert_eq!(rows.unwrap_err().code(), "invalid_response");
+    assert_eq!(
+        serde_json::to_value(rows.unwrap()).unwrap(),
+        json!([crate::damaged(OVERLAP)])
+    );
 }

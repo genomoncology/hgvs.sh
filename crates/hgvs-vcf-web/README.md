@@ -92,6 +92,8 @@ fresh.rowsNotWellRead; // rows of the results where one of the three was read ba
 
 `within` holds for each of them, so a filter that a person set for the whole file belongs there. A question that can't be asked has an `error` in its place, for example because nobody is the mother. The answer comes at once, also when a filter needs lookups. Then that filter has `{ toLookUp, soFar }` in place of the numbers: `toLookUp` says how many variants wait, and `soFar` holds the numbers without them. Don't show those as the count. Send the lookups with `nextLookup` as always, and call `counts` again whenever `Progress.countsToLookUp` changes, until every filter has its numbers.
 
+When a lookup fails, choices, counts and diagrams still include the results they could read. Check `failed` on each result (inside `soFar` while waiting) for the number of failed lookups. It is absent when zero and on menus like position that need no lookup.
+
 **Circles and charts.** `familyCounts`, `tumorNormalCounts`, `shareBars` and `effectBars` count the circle parts and chart bars without disturbing the rows on screen. Each nonempty filter lists exactly the alleles counted beside it. With `two_hits`, only `whole` and `total` keep their filters because another condition would retest both partners.
 
 A plain reading in `within` follows the selected sample. For example, with the mother selected, `depth >= 10` appears as `mother.depth >= 10` in the returned filters. If the sample has no role, the field stays plain. Replay the filter with the same sample. With no selection or the default child selected, each diagram uses its own subject, including the tumor in a file with both.

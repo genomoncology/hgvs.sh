@@ -474,3 +474,133 @@ fn the_counts_take_each_reply_as_it_comes() {
             .len()
     );
 }
+
+const DAMAGED: &str = "##fileformat=VCFv4.2\n##reference=GRCh38\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS\nchr1\t942934\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n";
+const GENE: &str = "gene = TP53";
+
+pub(super) fn damaged(call: &Call) -> (u16, String, Vec<(String, String)>) {
+    let (status, body, headers) = varied(call);
+    let mut reply: Value = serde_json::from_str(&body).unwrap();
+    if let Some(rows) = reply["results"].as_array_mut() {
+        rows.fill(Value::Null);
+    }
+    (status, reply.to_string(), headers)
+}
+
+fn partial_report(args: &[&str]) -> String {
+    let (out, _) = super::pipe(
+        damaged,
+        DAMAGED,
+        &[&["vcf", "-", "--filter", GENE][..], args].concat(),
+    );
+    let message = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(4), "{message}");
+    assert!(message.contains("1 lookup failed"), "{message}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn damaged_counts() {
+    let counts = partial_report(&["--counts"]);
+    assert!(counts.contains("shares\ttotal\t0\t"), "{counts}");
+    assert!(counts.contains("effects\ttotal\t0\t"), "{counts}");
+}
+
+#[test]
+fn damaged_why() {
+    let why = partial_report(&["--why", "1"]);
+    assert!(why.contains("its lookup failed"), "{why}");
+    assert!(!why.contains("missing"));
+}
+
+#[test]
+fn damaged_side_count() {
+    let mut page = Page::open(&damaged, DAMAGED, &json!({})).unwrap();
+    let counts = page.counts(&[GENE, "pass"], "").unwrap();
+    assert_eq!(counts[0]["failed"], 1);
+    assert_eq!(counts[0]["results"], 0);
+    assert_eq!(counts[0]["unknown"], 1);
+    assert_eq!(counts[1]["results"], 1);
+    assert!(counts[1].get("failed").is_none());
+}
+
+#[test]
+fn damaged_position_menu() {
+    let mut page = Page::open(&damaged, DAMAGED, &json!({"filter":GENE})).unwrap();
+    let menu = page
+        .wait(&json!({"do":"choices","field":"position"}))
+        .unwrap();
+    assert!(menu.get("failed").is_none(), "{menu}");
+    assert_eq!(menu["scope"], "filter");
+}
+
+#[test]
+fn damaged_shared_vcf_error() {
+    let service = |call: &Call| {
+        let (status, body, heads) = varied(call);
+        let mut reply: Value = serde_json::from_str(&body).unwrap();
+        reply["error"] = json!({"code":"internal_error","message":"Wrong data."});
+        reply["results"][1] = Value::Null;
+        (status, reply.to_string(), heads)
+    };
+    let file = family(2);
+    let mut page = Page::open(&service, &file, &json!({"filter":GENE})).unwrap();
+    let progress = page.progress();
+    assert!(
+        progress["held"]["message"]
+            .as_str()
+            .is_some_and(|s| s.contains("can't read")),
+        "{progress}"
+    );
+    assert_eq!(progress["toLookUp"], 2);
+}
+
+#[test]
+fn damaged_mixed_report() {
+    let text = format!(
+        "{DAMAGED}chr7\t140753336\t.\tA\tT\t30\tPASS\t.\tGT\t0/1\nchr1\t942935\t.\tG\tT\t30\tPASS\t.\tGT\t0/1\n"
+    );
+    let mixed = |call: &Call| {
+        let (status, body, heads) = super::in_a_page::complete(&super::lookups::service, call);
+        let mut reply: Value = serde_json::from_str(&body).unwrap();
+        if let Some(rows) = reply["results"].as_array_mut() {
+            for row in rows {
+                if row["input"].as_str().unwrap().starts_with("chr1|") {
+                    *row = Value::Null;
+                }
+            }
+        }
+        (status, reply.to_string(), heads)
+    };
+    let (out, _) = super::pipe(
+        mixed,
+        &text,
+        &["vcf", "-", "--counts", "--filter", "gene = BRAF"],
+    );
+    assert_eq!(out.status.code(), Some(4));
+    let printed = String::from_utf8(out.stdout).unwrap();
+    assert!(printed.contains("shares\ttotal\t1\t"), "{printed}");
+    assert!(printed.contains("effects\tmissense\t1\t"), "{printed}");
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        said.contains("2 lookups failed") && said.contains("too low"),
+        "{said}"
+    );
+    let (out, _) = super::pipe(
+        mixed,
+        &text,
+        &["vcf", "-", "--why", "2", "--filter", "gene = BRAF"],
+    );
+    assert!(out.status.success());
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("is listed.")
+    );
+    let (out, _) = super::pipe(mixed, &text, &["--json", "vcf", "-", "--why", "BRAF"]);
+    assert_eq!(out.status.code(), Some(4));
+    let why: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(why["variants"][0]["row"], 2);
+    let said: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(said["failed"], 2);
+}

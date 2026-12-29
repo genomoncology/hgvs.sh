@@ -323,8 +323,8 @@ impl GToCResult {
 }
 
 impl GToCBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
-    pub fn matches(&self, inputs: &[String], assembly: &str, transcript: Option<&str>) -> bool {
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String], assembly: &str, transcript: Option<&str>) -> bool {
         let mut has_ok = false;
         self.assembly == assembly
             && self
@@ -575,9 +575,9 @@ impl CToGResult {
 }
 
 impl CToGBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
+    /// Check the shared reply and replace each damaged row with a problem for its input.
     pub fn matches(
-        &self,
+        &mut self,
         inputs: &[String],
         assembly: &str,
         in_par: Option<ParChromosome>,

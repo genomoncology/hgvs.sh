@@ -140,7 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 3 variants, 1 passed
 ```
 
-Ask the same file again with `vcf.rows().filter("pass").collect()?`. Use a `Vcf` from one thread because questions share its file cursor and cache. `vcf.choices("chromosome")?` covers the whole file, even after a filter. Check `vcf.unreadable()` for skipped lines.
+Ask the same file again with `vcf.rows().filter("pass").collect()?`. Use a `Vcf` from one thread because questions share its file cursor and cache. `vcf.choices("chromosome")?` covers the whole file, even after a filter. Check `vcf.unreadable()` for skipped lines. After counting matches, check `vcf.progress().failed` for failed lookups. Choices and diagrams include a `failed` count. A positive count means some matches may be missing.
 
 With lookups on, request `gnomad_any_group_af` for the highest frequency across all gnomAD groups with at least 2,000 alleles. For a positive frequency, `gnomad_any_group` names the group. This includes the three groups that `rare` leaves out.
 

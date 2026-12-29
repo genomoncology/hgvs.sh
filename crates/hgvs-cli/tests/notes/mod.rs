@@ -299,6 +299,27 @@ fn a_vcf_comes_out_as_it_did_before() {
     }
 }
 
+fn address_reply(call: &Call, cases: &[(&str, &str, &str)]) -> Reply {
+    let request: Value = serde_json::from_str(&call.body).unwrap();
+    let mut answer = json!({"releases":{"names":"1","clinvar":"1"}});
+    let mut row = |input: &Value| {
+        let (_, build, change) = cases.iter().find(|(name, _, _)| input == name).unwrap();
+        answer["assembly"] = json!(build);
+        json!({"status":"ok","input":input,"hgvs_g":change,"names":[],"names_available":0,"clinvar":{"status":"no_match"},"address":format!("/variant/{build}-17-7577094-G-A")})
+    };
+    if let Some(names) = request["variants"].as_array() {
+        let rows: Value = names.iter().map(row).collect();
+        answer["results"] = rows;
+    } else {
+        let one = row(&request["variant"]);
+        answer
+            .as_object_mut()
+            .unwrap()
+            .extend(one.as_object().unwrap().clone());
+    }
+    (200, answer.to_string(), Vec::new())
+}
+
 #[test]
 fn printed_addresses_keep_their_own_build_and_order() {
     use hgvs_loopback::serve;
@@ -317,26 +338,7 @@ fn printed_addresses_keep_their_own_build_and_order() {
         (NEW_G, "GRCh38", NEW_G),
         (OLD, "GRCh37", OLD_G),
     ];
-    let reply = |call: &Call| {
-        let request: Value = serde_json::from_str(&call.body).unwrap();
-        let mut answer = json!({"releases":{"names":"1","clinvar":"1"}});
-        let mut row = |input: &Value| {
-            let (_, build, change) = cases.iter().find(|(name, _, _)| input == name).unwrap();
-            answer["assembly"] = json!(build);
-            json!({"status":"ok","input":input,"hgvs_g":change,"names":[],"names_available":0,"clinvar":{"status":"no_match"},"address":format!("/variant/{build}-17-7577094-G-A")})
-        };
-        if let Some(names) = request["variants"].as_array() {
-            let rows: Value = names.iter().map(row).collect();
-            answer["results"] = rows;
-        } else {
-            let one = row(&request["variant"]);
-            answer
-                .as_object_mut()
-                .unwrap()
-                .extend(one.as_object().unwrap().clone());
-        }
-        (200, answer.to_string(), Vec::new())
-    };
+    let reply = |call: &Call| address_reply(call, &cases);
     let ((), calls) = serve(reply, |url| {
         let client = Client::new(url).unwrap();
         let names = cases.map(|(name, _, _)| name);
@@ -380,8 +382,15 @@ fn printed_addresses_keep_their_own_build_and_order() {
         };
         serve(wrong, |url| {
             let client = Client::new(url).unwrap();
-            let failure = client.annotate_batch([OLD]).next().unwrap().unwrap_err();
-            assert_eq!(failure.body.error.code, "invalid_response");
+            let reply = client.annotate_batch([OLD]).next().unwrap();
+            if wrong_build {
+                assert_eq!(reply.unwrap_err().body.error.code, "invalid_response");
+            } else {
+                assert_eq!(
+                    serde_json::to_value(reply.unwrap()).unwrap(),
+                    crate::damaged(OLD)
+                );
+            }
             Ok(())
         })
         .unwrap();

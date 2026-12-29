@@ -39,6 +39,9 @@ fn describe(v: &Variant, panel: bool) -> String {
         text.push_str(&safe(&c.text));
         text.push('.');
         match c.why {
+            Reason::LookupFailed => {
+                text.push_str(" The row is undecided because its lookup failed.")
+            }
             Reason::Missing => text.push_str(" Its value is missing."),
             Reason::Waits if v.answer == Verdict::Waiting => (),
             Reason::Waits => text.push_str(" It waits for a look-up."),

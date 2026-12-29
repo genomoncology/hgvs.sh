@@ -43,6 +43,7 @@ fn lines(group: &str, data: DiagramData, out: &mut Vec<Line>) {
             questions,
             two_hits_omitted,
             passed_tumor_only,
+            ..
         } => {
             add("whole", whole);
             for p in parts {
@@ -104,6 +105,36 @@ fn lines(group: &str, data: DiagramData, out: &mut Vec<Line>) {
 enum Report {
     Counts(Vec<Line>),
     Why(Explanation),
+}
+
+impl Report {
+    fn diagnostics(&self, failed: usize, json: bool) {
+        let mut details = serde_json::Map::new();
+        if json
+            && let Self::Why(answer) = self
+            && (answer.more > 0 || answer.incomplete)
+        {
+            details.insert("more".into(), answer.more.into());
+            details.insert("incomplete".into(), answer.incomplete.into());
+        }
+        if failed > 0 {
+            let noun = if failed == 1 { "lookup" } else { "lookups" };
+            let mut text = format!("{failed} {noun} failed");
+            if matches!(self, Self::Counts(_)) {
+                text.push_str(", so these numbers can be too low");
+            }
+            text.push('.');
+            if !json {
+                crate::terminal::write_line(&text);
+                return;
+            }
+            details.insert("failed".into(), failed.into());
+            details.insert("message".into(), text.into());
+        }
+        if !details.is_empty() {
+            crate::terminal::write_json(&details);
+        }
+    }
 }
 
 impl Vcf {
@@ -195,15 +226,9 @@ impl Vcf {
                 ));
             }
         };
+        rows.diagnostics(summary.faults(), selection.json_report);
         let mut out = Vec::new();
         let format = if selection.json_report {
-            if let Report::Why(answer) = &rows
-                && (answer.more > 0 || answer.incomplete)
-            {
-                let summary =
-                    serde_json::json!({"more": answer.more, "incomplete": answer.incomplete});
-                crate::terminal::write_json(&summary);
-            }
             serde_json::to_writer(&mut out, &rows)?;
             out.push(b'\n');
             OutputFormat::Json

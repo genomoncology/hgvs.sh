@@ -197,12 +197,11 @@ fn a_packed_batch_gives_the_same_bytes_as_a_plain_one() {
 }
 
 #[test]
-fn wrong_count_or_order_rejects_the_entire_chunk() {
+fn wrong_count_rejects_the_entire_chunk() {
     let inputs = ["one", "two"];
     for rows in [
         vec![wire_ok("one")],
         vec![wire_ok("one"), wire_ok("two"), wire_ok("three")],
-        vec![wire_ok("two"), wire_ok("one")],
     ] {
         let reply = envelope(rows);
         let (output, calls) = replay(&mut batch(&inputs), 200, &reply).unwrap();
@@ -212,6 +211,22 @@ fn wrong_count_or_order_rejects_the_entire_chunk() {
         let error = serde_json::from_slice::<Value>(&output.stderr).unwrap();
         assert_eq!(error["error"]["code"], "invalid_response");
     }
+}
+
+#[test]
+fn swapped_replies_fail_both_positions_without_mislabeling_answers() {
+    let inputs = ["one", "two", "three"];
+    let reply = envelope(vec![wire_ok("two"), wire_ok("one"), wire_ok("three")]);
+    let (out, _) = replay(&mut batch(&inputs), 200, &reply).unwrap();
+    assert_eq!(out.status.code(), Some(4));
+    crate::assert_rows(
+        &out,
+        &[
+            crate::damaged("one"),
+            crate::damaged("two"),
+            emitted_ok("three"),
+        ],
+    );
 }
 
 #[test]

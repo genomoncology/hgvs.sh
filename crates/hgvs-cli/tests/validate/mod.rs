@@ -189,7 +189,8 @@ fn negatives_are_results_even_in_strict_batches() {
     )
     .unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "positional row escaped");
+    rows[1] = crate::damaged(ZERO);
+    crate::assert_rows(&out, &rows);
     rows[1] = single(invalid());
     rows.swap(0, 2);
     let (out, _) = replay(
@@ -199,7 +200,9 @@ fn negatives_are_results_even_in_strict_batches() {
     )
     .unwrap();
     assert_eq!(out.status.code(), Some(4));
-    assert!(out.stdout.is_empty(), "unverified row escaped");
+    rows[0] = crate::damaged(inputs[0]);
+    rows[2] = crate::damaged(inputs[2]);
+    crate::assert_rows(&out, &rows);
 }
 
 #[test]
@@ -248,6 +251,13 @@ fn issue_codes_must_be_strings_in_singles_and_batches() {
                 let (out, calls) = replay(&mut cmd, 200, &body.to_string()).unwrap();
                 assert_eq!(calls.len(), 1);
                 assert_eq!(out.status.code(), Some(4));
+                if body.get("results").is_some() {
+                    crate::assert_rows(
+                        &out,
+                        &[single(positive(MATCH, Some(true))), crate::damaged(input)],
+                    );
+                    continue;
+                }
                 assert!(out.stdout.is_empty(), "unverified check escaped");
                 assert_eq!(
                     serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],

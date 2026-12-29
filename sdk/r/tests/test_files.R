@@ -34,6 +34,17 @@ if (nzchar(share)) {
   stopifnot(hgvs_vcf_count(saved) == 3)
   close(saved)
 }
+service("damaged")
+v <- hgvs_open_vcf(file.path(files, "states.vcf"))
+stopifnot(hgvs_vcf_count(v, "gene = TP53") == 1, isTRUE(hgvs_vcf_progress(v)$failed == 1))
+menu <- hgvs_vcf_choices(v, "gene")
+stopifnot(isTRUE(menu$failed == 1), menu$values[[1]]$value == "TP53", menu$values[[1]]$count == 1,
+          is.null(hgvs_vcf_choices(v, "position")$failed))
+bars <- hgvs_effect_bars(v)
+stopifnot(isTRUE(bars$failed == 1), isTRUE(bars$bars[[1]]$id == "missense"),
+          isTRUE(bars$bars[[1]]$count == 1))
+close(v)
+
 service("states.json")
 v <- hgvs_open_vcf(gzip_file(readLines(file.path(files, q$counts$file))))
 for (x in q$counts$questions) stopifnot(hgvs_vcf_count(v, x$filter) == x$count)

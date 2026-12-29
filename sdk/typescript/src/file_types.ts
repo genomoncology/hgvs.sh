@@ -177,6 +177,8 @@ export type Partner = {
 
 /** The answer. */
 export type Choices = {
+  /** Failed lookups of this field. */
+  readonly failed?: number;
   readonly missing?: number | null;
   readonly more: number;
   /** Why no counts are available for this question. */
@@ -201,6 +203,8 @@ export type Range = {
 
 /** Final or partial counts for circles or chart bars. */
 export type DiagramData = {
+  /** Failed lookups needed for these counts. */
+  readonly failed?: number;
   readonly none: Slice;
   readonly parts: Array<Slice>;
   readonly passedTumorOnly?: Slice | null;
@@ -211,6 +215,8 @@ export type DiagramData = {
   readonly whole: Slice;
 } | {
   readonly bars: Array<Slice>;
+  /** Failed lookups needed for these counts. */
+  readonly failed?: number;
   readonly notCounted: Slice;
   readonly sample?: string | null;
   readonly total: Slice;

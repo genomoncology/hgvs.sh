@@ -48,6 +48,48 @@ fn refusal_row(input: &str, code: &str, message: &str) -> Value {
     json!({"status":"error","input":input,"error":{"code":code,"message":message}})
 }
 
+#[cfg(test)]
+fn damaged(input: &str) -> Value {
+    refusal_row(
+        input,
+        "invalid_response",
+        "The service sent an unfamiliar answer. Update the client to read it.",
+    )
+}
+
+#[cfg(test)]
+fn assert_rows(out: &Output, expected: &[Value]) {
+    let actual = serde_json::Deserializer::from_slice(&out.stdout)
+        .into_iter::<Value>()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(actual, expected);
+    let faults = expected
+        .iter()
+        .filter(|row| row["error"]["code"] == "invalid_response")
+        .count();
+    let failed = expected
+        .iter()
+        .filter(|row| row["status"] == "error")
+        .count()
+        - faults;
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr).unwrap(),
+        json!({"failed":failed,"faults":faults})
+    );
+}
+
+#[cfg(test)]
+fn first_answer(batch: &Value) -> Value {
+    let mut first = batch["results"][0].clone();
+    for key in ["assembly", "releases", "canonical_set"] {
+        if let Some(value) = batch.get(key) {
+            first[key] = value.clone();
+        }
+    }
+    first
+}
+
 /// The row that a client asks about, without the genome build behind it.
 fn row_of(name: &str) -> &str {
     let builds = ["|GRCh37", "|GRCh38"];

@@ -32,7 +32,8 @@ use hgvs_sh::{
     NAMED_ONLY_FIELDS, NamePrediction, NormalizeBatchRequest, NormalizeRequest, NormalizeResult,
     OtherAssembly, OutputFormat, ParseResult, ReferenceCheck, ResolvedSettings, ServiceInfo,
     SettingFailure, SettingOrigin, Shift, TranscriptName, Transcripts, TranscriptsBatchRequest,
-    TranscriptsRequest, ValidationBatchRequest, ValidationRequest, ValidationResult, WrongBases,
+    TranscriptsRequest, ValidationBatchRequest, ValidationIssue, ValidationRequest,
+    ValidationResult, WrongBases,
     cells::{escaped as escape_service_text, problem, sanitize},
     clinvar_month,
 };
@@ -997,6 +998,19 @@ impl Row for ValidationResult {
         let outcome = match self.reference_ok {
             ReferenceCheck::Checked(true) => "valid",
             ReferenceCheck::Checked(false) => "invalid (reference mismatch)",
+            ReferenceCheck::Unchecked if self.syntax_ok && !self.valid => {
+                write!(
+                    out,
+                    "{}\tinvalid (syntax valid, reference unchecked)",
+                    sanitize(&self.input)
+                )?;
+                for issue in &self.issues {
+                    if let ValidationIssue::InvalidInput { message, .. } = issue {
+                        write!(out, "\t{}", escape_service_text(message))?;
+                    }
+                }
+                return writeln!(out);
+            }
             ReferenceCheck::Unchecked if self.syntax_ok => "valid syntax (reference unchecked)",
             ReferenceCheck::Unchecked => "invalid syntax",
         };

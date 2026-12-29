@@ -171,6 +171,8 @@ pub(super) struct Replies {
     gone: Vec<Releases>,
     stale: usize,
     hold: Option<Hold>,
+    /// One allele may have failed in several charts beside the same question.
+    pub(super) failures: BTreeSet<Box<str>>,
     /// How often the service failed for one allele while it answered.
     tries: BTreeMap<Asked, u32>,
 }
@@ -299,16 +301,17 @@ impl Replies {
 
     /// Forget the failures, so that they are tried again. Says whether there were any.
     pub(super) fn forget_failures(&mut self) -> bool {
-        let mut had_any = false;
         self.tries.clear();
-        for scope in &mut self.scopes {
-            scope.replies.retain(|_, reply| {
-                let failed = matches!(reply, Reply::Error(error) if error.is_row_fault());
-                had_any |= failed;
-                !failed
-            });
+        if self.failures.is_empty() {
+            return false;
         }
-        had_any
+        self.failures.clear();
+        for scope in &mut self.scopes {
+            scope
+                .replies
+                .retain(|_, reply| !matches!(reply, Reply::Error(error) if error.is_row_fault()));
+        }
+        true
     }
 
     /// How many alleles to send at once, when the page wants up to `wanted`.
@@ -362,6 +365,9 @@ impl Replies {
 
     fn set(&mut self, scope: usize, allele: &str, reply: Reply) {
         if let Some(scope) = self.scopes.get_mut(scope) {
+            if matches!(&reply, Reply::Error(error) if error.is_row_fault()) {
+                self.failures.insert(allele.into());
+            }
             scope.replies.insert(allele.into(), reply);
         }
     }
@@ -504,12 +510,14 @@ impl Replies {
                 _ => error.message,
             });
         }
-        let reply = serde_json::from_str::<AnnotationBatchResponse>(body).ok();
-        let reply = reply.zip(wanted).filter(|(reply, wanted)| {
+        let reply = crate::core::decode_answer::<AnnotationBatchResponse>(body.as_bytes()).ok();
+        let reply = reply.zip(wanted).and_then(|(mut reply, wanted)| {
             let (transcripts, fields) = (&wanted.transcripts, wanted.fields());
-            reply.matches(&batch.names, assembly, transcripts, &fields)
+            reply
+                .matches(&batch.names, assembly, transcripts, &fields)
+                .then_some(reply)
         });
-        let Some((reply, _)) = reply else {
+        let Some(reply) = reply else {
             return Err("The service sent an answer that this page can't read.".to_owned());
         };
         Ok(Some(reply.into_items()))
@@ -558,6 +566,7 @@ impl Replies {
                 .replies
                 .retain(|_, reply| matches!(reply, Reply::Sent));
         }
+        self.failures.clear();
         self.packs.clear();
         self.unpacked.take();
         self.room = 0;

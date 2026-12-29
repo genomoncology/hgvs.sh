@@ -344,6 +344,33 @@ fn shown(cell: &Value, words: &Value, has_names: bool) -> String {
     text.as_str().unwrap().to_owned()
 }
 
+// The same counts survive a service failure, with the failure beside them.
+fn counted(
+    service: &(impl Fn(&Call) -> Reply + Send + Sync),
+    vcf: &str,
+    has_names: bool,
+    filter: &str,
+    ask: &Value,
+) -> Value {
+    let count = |vcf: &str| {
+        let mut page = open(service, vcf, has_names, filter);
+        let first = page.wait(ask)?;
+        if first["soFar"].is_null() {
+            return Ok(first);
+        }
+        page.work()?;
+        page.wait(ask)
+    };
+    let mut found = count(vcf).unwrap();
+    assert_eq!(
+        found.as_object_mut().unwrap().remove("failed"),
+        Some(json!(1))
+    );
+    let refused = vcf.replace("chr9\t91\tfailed\tA\tT", "chr1\t91\trefused_again\tA\tN");
+    assert_eq!(found, count(&refused).unwrap());
+    found
+}
+
 #[test]
 fn the_choices_add_up_and_each_lists_the_rows_whose_cell_says_it() {
     let vcf = vcf();
@@ -367,10 +394,13 @@ fn the_choices_add_up_and_each_lists_the_rows_whose_cell_says_it() {
         for (column, said) in COLUMNS.into_iter().zip(&said) {
             // With a condition on the column the reader looks every row up, and counts them all.
             let own = format!("{column} = missing");
-            let mut page = open(&service, &vcf, has_names, &own);
-            let choices = page
-                .wait(&json!({"do": "choices", "field": column}))
-                .unwrap();
+            let choices = counted(
+                &service,
+                &vcf,
+                has_names,
+                &own,
+                &json!({"do": "choices", "field": column}),
+            );
             let mut total = choices["unavailable"].as_u64().unwrap();
             let open = u64::from(column == "clinvar_tumor");
             assert_eq!(total, UNANSWERED as u64 + open, "{choices}");
@@ -580,15 +610,8 @@ fn each_line_of_a_table_and_each_bar_of_a_chart_knows_the_words() {
                 line => format!("{line}\tGT\t0/1\n"),
             })
             .collect();
-        let mut page = open(&service, &carried, has_names, "");
         let ask = json!({"do": "diagram", "kind": "effects", "within": own});
-        let first = page.wait(&ask).unwrap();
-        let chart = if first["soFar"].is_null() {
-            first
-        } else {
-            page.work().unwrap();
-            page.wait(&ask).unwrap()
-        };
+        let chart = counted(&service, &carried, has_names, "", &ask);
         let mut bars = chart["bars"].as_array().unwrap().iter();
         let bar = bars.find(|bar| bar["id"] == "missense").unwrap();
         assert_eq!(bar["count"], 2, "{chart}");

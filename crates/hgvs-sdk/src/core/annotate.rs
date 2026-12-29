@@ -161,7 +161,7 @@ pub(super) fn valid_genomic_hgvs(hgvs: &str, chrom: Option<&str>) -> bool {
 
 pub(super) fn valid_transcript_hgvs(transcript: &str, hgvs: &str) -> bool {
     hgvs.split_once(':').is_some_and(|(accession, rest)| {
-        accession == transcript
+        super::transcripts::transcript(accession) == Some(transcript)
             && !(transcript.starts_with("NM_") && rest.starts_with("n."))
             && !(transcript.starts_with("NR_") && rest.starts_with("c."))
             && rest
@@ -1564,9 +1564,9 @@ impl AnnotationResult {
 }
 
 impl AnnotationBatchResponse {
-    /// Verify the entire chunk before releasing any outcomes.
+    /// Check the shared reply and replace each damaged row with a problem for its input.
     pub fn matches(
-        &self,
+        &mut self,
         inputs: &[String],
         assembly: &str,
         transcripts: &Transcripts,

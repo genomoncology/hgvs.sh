@@ -39,7 +39,7 @@ def test_every_recorded_answer_and_refusal_comes_through(build: str) -> None:
                     assert 'ask `gene_variants("BRAF")`.' in refused.value.message
 
 
-def test_the_three_kinds_of_answer_are_typed() -> None:
+def test_changes_readings_and_single_variants_are_typed() -> None:
     import hgvs_sh as hgvs
 
     with LoopbackServer(handler=conformance_handler) as server:
@@ -360,3 +360,20 @@ def test_messages_name_functions_and_an_empty_name_is_called_empty() -> None:
             client.annotate(" ")
         with pytest.raises(hgvs.HgvsError, match="This service has no search yet.*`annotate`"):
             client.search("BRAF V600E")
+
+
+@pytest.mark.parametrize("method,fixture", [
+    ("c_to_p", "map/protein-gene.json"),
+    ("validate", "validate/wrong-gene.json"),
+    ("search", "search/number.json"),
+])
+def test_recorded_answer(method: str, fixture: str) -> None:
+    import hgvs_sh as hgvs
+
+    reply = load_conformance(fixture)
+    with LoopbackServer(replies=[ScriptedReply(200, reply)]) as server, hgvs.Client(url=server.url) as client:
+        result = getattr(client, method)(reply["input"])
+        assert result.to_dict() == reply
+        if method == "search":
+            assert result.kind == "number"
+            assert [v.hgvs_c for v in result.variants] == ["NM_000518.5:c.20A>C", "NM_000518.5:c.20A>T"]

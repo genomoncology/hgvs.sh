@@ -457,7 +457,11 @@ fn a_variant_that_the_service_failed_on_is_asked_again() {
         |url| {
             let mut seen = desk.table(url, &path, 80, 24);
             seen.look().press(KeyCode::Down);
-            seen.assert_has(&["0 OK   1 To check   1 Not read", "l go on"]);
+            seen.assert_has(&[
+                "0 OK   1 To check   1 Not read",
+                "1 lookup failed",
+                "l go on",
+            ]);
             is_away.store(false, Ordering::Relaxed);
             seen.press(KeyCode::Char('l'));
             seen.assert_lacks(&[ASKS, "Everything was looked up."]);

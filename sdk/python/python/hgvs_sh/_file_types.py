@@ -388,6 +388,8 @@ class Choices:
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.raw = data
+        # Failed lookups of this field.
+        self.failed: int | None = data['failed'] if data.get('failed') is not None else None
         self.missing: int | None = data['missing'] if data.get('missing') is not None else None
         self.more: int = data['more']
         # Why no counts are available for this question.
@@ -423,6 +425,8 @@ class DiagramData:
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.raw = data
+        # Failed lookups needed for these counts.
+        self.failed: int | None = data['failed'] if data.get('failed') is not None else None
         self.none: Slice | None = Slice(data['none']) if data.get('none') is not None else None
         self.parts: list[Slice] | None = [Slice(x) for x in data['parts']] if data.get('parts') is not None else None
         self.passed_tumor_only: Slice | None = Slice(data['passedTumorOnly']) if data.get('passedTumorOnly') is not None else None

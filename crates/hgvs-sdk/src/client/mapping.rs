@@ -25,7 +25,7 @@ impl Client {
             predicted: request.predicted,
         };
         let mut answer = self
-            .post(&self.c_to_p_endpoint, &wire, |answer: &CToPResponse| {
+            .post(&self.c_to_p_endpoint, &wire, |answer: &mut CToPResponse| {
                 answer.result.matches(name, expected, request.predicted)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
@@ -66,7 +66,7 @@ impl Client {
                 let reply: CToPBatchResponse = client.post(
                     &client.c_to_p_endpoint,
                     &chunk,
-                    |answer: &CToPBatchResponse| answer.matches(variants, expected, predicted),
+                    |answer: &mut CToPBatchResponse| answer.matches(variants, expected, predicted),
                 )?;
                 Ok(reply.into_items())
             },
@@ -86,7 +86,7 @@ impl Client {
             transcript: request.transcript.as_deref(),
         };
         let mut answer = self
-            .post(&self.g_to_c_endpoint, &wire, |answer: &GToCResponse| {
+            .post(&self.g_to_c_endpoint, &wire, |answer: &mut GToCResponse| {
                 answer
                     .result
                     .matches(name, expected, request.transcript.as_deref())
@@ -129,7 +129,7 @@ impl Client {
                 let reply: GToCBatchResponse = client.post(
                     &client.g_to_c_endpoint,
                     &chunk,
-                    |answer: &GToCBatchResponse| {
+                    |answer: &mut GToCBatchResponse| {
                         answer.matches(variants, expected, transcript.as_deref())
                     },
                 )?;
@@ -151,7 +151,7 @@ impl Client {
             in_par: request.in_par,
         };
         let mut answer = self
-            .post(&self.c_to_g_endpoint, &wire, |answer: &CToGResponse| {
+            .post(&self.c_to_g_endpoint, &wire, |answer: &mut CToGResponse| {
                 answer.result.matches(name, expected, request.in_par)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
@@ -192,7 +192,7 @@ impl Client {
                 let reply: CToGBatchResponse = client.post(
                     &client.c_to_g_endpoint,
                     &chunk,
-                    |answer: &CToGBatchResponse| answer.matches(variants, expected, in_par),
+                    |answer: &mut CToGBatchResponse| answer.matches(variants, expected, in_par),
                 )?;
                 Ok(reply.into_items())
             },

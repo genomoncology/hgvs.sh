@@ -458,7 +458,7 @@ FILES = repo_root() / "conformance/files"
 SERVICE = json.loads((FILES / "service.json").read_bytes())
 
 
-def replies(path, transcripts=None):
+def replies(path, transcripts=None, *, damaged=False):
     data = json.loads(path.read_bytes())
 
     spec = SERVICE["vcf"]
@@ -476,6 +476,9 @@ def replies(path, transcripts=None):
                 releases[key] = version
         results = []
         for name in body["variants"]:
+            if damaged and "|100000002|" in name:
+                results.append(None)
+                continue
             row = dict(data[name.removesuffix(spec["optionalSuffix"])], input=name)
             for key in spec["whenRequested"].keys() - releases.keys():
                 row.pop(key, None)

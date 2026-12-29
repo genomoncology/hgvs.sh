@@ -507,5 +507,250 @@
     "value": "two words\u001b[2J",
     "row": 1,
     "message": "The service sent an unfamiliar status. Update the client to read it."
+  },
+  {
+    "name": "unsafe_int_error_details",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 1, "error", "details"],
+    "value": {"pos": 9007199254740992},
+    "operation": "annotate",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "ok_row_with_error",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0, "error"],
+    "value": {"code": "invalid_input", "message": "Both an answer and an error."},
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "error_row_without_error",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "delete",
+    "path": ["results", 1, "error"],
+    "operation": "annotate",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "row_missing_hgvs_g",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "delete",
+    "path": ["results", 0, "hgvs_g"],
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "row_missing_status",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "delete",
+    "path": ["results", 0, "status"],
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "row_status_number",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0, "status"],
+    "value": 0,
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "row_strand_number",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0, "names", 0, "strand"],
+    "value": 1,
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "validate_inconsistent",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "path": ["results", 0, "valid"],
+    "value": true,
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "c-to-p_inconsistent",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "path": ["results", 0, "transcript"],
+    "value": "NM_000518.5",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "normalize_inconsistent",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "path": ["results", 0, "right_bound"],
+    "value": 0,
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "parse_inconsistent",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["results", 0, "hgvs"],
+    "value": "",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "wrong_input_batch_ok_row",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0, "input"],
+    "value": "chr1|100|A|G",
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "wrong_input_batch_error_row",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "chr1|100|A|G",
+    "operation": "annotate",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "transcripts_batch_wrong_error_input",
+    "operation": "transcripts",
+    "fixture": "transcripts/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.2000000C>T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NC_000001.11:g.1A>G",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "g_to_c_batch_wrong_error_input",
+    "operation": "g-to-c",
+    "fixture": "map/to-transcript-batch.json",
+    "request": {"variants": ["NC_000007.14:g.140753336A>T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NC_000001.11:g.1A>G",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "c_to_g_batch_wrong_error_input",
+    "operation": "c-to-g",
+    "fixture": "map/to-genome-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_000000.1:c.1A>T"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NM_000000.1:c.2A>T",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "c_to_p_batch_wrong_error_input",
+    "operation": "c-to-p",
+    "fixture": "map/protein-batch.json",
+    "request": {"variants": ["NM_004333.6:c.1799T>A", "NM_004333.6:c.1799A>T"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NM_004333.6:c.1A>T",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "normalize_batch_wrong_error_input",
+    "operation": "normalize",
+    "fixture": "normalize/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.12722688_12722689delTT", "NC_000001.11:g.12722683_12722684delAA"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NC_000001.11:g.1A>G",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "validate_batch_wrong_error_input",
+    "operation": "validate",
+    "fixture": "validate/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.1_200000del"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "NC_000001.11:g.1A>G",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "parse_batch_wrong_error_input",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "op": "set",
+    "path": ["results", 1, "input"],
+    "value": "bad",
+    "row": 1,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "unfamiliar_row_without_input",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0],
+    "value": {"status": "deferred"},
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "unfamiliar_row_for_another_input",
+    "fixture": "annotate/mixed-batch.json",
+    "request": {"variants": ["chr7|140753336|A|T", "NC_000001.11:g.942934A>T"]},
+    "op": "set",
+    "path": ["results", 0],
+    "value": {"status": "deferred", "input": "chr1|100|A|G"},
+    "operation": "annotate",
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
+  },
+  {
+    "name": "null_row",
+    "operation": "parse",
+    "fixture": "parse/mixed-batch.json",
+    "request": {"variants": ["NC_000001.11:g.942934A>T", "NC_000001.11:g.942934A>"]},
+    "path": ["results", 0],
+    "value": null,
+    "row": 0,
+    "message": "The service sent an unfamiliar answer. Update the client to read it."
   }
 ]

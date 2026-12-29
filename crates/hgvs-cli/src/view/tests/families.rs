@@ -621,6 +621,35 @@ fn number_is_missing(seen: &Seen) -> bool {
     !text.contains("Child only") || ["…", "0", ""].contains(&&*seen.listed("All three"))
 }
 
+#[test]
+fn damaged_effect_in_the_viewer() {
+    let (_, replies) = case("family-boy");
+    let answer = from_case(&replies);
+    let mixed = |name: &str, at| {
+        if name.starts_with("chr1|100|") {
+            serde_json::json!({})
+        } else {
+            answer(name, at)
+        }
+    };
+    with(
+        |_, call| reply(call, mixed),
+        |url| {
+            let desk = Desk::new();
+            let path = shared(&desk, "family-boy");
+            let mut seen = desk.beside(url, &path, 80, 24);
+            seen.key("w").press(KeyCode::Enter);
+            seen.yes();
+            for _ in 0..3 {
+                seen.press(KeyCode::Tab);
+            }
+            seen.press(KeyCode::Esc);
+            seen.assert_has(&["Missense    ████████ 6"]);
+            seen.assert_has(&["1 variant got no answer. l asks again."]);
+        },
+    );
+}
+
 /// Two hits need genes, so the key asks for look-ups first. Beside them nothing else can be chosen,
 /// and the screen says why.
 #[test]

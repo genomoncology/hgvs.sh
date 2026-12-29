@@ -867,6 +867,54 @@ pub(crate) fn annotation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Annotatio
     Ok(obj)
 }
 
+fn numbered_variant_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::NumberedVariant)
+    -> JsResult<'a, JsObject> {
+    let obj = part(cx, v.more)?;
+    let value = cx.number(v.variant_id.get() as f64);
+    obj.set(cx, "variantId", value)?;
+    if let Some(x) = v.gene {
+        let value = cx.string(x);
+        obj.set(cx, "gene", value)?;
+    }
+    if let Some(x) = v.hgvs_g {
+        let value = cx.string(x);
+        obj.set(cx, "hgvsG", value)?;
+    }
+    if let Some(x) = v.address {
+        let value = cx.string(x);
+        obj.set(cx, "address", value)?;
+    }
+    if let Some(x) = v.address_on_y {
+        let value = cx.string(x);
+        obj.set(cx, "addressOnY", value)?;
+    }
+    if let Some(x) = v.hgvs_g_on_y {
+        let value = cx.string(x);
+        obj.set(cx, "hgvsGOnY", value)?;
+    }
+    if let Some(x) = v.hgvs_c {
+        let value = cx.string(x);
+        obj.set(cx, "hgvsC", value)?;
+    }
+    if let Some(x) = v.hgvs_p {
+        let value = cx.string(x);
+        obj.set(cx, "hgvsP", value)?;
+    }
+    if let Some(x) = v.clinvar_name {
+        let value = cx.string(x);
+        obj.set(cx, "clinvarName", value)?;
+    }
+    if let Some(x) = v.only_on {
+        let value = cx.string(x);
+        obj.set(cx, "onlyOn", value)?;
+    }
+    if let Some(x) = v.clinvar {
+        let value = clin_var_to_js(cx, x)?;
+        obj.set(cx, "clinvar", value)?;
+    }
+    Ok(obj)
+}
+
 fn dna_change_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::DnaChange)
     -> JsResult<'a, JsObject> {
     let obj = part(cx, v.more)?;
@@ -1171,9 +1219,21 @@ pub(crate) fn search_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::SearchResult)
         let value = stands_out_to_js(cx, *x)?;
         obj.set(cx, "answer", value)?;
     }
+    if let Some(x) = v.combinations.map(Vec::from) {
+        let value = json_to_js::<_, JsArray>(cx, x)?;
+        obj.set(cx, "combinations", value)?;
+    }
     if let Some(x) = v.gene_today {
         let value = cx.string(x);
         obj.set(cx, "geneToday", value)?;
+    }
+    if let Some(x) = v.number.map(String::from) {
+        let value = cx.string(x);
+        obj.set(cx, "number", value)?;
+    }
+    if let Some(x) = v.variants.map(Vec::from) {
+        let value = list_to_js(cx, x, numbered_variant_to_js)?;
+        obj.set(cx, "variants", value)?;
     }
     Ok(obj)
 }

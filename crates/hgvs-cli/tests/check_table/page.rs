@@ -1271,3 +1271,27 @@ fn a_row_asked_again_leaves_the_failures_of_the_others() {
         (&json!(0), &json!(0))
     );
 }
+
+#[test]
+fn damaged_shared_table_error() {
+    let service = |call: &Call| {
+        let (status, body, heads) = recorded(call);
+        let mut reply: Value = serde_json::from_str(&body).unwrap();
+        if call.path == "/search" {
+            reply["error"] = json!({"code":"internal_error","message":"Wrong data."});
+            reply["results"][1] = Value::Null;
+        }
+        (status, reply.to_string(), heads)
+    };
+    let mut page = Page::open(
+        &service,
+        b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS\tc.35G>A\n",
+        &json!({}),
+    )
+    .unwrap();
+    page.plan(&json!({})).unwrap();
+    let fault = page.look_up().unwrap_err();
+    assert_eq!(fault["code"], "service_failed");
+    assert!(fault["message"].as_str().unwrap().contains("can't read"));
+    assert_eq!(page.once(&json!({"do":"progress"})).unwrap()["answered"], 0);
+}

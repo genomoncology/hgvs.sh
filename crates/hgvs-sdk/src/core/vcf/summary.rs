@@ -61,7 +61,7 @@ pub struct Summary {
     #[serde(skip)]
     misfits: Misfits,
     #[serde(skip_serializing_if = "is_zero")]
-    faults: usize,
+    pub(super) faults: usize,
     /// A person's own notes that a table lacks, because the header doesn't name their field.
     #[serde(skip_serializing_if = "Option::is_none")]
     my_notes_left_out: Option<NotesLeftOut>,

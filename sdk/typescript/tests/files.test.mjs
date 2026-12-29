@@ -66,6 +66,30 @@ function serve(handler, run) {
   });
 }
 
+test("a failed lookup leaves the other counts", () => {
+  const reply = replies();
+  return serve(call => {
+    const answer = reply(call);
+    if (answer.body.results) {
+      answer.body.results = answer.body.results.map(row => row.input.includes("|100000002|") ? null : row);
+    }
+    return answer;
+  }, async () => {
+    const v = await hgvs.openVcf(file("states.vcf"));
+    try {
+      assert.equal(await v.count({ filter: "gene = TP53" }), 1);
+      assert.equal((await v.progress()).failed, 1);
+      const menu = await v.choices("gene");
+      assert.equal(menu.failed, 1);
+      assert.deepEqual(choices(menu), {TP53: 1});
+      assert.equal((await v.choices("position")).failed, undefined);
+      const chart = await v.effectBars();
+      assert.equal(chart.failed, 1);
+      assert.equal(chart.bars.find(bar => bar.id === "missense").count, 1);
+    } finally { await v.close(); }
+  });
+});
+
 test("count a compressed VCF without contacting the service", t => serve(replies(), async server => {
   const q = cases.counts;
   const name = path.join(scratch(t), "case.vcf.gz");

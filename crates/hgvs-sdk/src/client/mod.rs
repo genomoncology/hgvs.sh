@@ -40,6 +40,7 @@ pub mod vcf_stream;
 pub use selection::{ClientOptions, OutputFormat, ResolvedSettings, SettingFailure, SettingOrigin};
 use typed::Answer;
 
+use crate::core::{decode, decode_answer};
 use crate::{
     Annotation, AnnotationBatchResponse, AnnotationRequest, AnnotationResult, BatchItem,
     BatchRequest, ErrorEnvelope, NormalizeBatchRequest, NormalizeBatchResponse, NormalizeRequest,
@@ -57,10 +58,7 @@ use crate::{
     },
 };
 use flate2::read::MultiGzDecoder;
-use serde::{
-    Deserialize, Serialize,
-    de::{self, DeserializeOwned, IgnoredAny},
-};
+use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fmt,
     io::Read,
@@ -105,25 +103,6 @@ fn read_unpacked(reply: &mut Response<Body>, limit: u64) -> Result<Vec<u8>, ureq
         return Ok(bytes);
     }
     Err(ureq::Error::BodyExceedsLimit(limit))
-}
-
-fn decode<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
-    let mut decoder = serde_json::Deserializer::from_slice(bytes);
-    let reply = crate::core::object(&mut decoder)?;
-    decoder.end()?;
-    Ok(reply)
-}
-
-// An answer never carries an error beside it, so `error` isn't a field to ignore.
-fn decode_answer<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
-    #[derive(Deserialize)]
-    struct Head {
-        error: Option<IgnoredAny>,
-    }
-    if decode::<Head>(bytes)?.error.is_some() {
-        return Err(de::Error::custom("an answer carries an error"));
-    }
-    decode(bytes)
 }
 
 /// Failed lookup with the HTTP status, if a reply arrived.
@@ -613,7 +592,7 @@ impl Client {
             &self.info_endpoint,
             None,
             INFO_RESPONSE_LIMIT,
-            ServiceInfo::consistent,
+            |info: &mut ServiceInfo| info.consistent(),
         )
     }
 
@@ -644,7 +623,7 @@ impl Client {
             fields: request.fields.as_deref(),
         };
         let mut answer = self
-            .post(&self.annotate_endpoint, &wire, |answer: &Annotation| {
+            .post(&self.annotate_endpoint, &wire, |answer: &mut Annotation| {
                 let fields = request
                     .fields
                     .clone()
@@ -667,7 +646,7 @@ impl Client {
         let name = check_name(&request.variant)?;
         let wire = WireParseRequest { variant: name };
         let mut answer = self
-            .post(&self.parse_endpoint, &wire, |answer: &ParseResponse| {
+            .post(&self.parse_endpoint, &wire, |answer: &mut ParseResponse| {
                 answer.result.matches(name)
             })
             .map_err(|failure| typed::refused(failure, &request.variant))?;
@@ -689,7 +668,7 @@ impl Client {
             let reply: ParseBatchResponse = client.post(
                 &client.parse_endpoint,
                 &WireParseBatchRequest { variants },
-                |reply: &ParseBatchResponse| reply.matches(variants),
+                |reply: &mut ParseBatchResponse| reply.matches(variants),
             )?;
             Ok(reply.into_items())
         })
@@ -713,7 +692,7 @@ impl Client {
             .post(
                 &self.validate_endpoint,
                 &wire,
-                |answer: &ValidationResponse| {
+                |answer: &mut ValidationResponse| {
                     answer.result.matches(name, expected, request.check_ref)
                 },
             )
@@ -754,7 +733,9 @@ impl Client {
                 let reply: ValidationBatchResponse = client.post(
                     &client.validate_endpoint,
                     &chunk,
-                    |reply: &ValidationBatchResponse| reply.matches(variants, expected, check_ref),
+                    |reply: &mut ValidationBatchResponse| {
+                        reply.matches(variants, expected, check_ref)
+                    },
                 )?;
                 let mut items = reply.into_items();
                 for item in &mut items {
@@ -785,7 +766,9 @@ impl Client {
             .post(
                 &self.normalize_endpoint,
                 &wire,
-                |answer: &NormalizeResponse| answer.result.matches(name, expected, request.shift),
+                |answer: &mut NormalizeResponse| {
+                    answer.result.matches(name, expected, request.shift)
+                },
             )
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
@@ -823,7 +806,7 @@ impl Client {
                 let reply: NormalizeBatchResponse = client.post(
                     &client.normalize_endpoint,
                     &chunk,
-                    |reply: &NormalizeBatchResponse| reply.matches(variants, expected, shift),
+                    |reply: &mut NormalizeBatchResponse| reply.matches(variants, expected, shift),
                 )?;
                 Ok(reply.into_items())
             },
@@ -845,11 +828,15 @@ impl Client {
             assembly,
         };
         let mut answer = self
-            .post(&self.transcripts_endpoint, &wire, |answer: &Annotation| {
-                answer
-                    .result
-                    .matches(name, expected, &Transcripts::All, &fields)
-            })
+            .post(
+                &self.transcripts_endpoint,
+                &wire,
+                |answer: &mut Annotation| {
+                    answer
+                        .result
+                        .matches(name, expected, &Transcripts::All, &fields)
+                },
+            )
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         answer.result.input = request.variant;
         Ok(answer)
@@ -882,7 +869,7 @@ impl Client {
                 let reply: AnnotationBatchResponse = client.post(
                     &client.transcripts_endpoint,
                     &chunk,
-                    |reply: &AnnotationBatchResponse| {
+                    |reply: &mut AnnotationBatchResponse| {
                         reply.matches(variants, expected, &Transcripts::All, &fields)
                     },
                 )?;
@@ -1063,7 +1050,7 @@ impl Client {
         &self,
         endpoint: &Uri,
         request: &impl Serialize,
-        valid: impl FnOnce(&T) -> bool,
+        valid: impl FnOnce(&mut T) -> bool,
     ) -> Result<T, Failure> {
         let payload = serde_json::to_vec(request)
             .map_err(|_| Failure::local("invalid_input", "Cannot encode request"))?;
@@ -1097,7 +1084,7 @@ impl Client {
         let reply: AnnotationBatchResponse = self.post(
             &self.annotate_endpoint,
             &chunk,
-            |reply: &AnnotationBatchResponse| {
+            |reply: &mut AnnotationBatchResponse| {
                 reply.matches(variants, expected, transcripts, fields)
             },
         )?;
@@ -1109,7 +1096,7 @@ impl Client {
         endpoint: &Uri,
         payload: Option<Vec<u8>>,
         limit: u64,
-        valid: impl FnOnce(&T) -> bool,
+        valid: impl FnOnce(&mut T) -> bool,
     ) -> Result<T, Failure> {
         let deadline = Instant::now()
             .checked_add(self.retry.timeout)
@@ -1146,14 +1133,14 @@ impl Client {
             self.receive(endpoint, payload.as_deref(), limit, deadline)?
         };
         let invalid = || Failure::invalid_response(200, request_id.as_deref());
-        let answer = decode_answer(&bytes).map_err(|err| {
+        let mut answer = decode_answer(&bytes).map_err(|err| {
             let mut failure = invalid();
             if let Some(message) = crate::core::unfamiliar_message(&err) {
                 failure.body.error.message = message;
             }
             failure
         })?;
-        if !valid(&answer) {
+        if !valid(&mut answer) {
             return Err(invalid());
         }
         Ok(answer)

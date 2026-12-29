@@ -21,6 +21,8 @@ pub enum Verdict {
 pub enum Reason {
     Fails,
     Missing,
+    #[serde(rename = "lookup_failed")]
+    LookupFailed,
     Waits,
 }
 
@@ -451,11 +453,14 @@ impl Session {
             let reply = rows.reply(result);
             reply
                 .cases()
-                .map(|case| reasons(filter, &|c| case(c).or_else(|| file(c))))
+                .map(|case| reasons(filter, &|c| case(c).or_else(|| file(c)), false))
                 .min_by_key(|(conditions, _)| conditions.len())
                 .unwrap_or_default()
         } else {
-            reasons(filter, &file)
+            let failed = outcome
+                .and_then(Outcome::problem)
+                .is_some_and(|error| error.is_row_fault());
+            reasons(filter, &file, failed)
         };
         if rows.looks_up() && rows.counts(&allele) != Answer::Yes {
             variant.not_carried = allele.is_alternate() && allele.is_carried() == Answer::No;
@@ -495,13 +500,19 @@ impl Session {
 fn reasons<'a>(
     filter: &Filter<Column>,
     value: &impl Fn(Column) -> Option<Value<'a>>,
+    failed: bool,
 ) -> (Vec<Condition>, String) {
     let mut conditions = Vec::new();
     let remaining = filter.explain(value, |text, negated, fields, answer| {
+        let lookup_failed = failed
+            && fields
+                .iter()
+                .any(|column| column.reply_field().is_some() || column.two_hits());
         let values: Vec<_> = fields.into_iter().filter_map(value).map(display).collect();
         let value = values.join(", ");
         let why = match answer {
             None => Reason::Waits,
+            Some(Answer::Unknown) if lookup_failed => Reason::LookupFailed,
             Some(Answer::Unknown) => Reason::Missing,
             _ if value.is_empty() && !values.is_empty() => Reason::Missing,
             _ => Reason::Fails,

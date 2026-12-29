@@ -109,26 +109,16 @@ fn verify_nested_shapes_before_releasing_single_or_batch_annotations() {
             );
         } else {
             assert_eq!((out.status.code(), many.status.code()), (Some(4), Some(4)));
-            for output in [out, many] {
-                assert!(
-                    output.stdout.is_empty(),
-                    "unverified annotation was printed"
-                );
-                assert_eq!(
-                    serde_json::from_slice::<Value>(&output.stderr).unwrap()["error"]["code"],
-                    "invalid_response"
-                );
-            }
-            assert_eq!(one.unwrap_err().body.error.code, "invalid_response");
+            assert!(out.stdout.is_empty());
             assert_eq!(
-                items.len(),
-                1,
-                "a malformed chunk must yield only the failure"
-            );
-            assert_eq!(
-                items[0].as_ref().unwrap_err().body.error.code,
+                serde_json::from_slice::<Value>(&out.stderr).unwrap()["error"]["code"],
                 "invalid_response"
             );
+            assert_eq!(one.unwrap_err().body.error.code, "invalid_response");
+            let expected = [crate::first_answer(&batch_reply), crate::damaged(variant)];
+            crate::assert_rows(&many, &expected);
+            let rows = items.into_iter().collect::<Result<Vec<_>, _>>().unwrap();
+            assert_eq!(serde_json::to_value(rows).unwrap(), json!(expected));
         }
     }
 }
@@ -246,9 +236,9 @@ fn reject_malformed_protein_predictions() {
         let (many, calls) = replay(&mut cmd, 200, &batch.to_string()).unwrap();
         assert_eq!(calls.len(), 1);
         assert_eq!(many.status.code(), Some(4), "batch accepted {bad_protein}");
-        assert!(
-            many.stdout.is_empty(),
-            "malformed batch chunk escaped stdout"
+        crate::assert_rows(
+            &many,
+            &[crate::first_answer(&batch), crate::damaged(variant)],
         );
     }
 }

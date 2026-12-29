@@ -1,14 +1,13 @@
 //! What a protein change or a name from a paper can mean.
 
 use super::{
-    AnnotationResult, BatchItem, ClinVar, ErrorEnvelope, Problem, SameNumber, Success,
-    TranscriptName, Transcripts,
+    AnnotationResult, ClinVar, Problem, SameNumber, Success, TranscriptName, Transcripts,
     annotate::{
         check_envelope_meta, check_row, optional_object, optional_objects, valid_transcript_hgvs,
     },
     defaults,
     info::known_releases,
-    object, objects, optional, unfamiliar, unfamiliar_message,
+    object, objects, optional,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -134,6 +133,96 @@ pub struct StandsOut {
     pub address: String,
     /// Why this change stands out, in the service's words.
     pub because: String,
+    /// Fields that this version doesn't know.
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+/// One change among several that ClinVar lists under a number.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct NumberedVariant {
+    /// ClinVar record of this change.
+    pub variant_id: std::num::NonZeroU64,
+    /// Gene symbol.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub gene: Option<String>,
+    /// Genomic name on this build.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_g: Option<String>,
+    /// Path to the change on this build.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub address: Option<String>,
+    /// Path to its second place on Y.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub address_on_y: Option<String>,
+    /// Genomic name on Y.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_g_on_y: Option<String>,
+    /// Name on the default transcript.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_c: Option<String>,
+    /// Protein name.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub hgvs_p: Option<String>,
+    /// Name supplied by ClinVar.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub clinvar_name: Option<String>,
+    /// Other build when this one has no place for the change.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "String")]
+    pub only_on: Option<String>,
+    /// ClinVar records of this change.
+    #[serde(
+        default,
+        deserialize_with = "optional_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "ClinVar")]
+    pub clinvar: Option<ClinVar>,
     /// Fields that this version doesn't know.
     #[serde(flatten)]
     pub more: Map<String, Value>,
@@ -508,6 +597,8 @@ pub enum SearchKind {
     Readings,
     /// One variant, with `read_as` beside it.
     Variant,
+    /// Several changes under one number, in `variants`.
+    Number,
     /// A kind that is newer than this client. Its fields are in `more`.
     Unknown,
 }
@@ -518,6 +609,7 @@ impl std::fmt::Display for SearchKind {
             Self::Changes => "changes",
             Self::Readings => "readings",
             Self::Variant => "variant",
+            Self::Number => "number",
             Self::Unknown => "unknown",
         })
     }
@@ -558,6 +650,18 @@ flat_result_and_batch! {
     row {
         /// Name as you typed it, with the spaces around it.
         input: String,
+        /// Number shared by several changes.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "String")]
+        number: Option<Box<str>>,
+        /// Each change that ClinVar lists under this number, in service order.
+        #[serde(default, deserialize_with = "numbered_variants", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<NumberedVariant>", length(min = 2))]
+        variants: Option<Box<[NumberedVariant]>>,
+        /// ClinVar records of combinations that also have the number.
+        #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Vec<u64>")]
+        combinations: Option<Box<[u64]>>,
         /// The change the service singles out among `changes` or `readings`, if any.
         #[serde(default, deserialize_with = "optional_object", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "StandsOut")]
@@ -629,6 +733,13 @@ flat_result_and_batch! {
     }
 }
 
+// These three fields are absent from most searches. Fixed-length slices keep each batch item small.
+fn numbered_variants<'de, D: Deserializer<'de>>(
+    decoder: D,
+) -> Result<Option<Box<[NumberedVariant]>>, D::Error> {
+    objects(decoder).map(|variants| Some(variants.into_boxed_slice()))
+}
+
 /// Whether an answer has one of the kinds that this client knows.
 fn is_known(row: &Map<String, Value>) -> bool {
     let has_names = || {
@@ -637,6 +748,7 @@ fn is_known(row: &Map<String, Value>) -> bool {
     };
     row.contains_key("changes")
         || row.contains_key("readings")
+        || (row.contains_key("number") && row.contains_key("variants"))
         || (row.get("hgvs_g").is_some_and(Value::is_string) && has_names())
 }
 
@@ -659,10 +771,6 @@ fn read_result<'de, D: Deserializer<'de>>(decoder: D) -> Result<SearchResult, D:
     Ok(result)
 }
 
-fn unreadable_answer() -> String {
-    unfamiliar("answer", "")
-}
-
 /// Read one row of a list. A row that can't be read is refused alone.
 fn read_row(json: &str) -> serde_json::Result<SearchBatchItem> {
     let row: Map<String, Value> = serde_json::from_str(json)?;
@@ -670,18 +778,11 @@ fn read_row(json: &str) -> serde_json::Result<SearchBatchItem> {
         return object(&mut serde_json::Deserializer::from_str(json));
     }
     let (known, rest) = split(row);
-    match serde_json::from_value(Value::Object(known)) {
-        Ok(mut item) => {
-            if let SearchBatchItem::Ok { more, .. } = &mut item {
-                more.extend(rest);
-            }
-            Ok(item)
-        }
-        Err(error) => {
-            let message = unfamiliar_message(&error).unwrap_or_else(unreadable_answer);
-            Err(de::Error::custom(message))
-        }
+    let mut item = serde_json::from_value(Value::Object(known))?;
+    if let SearchBatchItem::Ok { more, .. } = &mut item {
+        more.extend(rest);
     }
+    Ok(item)
 }
 
 fn check_changes(changes: &[DnaChange]) -> bool {
@@ -731,6 +832,8 @@ impl SearchResult {
             SearchKind::Readings
         } else if self.changes.is_some() {
             SearchKind::Changes
+        } else if self.variants.is_some() && self.number.is_some() {
+            SearchKind::Number
         } else if self.hgvs_g.is_some() {
             SearchKind::Variant
         } else {
@@ -777,6 +880,56 @@ impl SearchResult {
     }
 }
 
+// The service echoes the requested rs numbers, including older numbers. It
+// folds full-width characters, drops leading zeroes and joins IDs with " and ".
+// A gene, change or label beside the number isn't part of the echo.
+fn number_matches(input: &str, number: &str) -> bool {
+    let folded: String = input
+        .chars()
+        .map(|c| match c {
+            '\u{ff01}'..='\u{ff5e}' => char::from_u32(u32::from(c) - 0xfee0).unwrap_or(c),
+            _ => c,
+        })
+        .collect();
+    let folded = folded.to_ascii_lowercase();
+    // A link asks about the first ID in the path, never its query or fragment.
+    let text = folded
+        .split_once("ncbi.nlm.nih.gov/")
+        .and_then(|(_, path)| {
+            let id = path
+                .strip_prefix("snp/")
+                .or_else(|| path.strip_prefix("clinvar/"))?;
+            id.split(['/', '?', '#']).next()
+        })
+        .unwrap_or(&folded);
+    let mut asked = text.match_indices("rs").filter_map(|(at, _)| {
+        let (before, rest) = text.split_at(at);
+        if !before.is_empty()
+            && !before.ends_with(|c: char| c.is_whitespace() || ",;:()[]_-".contains(c))
+        {
+            return None;
+        }
+        let rest = rest.strip_prefix("rs")?.trim_start();
+        let end = rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len());
+        let (digits, after) = rest.split_at(end);
+        if digits.is_empty() || after.starts_with(char::is_alphanumeric) {
+            return None;
+        }
+        let short = digits.trim_start_matches('0');
+        Some(if short.is_empty() { "0" } else { short })
+    });
+    let mut ids = number
+        .split(" and ")
+        .filter_map(|id| id.strip_prefix("rs"))
+        .peekable();
+    if ids.peek().is_none() {
+        return !number.trim().is_empty() && asked.next().is_none();
+    }
+    ids.all(|id| asked.clone().any(|digits| digits == id))
+}
+
 fn check_search_row(row: &SearchResult) -> bool {
     let fields = defaults::fields();
     match row.kind() {
@@ -797,27 +950,36 @@ fn check_search_row(row: &SearchResult) -> bool {
                     true,
                 )
         }),
+        SearchKind::Number => {
+            row.number
+                .as_ref()
+                .is_some_and(|number| number_matches(&row.input, number))
+                && row.variants.as_ref().is_some_and(|variants| {
+                    variants.len() >= 2
+                        && variants.iter().all(|v| {
+                            super::together::is_safe(v.variant_id)
+                                && match &v.clinvar {
+                                    Some(ClinVar::Records { records, .. }) => records
+                                        .iter()
+                                        .any(|record| record.variant_id == v.variant_id),
+                                    _ => true,
+                                }
+                        })
+                })
+                && row
+                    .combinations
+                    .as_deref()
+                    .unwrap_or_default()
+                    .iter()
+                    .all(|id| (1..=super::annotate::MAX_SAFE_INT).contains(id))
+        }
         SearchKind::Unknown => true,
     }
 }
 
 impl SearchBatchResponse {
-    /// Check that the chunk answers these names on this assembly.
-    pub fn matches(&self, inputs: &[String], assembly: &str) -> bool {
-        self.assembly == assembly && self.check_rows(inputs, |_| true)
-    }
-
-    /// The outcomes. A damaged one is refused alone.
-    pub fn into_checked_items(self) -> Vec<BatchItem<SearchResult>> {
-        let items = self.into_items().into_iter();
-        let checked = items.map(|item| match item {
-            BatchItem::Ok { result } if !check_search_row(&result) => BatchItem::Error {
-                input: result.input,
-                error: ErrorEnvelope::new("invalid_response", &unreadable_answer()).error,
-                more: result.more,
-            },
-            sound => sound,
-        });
-        checked.collect()
+    /// Check the shared reply and replace each damaged row with a problem for its input.
+    pub fn matches(&mut self, inputs: &[String], assembly: &str) -> bool {
+        self.assembly == assembly && self.check_rows(inputs, check_search_row)
     }
 }

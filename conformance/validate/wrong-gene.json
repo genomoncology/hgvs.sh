@@ -1,0 +1,14 @@
+{
+  "assembly": "GRCh38",
+  "input": "NM_004333.6(TP53):c.1799T>A",
+  "status": "ok",
+  "valid": false,
+  "syntax_ok": true,
+  "reference_ok": null,
+  "issues": [
+    {
+      "code": "invalid_input",
+      "message": "NM_004333.6 is a transcript of BRAF, not TP53. Check which one you mean."
+    }
+  ]
+}
