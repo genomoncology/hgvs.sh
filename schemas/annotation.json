@@ -650,7 +650,7 @@
           "const": "zero"
         },
         {
-          "description": "gnomAD read enough people well here, and none has the variant.",
+          "description": "gnomAD checked this spot well in many people and saw it in none.",
           "type": "string",
           "const": "not_seen"
         },
@@ -767,7 +767,7 @@
       "description": "A completed search that returned no matching record.",
       "oneOf": [
         {
-          "description": "No record in the queried release.",
+          "description": "No record on this genome build in the queried release.",
           "type": "string",
           "const": "no_match"
         }

@@ -130,7 +130,7 @@ impl Client {
     }
 
     /// List what a gene and protein change, or a paper's spelling of a variant, can mean.
-    /// The service lists every DNA change and gives its reason in `result.answer` when one stands out.
+    /// The service lists the DNA changes that it found and gives its reason in `result.answer` when one stands out.
     pub fn search(&self, request: impl Into<SearchRequest>) -> Result<SearchResponse, Failure> {
         let request = request.into();
         let name = check_name(&request.variant)?;

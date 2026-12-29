@@ -44,7 +44,7 @@ Keep the quotes around names with `>`. Try the same change as `NC_000007.14:g.14
 hgvs annotate 'chr7|140753336|A|T'
 ```
 
-Try `hgvs GRCh37-17-7577094-G-A`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `--assembly GRCh37`.
+Try `hgvs GRCh37-17-7577094-G-A`. Chromosome accessions and addresses such as this one identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `--assembly GRCh37`.
 
 ## Preview a JSON Lines table
 
@@ -77,7 +77,7 @@ BRAF V600E	BRAF	NM_004333.6:c.1799T>A	NP_004324.2:p.(Val600Glu)	NC_000007.14:g.1
 BRAF V600E	BRAF	NM_004333.6:c.1799_1800delinsAA	NP_004324.2:p.(Val600Glu)	NC_000007.14:g.140753335_140753336delinsTT	ClinVar no match
 ```
 
-A search lists all matching DNA changes. If one stands out, read the reason beside “answer” before deciding.
+A search lists the DNA changes that we found. For some protein changes, such as an insertion or a frameshift, it lists only those in ClinVar. If one stands out, read the reason beside “answer” before deciding.
 
 ## A list of variants
 
@@ -154,7 +154,7 @@ Only the variants to look up leave your computer, never the file's header, IDs o
 
 ## Before you rely on an answer
 
-- **`ClinVar no match` doesn't mean harmless.** Our copy of ClinVar has no record of this exact change.
+- **`ClinVar no match` doesn't mean harmless.** We found no record of this exact change on this genome build. The other build may have one.
 - **Read what a tumor tier is for.** "Tier I - Strong" can stand for a drug that works, or for one that doesn't.
 - **It's for research only,** not for commercial or clinical use.
 

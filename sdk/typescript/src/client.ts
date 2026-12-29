@@ -1215,8 +1215,8 @@ export function search(
 /**
  * Count a gene's variants in ClinVar, for inherited disease and for tumors apart. The answer also has
  * up to ten variants of each to read first, what isn't listed and why, and the gene's transcripts.
- * A gene without a record is an answer with zero variants. `NotFoundError` means that no gene has
- * this name.
+ * A gene without a record is an answer with zero variants. `NotFoundError` means that we have
+ * nothing under this name.
  */
 export function gene(gene: string, options?: GeneOptions): Promise<Gene> {
   return withModuleClient((client) => client.gene(gene, options));

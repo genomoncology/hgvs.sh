@@ -595,7 +595,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "gnomad",
         Kind::Choice(ANSWERS),
         &["gnomad_status"],
-        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: enough people were read here and nobody has it. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero and gnomad_any_group_af on zero. Both need a large enough group to report 0.",
+        "Looked up. What gnomAD's exomes say about the variant. seen: somebody has it. zero: gnomAD lists it, but no reading of it passed the checks. not_seen: gnomAD checked this spot well in many people and saw it in none. not_covered: gnomAD can't say, for example because it read hardly anyone here, so all of its numbers are missing. For zero and not_seen, every frequency and every number of people is 0, except gnomad_max_af on zero and gnomad_any_group_af on zero. Both need a large enough group to report 0.",
         "gnomad in (zero, not_seen)",
     ),
     field(

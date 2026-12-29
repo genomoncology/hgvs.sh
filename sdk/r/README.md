@@ -81,8 +81,8 @@ Each takes a `client`, which `hgvs_client()` makes, for settings of its own.
 
 - **An address carries its build.** Pass `GRCh37-17-7577094-G-A` alone or in a list. A conflicting assembly is refused. Read the service path in `answer$address`. A search candidate on X and Y can also have `answer$address_on_y`. Missing paths are `NA`. Both columns stay with their rows when you sort or use `hgvs_flatten()`.
 - **Positions without a build are read as GRCh38** unless you say `assembly = "GRCh37"`, also called hg19.
-- **Several DNA changes can give one protein change.** A search returns them all, so don't just take the first.
-- **No record in ClinVar doesn't mean harmless.** It only means that ClinVar has none for this exact change.
+- **Several DNA changes can give one protein change.** A search returns those that we found, so don't just take the first.
+- **No record in ClinVar doesn't mean harmless.** We found no record of this exact change on this genome build. The other build may have one.
 - **gnomAD comes when you ask for it,** with `fields = c("names", "clinvar", "gnomad")`.
 
 ## More

@@ -139,7 +139,7 @@ other genome build in \code{matching_assembly} where they fit there at the same
 number, and the name to send with it in \code{matching_name}. They can fit by
 chance.
 
-\code{hgvs_search()} has a row for each DNA change that a name can mean, so it can
+\code{hgvs_search()} has a row for each DNA change that we found for a name, so it can
 have more rows than \code{variants}. Each candidate carries the same \code{answer} for that input, a list with \code{address} and \code{because} or \code{NULL} when the service singles out no change. Read the reason before deciding. \code{hgvs_flatten()} gives \code{answer_address} and \code{answer_because}.
 \code{fits_canonical} is \code{FALSE} if the name doesn't fit on the gene's
 default transcript, and \code{older_count} has the name in today's count if the

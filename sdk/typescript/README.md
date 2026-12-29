@@ -81,8 +81,8 @@ Each is also a method of `createClient()`, for settings of its own.
 
 - **An address carries its build.** Pass `GRCh37-17-7577094-G-A` alone or in a list. A conflicting assembly is refused. Look for the service’s paths in `address` and `addressOnY`. A search candidate can have both when it lies on X and Y. Older services may omit them.
 - **Positions without a build are read as GRCh38** unless you say `{ assembly: "GRCh37" }`, also called hg19.
-- **Several DNA changes can give one protein change.** A search returns them all, so don't just take the first.
-- **No record in ClinVar doesn't mean harmless.** It only means that ClinVar has none for this exact change.
+- **Several DNA changes can give one protein change.** A search returns those that we found, so don't just take the first.
+- **No record in ClinVar doesn't mean harmless.** We found no record of this exact change on this genome build. The other build may have one.
 - **gnomAD comes when you ask for it,** with `{ fields: ["names", "clinvar", "gnomad"] }`.
 
 ## More

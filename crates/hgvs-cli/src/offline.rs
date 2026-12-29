@@ -69,11 +69,11 @@ pub(super) const GENE: &str = "Examples
   hgvs gene H3-3A --all
     Everything the service can list, one variant per line. Also with --tsv or --json, and with --parallel for more requests at once.
 
-The order is the service's: along the gene's default transcript, from its first exon to its last. hgvs never sorts it.
+The order is the service's: along the gene's default transcript, from its first exon to its last, or by position if it has none. Variants without a name on the gene come last. hgvs never sorts it.
 
 Even on success, check stderr for records left out. With --json or --tsv, not_listed gives counts by reason. If a page fails or the service gets new data in the middle, hgvs stops, says how many variants it wrote, and doesn't exit 0. Take the lines of such a list as a part.
 
-Exit 1 means that no gene has this name. Exit 4 also stands for a service that has no gene lists.";
+Exit 1 means that we have nothing under this name, or that several genes share it. The message says which. Exit 4 also stands for a service that has no gene lists.";
 pub(super) const PARSE: &str = "Examples
   hgvs parse 'NP_004324.2:p.(V600E)'
     NP_004324.2:p.(Val600Glu)
@@ -121,10 +121,10 @@ pub(super) const SEARCH: &str = "Examples
   hgvs --tsv search -f names-from-a-paper.txt
     Reads your file of names, one per line. Writes one row per candidate.
 
-Several DNA changes can give one protein change. A search lists them all. When one stands out, the service marks it with “answer” and says why. Read the reason before deciding. An X, as in KRAS G12X, can mean a stop or any change, and both are listed.
+Several DNA changes can give one protein change. A search lists those that we found. For some protein changes, such as an insertion or a frameshift, it lists only those in ClinVar. When one stands out, the service marks it with “answer” and says why. Read the reason before deciding. An X, as in KRAS G12X, can mean a stop or any change, and both are listed.
 A paper's spelling of one variant gives that variant, and says which transcript and assembly it was read on, and which parts of the text weren't compared.
 Annotate stays strict and takes exact names only.
-ClinVar no match means that ClinVar has nothing on this exact change in the month on the first line. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.";
+ClinVar no match means that we found no record of this exact change on this genome build, in the month on the first line. The other build may have one. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.";
 pub(super) const ANNOTATE: &str = "Three steps: what the variant is at a glance, everything behind one line, one field alone.
 
 Examples
@@ -147,7 +147,7 @@ Examples
 
 Accepts genomic HGVS, VCF rows (chr7|140753336|A|T), or transcript HGVS in one call.
 One variant starts with what its page says at a glance. Each line has the name, what the line is about, the finding, warnings, the rest, the source, and the command that opens it. nothing_found names what was searched without finding anything, and not_held what the service doesn't have. A list has these lines with --fields summary.
-ClinVar no match means that ClinVar has nothing on this exact change in the month that stands above it. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.
+ClinVar no match means that we found no record of this exact change on this genome build, in the month that stands above it. The other build may have one. If ClinVar has it only together with others or as a haplotype, the line says so, with the numbers of the records.
 Each protein entry says whether the prediction is known, unknown, absent or refused. Text shows 'no protein prediction' when absent and 'protein refused: CODE: MESSAGE' when refused.
 In text mode, batch refusals go to stderr as \"input N 'INPUT': CODE: MESSAGE\".
 Batch JSON keeps item refusals in order on stdout. A request error goes to stderr. A service fault on any row exits 4.";

@@ -30,7 +30,8 @@ ClinVar is an answer with zero \code{variants}.
 
 \code{hgvs_gene_variants()} returns a \code{data.frame} with one row per variant, in
 the service's order: along the gene's default transcript, from its first exon to its
-last. This package never sorts it. \code{row} is the place in that order.
+last, or by position if it has none. Variants without a name on the gene come last.
+This package never sorts it. \code{row} is the place in that order.
 \code{lies_in} names the genes that hold a variant when this one doesn't. In the
 columns about ClinVar's classifications, \code{&} separates those of one variant.
 
@@ -41,7 +42,7 @@ A field that is newer than this package is kept as JSON in \code{more}, and
 The table is whole, or there is an error. If a page fails, or the service gets new
 data in the middle, the condition has the rows that came in \code{completed}, and its
 message says how many there should be. Code \code{list_changed} means new data: ask
-again. An \code{hgvs_not_found_error} means that no gene has this name.
+again. An \code{hgvs_not_found_error} means that we have nothing under this name.
 }
 \seealso{\code{\link{hgvs_search}} for one variant by its protein change}
 \examples{

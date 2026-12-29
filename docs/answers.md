@@ -33,7 +33,7 @@ ClinVar can classify a variant in three ways:
 
 ## When ClinVar has no record
 
-- **No record doesn't mean harmless.** Our copy of ClinVar has no record of this exact change. Each answer names the month of the copy.
+- **No record doesn't mean harmless.** We found no record of this exact change on this genome build. The other build may have one. Each answer names the month of our copy.
 - **ClinVar has some changes only together with others,** or as a haplotype such as CYP2C19\*10. The answer says so, with the numbers of the records. The classification there isn't about your change alone.
 - **ClinVar lists some names for another change** than the one that the name means. The answer has the number of that record. Look at it before the classification.
 

@@ -100,7 +100,7 @@ The tumor tier is for diagnosis (14), a poorer outlook (1), response to a drug (
 clinvar=2026_May|names=UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28
 ```
 
-In a cell, `&` separates the classifications. `NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs_annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly = "GRCh37"`.
+In a cell, `&` separates the classifications. `NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs_annotate("GRCh37-17-7577094-G-A")`. Chromosome accessions and addresses such as this one identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly = "GRCh37"`.
 
 A protein change can give several rows. Join by `row` to keep each candidate beside the right input, even after flattening.
 

@@ -16,7 +16,7 @@ wire_enum! {
         Seen => "seen",
         /// gnomAD lists the variant, but no allele that has it passed its checks.
         Zero => "zero",
-        /// gnomAD read enough people well here, and none has the variant.
+        /// gnomAD checked this spot well in many people and saw it in none.
         NotSeen => "not_seen",
         /// gnomAD can't say. `reason` says why. A variant that gnomAD lists can have this answer too, if nobody has it among very few people read.
         NotCovered => "not_covered",

@@ -57,7 +57,7 @@ hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad
 hgvs annotate 'NM_004333.6:c.1799T>A' --fields gnomad.frequency
 ```
 
-**Find it by the name in a paper.** Several DNA changes can give the same protein change. You get them all.
+**Find it by the name in a paper.** Several DNA changes can give the same protein change. You get those that we found.
 
 ```sh
 hgvs search 'BRAF V600E'
@@ -219,7 +219,7 @@ You can pass one variant or a whole list. A list is much faster than one variant
 
 ## Good to know
 
-- **No record in ClinVar doesn't mean harmless.** It only means that ClinVar has none for this exact change.
+- **No record in ClinVar doesn't mean harmless.** We found no record of this exact change on this genome build. The other build may have one.
 - **A protein change in parentheses is a prediction,** as in `p.(Val600Glu)`. It follows from the DNA, and nobody has to have seen the protein.
 - **Read a search result before you take the first line.** Older papers can count differently, and the answer says so.
 

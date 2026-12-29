@@ -255,7 +255,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The iterator asks for the pages itself, `parallel` at a time, and keeps the service's order: along the gene's default transcript. **It ends whole, or with an error.** If a page fails, or the service gets new data in the middle, the last item is a `Failure` whose message says how many of the variants came. New data has the code `list_changed`, so ask again. A gene without a record in ClinVar has zero variants and no error. An unknown gene is `gene_not_found`. `gene` is the service's own symbol and `input` yours. Every part keeps the fields that this version doesn't know in `more`.
+The iterator asks for the pages itself, `parallel` at a time, and keeps the service's order: along the gene's default transcript, or by position if it has none. Variants without a name on the gene come last. **It ends whole, or with an error.** If a page fails, or the service gets new data in the middle, the last item is a `Failure` whose message says how many of the variants came. New data has the code `list_changed`, so ask again. A gene without a record in ClinVar has zero variants and no error. An unknown gene is `gene_not_found`. `gene` is the service's own symbol and `input` yours. Every part keeps the fields that this version doesn't know in `more`.
 
 ## Batches
 

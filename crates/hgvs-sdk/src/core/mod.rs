@@ -530,7 +530,7 @@ impl<'de> Deserialize<'de> for Success {
 /// A completed search that returned no matching record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum NoMatch {
-    /// No record in the queried release.
+    /// No record on this genome build in the queried release.
     #[serde(rename = "no_match")]
     NoMatch,
 }

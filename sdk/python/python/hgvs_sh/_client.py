@@ -364,7 +364,7 @@ class Client:
 
         The answer also has up to ten variants of each to read first, what isn't listed and why, and the
         gene's transcripts. A gene without a record is an answer with ``variants=0``. ``NotFoundError``
-        means that no gene has this name.
+        means that we have nothing under this name.
         """
         said: Gene = Gene._read(json.loads(self._ensure_native().gene(gene, assembly)))
         return said
@@ -883,7 +883,7 @@ def gene(gene: str, *, assembly: str | None = None) -> Gene:
 
     The answer also has up to ten variants of each to read first, what isn't listed and why, and the
     gene's transcripts. A gene without a record is an answer with ``variants=0``. ``NotFoundError``
-    means that no gene has this name.
+    means that we have nothing under this name.
     """
     return _get_module_client().gene(gene, assembly=assembly)
 

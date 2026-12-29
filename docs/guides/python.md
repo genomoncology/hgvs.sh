@@ -157,7 +157,7 @@ with hgvs.open_table("variants.csv") as table:
 ['KRAS c.34G>A']
 ```
 
-Review the names and possible follow-up questions in the plan. Only genes, transcripts, places and changes leave the machine. To proceed, call `table.annotate()` and then `table.save("checked.csv")` inside the block. The new columns go beside the cells you wrote.
+Review the names and possible follow-up questions in the plan. Only what reads as a gene, a transcript, a place, a change or an rs number leaves the machine. A person's name can read so too, such as ADA. To proceed, call `table.annotate()` and then `table.save("checked.csv")` inside the block. The new columns go beside the cells you wrote.
 
 Choose a worksheet by name or number with `sheet`. If the headings are on line two, try `header_row=2`. You can give `assembly="GRCh38"` and name a column with `gene_column`, `transcript_column`, `dna_column`, `protein_column` or `class_column`. If the table has no gene or transcript, give one with `on`.
 
@@ -186,9 +186,9 @@ oncogenicity - Oncogenic
 ClinVar 2026_May
 ```
 
-`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs.annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly="GRCh37"`.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `hgvs.annotate("GRCh37-17-7577094-G-A")`. Chromosome accessions and addresses such as this one identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `assembly="GRCh37"`.
 
-For a protein change, try `hgvs.search("BRAF V600E")`. You get all matching DNA changes. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
+For a protein change, try `hgvs.search("BRAF V600E")`. You get the DNA changes that we found. For some protein changes, such as an insertion or a frameshift, you get only those in ClinVar. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
 
 ## A list of variants, as a data frame
 

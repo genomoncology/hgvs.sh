@@ -463,7 +463,7 @@
       "description": "A completed search that returned no matching record.",
       "oneOf": [
         {
-          "description": "No record in the queried release.",
+          "description": "No record on this genome build in the queried release.",
           "type": "string",
           "const": "no_match"
         }

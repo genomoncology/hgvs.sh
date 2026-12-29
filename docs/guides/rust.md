@@ -42,9 +42,9 @@ somatic_clinical_impact - Tier I - Strong, for diagnosis (14), a poorer outlook 
 oncogenicity - Oncogenic
 ```
 
-`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `client.annotate("GRCh37-17-7577094-G-A")`. Addresses and accessions identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), call `client.annotate(hgvs_sh::AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`.
+`NC_000007.14:g.140753336A>T` and `chr7|140753336|A|T` work as well. Try `client.annotate("GRCh37-17-7577094-G-A")`. Chromosome accessions and addresses such as this one identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), call `client.annotate(hgvs_sh::AnnotationRequest::new("chr7|140453136|A|T").assembly("GRCh37"))`.
 
-For a protein change, try `client.search("BRAF V600E")`. You get all matching DNA changes. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
+For a protein change, try `client.search("BRAF V600E")`. You get the DNA changes that we found. For some protein changes, such as an insertion or a frameshift, you get only those in ClinVar. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`.
 
 ## A list of variants
 

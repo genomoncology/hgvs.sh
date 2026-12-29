@@ -837,10 +837,10 @@ class Gnomad(_Part):
     """How common a variant is in gnomAD's exomes.
 
     ``status`` is ``seen``, ``zero`` (gnomAD lists it, but no reading of it passed the
-    checks), ``not_seen`` (enough people were read, and none has it) or ``not_covered``
-    (gnomAD can't say, for the ``reason`` given). A field is ``None`` when it wasn't asked
-    for or gnomAD gives none. ``highest`` is gnomAD's own choice, and may be a group in
-    which few people were read.
+    checks), ``not_seen`` (gnomAD checked this spot well in many people and saw it in none)
+    or ``not_covered`` (gnomAD can't say, for the ``reason`` given). A field is ``None``
+    when it wasn't asked for or gnomAD gives none. ``highest`` is gnomAD's own choice, and
+    may be a group in which few people were read.
     """
 
     status: GnomadStatus

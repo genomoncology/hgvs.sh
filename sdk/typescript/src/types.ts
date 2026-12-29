@@ -379,7 +379,8 @@ export interface AtPlace extends Part {
 
 /** Which of its four answers gnomAD gives.
  * `seen`: somebody has the variant. `zero`: gnomAD lists it, but no reading of it passed the checks.
- * `not_seen`: enough people were read, and none has it. `not_covered`: gnomAD can't say.
+ * `not_seen`: gnomAD checked this spot well in many people and saw it in none.
+ * `not_covered`: gnomAD can't say.
  */
 export type GnomadStatus = "seen" | "zero" | "not_seen" | "not_covered";
 
@@ -640,7 +641,7 @@ export interface SearchResult extends Part {
   readonly olderCount?: readonly OlderCount[];
   /** Other variants that ClinVar lists under this name. */
   readonly alsoListed?: readonly AlsoListed[];
-  /** Every DNA change that gives the protein change. */
+  /** The DNA changes that give the protein change. */
   readonly changes?: readonly DnaChange[];
   /** Several meanings, each with its own changes. */
   readonly readings?: readonly Reading[];
