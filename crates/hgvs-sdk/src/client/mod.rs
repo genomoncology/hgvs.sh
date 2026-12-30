@@ -340,6 +340,7 @@ pub struct Client {
     batch_size: Option<usize>,
     parallel: Option<usize>,
     limits: Arc<Mutex<Option<limits::Limits>>>,
+    reported: Arc<Mutex<Option<Arc<limits::Discovery>>>>,
     /// Longest request body to send, on a request that can still be split.
     max_body: Option<usize>,
     retry: RetryPolicy,
@@ -481,6 +482,7 @@ impl Client {
             parallel: None,
             batch_size: None,
             limits: Arc::default(),
+            reported: Arc::default(),
             max_body: None,
             retry: RetryPolicy::default(),
             cancel: None,
@@ -588,15 +590,17 @@ impl Client {
 
     /// Fetch capabilities on demand. Does not change the client's batch size or settings.
     pub fn info(&self) -> Result<ServiceInfo, Failure> {
-        self.exchange(
+        let info = self.exchange(
             &self.info_endpoint,
             None,
             INFO_RESPONSE_LIMIT,
             |info: &mut ServiceInfo| info.consistent(),
-        )
+        )?;
+        self.remember_info(&info);
+        Ok(info)
     }
 
-    /// Ask the service for one annotation. No discovery calls or redirects.
+    /// Ask for one annotation. Only unfamiliar field paths need discovery.
     ///
     /// A printed address such as `GRCh37-17-7577094-G-A` supplies its own build.
     /// A row without a build such as `7-140753336-A-T` defaults to GRCh38.
@@ -607,6 +611,9 @@ impl Client {
     pub fn annotate(&self, request: impl Into<AnnotationRequest>) -> Result<Annotation, Failure> {
         let mut request = request.into();
         request.fields = selection::chosen_fields(self.defaults.fields.as_ref(), request.fields)?;
+        if let Some(fields) = &request.fields {
+            self.check_paths(fields, "the fields argument")?;
+        }
         self.ask_annotation(request)
     }
 
@@ -635,6 +642,9 @@ impl Client {
             .map_err(|failure| typed::refused(failure, &request.variant))?;
         if self.names_build(request.assembly.as_deref()) {
             answer.result.same_number_on_other_build = None;
+        }
+        if let Some(fields) = &request.fields {
+            answer.result.note_absent(fields);
         }
         answer.result.input = request.variant;
         Ok(answer)
@@ -934,9 +944,10 @@ impl Client {
             .map(|build| build.map(str::to_owned))
             .and_then(|assembly| {
                 selection::check_transcripts_arg(&transcripts)?;
-                selection::chosen_fields(None, request.fields).map(|fields| {
+                selection::chosen_fields(None, request.fields).and_then(|fields| {
                     let fields = fields.unwrap_or_else(|| self.defaults.named_fields());
-                    (assembly, transcripts, fields)
+                    self.check_paths(&fields, "the fields argument")?;
+                    Ok((assembly, transcripts, fields))
                 })
             });
         self.chunks_with(
@@ -1088,7 +1099,13 @@ impl Client {
                 reply.matches(variants, expected, transcripts, fields)
             },
         )?;
-        Ok(reply.into_items())
+        let mut items = reply.into_items();
+        for item in &mut items {
+            if let BatchItem::Ok { result } = item {
+                result.note_absent(fields);
+            }
+        }
+        Ok(items)
     }
 
     fn exchange<T: DeserializeOwned>(

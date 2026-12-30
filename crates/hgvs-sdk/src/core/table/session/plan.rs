@@ -187,7 +187,7 @@ pub struct Sent {
     pub transcripts: usize,
     pub changes: usize,
     pub places: usize,
-    /// Different rs numbers, each beside a change.
+    /// Different rs numbers, alone or beside a change.
     pub numbers: usize,
     pub later: Later,
 }

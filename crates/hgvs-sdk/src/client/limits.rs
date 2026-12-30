@@ -4,7 +4,11 @@ use super::{Client, Failure, INFO_RESPONSE_LIMIT, selection};
 use crate::limits;
 pub(super) use crate::limits::{FIRST_BATCH, after_refusals, had_no_room};
 use serde::Deserialize;
-use std::{sync::PoisonError, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, PoisonError},
+    time::Duration,
+};
 
 /// The most in one request, however many the service takes. Decoded replies wait in memory
 /// for their turn. At 10,000 a job used about 70 MiB instead of 10, and was no faster.
@@ -19,15 +23,45 @@ pub(super) struct Limits {
     body: Option<usize>,
 }
 
-// Only what sizes a request. Any reply without it, from any service, means "not reported".
+// A service can advertise fields and sizes independently.
 #[derive(Deserialize)]
 struct Reported {
-    limits: Option<ReportedLimits>,
+    limits: Option<serde_json::Value>,
+    fields: Option<serde_json::Value>,
 }
 #[derive(Deserialize)]
 struct ReportedLimits {
     max_batch_size: Option<u64>,
     max_body_bytes: Option<u64>,
+}
+
+fn paths(fields: Option<&BTreeMap<String, String>>) -> Vec<String> {
+    fields
+        .into_iter()
+        .flat_map(|map| map.keys())
+        .filter(|path| crate::core::annotate::field_path(path))
+        .cloned()
+        .collect()
+}
+
+/// Keep the two parts together. An explicit info call doesn't change request sizes
+/// until a call needs discovery.
+#[derive(Default)]
+pub(super) struct Discovery {
+    pub(super) fields: Vec<String>,
+    limits: Option<ReportedLimits>,
+}
+
+impl Discovery {
+    pub(super) fn from_info(info: &crate::ServiceInfo) -> Self {
+        Self {
+            fields: paths(info.fields.as_ref()),
+            limits: Some(ReportedLimits {
+                max_batch_size: Some(info.limits.max_batch_size.get()),
+                max_body_bytes: Some(info.limits.max_body_bytes.get()),
+            }),
+        }
+    }
 }
 
 impl Client {
@@ -44,8 +78,56 @@ impl Client {
         });
     }
 
-    /// Ask the service once. Without an answer, batches stay at the first size.
-    pub(super) fn learn_limits(mut self) {
+    /// Sizing is optional. A failed question can't rule out a field on a later call.
+    pub(super) fn learn_limits(self) {
+        if self.discovery(&[]).is_err() && !self.is_cancelled() {
+            self.note_limits(FIRST_BATCH, None);
+        }
+    }
+
+    pub(super) fn remember_info(&self, info: &crate::ServiceInfo) {
+        let mut known = self.reported.lock().unwrap_or_else(PoisonError::into_inner);
+        *known = Some(Arc::new(Discovery::from_info(info)));
+    }
+
+    /// Refresh once for the whole selection if any requested path is absent.
+    pub(super) fn discovery(&self, wanted: &[&str]) -> Result<Arc<Discovery>, Failure> {
+        let mut known = self.reported.lock().unwrap_or_else(PoisonError::into_inner);
+        let reply = match &*known {
+            Some(reply)
+                if wanted
+                    .iter()
+                    .all(|path| reply.fields.iter().any(|field| field == path)) =>
+            {
+                Arc::clone(reply)
+            }
+            _ => {
+                let reply = Arc::new(self.clone().discover()?);
+                *known = Some(Arc::clone(&reply));
+                reply
+            }
+        };
+        drop(known);
+        if self.limits().is_none() && !self.is_cancelled() {
+            let batch = reply
+                .limits
+                .as_ref()
+                .and_then(|limits| limits.max_batch_size);
+            let body = reply
+                .limits
+                .as_ref()
+                .and_then(|limits| limits.max_body_bytes);
+            self.note_limits(
+                batch
+                    .and_then(|most| most.clamp(1, LARGEST_BATCH).try_into().ok())
+                    .unwrap_or(FIRST_BATCH),
+                body.and_then(|most| most.try_into().ok()),
+            );
+        }
+        Ok(reply)
+    }
+
+    fn discover(mut self) -> Result<Discovery, Failure> {
         self.retry.max_retries = 0;
         self.retry.timeout = self.retry.timeout.min(LONGEST_QUESTION);
         let reply = self.exchange(
@@ -53,20 +135,12 @@ impl Client {
             None,
             INFO_RESPONSE_LIMIT,
             |_: &mut Reported| true,
-        );
-        if self.is_cancelled() {
-            return;
-        }
-        let limits = reply.ok().and_then(|reply| reply.limits);
-        let batch = limits.as_ref().and_then(|limits| limits.max_batch_size);
-        let batch = batch.map(|most| most.clamp(1, LARGEST_BATCH));
-        let body = limits.and_then(|limits| limits.max_body_bytes);
-        self.note_limits(
-            batch
-                .and_then(|most| most.try_into().ok())
-                .unwrap_or(FIRST_BATCH),
-            body.and_then(|most| most.try_into().ok()),
-        );
+        )?;
+        let fields = reply.fields.and_then(|v| serde_json::from_value(v).ok());
+        Ok(Discovery {
+            fields: paths(fields.as_ref()),
+            limits: reply.limits.and_then(|v| serde_json::from_value(v).ok()),
+        })
     }
 
     /// Inputs in one full request: the caller's own setting, or what the service takes.

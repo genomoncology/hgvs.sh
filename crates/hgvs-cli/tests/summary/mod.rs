@@ -395,8 +395,10 @@ fn json_keeps_the_summary_and_what_is_new_in_it() {
     let said = run(&["annotate", BRAF], &reply);
     let lines = said.lines();
     assert_eq!(lines[0][1], "moonlight");
-    // Only a newer version can ask for them, so there is no command to print.
-    assert_eq!([lines[0].len(), lines[1].len(), lines[2].len()], [6, 6, 7]);
+    assert!(lines[0].last().unwrap().ends_with("--fields moonlight"));
+    assert_eq!([lines[1].len(), lines[2].len()], [6, 7]);
+    reply["summary"][0]["open"] = json!({"fields":["moonlight$(id)"]});
+    assert_eq!(run(&["annotate", BRAF], &reply).lines()[0].len(), 6);
 }
 
 #[test]

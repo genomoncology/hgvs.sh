@@ -1,6 +1,8 @@
 //! The lines of a VCF with the results in its INFO column.
 
-use super::super::cells::{gnomad_cell, join_clinvar_classifications, join_clinvar_ids};
+use super::super::cells::{
+    gnomad_cell, join_clinvar_classifications, join_clinvar_ids, json_text, needs_more,
+};
 use super::super::filter::Answer;
 use super::super::{AnnotationResult, ClinVar, ClinVarRecord, TranscriptName, Way};
 use super::{Header, Outcome, Row, meta_fields};
@@ -40,6 +42,14 @@ impl AnnotatedVcf {
             // Without it, nobody could tell a variant that nobody has from one that gnomAD
             // doesn't cover.
             fields.insert(first, GNOMAD_STATUS.to_owned());
+        }
+        // An unfamiliar path may name a list or carry warnings beside the value.
+        // Give all such paths one JSON value per allele and a fixed, safe INFO key.
+        if let Some(fields) = &mut fields
+            && needs_more(fields)
+        {
+            fields.retain(|field| super::super::VALID_FIELDS.contains(&field.as_str()));
+            fields.push("more".into());
         }
         Self {
             keys: info_keys(is_filtered, fields.as_deref()),
@@ -248,6 +258,7 @@ fn meta_info_id(line: &str) -> Option<&str> {
 
 fn info_description_for_field(field: &str) -> String {
     match field {
+        "more" => "Additional fields and data releases from hgvs as percent-encoded JSON".to_owned(),
         "names" => {
             "Transcript names from hgvs (gene&transcript&hgvs_c&hgvs_p); '|' separates transcripts"
                 .to_owned()
@@ -627,6 +638,11 @@ fn write_slots<T>(rows: &[T], write_slot: fn(&T, &mut String) -> bool, out: &mut
 
 fn format_field_value(result: &AnnotationResult, field: &str) -> String {
     let mut encoded = String::new();
+    if field == "more" {
+        let mut values = result.unknown();
+        values.insert("releases".into(), serde_json::json!(result.releases));
+        return self::encoded(&json_text(values));
+    }
     if field.starts_with("clinvar") {
         format_clinvar_vcf(result.clinvar.as_ref(), field, &mut encoded);
     } else if field.starts_with("names") {

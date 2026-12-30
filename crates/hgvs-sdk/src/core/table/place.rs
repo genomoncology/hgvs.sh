@@ -773,6 +773,17 @@ impl Place {
         })
     }
 
+    pub(super) fn position(&self) -> Option<i64> {
+        Some(self.edit.as_ref()?.first.1)
+    }
+
+    pub(super) fn exchange(&self) -> Option<[&str; 2]> {
+        match self.edit.as_ref()?.change.as_ref()? {
+            Change::Exchange(old, new) if new.len() == 1 => Some([old, new.first()?]),
+            _ => None,
+        }
+    }
+
     /// The mitochondrial sequence is the same on both builds.
     pub(super) fn is_on_both(&self) -> bool {
         self.edit.is_none() || self.chromosome.as_deref() == Some("MT")

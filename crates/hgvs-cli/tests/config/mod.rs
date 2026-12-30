@@ -1078,11 +1078,15 @@ fn assert_bad_setting(
     let mut cmd = command();
     cmd.args(args).envs(envs.iter().copied());
     let (out, calls) = if args.contains(&"parse") {
-        replay(&mut cmd, 200, "")?
+        replay(&mut cmd, 200, "{}")?
     } else {
         (cmd.output()?, Vec::<Call>::new())
     };
-    assert!(calls.is_empty(), "invalid setting sent a request: {args:?}");
+    assert_eq!(
+        calls.len(),
+        usize::from(must_contain.contains(&"unknown-field"))
+    );
+    assert!(calls.iter().all(|call| call.path == "/info"));
     assert_eq!(
         out.status.code(),
         Some(5),
@@ -2012,4 +2016,43 @@ fn debug_never_prints_file_contents() {
             "{label} Debug leaked file content: {text}"
         );
     }
+}
+
+#[test]
+fn new_source_in_a_profile_is_checked_at_the_chosen_service() {
+    let dir = TempDir::new("new-source").unwrap();
+    let cfg = dir
+        .write(
+            "config.toml",
+            "[profiles.study]\nfields = [\"newsource\"]\n",
+        )
+        .unwrap();
+    let reply = json!({"input":GENOMIC,"status":"ok","assembly":"GRCh38","hgvs_g":GENOMIC,
+        "newsource":{"status":"nothing_found"},"releases":{"newsource":"June"}});
+    let (out, calls) = hgvs_loopback::serve(
+        |call| {
+            let body = if call.path == "/info" {
+                json!({"fields":{"newsource":"Evidence"}})
+            } else {
+                reply.clone()
+            };
+            (200, body.to_string(), vec![])
+        },
+        |url| {
+            command()
+                .env("HGVS_URL", url)
+                .env("HGVS_CONFIG", &cfg)
+                .args(["--profile", "study", "--json", "annotate", GENOMIC])
+                .output()
+        },
+    )
+    .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(serde_json::from_slice::<Value>(&out.stdout).unwrap(), reply);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].path, "/info");
+    assert_eq!(
+        serde_json::from_str::<Value>(&calls[1].body).unwrap()["fields"],
+        json!(["newsource"])
+    );
 }

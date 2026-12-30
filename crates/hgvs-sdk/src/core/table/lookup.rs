@@ -529,11 +529,11 @@ impl Questions {
                 told(build, name, false);
                 all.texts += 1;
                 let mut own = Vec::new();
-                take_numbers(name, &mut own);
+                let change = take_numbers(name, &mut own);
                 numbers.extend(own);
                 let (reference, gene) = (name.split_once(':'), name.split_once(' '));
                 match (reference, gene) {
-                    _ if super::address(name).is_some() => all.places += 1,
+                    _ if super::address(&change).is_some() => all.places += 1,
                     (Some((place, _)), _)
                         if place.starts_with("chr") || place.starts_with("NC_") =>
                     {
@@ -614,7 +614,7 @@ pub struct ToSend {
     pub changes: usize,
     /// Texts with a place on a chromosome.
     pub places: usize,
-    /// Different rs numbers in them, each beside a change.
+    /// Different rs numbers in them, alone or beside a change.
     pub numbers: usize,
     /// What can follow, which depends on the answers.
     pub later: Later,

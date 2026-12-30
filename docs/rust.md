@@ -361,6 +361,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Newer services
 
+**Ask for a new source by name.** Look up its spelling in the service's `fields` with `hgvs info`. Suppose it lists `newsource`. Save the result of `client.annotate(hgvs_sh::AnnotationRequest::new("NM_004333.6:c.1799T>A").fields(["newsource"]))?.result` as `answer`. Read `answer.more.get("newsource")` for the whole source with its original keys. The first unfamiliar path makes the client check the list before sending a variant. The same check applies when you use saved fields.
+
 A field that this version doesn't know stands in `more`, a map on the part of the answer that has it, and is written out again in its place. What stands beside a list of answers is in `envelope`, an object of its own in each answer. `unknown()` of an answer collects the new fields of all its parts. A batch row with an unfamiliar value in a fixed list, such as a new `status`, comes back as `BatchItem::Error` with the code `invalid_response`, and the other rows keep their answers. In a single lookup it is a `Failure`.
 
 ## Cancellation

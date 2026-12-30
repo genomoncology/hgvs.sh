@@ -5,6 +5,7 @@
 //! The caller opens the file, asks the service and knows the day, so the command and a web page
 //! run the same code.
 
+mod alleles;
 mod answer;
 mod beside;
 mod builds;

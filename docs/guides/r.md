@@ -184,6 +184,10 @@ NM_002107.7:c.103_104delinsTT | somatic_clinical_impact:Tier I - Strong | for di
 
 `gene` also has the counts, which variants to read first, and in `not_listed` how many aren't listed and why. If a page fails in between, `hgvs_gene_variants()` stops with an error and gives you no table.
 
+## Ask for a new source
+
+Use the name your service lists in `hgvs info`, even if the package predates it. Pass that name in `fields` to the annotation call. Read the source in `more` with `attr(answer, "more")` as JSON text. [See the example](../r.md).
+
 ## Before you rely on an answer
 
 - **No record in ClinVar doesn't mean harmless.** `note` says if it lists your name for another change.

@@ -57,10 +57,11 @@ pub(super) fn with_gnomad(call: &Call, others: in_a_page::Service<'_>) -> Reply 
             let variant = row["input"].as_str().unwrap();
             let none = json!({"status": "not_covered", "reason": "This service holds no gnomAD counts for this chromosome"});
             let mut known = GNOMAD.get(row_of(variant)).cloned().unwrap_or(none);
-            // The service sends only what a request asks for.
+            // The service always includes the marks that qualify a count.
             known.as_object_mut().unwrap().retain(|key, _| {
                 let path = format!("gnomad.{key}");
-                key == "status" || fields.iter().any(|field| is_under(field, &path))
+                matches!(key.as_str(), "status" | "warnings" | "reason")
+                    || fields.iter().any(|field| is_under(field, &path))
             });
             row["gnomad"] = known;
         }
@@ -1859,4 +1860,27 @@ fn rare_meaning_covers_left_out_groups_and_small_compared_groups() {
     );
     assert_eq!(ids_of("rare and gnomad_left_out_af < 0.01"), "id\n");
     assert_eq!(ids_of("rare = missing"), "id\nM_SMALL_NONE\n");
+}
+
+#[test]
+fn a_narrow_output_keeps_the_reason_when_the_filter_needs_more_fields() {
+    let (out, _) = pipe(
+        service,
+        HARDLY_READ,
+        &[
+            "--json",
+            "vcf",
+            "-",
+            "--fields",
+            "gnomad.status",
+            "--filter",
+            "gnomad = not_covered or gnomad_af < 0.01",
+        ],
+    );
+    assert!(out.status.success(), "{out:?}");
+    let found = rows(&out);
+    assert_eq!(
+        found[0]["alts"][0]["result"]["gnomad"],
+        json!({"status":"not_covered","reason":NOT_HELD})
+    );
 }

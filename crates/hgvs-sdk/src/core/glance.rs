@@ -1,7 +1,8 @@
 //! What the page of a variant says at a glance, and the request that opens a line of it.
 
 use super::{
-    AnnotationRequest, GeneRequest, Transcripts, VALID_FIELDS,
+    AnnotationRequest, GeneRequest, Transcripts,
+    annotate::field_path,
     cells::unquoted,
     defaults, optional,
     table::{Address, is_read},
@@ -242,7 +243,7 @@ impl SummaryLine {
                     }
                 }
                 if let Some(fields) = &asked.fields {
-                    if !fields.iter().all(|f| VALID_FIELDS.contains(&f.as_str())) {
+                    if fields.is_empty() || !fields.iter().all(|f| field_path(f)) {
                         return None;
                     }
                     command.push_str(&format!(" --fields {}", fields.join(",")));

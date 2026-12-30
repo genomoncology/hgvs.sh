@@ -576,7 +576,7 @@ class Sent:
         self.later: Later = Later(data['later'])
         # Pending input texts, once per genome build. Later questions depend on service replies.
         self.names: list[str] | None = data['names'] if data.get('names') is not None else None
-        # Different rs numbers, each beside a change.
+        # Different rs numbers, alone or beside a change.
         self.numbers: int = data['numbers']
         self.places: int = data['places']
         self.texts: int = data['texts']

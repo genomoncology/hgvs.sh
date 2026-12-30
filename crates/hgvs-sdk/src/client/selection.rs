@@ -25,7 +25,6 @@ pub(super) const DEFAULT_BATCH_SIZE: usize = crate::limits::FIRST_BATCH;
 
 const TOP_LEVEL_KEYS: &str = "url, allow_insecure_http, assembly, batch_size, parallel, format, profile, profiles, fields, max_retries, timeout_ms";
 const PROFILE_KEYS: &str = "url, allow_insecure_http, assembly, batch_size, parallel, format, fields, max_retries, timeout_ms";
-const ALLOWED_FIELDS: &str = "summary, hgvs_g, address, names, names.mane_ensembl, names.protein, names.protein.hgvs_p, names.location, clinvar, clinvar.records.variant_id, clinvar.records.classifications, clinvar.records.conditions, clinvar.records.submissions, gnomad, gnomad.status, gnomad.frequency, gnomad.groups";
 
 /// Output format for CLI and prompt commands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -304,7 +303,13 @@ fn invalid(message: &str) -> Failure {
 fn sanitize_display(raw: &str) -> String {
     raw.chars()
         .take(128)
-        .map(|ch| if ch.is_control() { ' ' } else { ch })
+        .map(|ch| {
+            if crate::core::words::is_harmful(ch) {
+                ' '
+            } else {
+                ch
+            }
+        })
         .collect()
 }
 
@@ -413,7 +418,8 @@ fn check_fields(
     if fields.is_empty() {
         return Err(SettingFailure::at(
             invalid(&format!(
-                "Empty field list in {location}. Choose from {ALLOWED_FIELDS}."
+                "Empty field list in {location}. Choose from {}.",
+                VALID_FIELDS.join(", ")
             )),
             origin,
         ));
@@ -423,22 +429,11 @@ fn check_fields(
         if field.is_empty() {
             return Err(SettingFailure::at(
                 invalid(&format!(
-                    "Empty field name in {location}. Choose from {ALLOWED_FIELDS}."
+                    "Empty field name in {location}. Choose from {}.",
+                    VALID_FIELDS.join(", ")
                 )),
                 origin,
             ));
-        }
-        if !VALID_FIELDS.contains(&field.as_str()) {
-            let shown = sanitize_display(field);
-            let message = match nearest_match(field, VALID_FIELDS) {
-                Some(cand) => format!(
-                    "Unknown field '{shown}' in {location}; did you mean '{cand}'? Choose from {ALLOWED_FIELDS}."
-                ),
-                None => {
-                    format!("Unknown field '{shown}' in {location}. Choose from {ALLOWED_FIELDS}.")
-                }
-            };
-            return Err(SettingFailure::at(invalid(&message), origin));
         }
         if !seen.insert(field.as_str()) {
             let shown = sanitize_display(field);
@@ -451,6 +446,42 @@ fn check_fields(
         }
     }
     Ok(())
+}
+
+impl Client {
+    /// Check unfamiliar paths against the same reply that sizes long lists.
+    pub(super) fn check_paths(&self, fields: &[String], location: &str) -> Result<(), Failure> {
+        let wanted: Vec<_> = fields
+            .iter()
+            .map(String::as_str)
+            .filter(|field| !VALID_FIELDS.contains(field))
+            .collect();
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let discovery = self.discovery(&wanted)?;
+        let reported = &discovery.fields;
+        for field in wanted {
+            if reported.iter().any(|path| path == field) {
+                continue;
+            }
+            let paths: Vec<_> = reported.iter().map(String::as_str).collect();
+            let choices = if paths.is_empty() {
+                VALID_FIELDS
+            } else {
+                &paths
+            };
+            let shown = sanitize_display(field);
+            let suggestion = nearest_match(&shown, choices)
+                .map(|path| format!(" Did you mean '{path}'?"))
+                .unwrap_or_default();
+            return Err(invalid(&format!(
+                "Unknown field '{shown}' in {location}.{suggestion} Choose from {}.",
+                choices.join(", ")
+            )));
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn check_assembly_arg(assembly: &str) -> Result<(), Failure> {
@@ -602,7 +633,8 @@ fn parse_toml_profile(table: toml::Table) -> Result<ProfileFile, Failure> {
                 profile.fields = Some(parse_toml_string_list(
                     value,
                     &format!(
-                        "The profile's fields must be a list of field paths. Choose from {ALLOWED_FIELDS}."
+                        "The profile's fields must be a list of field paths. Choose from {}.",
+                        VALID_FIELDS.join(", ")
                     ),
                 )?);
             }
@@ -676,7 +708,8 @@ fn parse_toml_config(contents: &str, path: &Path) -> Result<ConfigFile, Failure>
                 config.fields = Some(parse_toml_string_list(
                     value,
                     &format!(
-                        "The file's fields must be a list of field paths. Choose from {ALLOWED_FIELDS}."
+                        "The file's fields must be a list of field paths. Choose from {}.",
+                        VALID_FIELDS.join(", ")
                     ),
                 )?);
             }
@@ -1254,6 +1287,21 @@ impl ResolvedSettings {
             client = client.with_batch_size(size);
         }
         Ok(client.with_retry_policy(self.retry))
+    }
+
+    /// Check the selected paths before starting a command or changing a shell setting.
+    #[doc(hidden)]
+    pub fn check_selection(&self, client: &Client) -> Result<(), SettingFailure> {
+        let location = origin_noun(self.fields_origin, "fields", "HGVS_FIELDS", false);
+        client
+            .check_paths(&self.fields, &location)
+            .map_err(|failure| {
+                if failure.code() == "invalid_config" {
+                    SettingFailure::at(failure, self.fields_origin)
+                } else {
+                    failure.into()
+                }
+            })
     }
 
     /// The fields that somebody set. Without any, one variant comes with its summary.

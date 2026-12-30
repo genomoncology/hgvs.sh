@@ -523,8 +523,9 @@ fn assert_selection_error(
 ) {
     let mut cmd = command();
     cmd.args(args).envs(envs.iter().copied());
-    let (out, calls) = replay(&mut cmd, 200, "").unwrap();
-    assert!(calls.is_empty(), "invalid selection must send zero calls");
+    let (out, calls) = replay(&mut cmd, 200, "{}").unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].path, "/info");
     assert_eq!(
         out.status.code(),
         Some(expected_exit),

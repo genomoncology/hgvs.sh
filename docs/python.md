@@ -225,6 +225,8 @@ An insertion or duplication exactly between an exon and its intron, such as `c.1
 
 ## Newer services
 
+**Ask for a new source by name.** Look up its spelling in the service's `fields` with `hgvs info`. Suppose it lists `newsource`. Save the result of `hgvs.annotate("NM_004333.6:c.1799T>A", fields=["newsource"])` as `answer`. Read `answer.more["newsource"]` for the whole source with its original keys. The first unfamiliar path makes the client check the list before sending a variant. The same check applies when you use saved fields.
+
 A field that this version doesn't know stands in `more`, a dictionary with the service's names, on the part of the answer that has it. `to_dict()` puts it in its place. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An exception has the new fields of the whole reply in `more`. A batch row with an unfamiliar value in a fixed list, such as a new `prediction`, comes back as an `ItemError` with the code `invalid_response`, and the other rows keep their answers. In a single lookup it raises `TransportError`.
 
 ## Threading and multiprocessing

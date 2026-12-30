@@ -319,14 +319,16 @@ test("settings precedence matches argument > env > profile > file > default and 
         () => hgvs.createClient({ url: "http://example.com" }),
         (err) => err instanceof hgvs.ConfigError && err.code === "invalid_url",
       );
-      assert.throws(
-        () => hgvs.createClient({ url: server.url, fields: ["clnvar"] }),
+      const typo = hgvs.createClient({ url: server.url, fields: ["clnvar"] });
+      await assert.rejects(
+        typo.annotate("test"),
         (err) =>
           err instanceof hgvs.ConfigError &&
           err.code === "invalid_config" &&
           err.message.includes("clnvar") &&
           err.message.includes("clinvar"),
       );
+      typo.close();
       assert.throws(
         () => hgvs.createClient({ url: server.url, batchSize: 0 }),
         (err) =>

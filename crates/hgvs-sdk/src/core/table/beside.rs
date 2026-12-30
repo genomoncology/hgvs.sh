@@ -900,7 +900,7 @@ impl Others {
     pub(super) fn about(
         &self,
         sheet: &Sheet,
-        (table, taken): (usize, columns::Columns),
+        (table, taken, address): (usize, columns::Columns, Option<[usize; 4]>),
         columns: &Columns,
         answers: &View<'_>,
     ) -> Vec<AboutColumn> {
@@ -920,6 +920,7 @@ impl Others {
                 _ if column.is_open => About::Open,
                 (true, false) => About::FitsOther,
                 (false, true) => About::FitsThis,
+                _ if address.is_some_and(|parts| parts.contains(&number)) => return None,
                 _ => About::Compared,
             };
             let heading = shown(sheet.cell(header, number).trim());

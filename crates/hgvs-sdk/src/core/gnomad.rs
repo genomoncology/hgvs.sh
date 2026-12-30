@@ -54,7 +54,7 @@ pub struct GnomadGroup {
     pub more: Map<String, Value>,
 }
 
-/// How common a variant is among the people whose exomes gnomAD read. Always carries `status`; every other field appears only when requested. A variant that gnomAD never saw has nothing else, and one that it can't speak for has only `reason`.
+/// How common a variant is among the people whose exomes gnomAD read. Always carries `status`. The service can include its reason, warnings and counting chromosome even when you didn't ask for them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Gnomad {
     /// Which of its four answers gnomAD gives. Always present.
@@ -183,16 +183,27 @@ impl Gnomad {
         // gnomAD itself can leave these out.
         let may_come = |present: bool, path: &str| !present || (counted && wants(path));
         let mut names = BTreeSet::new();
-        self.reason.is_some() == (self.status == GnomadStatus::NotCovered && wants("gnomad.reason"))
-            && self
-                .reason
-                .as_deref()
-                .is_none_or(|text| !text.trim().is_empty())
+        // A service can always qualify its answer, even for a narrow request.
+        let mark = |present: bool, applies: bool, path: &str| {
+            if present {
+                applies
+            } else {
+                !applies || !wants(path)
+            }
+        };
+        mark(
+            self.reason.is_some(),
+            self.status == GnomadStatus::NotCovered,
+            "gnomad.reason",
+        ) && self
+            .reason
+            .as_deref()
+            .is_none_or(|text| !text.trim().is_empty())
             && came(self.allele_count.is_some(), "gnomad.allele_count")
             && came(self.allele_number.is_some(), "gnomad.allele_number")
             && came(self.highest.is_some(), "gnomad.highest")
             && came(self.groups.is_some(), "gnomad.groups")
-            && came(self.warnings.is_some(), "gnomad.warnings")
+            && mark(self.warnings.is_some(), counted, "gnomad.warnings")
             && may_come(self.frequency.is_some(), "gnomad.frequency")
             && may_come(self.homozygotes.is_some(), "gnomad.homozygotes")
             && may_come(self.hemizygotes.is_some(), "gnomad.hemizygotes")
@@ -221,9 +232,6 @@ impl Gnomad {
     /// Drop what a request for `fields` alone would not have returned.
     pub(super) fn keep_only(&mut self, fields: &[String]) {
         let unless = |path: &str| !wants_path(fields, path);
-        if unless("gnomad.reason") {
-            self.reason = None;
-        }
         if unless("gnomad.allele_count") {
             self.allele_count = None;
         }
@@ -244,9 +252,6 @@ impl Gnomad {
         }
         if unless("gnomad.groups") {
             self.groups = None;
-        }
-        if unless("gnomad.warnings") {
-            self.warnings = None;
         }
     }
 }

@@ -1245,3 +1245,5 @@ fn damaged_number_in_a_link() {
     );
     rejected(case);
 }
+
+mod sources;

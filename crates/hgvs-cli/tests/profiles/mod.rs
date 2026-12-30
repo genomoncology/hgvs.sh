@@ -190,8 +190,12 @@ fn bad_configuration_sends_nothing() {
         cmd.args(["--json", "annotate", "test"])
             .args(args)
             .envs(vars.iter().copied());
-        let (output, calls) = replay(&mut cmd, 200, "").unwrap();
-        assert!(calls.is_empty(), "invalid selection was sent");
+        let (output, calls) = replay(&mut cmd, 200, "{}").unwrap();
+        assert_eq!(
+            calls.len(),
+            usize::from(must_contain.contains(&"unknown.field"))
+        );
+        assert!(calls.iter().all(|call| call.path == "/info"));
         assert_eq!(
             output.status.code(),
             Some(expected_code),

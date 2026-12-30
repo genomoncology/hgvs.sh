@@ -103,3 +103,47 @@ def test_summary_help_belongs_to_annotation() -> None:
 
     assert "summary" in (hgvs.AnnotationResult.__doc__ or "")
     assert "summary" not in (hgvs.GToCResult.__doc__ or "")
+
+
+@pytest.mark.parametrize("info", [{}, {"fields": {"hgvs_g": "Place"}}, {"fields": {"newsource": "Evidence"}}])
+def test_new_source(info: dict[str, Any]) -> None:
+    import hgvs_sh as hgvs
+
+    def reply(call: RecordedCall) -> ScriptedReply:
+        if call.path == "/info":
+            return ScriptedReply(200, info)
+        return ScriptedReply(200, {
+            "input": BRAF, "status": "ok", "assembly": "GRCh38",
+            "hgvs_g": "NC_000007.14:g.140753336A>T", "releases": {"newsource": "May"},
+            "newsource": {"first_seen": 7},
+        })
+
+    with LoopbackServer(handler=reply) as server, hgvs.Client(url=server.url) as client:
+        if "newsource" in info.get("fields", {}):
+            found = client.annotate(BRAF, fields=["newsource"])
+            assert found.more["newsource"] == {"first_seen": 7}
+            assert server.calls[-1].json_body["fields"] == ["newsource"]
+        else:
+            with pytest.raises(hgvs.ConfigError, match="newsource"):
+                client.annotate(BRAF, fields=["newsource"])
+            assert [call.path for call in server.calls] == ["/info"]
+
+
+def test_new_source_precision_and_absence() -> None:
+    import hgvs_sh as hgvs
+
+    def reply(call: RecordedCall) -> ScriptedReply:
+        if call.path == "/info":
+            return ScriptedReply(200, {"fields": {"constraint": "Scores", "gnomad_mt": "Counts"}})
+        return ScriptedReply(200, {
+            "input": BRAF, "status": "ok", "assembly": "GRCh38",
+            "hgvs_g": "NC_000007.14:g.140753336A>T", "releases": {"constraint": "May", "gnomad_mt": "3.1"},
+            "constraint": {"score": 6.6432e-21},
+        })
+
+    with LoopbackServer(handler=reply) as server, hgvs.Client(url=server.url) as client:
+        result = client.annotate(BRAF, fields=["constraint"])
+        assert result.more["constraint"]["score"] == 6.6432e-21
+        result = client.annotate(BRAF, fields=["constraint", "gnomad_mt"])
+        assert result.more["gnomad_mt"] == "The service sent nothing from this source."
+        assert result.more["constraint"]["score"] == 6.6432e-21

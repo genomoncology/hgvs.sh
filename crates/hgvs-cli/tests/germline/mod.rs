@@ -206,14 +206,13 @@ fn terminal_escapes_controls_and_json_preserves_text() {
 
 #[test]
 fn raw_sdk_rejects_invalid_fields_before_sending_any_input() {
-    let answer = single_result("test", records()).to_string();
     for fields in [
         vec!["clinvar.unknown"],
         vec![FIELD, FIELD],
         vec![""],
         vec![],
     ] {
-        let ((one, many), calls) = scripted(&[(200, &answer)], |url| {
+        let ((one, many), calls) = scripted(&[(200, "{}"), (200, "{}")], |url| {
             let client = Client::new(url).map_err(std::io::Error::other)?;
             let one = client.annotate(AnnotationRequest::new("test").fields(&fields));
             let many = client
@@ -225,7 +224,11 @@ fn raw_sdk_rejects_invalid_fields_before_sending_any_input() {
 
         assert_eq!(one.unwrap_err().code(), "invalid_config");
         assert_eq!(many.unwrap_err().code(), "invalid_config");
-        assert!(calls.is_empty(), "SDK sent an invalid selection");
+        assert_eq!(
+            calls.len(),
+            2 * usize::from(fields.contains(&"clinvar.unknown"))
+        );
+        assert!(calls.iter().all(|call| call.path == "/info"));
     }
 }
 

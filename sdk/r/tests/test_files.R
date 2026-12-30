@@ -504,3 +504,12 @@ stopifnot(all(c("child", "father", "mother", "sex", "tumor", "normal") %in% name
           all(c("filter", "columns", "order") %in% names(formals(hgvs_vcf_rows))))
 stopifnot(all(c("hgvs_next_batch","hgvs_family_counts","hgvs_tumor_normal_counts",
                 "hgvs_share_bars","hgvs_effect_bars") %in% exports))
+
+writeLines(c("DNA\trs_id\tChr\tPos\tRef\tAlt", "NM_004333.6:c.1799T>A\t\t\t\t\t",
+             "\trs6025\t1\t169549811\tC\tG"), "numbers.tsv")
+tbl <- hgvs_open_table("numbers.tsv", lookup = FALSE)
+plan <- hgvs_table_plan(tbl)
+close(tbl)
+same(vapply(plan$tables[[1]]$columns, function(x) x$use, ""),
+     c("dna", "rs", rep("place", 4)))
+same(unlist(plan$toSend$names), c("NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"))

@@ -195,6 +195,10 @@ Inspect `table.rows()?`, `table.reasons()?`, `table.differences()?` and `table.s
 
 When switching clients or using a configured build, preview with `table.plan_for(&client)?`. A new client, build or cancellation token clears previous answers. Replacing a stopped token keeps completed annotations so you can retry a save. If the names or follow-up questions would exceed the preview, the lookup stops with `plan_changed`. Check the new plan before retrying. A failed request leaves local questions available. Retry with `annotate` to continue with the unanswered names. After a stop, use `table.with_cancel(Cancel::new())` first. Reopen the file after `file_changed`. The table uses the bytes read at opening, so an in-place edit preserving size and modification time can go undetected.
 
+## Ask for a new source
+
+Use the name your service lists in `hgvs info`, even if the package predates it. Pass that name in `fields` to the annotation call. Read the source in `more` under the same name. [See the example](../rust.md).
+
 ## Before you rely on an answer
 
 - **No record in ClinVar, `ClinVar::Empty { .. }`, doesn't mean harmless.** `clinvar.elsewhere()` says if ClinVar has the change only together with others. `clinvar.listed_by_name()` says if it lists your name for another change.

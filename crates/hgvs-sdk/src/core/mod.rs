@@ -239,13 +239,15 @@ macro_rules! flat_result_and_batch {
                 }
                 for (item, expected) in self.results.iter_mut().zip(inputs) {
                     let valid = match item {
-                        $item::Ok { $( $row_field, )+ .. } => {
+                        $item::Ok { $( $row_field, )+ more } => {
                             let row = $res {
                                 $( $env_field: self.$env_field.clone(), )*
                                 $( $row_field: $row_field.clone(), )+
-                                more: super::Map::new(),
+                                more: std::mem::take(more),
                             };
-                            row.input == *expected && check_ok(&row)
+                            let valid = row.input == *expected && check_ok(&row);
+                            *more = row.more;
+                            valid
                         }
                         $item::Error { input, error, .. } => {
                             input == expected && super::annotate::valid_problem(error)

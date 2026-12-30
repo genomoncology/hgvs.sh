@@ -175,6 +175,10 @@ NM_002107.7:c.103_104delinsTT - Tier I - Strong, for diagnosis (1)
 
 `gene` also has the counts, which variants to read first, and in `notListed` how many aren't listed and why. If a page fails in between, the loop ends with an error, so without one it has seen everything the service can list.
 
+## Ask for a new source
+
+Use the name your service lists in `hgvs info`, even if the package predates it. Pass that name in `fields` to the annotation call. Read the source in `more` under the same name. [See the example](../node.md).
+
 ## Before you rely on an answer
 
 - **No record in ClinVar doesn't mean harmless.** `hgvs.clinvarElsewhere(answer.clinvar)` says if ClinVar has the change only together with others. `answer.clinvar.listedByName` says if it lists your name for another change.

@@ -94,3 +94,36 @@ test("an older service has no summary, and a newer one can have new words", asyn
     assert.equal(found.notHeld[0].about, "starlight");
   });
 });
+
+test("a new source keeps its own field names", async () => {
+  for (const info of [{}, { fields: { hgvs_g: "Place" } }, { fields: { newsource: "Evidence" } }]) {
+    const reply = (call) => ({ status: 200, body: call.path === "/info" ? info : {
+      input: braf, status: "ok", assembly: "GRCh38", hgvs_g: "NC_000007.14:g.140753336A>T",
+      releases: { newsource: "May" }, newsource: { first_seen: 7 },
+    } });
+    await withClient(reply, async (client, server) => {
+      const ask = () => client.annotate(braf, { fields: ["newsource"] });
+      if (info.fields?.newsource) {
+        assert.deepEqual((await ask()).more.newsource, { first_seen: 7 });
+        assert.deepEqual(server.calls.at(-1).jsonBody.fields, ["newsource"]);
+      } else {
+        await assert.rejects(ask(), /newsource/);
+        assert.deepEqual(server.calls.map(call => call.path), ["/info"]);
+      }
+    });
+  }
+});
+
+test("a released source can be silent beside a precise score", async () => {
+  const reply = (call) => ({ status: 200, body: call.path === "/info" ? {
+    fields: { constraint: "Scores", gnomad_mt: "Counts" },
+  } : {
+    input: braf, status: "ok", assembly: "GRCh38", hgvs_g: "NC_000007.14:g.140753336A>T",
+    releases: { constraint: "May", gnomad_mt: "3.1" }, constraint: { score: 6.6432e-21 },
+  } });
+  await withClient(reply, async (client) => {
+    const result = await client.annotate(braf, { fields: ["constraint", "gnomad_mt"] });
+    assert.equal(result.more.constraint.score, 6.6432e-21);
+    assert.equal(result.more.gnomad_mt, "The service sent nothing from this source.");
+  });
+});

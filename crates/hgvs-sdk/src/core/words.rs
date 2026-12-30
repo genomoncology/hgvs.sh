@@ -126,6 +126,11 @@ pub(crate) fn nearest_match<'a>(input: &str, candidates: &[&'a str]) -> Option<&
             ..=3 => 1,
             length => (length / 3).clamp(2, 4),
         };
+        // A service can advertise long paths. Don't build a distance matrix for
+        // a name that cannot be close or would take unbounded space.
+        if needle.len().max(lower.len()) > 256 {
+            continue;
+        }
         let dist = osa_distance(&needle, &lower);
         if dist <= max_dist && dist <= needle.len() {
             let better = match best {

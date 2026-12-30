@@ -633,6 +633,9 @@ impl Row for AnnotationResult {
                 writeln!(out, "{input}\t{word}\t{}", joined(&findings, "\t", ""))?;
             }
         }
+        for line in self.additional_lines(&output.annotate_fields) {
+            writeln!(out, "{input}\t{line}")?;
+        }
         for (path, value) in [
             ("hgvs_g", Some(&self.hgvs_g)),
             ("address", self.address.as_ref()),
@@ -1761,6 +1764,9 @@ fn run_cli_lookup(
         Ok(client) => client,
         Err(failure) => return report(structured, exit_code(&failure), &failure.body),
     };
+    if let Err(err) = resolved.check_selection(&client) {
+        return report(structured, setting_exit_code(&err), &err.failure.body);
+    }
     let quiet = cli_options.quiet && matches!(lookup, Lookup::Validate { .. });
     let run = LookupRun {
         output: Output::new(

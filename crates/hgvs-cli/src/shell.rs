@@ -427,6 +427,7 @@ impl Session {
             failure,
             origin: None,
         })?;
+        resolved.check_selection(&client)?;
         Ok(Self {
             client,
             startup_flags,
@@ -467,6 +468,9 @@ impl Session {
         } else {
             resolved.apply_to(self.client.clone())?
         };
+        resolved
+            .check_selection(&client)
+            .map_err(|err| err.failure)?;
         self.client = client;
         self.startup_flags = next_flags;
         self.startup_format = next_startup_format;
@@ -821,6 +825,9 @@ impl Session {
         } else {
             resolved.apply_to(self.client.clone())?
         };
+        resolved
+            .check_selection(&client)
+            .map_err(|err| err.failure)?;
         Ok((client, resolved))
     }
 

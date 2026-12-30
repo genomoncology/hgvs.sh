@@ -15,7 +15,18 @@ use std::{
     num::{NonZeroU32, NonZeroU64},
 };
 
-/// Valid field paths accepted in annotation requests and configuration.
+/// A dotted path that can also stand as one word in a printed command.
+pub(crate) fn field_path(path: &str) -> bool {
+    !path.starts_with('-')
+        && path.split('.').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        })
+}
+
+/// Paths this client can request without asking the service for its list.
 pub const VALID_FIELDS: &[&str] = &[
     SUMMARY,
     "hgvs_g",
@@ -1353,6 +1364,26 @@ fn check_requested_transcripts(transcripts: &Transcripts, rows: &[TranscriptName
             .all(|(row, &acc)| row.transcript == acc)
 }
 
+native_only! {
+    impl AnnotationResult {
+        pub(crate) fn note_absent(&mut self, fields: &[String]) {
+            for source in other_sources(fields) {
+                self.more.entry(source).or_insert_with(|| {
+                    Value::from("The service sent nothing from this source.")
+                });
+            }
+        }
+    }
+}
+
+/// Even when the source has no value for this change, its release must come back.
+fn other_sources(fields: &[String]) -> impl Iterator<Item = &str> {
+    fields.iter().filter_map(|field| {
+        let source = field.split('.').next()?;
+        (!VALID_FIELDS.contains(&source)).then_some(source)
+    })
+}
+
 pub(super) fn check_row(
     row: &AnnotationResult,
     transcripts: &Transcripts,
@@ -1432,7 +1463,13 @@ pub(super) fn check_envelope_meta(
         && (!has_ok
             || PARTS
                 .into_iter()
-                .all(|part| !wants_path(fields, part) || releases.contains_key(part)))
+                .filter(|part| wants_path(fields, part))
+                .chain(other_sources(fields))
+                .all(|part| {
+                    releases
+                        .get(part)
+                        .is_some_and(|date| !date.trim().is_empty())
+                }))
 }
 
 impl AnnotationResult {

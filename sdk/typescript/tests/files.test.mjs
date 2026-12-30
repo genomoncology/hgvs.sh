@@ -1011,3 +1011,14 @@ test("an unsafe position preserves preceding stream rows and fails on a note", a
   await v.setNote(2,"C","");
   await v.close();
 });
+
+test("the plan names the rs column and the parts of the address", async t => {
+  const name = path.join(scratch(t), "numbers.tsv");
+  fs.writeFileSync(name, "DNA\trs_id\tChr\tPos\tRef\tAlt\nNM_004333.6:c.1799T>A\t\t\t\t\t\n\trs6025\t1\t169549811\tC\tG\n");
+  const table = await hgvs.openTable(name, offline);
+  const plan = await table.plan();
+  await table.close();
+  assert.deepEqual(plan.tables[0].columns.map(col => [col.use, col.heading]),
+    [["dna", "DNA"], ["rs", "rs_id"], ["place", "Chr"], ["place", "Pos"], ["place", "Ref"], ["place", "Alt"]]);
+  assert.deepEqual(plan.toSend.names, ["NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"]);
+});

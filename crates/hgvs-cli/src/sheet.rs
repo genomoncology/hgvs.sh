@@ -178,13 +178,8 @@ impl Table {
         let plan = table.plan()?;
         say_columns(&plan, quiet, self.dry_run);
         book_notes(&plan, quiet);
-        match plan.to_send.numbers {
-            0 => {}
-            1 => say(quiet, "1 rs number goes to the service with its change."),
-            count => say(
-                quiet,
-                &format!("{count} rs numbers go to the service with their changes."),
-            ),
+        if let Some(text) = plan.to_send.numbers_sent() {
+            say(quiet, &text);
         }
         Ok((!plan.sheets.is_empty(), plan.to_send.texts))
     }

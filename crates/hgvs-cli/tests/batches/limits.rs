@@ -587,3 +587,22 @@ fn rows_from_a_pipe_that_stops_are_not_held_back() {
     .unwrap();
     assert_eq!(sizes(&calls).iter().sum::<usize>(), 160);
 }
+
+#[test]
+fn malformed_fields_do_not_erase_a_service_limit() {
+    for fields in [json!(["x"]), json!({"source":null}), json!({"source":{}})] {
+        let calls = look_up(
+            375,
+            |client| client,
+            |call| match call.path.as_str() {
+                "/info" => plain(
+                    200,
+                    &json!({"fields":fields,"limits":{"max_batch_size":100}}),
+                ),
+                _ => answer(call),
+            },
+        );
+        assert_eq!(sizes(&calls), [25, 25, 25, 100, 100, 100]);
+        assert_eq!(questions(&calls), 1);
+    }
+}

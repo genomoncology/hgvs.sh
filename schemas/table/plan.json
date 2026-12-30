@@ -314,7 +314,7 @@
           }
         },
         "numbers": {
-          "description": "Different rs numbers, each beside a change.",
+          "description": "Different rs numbers, alone or beside a change.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -372,6 +372,16 @@
           "description": "The table's own classification.",
           "type": "string",
           "const": "class"
+        },
+        {
+          "description": "A separate column of rs numbers.",
+          "type": "string",
+          "const": "rs"
+        },
+        {
+          "description": "Part of a genomic address.",
+          "type": "string",
+          "const": "place"
         }
       ]
     },

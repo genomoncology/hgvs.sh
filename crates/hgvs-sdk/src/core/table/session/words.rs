@@ -41,6 +41,22 @@ impl Column<'_> {
 }
 
 impl Sent {
+    /// What the command says about the numbers before sending them.
+    #[doc(hidden)]
+    pub fn numbers_sent(&self) -> Option<String> {
+        if self.numbers == 0 {
+            return None;
+        }
+        let verb = one_or(self.numbers, "goes", "go");
+        let beside = if self.texts > self.changes + self.places {
+            ""
+        } else {
+            one_or(self.numbers, " with its change", " with their changes")
+        };
+        let what = counted(self.numbers, "rs number");
+        Some(format!("{what} {verb} to the service{beside}."))
+    }
+
     /// What goes to the service at this address.
     pub fn says(&self, to: &str) -> String {
         if self.texts == 0 {

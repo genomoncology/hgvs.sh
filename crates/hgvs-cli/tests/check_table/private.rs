@@ -382,6 +382,9 @@ fn headings_and_the_name_of_the_file_stay_home() {
     let typed = "Gene,cDNA of MRN004417,SMITH c.35G>A\nKRAS,c.35G>A,1963-04-12\n";
     std::fs::write(&given, typed).unwrap();
     let args = [given.to_str().unwrap(), "-o", made.to_str().unwrap()];
+    super::refused(&args, b"");
+    let typed = "Gene,cDNA of MRN004417,SMITH c.35G>A,cDNA\nKRAS,c.34G>A,1963-04-12,c.35G>A\n";
+    std::fs::write(&given, typed).unwrap();
     let (out, calls) = ask(agreeable, &args, b"");
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     assert_eq!(check("headings", &calls), ["KRAS c.35G>A"]);

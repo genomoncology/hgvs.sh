@@ -850,7 +850,8 @@ def test_client_side_errors_config_limit_and_transport(tmp_path: Path) -> None:
         hgvs.Client(url="http://127.0.0.1:9999", profile="does_not_exist")
     assert "does_not_exist" in exc_info.value.message
     with pytest.raises(hgvs.ConfigError) as exc_info:
-        hgvs.Client(url="http://127.0.0.1:9999", fields=["clnvar"])
+        with LoopbackServer() as server, hgvs.Client(url=server.url, fields=["clnvar"]) as client:
+            client.annotate("test")
     assert exc_info.value.code == "invalid_config"
     assert "clnvar" in exc_info.value.message and "clinvar" in exc_info.value.message
     with pytest.raises(hgvs.ConfigError):

@@ -330,7 +330,7 @@ export type Sent = {
   readonly later: Later;
   /** Pending input texts, once per genome build. Later questions depend on service replies. */
   readonly names?: Array<string>;
-  /** Different rs numbers, each beside a change. */
+  /** Different rs numbers, alone or beside a change. */
   readonly numbers: number;
   readonly places: number;
   readonly texts: number;
@@ -396,7 +396,7 @@ export type UsedColumn = {
 };
 
 /** What a column is for. */
-export type Use = "gene" | "transcript" | "dna" | "protein" | "class";
+export type Use = "gene" | "transcript" | "dna" | "protein" | "class" | "rs" | "place";
 
 /** A sheet of an Excel file. */
 export type OneSheet = {

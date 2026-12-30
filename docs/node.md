@@ -248,6 +248,8 @@ In an annotation, `protein.prediction` can also be `"refused"`, with details in 
 
 ## Newer services
 
+**Ask for a new source by name.** Look up its spelling in the service's `fields` with `hgvs info`. Suppose it lists `newsource`. Save the result of `await hgvs.annotate("NM_004333.6:c.1799T>A", { fields: ["newsource"] })` as `answer`. Read `answer.more?.newsource` for the whole source with its original keys. The first unfamiliar path makes the client check the list before sending a variant. The same check applies when you use saved fields.
+
 A field that this version doesn't know stands in `more`, an object with the service's names, on the part of the answer that has it. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An error has the new fields of the whole reply in `more`. Without such a field there is no `more`. For name lookups, whole numbers beyond 2^53 are rounded, as with any JSON in Node. A batch row with an unfamiliar value in a fixed list, such as a new `prediction`, comes back with `ok: false` and the code `invalid_response`, and the other rows keep their answers. In a single lookup it rejects with `TransportError`.
 
 ## Event loop, cancellation, and workers

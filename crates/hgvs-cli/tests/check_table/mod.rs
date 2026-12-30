@@ -696,12 +696,8 @@ fn sample_numbers_are_never_looked_up_by_guessing() {
         .unwrap();
     assert_eq!(name, "NC_000007.13:g.140453136A>T");
     let typed = b"Sample ID\nNM_004333.6:c.1799T>A\n17-1234-A-T\n";
-    let (out, calls) = ask(service, &["-"], typed);
-    assert_eq!(sent(&calls), ["NM_004333.6:c.1799T>A"]);
-    let result = rows(&out, '\t');
-    assert_eq!(result[0]["hgvs_g"], "NC_000007.14:g.140753336A>T");
-    assert_eq!(result[1]["hgvs_status"], "not_read");
-    assert_eq!(result[1]["hgvs_g"], "");
+    refused(&["-"], typed);
+    refused(&["--dna-column", "Sample ID", "-"], typed);
     for heading in [
         "Sample",
         "patientNumber",
@@ -715,6 +711,10 @@ fn sample_numbers_are_never_looked_up_by_guessing() {
     ] {
         let table = format!("{heading}\n17-1234-A-T\n12-25245300-C-A\n");
         refused(&["-"], table.as_bytes());
+        if !matches!(heading, "ID" | "Study identifier") {
+            refused(&["--dna-column", heading, "-"], table.as_bytes());
+            continue;
+        }
         let (out, _) = ask(
             recorded,
             &["--dry-run", "--dna-column", heading, "-"],
@@ -772,6 +772,15 @@ fn a_bare_row_needs_a_variant_heading_or_a_choice() {
         "ID",
     ] {
         let table = format!("{heading}\n17-1234-A-T\n");
+        if !matches!(
+            heading,
+            "Accession" | "Lab number" | "Name" | "Notes" | "Position" | "ID"
+        ) {
+            refused(&["-"], table.as_bytes());
+            refused(&["--dna-column", heading, "-"], table.as_bytes());
+            refused(&["-"], format!("{heading}\n{LABELLED}\n").as_bytes());
+            continue;
+        }
         for args in [vec!["-"], vec!["--dry-run", "-"]] {
             let (out, calls) = ask(address_reply, &args, table.as_bytes());
             assert!(calls.is_empty(), "{heading} sent {:?}", sent(&calls));

@@ -47,6 +47,7 @@ impl Choice {
             Use::Dna => &self.dna,
             Use::Protein => &self.protein,
             Use::Class => &self.class,
+            Use::Rs | Use::Place => return None,
         }
         .as_deref()
     }
@@ -83,6 +84,9 @@ pub(super) struct Columns {
     pub(super) dna: Option<usize>,
     pub(super) protein: Option<usize>,
     pub(super) class: Option<usize>,
+    /// A separate rsID column is read only on rows with no change.
+    pub(super) rs: Option<usize>,
+    pub(super) alleles: super::alleles::Alleles,
     /// Whether the column of the protein changes may write them without `p.`: its heading says that
     /// it holds them, or a person does.
     pub(super) bare_protein: bool,
@@ -141,6 +145,8 @@ impl Columns {
     pub(super) fn sent(&self) -> impl Iterator<Item = usize> {
         let sent = self.each().into_iter();
         sent.filter_map(|(of, column)| column.filter(|_| of != Use::Class))
+            .chain(self.rs)
+            .chain(self.alleles.address_columns().into_iter().flatten())
     }
 
     /// A column has one use, so that what is said about it is what happens to it.
@@ -150,6 +156,13 @@ impl Columns {
             let Some(column) = column else {
                 continue;
             };
+            if of != Use::Class && about_people(sheet.cell(self.header, column)) {
+                return Err(format!(
+                    "Column {} is about people or samples. Choose another column.",
+                    column + 1
+                )
+                .into());
+            }
             if let Some(first) = uses.insert(column, of) {
                 let heading = shown(sheet.cell(self.header, column));
                 return Err(format!(
@@ -192,24 +205,36 @@ fn has(heading: &str, wanted: &[&str]) -> bool {
 /// is the variant's, whereas "Sample Variant ID" could still identify a sample.
 pub(super) fn says_address(heading: &str) -> bool {
     let gnomad = has(&heading.to_ascii_lowercase(), &["gnomad"]);
-    (gnomad || says_dna(heading))
-        && !words(heading).iter().any(|word| {
-            let word = word.strip_suffix('s').unwrap_or(word);
-            matches!(
-                word.strip_suffix("id").unwrap_or(word),
-                "sample"
-                    | "case"
-                    | "order"
-                    | "patient"
-                    | "specimen"
-                    | "subject"
-                    | "participant"
-                    | "mrn"
-                    | "barcode"
-                    | "tube"
-                    | "pt"
-            )
-        })
+    (gnomad || says_dna(heading)) && !about_people(heading)
+}
+
+fn about_people(heading: &str) -> bool {
+    words(heading).iter().any(|word| {
+        let word = word
+            .split(|c: char| c.is_ascii_digit())
+            .next()
+            .unwrap_or_default();
+        let word = word.strip_suffix('s').unwrap_or(word);
+        matches!(
+            word.strip_suffix("id").unwrap_or(word),
+            "sample"
+                | "person"
+                | "people"
+                | "individual"
+                | "donor"
+                | "family"
+                | "case"
+                | "order"
+                | "patient"
+                | "specimen"
+                | "subject"
+                | "participant"
+                | "mrn"
+                | "barcode"
+                | "tube"
+                | "pt"
+        )
+    })
 }
 
 fn says_gene(heading: &str) -> bool {
@@ -484,7 +509,9 @@ impl Finder<'_> {
     fn free(&self, taken: Columns) -> impl Iterator<Item = usize> {
         (0..self.sheet.width())
             .filter(move |column| !taken.has(*column))
-            .filter(|column| !is_ours(self.heading(*column)))
+            .filter(|column| {
+                !is_ours(self.heading(*column)) && !about_people(self.heading(*column))
+            })
     }
 
     fn gene(&self, taken: Columns) -> Option<usize> {
@@ -706,7 +733,19 @@ fn count(sheet: &Sheet, wanted: impl Fn(usize) -> Fact) -> Vec<usize> {
         }
     }
     for (column, count) in counts.iter_mut().enumerate() {
-        if *count > 0 && heads(sheet, column, is_ours) {
+        if *count == 0 {
+            continue;
+        }
+        // A title may mention patients above a perfectly usable column.
+        let personal = || {
+            let wanted = *wanted.get(column)?;
+            let first = (0..sheet.len()).find(|&row| sheet.has(row, column, wanted))?;
+            let header = find_header(sheet, first, column, false)?;
+            Some(about_people(sheet.cell(header, column)))
+        };
+        if heads(sheet, column, is_ours)
+            || heads(sheet, column, about_people) && personal() == Some(true)
+        {
             *count = 0;
         }
     }
@@ -748,7 +787,7 @@ fn known(sheet: &Sheet, row: usize) -> usize {
 
 pub(super) fn holds_change(sheet: &Sheet, row: usize) -> bool {
     let mut cells = sheet.facts(row);
-    cells.any(|facts| facts.has(Fact::Change) || facts.has(Fact::Protein))
+    cells.any(|facts| facts.has(Fact::Change) || facts.has(Fact::Rs) || facts.has(Fact::Protein))
 }
 
 /// The headings of a table without our own.
@@ -938,6 +977,24 @@ fn heads(sheet: &Sheet, column: usize, is: impl Fn(&str) -> bool) -> bool {
     cells.any(is)
 }
 
+fn says_rs(heading: &str) -> bool {
+    let key = heading
+        .trim()
+        .to_ascii_lowercase()
+        .replace([' ', '_', '-', '#'], "");
+    matches!(
+        key.as_str(),
+        "rs" | "rsid" | "rsnumber" | "dbsnp" | "dbsnpid" | "dbsnprsid" | "snp" | "snpid" | "refsnp"
+    )
+}
+
+fn allows_rs(heading: &str) -> bool {
+    says_address(heading)
+        || says_protein(heading)
+        || says_rs(heading)
+        || heading.trim().eq_ignore_ascii_case("change")
+}
+
 /// How many DNA changes each column holds. Places on the genome count only where there is nothing
 /// else, and our own columns never do.
 fn count_dna(sheet: &Sheet, explicit: bool, protein: bool) -> (Vec<usize>, bool) {
@@ -946,6 +1003,22 @@ fn count_dna(sheet: &Sheet, explicit: bool, protein: bool) -> (Vec<usize>, bool)
         return (counts, false);
     }
     let mut changes = count(sheet, |_| Fact::Change);
+    // Don't let a separate identifier column displace a change.
+    if changes.iter().all(|&n| n == 0) && (explicit || !protein) {
+        let mut numbers = count(sheet, |_| Fact::Rs);
+        for (at, n) in numbers.iter_mut().enumerate() {
+            if *n > 0 && !explicit && !heads(sheet, at, allows_rs) {
+                *n = 0;
+            }
+        }
+        // Two number columns can describe different things. Use the first populated one.
+        if !explicit && let Some(first) = numbers.iter().position(|&count| count > 0) {
+            for count in numbers.iter_mut().skip(first + 1) {
+                *count = 0;
+            }
+        }
+        return (numbers, false);
+    }
     if explicit {
         return (changes, false);
     }
@@ -1009,7 +1082,7 @@ impl Guess {
             let is = |head: &String| wanted.is_some_and(|wanted| heading_matches(wanted)(head));
             for (row, cells) in sheet.cells().enumerate() {
                 if let Some(at) = column
-                    && sheet.has(row, at, fact)
+                    && (sheet.has(row, at, fact) || sheet.has(row, at, Fact::Rs))
                 {
                     return find_header(sheet, row, at, true)
                         .ok_or_else(|| NO_HEADINGS.to_owned().into());
@@ -1024,7 +1097,7 @@ impl Guess {
         let bare = heads(sheet, column, says_protein);
         let holds = |row: &usize| {
             let has = |fact| sheet.has(*row, column, fact);
-            has(Fact::Change) || self.dna.is_none() && has(protein_change(bare))
+            has(Fact::Change) || has(Fact::Rs) || self.dna.is_none() && has(protein_change(bare))
         };
         let first = (0..sheet.len()).find(holds);
         let header = first.and_then(|first| find_header(sheet, first, column, false));
@@ -1076,6 +1149,8 @@ pub(super) fn find(
         dna: given(Use::Dna)?,
         protein: given(Use::Protein)?,
         class: given(Use::Class)?,
+        rs: None,
+        alleles: Default::default(),
         bare_protein: choice.has(Use::Protein),
         bare_address: choice.has(Use::Dna),
         other_gene: None,
@@ -1104,6 +1179,15 @@ pub(super) fn find(
         let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
         finder.body = (header + 1..sheet.len()).filter(has_change).collect();
     }
+    let columns = finish_columns(columns, &finder, choice)?;
+    Ok((columns, finder.beside(columns)))
+}
+
+fn finish_columns(
+    mut columns: Columns,
+    finder: &Finder<'_>,
+    choice: &Choice,
+) -> Result<Columns, Refusal> {
     columns.bare_address |= columns
         .dna
         .is_some_and(|at| says_address(finder.heading(at)));
@@ -1112,12 +1196,44 @@ pub(super) fn find(
     columns.protein = columns.protein.or_else(|| finder.protein(columns));
     columns.class = columns.class.or_else(|| finder.class(columns));
     columns.other_gene = finder.other_gene(columns);
-    let heading = columns.protein.map(|column| sheet.cell(header, column));
+    let heading = columns.protein.map(|column| finder.heading(column));
     columns.bare_protein |= heading.is_some_and(says_protein);
     if columns.dna.is_none() && columns.protein.is_none() {
         return Err(no_changes());
     }
-    Ok((columns, finder.beside(columns)))
+    // A separate number never overrides a change or a person's choice of columns.
+    if !choice.has(Use::Dna) && !choice.has(Use::Protein) {
+        let first = (0..finder.sheet.width()).find(|&at| {
+            says_rs(finder.heading(at))
+                && (finder.header + 1..finder.sheet.len())
+                    .any(|row| finder.sheet.has(row, at, Fact::Rs))
+        });
+        columns.rs = first.filter(|at| !columns.has(*at));
+    }
+    for at in finder.free(columns) {
+        let heading = finder.heading(at);
+        let key = heading
+            .trim()
+            .to_ascii_lowercase()
+            .replace([' ', '_', '-'], "");
+        let alleles = &mut columns.alleles;
+        let cell = match key.as_str() {
+            "ref" | "reference" | "refallele" | "referenceallele" => &mut alleles.reference,
+            "alt" | "alternate" | "altallele" | "alternateallele" | "alternativeallele" => {
+                &mut alleles.alternate
+            }
+            "effectallele" => &mut alleles.effect,
+            "otherallele" => &mut alleles.other,
+            _ if says_number(heading) => &mut alleles.position,
+            _ if says_chromosome(heading) => &mut alleles.chromosome,
+            _ => continue,
+        };
+        alleles.ambiguous |= cell.replace(at).is_some()
+            || build_over(finder.sheet, 0..=finder.header, at)
+                .is_some_and(|over| over.build != finder.build);
+    }
+    columns.check(finder.sheet)?;
+    Ok(columns)
 }
 
 /// The only gene in a cell, or why there is none.

@@ -576,6 +576,18 @@ fn ends_number(sign: char) -> bool {
     sign.is_whitespace() || ",;/()[]{}".contains(sign)
 }
 
+/// A number on its own must be legible without removing hidden signs.
+pub(super) fn lone_number(cell: &str) -> Option<String> {
+    let word = cell.trim();
+    if !(3..=12).contains(&word.len())
+        || !word.is_ascii()
+        || !word.get(..2)?.eq_ignore_ascii_case("rs")
+    {
+        return None;
+    }
+    rs_number(word)
+}
+
 /// The rs number that a whole word is, in small letters. `RS1` is a gene.
 fn rs_number(word: &str) -> Option<String> {
     let word: String = visible(word).into_iter().collect();

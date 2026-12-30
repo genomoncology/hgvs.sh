@@ -147,8 +147,12 @@ pub fn unknown_text(unknown: serde_json::Map<String, serde_json::Value>) -> Stri
 
 /// Fields as JSON on one line, with the characters that a terminal can't show written out. It stays JSON.
 pub fn json_text(fields: serde_json::Map<String, serde_json::Value>) -> String {
+    value_text(serde_json::Value::Object(fields))
+}
+
+fn value_text(value: serde_json::Value) -> String {
     let mut text = String::new();
-    for sign in serde_json::Value::Object(fields).to_string().chars() {
+    for sign in value.to_string().chars() {
         if matches!(sign, '"' | '\'' | '\\') || sign.escape_debug().count() == 1 {
             text.push(sign);
             continue;
@@ -284,7 +288,45 @@ fn asks_address(fields: &[String]) -> bool {
     fields.iter().any(|field| field == "address")
 }
 
+/// Keep the old columns for selections the client already understands.
+pub(super) fn needs_more(fields: &[String]) -> bool {
+    fields
+        .iter()
+        .any(|field| !super::VALID_FIELDS.contains(&field.as_str()))
+}
+
 impl AnnotationResult {
+    /// A line per additional source. Keep lists and nested evidence together.
+    #[doc(hidden)]
+    pub fn additional_lines(&self, fields: &[String]) -> Vec<String> {
+        let extra = needs_more(fields);
+        if !extra && self.more.keys().all(|key| !self.releases.contains_key(key)) {
+            return Vec::new();
+        }
+        self.unknown()
+            .into_iter()
+            .filter_map(|(name, value)| {
+                let release = self.releases.get(&name);
+                if !extra && release.is_none() {
+                    return None;
+                }
+                let date = release.map_or_else(String::new, |date| format!(" {}", escaped(date)));
+                let mut line = format!("{}{date}", escaped(&name));
+                match value {
+                    serde_json::Value::Object(values) if !values.is_empty() => {
+                        for (key, value) in values {
+                            let _ = write!(line, "\t{} {}", escaped(&key), value_text(value));
+                        }
+                    }
+                    value => {
+                        let _ = write!(line, "\t{}", value_text(value));
+                    }
+                }
+                Some(line)
+            })
+            .collect()
+    }
+
     /// The headers of the table for a request for these fields.
     pub fn table_header(fields: &[String]) -> Vec<&'static str> {
         let mut columns = vec!["input", "status", "assembly", "canonical_set", "hgvs_g"];
@@ -300,6 +342,9 @@ impl AnnotationResult {
         if wants_path(fields, "gnomad") {
             columns.extend_from_slice(ANNOTATE_GNOMAD_COLUMNS);
         }
+        if needs_more(fields) {
+            columns.push("more");
+        }
         columns.extend_from_slice(&["releases", "error_code", "error_message"]);
         columns
     }
@@ -314,11 +359,35 @@ impl AnnotationResult {
         lines.collect()
     }
 
+    fn table_extras(&self, fields: &[String]) -> (Option<String>, String) {
+        let more = needs_more(fields).then(|| unknown_text(self.unknown()));
+        let releases = if more.is_some() {
+            releases(&self.releases)
+        } else {
+            known_releases(&self.releases)
+        };
+        (more, releases)
+    }
+
+    fn transcript_summary(&self) -> (String, String) {
+        let names_avail = self
+            .names_available
+            .map(|n| n.to_string())
+            .unwrap_or_default();
+        let missing_genes = self
+            .genes_without_canonical
+            .as_deref()
+            .map(|genes| joined(genes.iter().map(String::as_str)))
+            .unwrap_or_default();
+        (names_avail, missing_genes)
+    }
+
     fn table_line(&self, fields: &[String], name: Option<&TranscriptName>) -> Vec<String> {
         let want_names = wants_path(fields, "names");
         let want_clinvar = wants_path(fields, "clinvar");
         let canonical_set = self.canonical_set.as_deref().unwrap_or("");
-        let releases = known_releases(&self.releases);
+        let (more, releases) = self.table_extras(fields);
+        let (names_avail, missing_genes) = self.transcript_summary();
         let strand = name
             .and_then(|r| r.strand)
             .map(|s| s.to_string())
@@ -333,15 +402,6 @@ impl AnnotationResult {
             .map(|terms| joined(terms.iter().map(String::as_str)))
             .unwrap_or_default();
         let [loc_region, loc_num, loc_total] = location(name.and_then(|r| r.location.as_ref()));
-        let names_avail = self
-            .names_available
-            .map(|n| n.to_string())
-            .unwrap_or_default();
-        let missing_genes = self
-            .genes_without_canonical
-            .as_deref()
-            .map(|genes| joined(genes.iter().map(String::as_str)))
-            .unwrap_or_default();
         let [cv_status, cv_ids, cv_classes, cv_reviews, cv_uses] = clinvar(self.clinvar.as_ref());
 
         let mut cells: Vec<&str> = Vec::with_capacity(32);
@@ -393,6 +453,9 @@ impl AnnotationResult {
             .collect();
         if wants_path(fields, "gnomad") {
             cells.extend(gnomad.iter().map(String::as_str));
+        }
+        if let Some(more) = &more {
+            cells.push(more);
         }
         cells.extend_from_slice(&[&releases, "", ""]);
         cells.into_iter().map(sanitize).collect()

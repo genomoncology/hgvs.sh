@@ -162,7 +162,7 @@ export interface PlannedTable {
   to: number;
   headerRow: number;
   assembly: string;
-  columns: (Column & { use: ColumnUse; /** False for the classification, which is only compared. */ isSent: boolean })[];
+  columns: (Column & { use: ColumnUse | "rs" | "place"; /** False for the classification, which is only compared. */ isSent: boolean })[];
   /** Columns that nothing is sent from. */
   notSent: Column[];
   /** Those of them that hold variants too. DNA changes aren't looked up. Protein changes and places
@@ -193,7 +193,7 @@ export interface ToSend {
   /** Texts with a change on a transcript or of a protein, and texts with a place on a chromosome. */
   changes: number;
   places: number;
-  /** Different rs numbers in these texts, each beside its change. */
+  /** Different rs numbers in these texts, alone or beside a change. */
   numbers: number;
   /** What can follow. It depends on the answers. */
   later: {

@@ -149,6 +149,22 @@ fn a_text_without_the_name_of_a_build_says_nothing() {
             format!("Gene\tPosition {title}\n{row}"),
             format!("Gene\tPosition\t{title}\n{}", row.replace('\n', "\t1\n")),
         ] {
+            // A title over the table is fine. The same words in a heading
+            // about a person or sample keep that column off the wire.
+            if typed.starts_with("Gene\tPosition ")
+                && matches!(
+                    title,
+                    "Patients aged 3 months\u{2013}38 years"
+                        | "Sample B37"
+                        | "Case HS37"
+                        | "Systolic 120 mm Hg 19 patients"
+                        | "120 mmHg 19 patients"
+                        | "Patient2T2"
+                )
+            {
+                refused(&["-"], typed.as_bytes());
+                continue;
+            }
             for (args, expected) in [
                 (&["-"][..], "check"),
                 (&["--assembly", "GRCh38", "-"], "ok"),

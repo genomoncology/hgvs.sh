@@ -914,3 +914,14 @@ def test_save_over_an_open_or_read_only_destination(tmp_path):
         assert vcf.note_counts().unsaved == 0
     with hgvs.open_vcf(out, lookup=False) as saved:
         assert saved.notes()[0].note == note["text"]
+
+
+def test_plan_names_address_and_number(tmp_path: Path) -> None:
+    path = tmp_path / "numbers.tsv"
+    path.write_text("DNA\trs_id\tChr\tPos\tRef\tAlt\nNM_004333.6:c.1799T>A\t\t\t\t\t\n\trs6025\t1\t169549811\tC\tG\n")
+    with hgvs.open_table(path, lookup=False) as table:
+        plan = table.plan()
+        assert [(c.use, c.heading) for c in plan.tables[0].columns] == [
+            ("dna", "DNA"), ("rs", "rs_id"), ("place", "Chr"), ("place", "Pos"), ("place", "Ref"), ("place", "Alt")
+        ]
+        assert plan.to_send.names == ["NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"]

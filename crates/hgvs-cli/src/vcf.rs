@@ -419,7 +419,12 @@ impl Vcf {
             None
         } else {
             let client = super::connect(&resolved);
-            Some(client.map_err(|error| report(json_stderr, exit_code(&error), &error.body))?)
+            let client =
+                client.map_err(|error| report(json_stderr, exit_code(&error), &error.body))?;
+            resolved
+                .check_selection(&client)
+                .map_err(|err| report(json_stderr, setting_exit_code(&err), &err.failure.body))?;
+            Some(client)
         };
         Ok(PreparedSelection {
             assembly: resolved.assembly,

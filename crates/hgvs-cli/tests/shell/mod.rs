@@ -692,7 +692,12 @@ fn session_settings_validate_and_preserve_old_values_on_error() {
         &["--config", CONFIG, "shell", "--force-interactive"],
         &[],
         &stdin,
-        &[(200, &r_clinvar), (200, &r_protein), (200, &r_parse)],
+        &[
+            (200, "{}"),
+            (200, &r_clinvar),
+            (200, &r_protein),
+            (200, &r_parse),
+        ],
     )
     .unwrap();
 
@@ -701,6 +706,8 @@ fn session_settings_validate_and_preserve_old_values_on_error() {
         Some(0),
         "meta-command session must exit 0"
     );
+    assert_eq!(calls[0].path, "/info");
+    let calls = &calls[1..];
     assert_eq!(calls.len(), 3, "expected 3 lookups");
     assert_eq!(
         serde_json::from_str::<Value>(&calls[0].body).unwrap(),
@@ -2163,4 +2170,38 @@ fn terminal_recall_skips_unsafe_commands_without_rewriting_the_file() {
         "{screen:?}"
     );
     assert_eq!(fs::read_to_string(file).unwrap(), saved);
+}
+
+#[test]
+fn info_after_a_busy_reply_makes_a_new_field_available_in_this_shell() {
+    let mut info: Value = serde_json::from_str(&info_reply()).unwrap();
+    info["fields"] = json!({"clingen": "Evidence"});
+    let busy =
+        json!({"status":"error","error":{"code":"unavailable","message":"Try again later."}});
+    let reply = json!({"input":CODING,"assembly":"GRCh38","status":"ok",
+        "hgvs_g":"NC_000007.14:g.140753336A>T","releases":{"clingen":"May"},
+        "clingen":{"first_seen":7}});
+    let ask = format!("annotate {CODING} --fields clingen --json");
+    let (out, calls) = run_shell(
+        &["shell", "--force-interactive"],
+        &[],
+        &format!("{ask}\n:info\n{ask}\n:quit\n"),
+        &[
+            (503, &busy.to_string()),
+            (200, &info.to_string()),
+            (200, &reply.to_string()),
+        ],
+    )
+    .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("Try again later.") && !stderr.contains("Unknown field"),
+        "{stderr}"
+    );
+    assert_eq!(
+        calls.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(),
+        ["/info", "/info", "/annotate"]
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("\"first_seen\":7"), "{stdout}");
 }

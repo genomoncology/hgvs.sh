@@ -4,7 +4,7 @@
 //! in it goes before those of the row, which count only for a text that names none.
 
 use super::{
-    cut::{Found, read_changes, read_only_proteins, read_proteins, take_numbers},
+    cut::{Found, lone_number, read_changes, read_only_proteins, read_proteins, take_numbers},
     genes::is_gene,
     questions::{Asked, On, Questions, Row, add_numbers, no_change, pair},
     sheet::Sheet,
@@ -76,6 +76,10 @@ impl Questions {
         let Some(table) = self.table_of(row) else {
             return Vec::new();
         };
+        if let Some(number) = lone_number(text) {
+            let names = table.names_at(sheet, row);
+            return vec![table.reader(sheet).number(row, names, number)];
+        }
         let mut numbers = Vec::new();
         let text = &*take_numbers(text, &mut numbers);
         let mut read = read_changes(text);

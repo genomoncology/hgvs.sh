@@ -283,6 +283,8 @@ In an annotation, `result$names[[1]]` gives `gene_today` and `from_splice_site` 
 
 For a protein beside an exact DNA name, `hgvs_annotate()` shows the service's sentences in `note`. Annotation, transcript, validation, normalization and mapping results keep the full reading in the JSON in `attr(result, "more")`. Look for `read_as.said` and `read_as.not_compared`, the names the service couldn't check.
 
+**Ask for a new source by name.** Look up its spelling in the service's `fields` with `hgvs info`. Suppose it lists `newsource`. Save the result of `hgvs_annotate("NM_004333.6:c.1799T>A", fields = "newsource")` as `answer`. Read `attr(answer, "more")` for the JSON text, one entry per input. The first unfamiliar path makes the client check the list before sending a variant. The same check applies when you use saved fields.
+
 A field that this version doesn't know adds no column. `attr(result, "more")` has it as JSON text, one for each input and `NA` where there is none. `hgvs_search()` has several rows for one input, so its texts follow the inputs, not the rows. When the service sends `read_as.said`, `hgvs_search()` keeps that list there too beside the glued `note`. A result without such a field has no such attribute. What stands beside a list of answers is in `envelope`, an object of its own in each answer. An error has the text in `more`. When one of several variants gets an unfamiliar value in a fixed list, such as a new `strand`, its row has the `error_code` `invalid_response` and the other rows keep their answers. For one variant it is an `hgvs_transport_error`.
 
 ## Interrupts, `parallel::mclapply`, and serialization

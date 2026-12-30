@@ -570,7 +570,9 @@ run_test("settings_precedence_isolation_and_secret_hygiene", function() {
   assert_eq(conditionMessage(err_mr), "max_retries must be a whole number from 0 to 4294967295.", "max_retries error message")
   err_to <- tryCatch({ hgvs_client(url = server_url, timeout_ms = 0L); NULL }, error = function(e) e)
   assert_eq(conditionMessage(err_to), "timeout_ms must be a whole number of milliseconds from 1 to 4294967295.", "timeout_ms error message")
-  err_fld <- tryCatch({ hgvs_client(url = server_url, fields = "clnvar"); NULL }, error = function(e) e)
+  typo <- hgvs_client(url = server_url, fields = "clnvar")
+  on.exit(close(typo), add = TRUE)
+  err_fld <- tryCatch(hgvs_annotate("test", client = typo), error = identity)
   assert_true(inherits(err_fld, "hgvs_config_error"), "bad field error class")
   assert_true(grepl("clnvar", conditionMessage(err_fld), fixed = TRUE) && grepl("clinvar", conditionMessage(err_fld), fixed = TRUE), "bad field message names value and suggests nearest")
 })
@@ -2053,6 +2055,40 @@ run_test("where_else_a_name_fits_has_columns", function() {
     found$read_as_other_places_first_classification,
     c("Conflicting classifications of pathogenicity", NA, NA), "its classification"
   )
+})
+
+run_test("a_new_source_keeps_its_own_field_names", function() {
+  for (info in c('{}', '{"fields":{"hgvs_g":"Place"}}', '{"fields":{"newsource":"Evidence"}}')) {
+    has <- grepl("newsource", info, fixed = TRUE)
+    control_enqueue(server_url, paste0(
+      '[{"body":', info, '}',
+      if (has) paste0(',{"body":{"status":"ok","input":"NC_000007.14:g.140753336A>T","assembly":"GRCh38",',
+                      '"hgvs_g":"NC_000007.14:g.140753336A>T","releases":{"newsource":"May"},"newsource":{"first_seen":7}}}'),
+      ']'
+    ))
+    cli <- hgvs_client(url = server_url)
+    result <- tryCatch(hgvs_annotate("NC_000007.14:g.140753336A>T", fields = "newsource", client = cli), error = identity)
+    close(cli)
+    if (has) {
+      assert_eq(attr(result, "more"), '{"newsource":{"first_seen":7}}', "the new source")
+    } else {
+      assert_true(inherits(result, "error") && grepl("newsource", conditionMessage(result)), "an unknown field")
+    }
+  }
+})
+
+run_test("a_released_source_can_be_silent_beside_a_precise_score", function() {
+  control_enqueue(server_url, paste0(
+    '[{"body":{"fields":{"constraint":"Scores","gnomad_mt":"Counts"}}},',
+    '{"body":{"status":"ok","input":"NC_000007.14:g.140753336A>T","assembly":"GRCh38",',
+    '"hgvs_g":"NC_000007.14:g.140753336A>T","releases":{"constraint":"May","gnomad_mt":"3.1"},',
+    '"constraint":{"score":6.6432e-21}}}]'
+  ))
+  cli <- hgvs_client(url = server_url)
+  result <- hgvs_annotate("NC_000007.14:g.140753336A>T", fields = c("constraint", "gnomad_mt"), client = cli)
+  close(cli)
+  assert_eq(attr(result, "more"), paste0('{"constraint":{"score":6.6432e-21},',
+            '"gnomad_mt":"The service sent nothing from this source."}'), "score and absent value")
 })
 
 run_test("a_search_keeps_an_answer_of_an_unknown_kind", function() {

@@ -658,6 +658,11 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
     {
         return Line::refused(Reason::DefaultTranscript, reason);
     }
+    if let Some(bases) = &asked.evidence
+        && let Some(reason) = bases.doubt(&line.hgvs_g, read.rsid_agrees)
+    {
+        line.check(Reason::NotCompared, reason);
+    }
     say_places_open(read, &mut line);
     compare_builds(asked, answers, builds, &mut line);
     compare_gene(asked, &names, &mut line);
@@ -921,10 +926,28 @@ fn answer(asked: &Asked, answers: &View<'_>, builds: Builds, tally: &mut Tally) 
             match result.kind() {
                 SearchKind::Variant => variant(asked, result, answers, builds),
                 SearchKind::Changes | SearchKind::Readings => protein(asked, result),
-                SearchKind::Number => Line::without(Note::doubt(
-                    Reason::NotCompared,
-                    "Several changes have this number. Check which change was meant.",
-                )),
+                SearchKind::Number => {
+                    let variants = result.variants.as_deref().unwrap_or_default();
+                    let names = variants
+                        .iter()
+                        .map(|variant| {
+                            variant
+                                .hgvs_c
+                                .as_ref()
+                                .or(variant.hgvs_g.as_ref())
+                                .or(variant.clinvar_name.as_ref())
+                                .cloned()
+                                .unwrap_or_else(|| format!("ClinVar {}", variant.variant_id))
+                        })
+                        .collect::<Vec<_>>();
+                    let text = format!(
+                        "{name} names several changes: {}. Check which change was meant.",
+                        names.join(", ")
+                    );
+                    let mut line = Line::refused(Reason::NotCompared, text);
+                    line.notes.extend(result.told().0.into_iter().map(note_of));
+                    line
+                }
                 SearchKind::Unknown => Line::refused(
                     Reason::NewerService,
                     "This kind of answer is newer than this program.",
@@ -1140,7 +1163,7 @@ impl Questions {
         else {
             return Vec::new();
         };
-        let taken = (table, of.columns);
+        let taken = (table, of.columns, self.address_columns(of));
         columns
             .iter()
             .flat_map(|(build, group)| of.others.about(sheet, taken, group, &replies.on(build)))

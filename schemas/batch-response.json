@@ -552,7 +552,7 @@
       ]
     },
     "Gnomad": {
-      "description": "How common a variant is among the people whose exomes gnomAD read. Always carries `status`; every other field appears only when requested. A variant that gnomAD never saw has nothing else, and one that it can't speak for has only `reason`.",
+      "description": "How common a variant is among the people whose exomes gnomAD read. Always carries `status`. The service can include its reason, warnings and counting chromosome even when you didn't ask for them.",
       "type": "object",
       "properties": {
         "allele_count": {

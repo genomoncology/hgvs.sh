@@ -25,7 +25,7 @@ use std::{
 };
 
 const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
-const ONLY_NUMBER: &str = "An rs number can stand for several changes, so a table doesn't look one up. Write the change beside it, such as c.76A>T.";
+const ONLY_NUMBER: &str = "Write one rs number on its own, or give the change beside it.";
 const NO_GENE: &str = "The row names no gene and no transcript.";
 const ONLY_PROTEIN: &str =
     "A protein change alone is looked up by its gene, and the row names none.";
@@ -65,6 +65,7 @@ pub struct Asked {
     pub(super) on_genome: Option<OnGenome>,
     /// The places in the genome that other columns give for it.
     pub(super) beside: Vec<Given>,
+    pub(super) evidence: Option<Box<super::alleles::Evidence>>,
     /// The changes that other columns name beside it.
     pub(super) own: Vec<Own>,
     /// The protein changes that stand there with a DNA change or a place.
@@ -400,6 +401,53 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// The number is the entire question. The rest of the row still has to agree.
+    pub(super) fn number(&self, row: usize, names: Names<'_>, number: String) -> Asked {
+        let genes = columns::gene_of(names.gene);
+        let mut asked = Asked {
+            name: Some(number),
+            gene: self.on.gene.clone(),
+            named: self.whose.named(row, names),
+            class: self.cell(row, self.columns.class).to_owned(),
+            ..Asked::default()
+        };
+        let mut evidence = self.columns.alleles.read(self.sheet, row);
+        if let Some(bases) = evidence.as_mut()
+            && let Some(name) = bases.question(asked.name.as_deref().unwrap_or_default())
+        {
+            asked.name = Some(name);
+            asked.on_genome = Some(OnGenome {
+                has_bases: true,
+                is_said: self.is_build_said,
+            });
+            bases.sent = true;
+        }
+        if evidence.as_ref().is_none_or(|bases| !bases.has_pair()) {
+            asked.doubt(
+                Reason::NotCompared,
+                "Read from the rs number alone. It can stand for other changes too.",
+            );
+        }
+        asked.evidence = evidence;
+        if !is_nothing(names.gene) {
+            match genes {
+                Ok(genes) if genes.len() == 1 => asked.gene = genes.into_iter().next(),
+                Err(date) => asked.doubt(Reason::UnknownGene, date),
+                _ => asked.doubt(
+                    Reason::NotCompared,
+                    "The gene cell doesn't give one clear name.",
+                ),
+            }
+        }
+        if !is_nothing(names.transcript) || self.on.transcript.is_some() {
+            asked.doubt(
+                Reason::NotCompared,
+                "The transcript wasn't compared with the rs number.",
+            );
+        }
+        asked
+    }
+
     fn read(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
         let dna = self.cell(row, self.columns.dna);
         let protein = self.cell(row, self.columns.protein);
@@ -408,6 +456,19 @@ impl<'a> Reader<'a> {
         };
         if is_heading(self.columns.dna, dna) || is_heading(self.columns.protein, protein) {
             return Vec::new();
+        }
+        let (alone, column) = match (is_nothing(dna), is_nothing(protein)) {
+            (true, true) => (self.cell(row, self.columns.rs), self.columns.rs),
+            (false, true) => (dna, None),
+            (true, false) => (protein, None),
+            (false, false) => ("", None),
+        };
+        if let Some(number) = cut::lone_number(alone) {
+            let mut asked = self.number(row, names, number);
+            if column.is_some_and(|at| self.sheet.is_raised(row, at)) {
+                asked.doubt(Reason::RaisedText, RAISED);
+            }
+            return vec![asked];
         }
         // The changes are read as if no rs number stood beside them, so that it can hide none of them.
         let mut numbers = Vec::new();
@@ -947,6 +1008,13 @@ impl Questions {
         needs_gene(self.changes())
     }
 
+    pub(super) fn address_columns(&self, table: &Table) -> Option<[usize; 4]> {
+        table.columns.alleles.address_columns().filter(|_| {
+            self.changes_in(table.from..table.end)
+                .any(|asked| asked.evidence.as_ref().is_some_and(|bases| bases.sent))
+        })
+    }
+
     /// The columns that were taken from each table in the file.
     pub fn tables<'a>(&'a self, sheet: &'a Sheet) -> impl Iterator<Item = Taken<'a>> {
         self.tables.iter().map(|table| {
@@ -958,11 +1026,18 @@ impl Questions {
                 (Use::Dna, of.dna),
                 (Use::Protein, of.protein),
                 (Use::Class, of.class),
+                (Use::Rs, of.rs),
             ];
             let columns = columns.into_iter().filter_map(|(what, column)| {
                 let (heading, number) = named(column?);
                 Some((what, heading, number))
             });
+            let address = self.address_columns(table);
+            let parts = address.into_iter().flatten().map(|column| {
+                let (heading, number) = named(column);
+                (Use::Place, heading, number)
+            });
+            let columns = columns.chain(parts);
             let refusal = table.refusal.clone();
             Taken {
                 rows: table.from + 1..table.end + 1,
@@ -973,6 +1048,7 @@ impl Questions {
                     .columns
                     .all()
                     .into_iter()
+                    .filter(|(column, _)| address.is_none_or(|parts| !parts.contains(column)))
                     .map(|(column, holds)| {
                         let (heading, number) = named(column);
                         LeftOut {
@@ -1029,10 +1105,14 @@ pub enum Use {
     Protein,
     /// The table's own classification.
     Class,
+    /// A separate column of rs numbers.
+    Rs,
+    /// Part of a genomic address.
+    Place,
 }
 
 impl Use {
-    /// Each of them.
+    /// Columns a person can select.
     pub const ALL: [Self; 5] = [
         Self::Gene,
         Self::Transcript,
@@ -1049,6 +1129,8 @@ impl Use {
             Self::Dna => "DNA change",
             Self::Protein => "Protein change",
             Self::Class => "Classification",
+            Self::Rs => "rs number",
+            Self::Place => "Genomic address",
         }
     }
 }

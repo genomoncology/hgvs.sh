@@ -1220,9 +1220,14 @@ fn own_change(row: &OneRow<'_>, plan: &Planned) -> String {
     let part = plan.parts.get(row.table);
     let columns = part.map_or(&[][..], |part| &part.columns);
     let of = |of: Use| columns.iter().find(|(one, _, _)| *one == of);
-    let cell = of(Use::Dna).or(of(Use::Protein));
-    let cell = cell.and_then(|(_, number, _)| row.own.get(number - 1));
-    cell.map_or_else(String::new, |cell| cell.trim().to_owned())
+    [Use::Dna, Use::Protein, Use::Rs]
+        .into_iter()
+        .filter_map(of)
+        .filter_map(|(_, number, _)| row.own.get(number - 1))
+        .map(|cell| cell.trim())
+        .find(|cell| !cell.is_empty())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn short(row: &OneRow<'_>, plan: &Planned, group: Group) -> Short {

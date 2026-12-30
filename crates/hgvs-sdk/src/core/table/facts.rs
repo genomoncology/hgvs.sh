@@ -2,7 +2,7 @@
 
 use super::{
     columns::{first_word, is_heading},
-    cut::{accessions, changes, is_date, is_symbol, proteins},
+    cut::{accessions, changes, is_date, is_symbol, lone_number, proteins},
     genes::is_gene,
     hidden::{is_seen, readings},
     is_nothing,
@@ -36,6 +36,8 @@ pub(super) enum Fact {
     Nothing = 1 << 10,
     /// A heading that we know, such as `Gene`.
     Heading = 1 << 11,
+    /// One rs number occupying the whole cell.
+    Rs = 1 << 12,
 }
 
 /// All that a cell holds.
@@ -58,6 +60,7 @@ impl Facts {
                 .iter()
                 .any(|one| one.address.is_none() && one.change.starts_with(signs))
         };
+        facts.set(Fact::Rs, lone_number(cell).is_some());
         facts.set(Fact::Change, !found.is_empty());
         facts.set(
             Fact::Unlabelled,

@@ -46,6 +46,10 @@ hgvs annotate 'chr7|140753336|A|T'
 
 Try `hgvs GRCh37-17-7577094-G-A`. Chromosome accessions and addresses such as this one identify the build even in mixed lists (`NC_000007.13` for GRCh37, `NC_000007.14` for GRCh38). Conflicting builds are refused. Bare positions like `7-140753336-A-T` default to GRCh38. For GRCh37 (hg19), add `--assembly GRCh37`.
 
+## Ask for a new source
+
+Run `hgvs info` to find the field names your service accepts. Use the name of a source after `--fields` to see its release and findings. Use `--json` for the service's keys or `--tsv` for a `more` column with the new fields as JSON.
+
 ## Preview a JSON Lines table
 
 Save this as `variants.jsonl`. Use one object per line in .jsonl or .ndjson. Keys form row 1. Data starts on row 2.
