@@ -333,6 +333,8 @@ export type Sent = {
   /** Different rs numbers, alone or beside a change. */
   readonly numbers: number;
   readonly places: number;
+  /** Texts with a star name such as `CYP2C9*3`. */
+  readonly starNames: number;
   readonly texts: number;
   readonly transcripts: number;
 };
@@ -396,11 +398,11 @@ export type UsedColumn = {
 };
 
 /** What a column is for. */
-export type Use = "gene" | "transcript" | "dna" | "protein" | "class" | "rs" | "place";
+export type Use = "gene" | "transcript" | "dna" | "protein" | "class" | "rs" | "star" | "place";
 
 /** A sheet of an Excel file. */
 export type OneSheet = {
-  /** How many of its cells hold a DNA change. A hidden sheet is read only if somebody takes it. */
+  /** How many of its cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none. A hidden sheet is read only if somebody takes it. */
   readonly changes?: number | null;
   readonly isHidden: boolean;
   /** Whether it is the one that is read. */

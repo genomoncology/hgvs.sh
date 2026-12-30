@@ -421,6 +421,55 @@ fn what_would_be_sent_is_known_before_anything_is() {
 }
 
 #[test]
+fn star_names_report_star_use_count_and_guard_pairs_in_the_session() {
+    let typed = "Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n";
+    let mut page = Page::open(&recorded, typed.as_bytes(), &json!({})).unwrap();
+    let plan = page.plan(&json!({})).unwrap();
+    let columns: Vec<_> = plan["tables"][0]["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|col| {
+            (
+                col["use"].as_str().unwrap(),
+                col["heading"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(columns, [("gene", "Gene"), ("star", "Allele")]);
+    assert_eq!(plan["toSend"]["starNames"], 1);
+    assert_eq!(plan["toSend"]["texts"], 1);
+    let question = page
+        .wait(&json!({"do": "question", "to": "https://hgvs.sh"}))
+        .unwrap();
+    assert!(
+        question["says"][0]
+            .as_str()
+            .unwrap()
+            .contains("1 star name, such as CYP2C9*3"),
+        "{question}"
+    );
+    // Correcting a row to a pair keeps it local and sends nothing for that row.
+    let corrected = page
+        .wait(&json!({"do": "correct", "row": 2, "text": "CYP2C9*1/*3"}))
+        .unwrap();
+    assert_eq!(corrected["status"], "not_read");
+    assert_eq!(corrected["names"], json!([]));
+    assert!(
+        corrected["note"]
+            .as_str()
+            .unwrap()
+            .contains("both copies of the gene"),
+        "{corrected}"
+    );
+    // Correcting row 3 to a single star name uses the row's gene and produces CYP2C9*2.
+    let fixed = page
+        .wait(&json!({"do": "correct", "row": 3, "text": "*2"}))
+        .unwrap();
+    assert_eq!(fixed["names"], json!(["CYP2C9*2"]));
+}
+
+#[test]
 fn one_table_of_a_sheet_gets_its_gene_and_keeps_the_others_answers() {
     let mut page = Page::open(&recorded, TWO_TABLES.as_bytes(), &json!({})).unwrap();
     let plan = page.plan(&json!({})).unwrap();

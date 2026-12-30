@@ -2277,7 +2277,7 @@ run_test("a_variant_says_at_a_glance_what_it_is", function() {
   assert_eq(lines$open[[1L]], list(fields = "gnomad"), "what to ask for")
   assert_true(startsWith(lines$rest[[1L]], "Seen in 1 South Asian"), "the rest")
   assert_eq(nrow(found$nothing_found[[1L]]), 0L, "nothing without a finding")
-  assert_eq(found$not_held[[1L]]$about[[1L]], "drug_statements", "what the service doesn't have")
+  assert_true("drug_statements" %in% found$not_held[[1L]]$about, "what the service doesn't have")
   flat <- hgvs_flatten(found)
   assert_true(startsWith(flat$summary, "frequency: 2 of 730,309 people in gnomAD have it; Seen in"), "one text")
   assert_true(grepl("|names: ", flat$summary, fixed = TRUE), "every line")

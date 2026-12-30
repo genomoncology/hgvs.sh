@@ -4,14 +4,14 @@ use flate2::{Compression, Crc, read::DeflateDecoder, write::DeflateEncoder};
 use std::io::{Read, Write};
 
 /// A file in a zip: its name and its bytes.
-pub(super) type Part = (String, Vec<u8>);
+pub(crate) type Part = (String, Vec<u8>);
 
 fn part(name: &str, text: &str) -> Part {
     (name.to_owned(), text.as_bytes().to_vec())
 }
 
 /// The parts of a workbook with these sheets, each by its name and what stands in `<worksheet>`.
-pub(super) fn parts(sheets: &[(&str, &str)], strings: &str, settings: &str) -> Vec<Part> {
+pub(crate) fn parts(sheets: &[(&str, &str)], strings: &str, settings: &str) -> Vec<Part> {
     let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let package = "http://schemas.openxmlformats.org/package/2006";
@@ -77,7 +77,7 @@ pub(super) fn parts(sheets: &[(&str, &str)], strings: &str, settings: &str) -> V
 }
 
 /// Rows of texts from A1 on, as Excel writes them.
-pub(super) fn rows(rows: &[&[&str]]) -> String {
+pub(crate) fn rows(rows: &[&[&str]]) -> String {
     let mut all = String::new();
     for (at, row) in rows.iter().enumerate() {
         all += &format!("<row r=\"{}\">", at + 1);
@@ -96,12 +96,12 @@ pub(super) fn rows(rows: &[&[&str]]) -> String {
 }
 
 /// A workbook with one sheet.
-pub(super) fn simple(inside: &str) -> Vec<u8> {
+pub(crate) fn simple(inside: &str) -> Vec<u8> {
     zipped(&parts(&[("Sheet1", inside)], "", ""))
 }
 
 /// The parts as a zip.
-pub(super) fn zipped(parts: &[Part]) -> Vec<u8> {
+pub(crate) fn zipped(parts: &[Part]) -> Vec<u8> {
     let (mut all, mut list) = (Vec::new(), Vec::new());
     for (name, bytes) in parts {
         let mut crc = Crc::new();
@@ -154,7 +154,7 @@ pub(super) fn zipped(parts: &[Part]) -> Vec<u8> {
 }
 
 /// The parts of a zip in their order.
-pub(super) fn unzipped(bytes: &[u8]) -> Vec<Part> {
+pub(crate) fn unzipped(bytes: &[u8]) -> Vec<Part> {
     let archive = rawzip::ZipArchive::from_slice(bytes).unwrap();
     let mut entries = archive.entries();
     let mut all = Vec::new();
@@ -177,13 +177,13 @@ pub(super) fn unzipped(bytes: &[u8]) -> Vec<Part> {
 }
 
 /// The text of a part.
-pub(super) fn text_of(parts: &[Part], name: &str) -> String {
+pub(crate) fn text_of(parts: &[Part], name: &str) -> String {
     let found = parts.iter().find(|(part, _)| part == name);
     String::from_utf8(found.unwrap_or_else(|| panic!("no {name}")).1.clone()).unwrap()
 }
 
 /// Each cell of a sheet's XML: its place, its whole element, and its text if the sheet itself has it.
-pub(super) fn cells(xml: &str) -> Vec<(String, String, String)> {
+pub(crate) fn cells(xml: &str) -> Vec<(String, String, String)> {
     let mut found = Vec::new();
     for start in xml.match_indices("<c r=\"").map(|(at, _)| at) {
         let rest = &xml[start..];

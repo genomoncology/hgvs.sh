@@ -46,9 +46,18 @@ impl Alleles {
             ambiguous: self.ambiguous,
             sent: false,
         };
-        if let Some(columns) = self.address_columns() {
-            evidence.ambiguous |= columns.iter().any(|&column| sheet.is_raised(row, column));
-        }
+        let present_columns = [
+            self.chromosome,
+            self.position,
+            self.reference,
+            self.alternate,
+            self.effect,
+            self.other,
+        ];
+        evidence.ambiguous |= present_columns
+            .into_iter()
+            .flatten()
+            .any(|column| sheet.is_raised(row, column));
         Some(Box::new(evidence))
     }
 }
@@ -88,7 +97,7 @@ impl Evidence {
         Some(name)
     }
 
-    pub(super) fn doubt(&self, name: &str) -> Option<&'static str> {
+    pub(super) fn doubt(&self, name: &str, is_star: bool) -> Option<&'static str> {
         if self.ambiguous {
             return Some("The allele columns or their genome builds aren't clear.");
         }
@@ -102,19 +111,31 @@ impl Evidence {
                     .is_none_or(|n| place.as_ref().and_then(Place::position) != Some(n))
             })
         {
-            return Some("The place beside the rs number doesn't match the answer.");
+            return Some(if is_star {
+                "The place beside the star name doesn't match the answer."
+            } else {
+                "The place beside the rs number doesn't match the answer."
+            });
         }
         let present = |pair: &[Option<String>; 2]| pair.iter().any(Option::is_some);
         if !present(&self.ordered) && !present(&self.pair) {
             return None;
         }
         let Some([reference, alternate]) = place.as_ref().and_then(Place::exchange) else {
-            return Some("The alleles beside the rs number couldn't be compared with the answer.");
+            return Some(if is_star {
+                "The alleles beside the star name couldn't be compared with the answer."
+            } else {
+                "The alleles beside the rs number couldn't be compared with the answer."
+            });
         };
         let agrees =
             |cell: &Option<String>, base: &str| cell.as_deref().is_none_or(|value| value == base);
         if !agrees(&self.ordered[0], reference) || !agrees(&self.ordered[1], alternate) {
-            return Some("Ref or Alt beside the rs number doesn't match the answer.");
+            return Some(if is_star {
+                "Ref or Alt beside the star name doesn't match the answer."
+            } else {
+                "Ref or Alt beside the rs number doesn't match the answer."
+            });
         }
         let fits = |a, b| agrees(&self.pair[0], a) && agrees(&self.pair[1], b);
         if !fits(reference, alternate) && !fits(alternate, reference) {

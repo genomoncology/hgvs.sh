@@ -7,6 +7,7 @@
 use super::{
     columns::{Columns, gene_of, holds_change},
     cut::{has_other_meaning, is_symbol, shown},
+    facts::Fact,
     genes::is_gene,
     hidden::is_hidden,
     note::{Note, Reason},
@@ -94,6 +95,14 @@ impl<'a> Whose<'a> {
         }
     }
 
+    fn has_variant(&self, row: usize) -> bool {
+        holds_change(self.sheet, row)
+            || self
+                .columns
+                .dna
+                .is_some_and(|at| self.sheet.has(row, at, Fact::BareStar))
+    }
+
     /// The names of a row, from the one above where its own cells are empty.
     pub(super) fn names(&self, row: usize, above: Names<'a>) -> Names<'a> {
         let has = |column| !self.cell(row, column).is_empty();
@@ -117,7 +126,7 @@ impl<'a> Whose<'a> {
             is_raised: is_raised(self.columns.gene)
                 || is_raised(self.columns.transcript)
                 || (gene_above || transcript_above) && above.of.is_raised,
-            heading: if holds_change(self.sheet, row) {
+            heading: if self.has_variant(row) {
                 above.of.heading.filter(|_| !has_gene)
             } else {
                 let is_heading = !self.genes_in(row).is_empty();
@@ -128,7 +137,7 @@ impl<'a> Whose<'a> {
 
     /// Whether nothing above a row counts for it or for the rows below it.
     pub(super) fn begins(&self, row: usize) -> bool {
-        !self.cell(row, self.columns.gene).is_empty() && holds_change(self.sheet, row)
+        !self.cell(row, self.columns.gene).is_empty() && self.has_variant(row)
     }
 
     /// Every gene that a row names by its official name.

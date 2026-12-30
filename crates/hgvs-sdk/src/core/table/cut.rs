@@ -835,6 +835,9 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
 
 /// Whether a word is a protein change without its `p.`, such as `G12S` or `Gly12Ser`.
 fn is_bare_protein(word: &str) -> bool {
+    if star_name(word).is_some() || is_star_pair(word) {
+        return false;
+    }
     let letters = word.find(|sign: char| !sign.is_ascii_alphabetic() && sign != '*');
     let Some((first, rest)) = letters.and_then(|at| word.split_at_checked(at)) else {
         return false;
@@ -1061,11 +1064,208 @@ pub(super) fn is_date(cell: &str) -> bool {
     }
 }
 
+/// A star allele suffix such as `*3` or `*2A` (`*`, digits, and at most one ASCII letter),
+/// normalized to uppercase.
+pub(super) fn star_allele(word: &str) -> Option<String> {
+    let word = word.trim();
+    if !word.is_ascii() || !(2..=8).contains(&word.len()) {
+        return None;
+    }
+    let rest = word.strip_prefix('*')?;
+    let suffix = rest.trim_start_matches(|sign: char| sign.is_ascii_digit());
+    let digits = rest.len() - suffix.len();
+    if digits == 0 || digits > 6 {
+        return None;
+    }
+    if suffix.len() <= 1 && suffix.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return Some(format!(
+            "*{}{}",
+            rest.get(..digits)?,
+            suffix.to_ascii_uppercase()
+        ));
+    }
+    None
+}
+
+/// A full star name occupying the whole text, such as `CYP2C9*3`, `CYP2C9 *3`, `cyp2c9*3` or
+/// `TPMT*3A`, normalized to `GENE*ALLELE`. Never matches a pair or a cell with hidden signs.
+pub(super) fn star_name(cell: &str) -> Option<String> {
+    let word = cell.trim();
+    if !word.is_ascii() || !(4..=32).contains(&word.len()) || is_star_pair(word) {
+        return None;
+    }
+    let (gene, rest) = word.split_once('*')?;
+    let gene = gene.trim_end();
+    if gene.is_empty() || gene.contains(char::is_whitespace) {
+        return None;
+    }
+    let symbol = super::genes::gene_symbol(gene)?;
+    let allele = star_allele(&format!("*{rest}"))?;
+    Some(format!("{symbol}{allele}"))
+}
+
+/// Whether one side of `/` or `|` looks like a star allele (including copy-number or sub-allele
+/// forms such as `*2xN` or `CYP2D6*4.001`), never an HGVS 3'UTR prefix such as `c.*76A>G`.
+fn is_star_side(part: &str) -> bool {
+    let part = part.trim().trim_matches(['(', ')', '[', ']']);
+    let Some((before, after)) = part.split_once('*') else {
+        return false;
+    };
+    if !after.starts_with(|sign: char| sign.is_ascii_digit()) {
+        return false;
+    }
+    let rest = after.trim_start_matches(|sign: char| sign.is_ascii_digit());
+    if rest.contains(['>', '<'])
+        || !rest
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b':' | b'_' | b'-'))
+    {
+        return false;
+    }
+    let before = before.trim_end();
+    before.is_empty()
+        || !before.contains(char::is_whitespace) && super::genes::gene_symbol(before).is_some()
+}
+
+/// Whether a cell names a pair of star alleles (a person's genotype, both copies of a gene),
+/// such as `*1/*3`, `CYP2C9*1/*3`, `CYP2C9 *1 / *3`, `CYP2C9*1/CYP2C9*3` or `*1|*3`.
+pub(super) fn is_star_pair(cell: &str) -> bool {
+    if !cell.contains('*') || !cell.contains(['/', '|']) {
+        return false;
+    }
+    let text = hidden::plain(cell);
+    for (at, sep) in text
+        .char_indices()
+        .filter(|(_, sign)| matches!(sign, '/' | '|'))
+    {
+        let left = text.get(..at).unwrap_or_default().trim_end();
+        let right = text
+            .get(at + sep.len_utf8()..)
+            .unwrap_or_default()
+            .trim_start();
+        let left_chunk = left
+            .rsplit([';', ',', '\n', '\t'])
+            .next()
+            .unwrap_or_default()
+            .trim();
+        let left_tail = match left_chunk.rsplit_once('*') {
+            Some((prefix, after)) => {
+                let before_open = prefix.trim_end_matches(['(', '[']);
+                let gene = before_open
+                    .trim_end()
+                    .rsplit(|sign: char| sign.is_whitespace() || matches!(sign, '(' | '['))
+                    .next()
+                    .unwrap_or_default();
+                if super::genes::gene_symbol(gene).is_some() {
+                    format!("{gene}*{after}")
+                } else if before_open.is_empty() || before_open.ends_with(char::is_whitespace) {
+                    format!("*{after}")
+                } else {
+                    String::new()
+                }
+            }
+            None => String::new(),
+        };
+        let right_chunk = right
+            .split([';', ',', '\n', '\t'])
+            .next()
+            .unwrap_or_default()
+            .trim();
+        let right_head = {
+            let mut words = right_chunk.split_whitespace();
+            match (words.next(), words.next()) {
+                (Some(first), Some(second))
+                    if !first.contains('*')
+                        && super::genes::gene_symbol(first).is_some()
+                        && second.starts_with('*') =>
+                {
+                    format!("{first}{second}")
+                }
+                (Some(first), _) => first.to_owned(),
+                (None, _) => String::new(),
+            }
+        };
+        let right_digits = !left_tail.starts_with('*')
+            && !right_head.is_empty()
+            && right_head.bytes().all(|b| b.is_ascii_digit());
+        if is_star_side(&left_tail) && (is_star_side(&right_head) || right_digits) {
+            return true;
+        }
+    }
+    false
+}
+
+/// The star name in a cell after stripping any rs numbers from it, if the rest is a star name.
+pub(super) fn cell_star_name(cell: &str) -> Option<String> {
+    if is_star_pair(cell) {
+        return None;
+    }
+    star_name(cell).or_else(|| {
+        let mut numbers = Vec::new();
+        let rest = take_numbers(cell, &mut numbers);
+        (!numbers.is_empty()).then(|| star_name(&rest)).flatten()
+    })
+}
+
+/// Whether `cell` is a bare list of stop-loss protein changes at the same codon (such as
+/// `*143Q/*143S` or `*143Gln/*143Ser`), never a star-allele genotype pair (`*1/*3`, `*2A/*3C`).
+pub(super) fn is_stop_loss_list(cell: &str) -> bool {
+    if cell.contains('|') {
+        return false;
+    }
+    let parts: Vec<_> = cell.split('/').map(str::trim).collect();
+    if parts.len() < 2 {
+        return false;
+    }
+    let mut codon: Option<u32> = None;
+    let mut all_short = true;
+    for part in &parts {
+        let Some(rest) = part.strip_prefix('*') else {
+            return false;
+        };
+        let suffix = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+        let Some(Ok(pos)) = rest.get(..rest.len() - suffix.len()).map(str::parse::<u32>) else {
+            return false;
+        };
+        if suffix.is_empty() || grammar::protein(part).is_none() {
+            return false;
+        }
+        all_short &= suffix.len() == 1;
+        if *codon.get_or_insert(pos) != pos {
+            return false;
+        }
+    }
+    let distinct = parts
+        .first()
+        .is_some_and(|first| parts.iter().any(|p| p != first));
+    distinct && (!all_short || codon.is_some_and(|pos| pos >= 20))
+}
+
+/// The bare star allele in a cell after stripping any rs numbers from it, if the rest is one.
+/// Never reads a footnote `*1` that follows an rs number.
+pub(super) fn cell_star_allele(cell: &str) -> Option<String> {
+    if is_star_pair(cell) {
+        return None;
+    }
+    let trimmed = cell.trim();
+    star_allele(trimmed).or_else(|| {
+        if !trimmed.starts_with('*') {
+            return None;
+        }
+        let mut numbers = Vec::new();
+        let rest = take_numbers(trimmed, &mut numbers);
+        (!numbers.is_empty()).then(|| star_allele(&rest)).flatten()
+    })
+}
+
 /// A whole name from a change column. Only the service decides where a gene ends.
 /// A word like Plate7B fits too, so the actual heading must allow it.
 pub(super) fn whole_name(cell: &str) -> bool {
     let word = cell.trim();
-    if !(4..=48).contains(&word.len()) || !word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+    if !(4..=48).contains(&word.len())
+        || !word.starts_with(|c: char| c.is_ascii_alphabetic())
+        || is_star_pair(word)
+    {
         return false;
     }
     if let Some((gene, number)) = word
@@ -1073,15 +1273,6 @@ pub(super) fn whole_name(cell: &str) -> bool {
         .or_else(|| word.split_once(" region "))
     {
         return is_gene(gene) && lone_number(number).is_some();
-    }
-    if let Some((gene, allele)) = word.split_once('*')
-        && !allele.is_empty()
-    {
-        let suffix = allele.trim_start_matches(|c: char| c.is_ascii_digit());
-        return suffix.len() < allele.len()
-            && (suffix.is_empty()
-                || suffix.len() == 1 && suffix.starts_with(|c: char| c.is_ascii_uppercase()))
-            && is_gene(gene);
     }
     if !word
         .bytes()

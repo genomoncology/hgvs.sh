@@ -187,7 +187,7 @@ fn quiet_hides_the_progress_and_no_missing_answer() {
     let given = book::zipped(&book::parts(&sheets, "", ""));
     let (out, _) = ask(recorded, &["-", "-q"], &given);
     assert!(
-        text(&out.stderr).contains("Sheet 'Two' also holds DNA changes"),
+        text(&out.stderr).contains("Sheet 'Two' also holds variants"),
         "{}",
         text(&out.stderr)
     );

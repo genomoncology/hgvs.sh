@@ -175,6 +175,104 @@ fn other_dna(cell: &str, heading: &str, asked: &[Asked]) -> (Option<bool>, Optio
     (fits, note)
 }
 
+/// Whether a DNA change in another column matches the answer of a star name.
+fn dna_fits(on: Option<&str>, change: &str, asked: &Asked, result: &SearchResult) -> Option<bool> {
+    let (kind, own) = edit(change)?;
+    let mut compared = false;
+    for name in result.names.iter().flatten() {
+        let is_on = match on {
+            Some(on) => base(on) == base(&name.transcript),
+            None => asked.gene.as_ref().is_none_or(|gene| name.has_gene(gene)),
+        };
+        if !is_on {
+            continue;
+        }
+        let Some(hgvs_c) = name.hgvs_c.as_deref() else {
+            continue;
+        };
+        let Some((other, theirs)) = edit(parts(hgvs_c).1) else {
+            continue;
+        };
+        if other != kind {
+            continue;
+        }
+        compared = true;
+        if own.can_be(&theirs) {
+            return Some(true);
+        }
+    }
+    compared.then_some(false)
+}
+
+/// DNA changes from a column beside a star name, saved to compare after the service answers.
+fn star_dna_changes(
+    sheet: &Sheet,
+    header: usize,
+    row: usize,
+    columns: &[usize],
+) -> Vec<(usize, String, Option<String>, String)> {
+    let mut found = Vec::new();
+    for &column in columns {
+        let title = shown(sheet.cell(header, column).trim());
+        for one in read_changes(sheet.cell(row, column)).found {
+            if one.address.is_none() && one.problem.is_none() && one.change.starts_with(['c', 'n'])
+            {
+                found.push((column, title.clone(), one.reference, one.change));
+            }
+        }
+    }
+    found
+}
+
+/// Compare DNA changes from other columns against a star name's answer.
+fn compare_beside_dna(
+    asked: &Asked,
+    result: &SearchResult,
+    columns: &Columns,
+    open: &mut Vec<Note>,
+) -> bool {
+    let (mut confirmed, mut contradicted) = (false, false);
+    for (at, heading, on, change) in &asked.beside_dna {
+        if columns.0.get(at).is_some_and(Column::is_other_finding) {
+            continue;
+        }
+        let text = || {
+            let before = on.as_deref().map(|on| format!("{on}:")).unwrap_or_default();
+            shown(&format!("{before}{change}"))
+        };
+        match dna_fits(on.as_deref(), change, asked, result) {
+            Some(true) => confirmed = true,
+            Some(false) => {
+                contradicted = true;
+                open.push(
+                    Note::doubt(
+                        Reason::NotCompared,
+                        format!(
+                            "'{}' in '{heading}' isn't the DNA change of this answer.",
+                            text()
+                        ),
+                    )
+                    .on(*at),
+                );
+            }
+            None => {
+                contradicted = true;
+                open.push(
+                    Note::says(
+                        Reason::NotCompared,
+                        format!(
+                            "'{}' in '{heading}' wasn't compared with this answer.",
+                            text()
+                        ),
+                    )
+                    .on(*at),
+                );
+            }
+        }
+    }
+    confirmed && !contradicted
+}
+
 /// The same for a cell with other protein changes.
 fn other_protein(
     cell: &str,
@@ -186,6 +284,7 @@ fn other_protein(
         .iter()
         .filter_map(|one| one.name.as_deref())
         .flat_map(|name| name.split(' ').filter(|part| part.starts_with("p.")))
+        .chain(asked.iter().filter_map(|one| one.star_protein.as_deref()))
         .collect();
     let found = proteins(cell, bare);
     let Some(first) = found.first() else {
@@ -380,29 +479,15 @@ impl Others {
         numbers.any(|number| number.column == column && !number.is_said)
     }
 
-    /// Note for a row what the columns that weren't taken say about its changes.
-    pub(super) fn note(&self, sheet: &Sheet, header: usize, row: usize, asked: &mut [Asked]) {
+    fn given_places(
+        &self,
+        sheet: &Sheet,
+        header: usize,
+        row: usize,
+        notes: &mut Vec<Note>,
+    ) -> Vec<Given> {
         let of = &self.columns;
         let heading = |column: usize| shown(sheet.cell(header, column).trim());
-        let (mut own, mut notes) = (Vec::new(), Vec::new());
-        let with_names = of.dna.iter().chain(&of.places).copied();
-        let with_names = with_names.filter(|column| sheet.has(row, *column, Fact::Protein));
-        let pairs: Vec<_> = with_names
-            .flat_map(|column| pairs(sheet.cell(row, column), column, &heading(column)))
-            .collect();
-        let mut names = |column: usize, (fits, note): (Option<bool>, Option<Note>)| {
-            if fits.is_some() || note.is_some() {
-                own.push(Own { column, fits, note });
-            }
-        };
-        for column in of.dna.iter().copied() {
-            let cell = sheet.cell(row, column);
-            names(column, other_dna(cell, &heading(column), asked));
-        }
-        for column in of.protein.iter().copied() {
-            let (cell, bare) = (sheet.cell(row, column), self.bare.contains(&column));
-            names(column, other_protein(cell, &heading(column), bare, asked));
-        }
         let mut given: Vec<Given> = Vec::new();
         let chromosome = |column: usize| only_chromosome(sheet.cell(row, column));
         for column in of.chromosomes.iter().copied() {
@@ -447,6 +532,40 @@ impl Others {
                 });
             }
         }
+        given
+    }
+
+    /// Note for a row what the columns that weren't taken say about its changes.
+    pub(super) fn note(&self, sheet: &Sheet, header: usize, row: usize, asked: &mut [Asked]) {
+        let of = &self.columns;
+        let heading = |column: usize| shown(sheet.cell(header, column).trim());
+        let (mut own, mut notes) = (Vec::new(), Vec::new());
+        let with_names = of.dna.iter().chain(&of.places).copied();
+        let with_names = with_names.filter(|column| sheet.has(row, *column, Fact::Protein));
+        let pairs: Vec<_> = with_names
+            .flat_map(|column| pairs(sheet.cell(row, column), column, &heading(column)))
+            .collect();
+        let mut names = |column: usize, (fits, note): (Option<bool>, Option<Note>)| {
+            if fits.is_some() || note.is_some() {
+                own.push(Own { column, fits, note });
+            }
+        };
+        let star_dna = if asked.iter().any(|one| one.is_star) {
+            star_dna_changes(sheet, header, row, &of.dna)
+        } else {
+            for &column in &of.dna {
+                names(
+                    column,
+                    other_dna(sheet.cell(row, column), &heading(column), asked),
+                );
+            }
+            Vec::new()
+        };
+        for column in of.protein.iter().copied() {
+            let (cell, bare) = (sheet.cell(row, column), self.bare.contains(&column));
+            names(column, other_protein(cell, &heading(column), bare, asked));
+        }
+        let given = self.given_places(sheet, header, row, &mut notes);
         let count = asked.len();
         for (at, one) in asked.iter_mut().enumerate() {
             if one.name.is_none() {
@@ -455,6 +574,9 @@ impl Others {
             one.notes.append(&mut notes);
             one.own.append(&mut own);
             one.pairs.clone_from(&pairs);
+            if one.is_star {
+                one.beside_dna.clone_from(&star_dna);
+            }
             // As many places as changes are one for each.
             one.beside = given
                 .iter()
@@ -568,37 +690,76 @@ impl Given {
         places.any(|place| here.iter().any(|answer| place.is_on_chromosome_of(answer)))
     }
 
-    /// If a cell has several places for one change, one that fits is enough.
-    fn fit(&self, here: &[Place], there: &[Place], answers: &View<'_>) -> Fit {
-        let can_be = |place: &Place, answers: &[Place]| {
+    fn fit_one(place: &Place, here: &[Place], there: &[Place], answers: &View<'_>) -> Fit {
+        let can_be = |answers: &[Place]| {
             (!answers.is_empty()).then(|| answers.iter().any(|answer| place.can_be(answer)))
         };
-        let of = |place: &Place| {
-            let both = |fits| Fit {
-                here: fits,
-                there: fits,
-            };
-            match Self::on(place, here, there, answers) {
-                On::Here => both(can_be(place, here)),
-                On::There => both(can_be(place, there)),
-                On::Elsewhere => both(None),
-                On::Unknown => Fit {
-                    here: can_be(place, here),
-                    there: can_be(place, there),
-                },
-            }
+        let both = |fits| Fit {
+            here: fits,
+            there: fits,
         };
+        match Self::on(place, here, there, answers) {
+            On::Here => both(can_be(here)),
+            On::There => both(can_be(there)),
+            On::Elsewhere => both(None),
+            On::Unknown => Fit {
+                here: can_be(here),
+                there: can_be(there),
+            },
+        }
+    }
+
+    /// If a cell has several places for one change, one that fits is enough.
+    fn fit(&self, here: &[Place], there: &[Place], answers: &View<'_>) -> Fit {
         let better = |one: Option<bool>, other: Option<bool>| match (one, other) {
             (Some(true), _) | (_, Some(true)) => Some(true),
             (None, _) | (_, None) => None,
             _ => Some(false),
         };
-        let mut all = self.places.iter().map(of);
+        let mut all = self
+            .places
+            .iter()
+            .map(|place| Self::fit_one(place, here, there, answers));
         let first = all.next().unwrap_or_default();
         all.fold(first, |one, other| Fit {
             here: better(one.here, other.here),
             there: better(one.there, other.there),
         })
+    }
+
+    /// Whether a cell's places confirm a star name without any place contradicting both builds.
+    fn check_star_places(
+        &self,
+        here: &[Place],
+        there: &[Place],
+        is_there: bool,
+        is_waiting: bool,
+        answers: &View<'_>,
+        open: &mut Vec<Note>,
+    ) -> bool {
+        let (mut confirms, mut bad) = (false, None);
+        for place in &self.places {
+            let one = Self::fit_one(place, here, there, answers);
+            let on_build = if is_there { one.there } else { one.here };
+            if on_build == Some(true) && place.is_change {
+                confirms = true;
+            } else if one.here != Some(true) && one.there != Some(true) {
+                bad = bad.or(Some(&place.text));
+            }
+        }
+        if let Some(other) = bad {
+            if !is_waiting {
+                open.push(
+                    Note::doubt(
+                        Reason::OtherPlace,
+                        format!("'{other}' isn't the place of this answer."),
+                    )
+                    .on(self.column),
+                );
+            }
+            return false;
+        }
+        confirms
     }
 
     /// Whether the place on the other build matters too. `is_there` tells whether the column names
@@ -836,6 +997,12 @@ impl Others {
                 column.own += usize::from(own.fits.is_some());
                 column.differs += usize::from(own.fits == Some(false));
             }
+            for (at, _, on, change) in &one.beside_dna {
+                let fits = dna_fits(on.as_deref(), change, one, result);
+                let column = columns.entry(*at).or_default();
+                column.own += usize::from(fits.is_some());
+                column.differs += usize::from(fits == Some(false));
+            }
             if one.beside.is_empty() {
                 continue;
             }
@@ -950,14 +1117,15 @@ impl Others {
     }
 
     /// Note what the places of a row say about its answer, and the protein changes beside them or
-    /// beside a DNA change. Returns the place that the service failed on, if it did, with its column.
+    /// beside a DNA change. Returns the place that the service failed on, if it did, with its column,
+    /// and whether a change in another column confirmed this answer.
     pub(super) fn compare_row(
         &self,
         asked: &Asked,
         result: &SearchResult,
         columns: &Columns,
         answers: &View<'_>,
-    ) -> (Vec<Note>, Option<(usize, String)>) {
+    ) -> (Vec<Note>, Option<(usize, String)>, bool) {
         let here = places_of(result);
         let found = there(name_there(asked, result), result, answers);
         let failed = matches!(found, There::Failed);
@@ -967,6 +1135,7 @@ impl Others {
             There::No | There::Failed | There::Open => Vec::new(),
         };
         let mut open = own_proteins(asked, result, [&here, &there], answers);
+        let mut confirmed = compare_beside_dna(asked, result, columns, &mut open);
         for given in &asked.beside {
             let column = columns.0.get(&given.column).copied().unwrap_or_default();
             let first = given.places.first();
@@ -976,7 +1145,7 @@ impl Others {
             let text = &first.text;
             let mut doubt = |text| {
                 open.push(Note::doubt(Reason::OtherPlace, text).on(given.column));
-                (std::mem::take(&mut open), None)
+                (std::mem::take(&mut open), None, false)
             };
             if let (false, Some(answer), Some(own)) = (
                 given.is_on_chromosome(&here),
@@ -988,7 +1157,7 @@ impl Others {
                 ));
             }
             if failed && self.needs_other(given, &here, answers) {
-                return (open, Some((given.column, text.clone())));
+                return (open, Some((given.column, text.clone())), false);
             }
             if column.is_open {
                 continue;
@@ -1008,6 +1177,10 @@ impl Others {
             };
             let is_unsure = !is_there && !is_named && fit.there.is_none();
             match fits {
+                Some(true) if asked.is_star => {
+                    confirmed |= given
+                        .check_star_places(&here, &there, is_there, is_waiting, answers, &mut open);
+                }
                 Some(true) => {}
                 Some(false) if !is_unsure => {
                     let mut on = [(answers.assembly, &here), (answers.other, &there)];
@@ -1032,7 +1205,7 @@ impl Others {
                 }
             }
         }
-        (open, None)
+        (open, None, confirmed)
     }
 }
 

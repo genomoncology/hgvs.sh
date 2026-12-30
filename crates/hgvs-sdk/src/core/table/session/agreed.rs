@@ -179,7 +179,7 @@ impl Session {
         let bare = |word: &str| word.replace(['(', ')'], "").to_uppercase();
         let seen: Vec<_> = seen.into_iter().map(bare).collect();
         let is_seen = |word: &str| seen.iter().any(|text| text.contains(&bare(word)));
-        let (of, change) = name.split_once([':', ' ']).unwrap_or(("", name));
+        let (of, change) = name.split_once([':', ' ', '*']).unwrap_or(("", name));
         let protein = change.split_once(" p.").map_or("", |(_, protein)| protein);
         is_seen(of) && is_seen(protein)
     }

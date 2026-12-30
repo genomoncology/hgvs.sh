@@ -4,9 +4,13 @@
 //! in it goes before those of the row, which count only for a text that names none.
 
 use super::{
-    cut::{Found, lone_number, read_changes, read_only_proteins, read_proteins, take_numbers},
+    cut::{
+        Found, is_star_pair, lone_number, read_changes, read_only_proteins, read_proteins,
+        star_allele, star_name, take_numbers,
+    },
     genes::is_gene,
-    questions::{Asked, On, Questions, Row, no_change, pair},
+    note::Reason,
+    questions::{Asked, On, Questions, Row, STAR_PAIR, no_change, pair},
     sheet::Sheet,
     whose::{Names, known_genes},
 };
@@ -76,12 +80,38 @@ impl Questions {
         let Some(table) = self.table_of(row) else {
             return Vec::new();
         };
+        if is_star_pair(text) {
+            return vec![Asked::refused(Reason::NoChange, STAR_PAIR)];
+        }
         if let Some(number) = lone_number(text) {
             let names = table.names_at(sheet, row);
             return vec![table.reader(sheet).number(row, names, number)];
         }
         let mut numbers = Vec::new();
         let text = &*take_numbers(text, &mut numbers);
+        let protein = table
+            .columns
+            .protein
+            .map_or("", |column| sheet.cell(row, column));
+        if let Some(star) = star_name(text) {
+            let nothing = On::default();
+            return vec![table.reader_on(sheet, &nothing).star(
+                row,
+                Names::default(),
+                star,
+                false,
+                numbers,
+                protein,
+            )];
+        }
+        if let Some(allele) = star_allele(text) {
+            let names = table.names_at(sheet, row);
+            return vec![
+                table
+                    .reader(sheet)
+                    .bare_star(row, names, &allele, numbers, protein),
+            ];
+        }
         let mut read = read_changes(text);
         if read.found.is_empty() {
             let proteins = read_only_proteins(text, true);

@@ -3,8 +3,8 @@
 use super::Sheet;
 
 /// What a sheet holds, so that one can be compared with another: whether it is on the right genome
-/// build, and then how many DNA changes, places and protein changes it has.
-type Rank = (bool, usize, usize, usize);
+/// build, and then how many DNA changes, places, protein changes, star names and rs numbers it has.
+type Rank = (bool, usize, usize, usize, usize, usize);
 
 /// A sheet by its tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,7 +13,7 @@ pub struct Tab {
     pub name: String,
     /// Whether Excel hides it.
     pub is_hidden: bool,
-    /// How many of its cells hold a DNA change, if it was read.
+    /// How many of its cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none.
     pub changes: Option<usize>,
 }
 
@@ -100,11 +100,18 @@ impl<G> Sheets<G> {
     /// Compare a sheet that was read with the best one before it.
     pub fn take(&mut self, at: usize, sheet: Sheet, kept: G) {
         let (changes, places, proteins) = sheet.changes();
+        let stars = sheet.star_names();
+        let rs = sheet.rs_numbers();
         if let Some(tab) = self.tabs.get_mut(at) {
-            tab.changes = Some(changes + places);
+            tab.changes = Some(match changes + places {
+                0 if proteins > 0 => proteins,
+                0 if stars > 0 => stars,
+                0 => rs,
+                count => count,
+            });
         }
         let is_fit = changes > 0 || places > 0 && !sheet.is_on_other(&self.build);
-        let rank = (is_fit, changes, places, proteins);
+        let rank = (is_fit, changes, places, proteins, stars, rs);
         if self.best.as_ref().is_none_or(|(best, _)| rank > *best) {
             self.best = Some((rank, Chosen { at, sheet, kept }));
         }

@@ -568,3 +568,483 @@ fn an_explicitly_unlisted_number_leaves_other_doubts_in_place() {
     assert_eq!(rows[1]["hgvs_status"], "check");
     assert!(rows[1]["hgvs_note"].contains("p.V600E"));
 }
+
+/// Answer single-variant rs113488022, multi-variant rs334, and missing rs999 as the service does.
+fn rs_answer(name: &str) -> Value {
+    match name {
+        "rs113488022" => by_name(BRAF),
+        _ => by_name(name),
+    }
+}
+
+/// Run `hgvs table` with extra flags and assert a refusal with zero variant requests.
+fn refused_table(args: &[&str], typed: &str) -> String {
+    let args = [&["table", "-", "--assembly", "GRCh38"], args].concat();
+    let (out, calls) = ask(serve_rows(true, |_, _| by_name("nothing")), &args, typed);
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "expected refusal for {typed:?}, got stdout={} stderr={}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(calls.is_empty(), "refused table sent requests: {calls:?}");
+    String::from_utf8(out.stderr).unwrap()
+}
+
+/// What `hgvs table` sends when given custom arguments.
+fn sent_with(args: &[&str], typed: &str) -> (Vec<String>, String) {
+    let service = serve_rows(true, |_, _| by_name("nothing"));
+    let args = [&["table", "-", "--assembly", "GRCh38"], args].concat();
+    let (out, calls) = ask(service, &args, typed);
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{stderr}");
+    let names = calls
+        .iter()
+        .filter(|call| call.path == "/search")
+        .flat_map(|call| {
+            let asked: Value = serde_json::from_str(&call.body).unwrap();
+            serde_json::from_value::<Vec<String>>(asked["variants"].clone()).unwrap()
+        })
+        .collect();
+    (names, stderr)
+}
+
+#[test]
+fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
+    for heading in [
+        "rsID", "SNP", "dbSNP", "Variant", "Marker", "Col1", "Locus", "ID",
+    ] {
+        // Single-row table, lowercase and uppercase with surrounding spaces.
+        assert_eq!(sent(&format!("{heading}\nrs334\n")), ["rs334"], "{heading}");
+        assert_eq!(
+            sent(&format!("{heading}\tNote\n RS334 \thit\n")),
+            ["rs334"],
+            "{heading}"
+        );
+    }
+
+    // Empty cells, `.`, `NA` and `-` before and after the rs numbers must stay data rows.
+    let sparse =
+        "Marker\tNote\nNA\tone\n-\ttwo\n.\tthree\n\tfour\n RS334 \tfive\nrs113488022\tsix\n";
+    let (names, stderr) = sent_with(&[], sparse);
+    assert_eq!(names, ["rs334", "rs113488022"]);
+    assert!(
+        stderr.contains("Headings: row 1. rs number: 'Marker' (1)."),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("DNA change:"), "{stderr}");
+    let rows = checked("GRCh38", sparse, true, rs_answer);
+    assert_eq!(rows.len(), 6, "{rows:?}");
+    for row in &rows[..4] {
+        assert_eq!(row["hgvs_status"], "no_variant", "{row:?}");
+    }
+    assert_eq!(rows[4]["Marker"], " RS334 ");
+    assert_eq!(rows[4]["hgvs_status"], "not_read");
+    assert_eq!(rows[5]["hgvs_c"], BRAF);
+    assert_eq!(rows[5]["hgvs_status"], "check");
+
+    // A title mentioning "Variants" above `rsID` must not displace the actual header row.
+    let titled = "Table 1. Variants in our study\t\nrsID\tP\nrs113488022\t0.01\n";
+    let (names, stderr) = sent_with(&[], titled);
+    assert_eq!(names, ["rs113488022"]);
+    assert!(stderr.contains("Headings: row 2."), "{stderr}");
+
+    // `--dna-column` works by heading, number and letter, and its label follows what it holds.
+    let mixed_notes = "Col1\tNote\nrs113488022\ta\nsee text\tb\nother\tc\n";
+    for col in ["Col1", "1", "A"] {
+        let (names, stderr) = sent_with(&["--dna-column", col], mixed_notes);
+        assert_eq!(names, ["rs113488022"], "--dna-column {col}");
+        assert!(
+            stderr.contains("rs number: 'Col1' (1).") && !stderr.contains("DNA change:"),
+            "--dna-column {col}: {stderr}"
+        );
+    }
+    let mixed_col = format!("Gene\tCol1\nBRAF\t{BRAF}\nBRAF\trs334\n");
+    let (_, stderr) = sent_with(&["--dna-column", "Col1"], &mixed_col);
+    assert!(
+        stderr.contains("DNA change: 'Col1' (2).") && !stderr.contains("rs number:"),
+        "{stderr}"
+    );
+
+    // Two columns of rs numbers: take one, never mix both, prefer a headed one, allow `--dna-column`.
+    let (names, stderr) = sent_with(&[], "rsID\tdbSNP\nrs334\trs6025\n\trs6025\n");
+    assert_eq!(names, ["rs334"]);
+    assert!(
+        stderr.contains("rs number: 'rsID' (1).") && !stderr.contains("'dbSNP'"),
+        "{stderr}"
+    );
+
+    let (names, stderr) = sent_with(&[], "Variant\tdbSNP\nrs334\trs6025\n\trs6025\n");
+    assert_eq!(names, ["rs334"]);
+    assert!(
+        stderr.contains("rs number: 'Variant' (1).") && !stderr.contains("'dbSNP'"),
+        "{stderr}"
+    );
+
+    let (names, stderr) = sent_with(&[], "Marker\trsID\nrs334\trs6025\n");
+    assert_eq!(names, ["rs6025"]);
+    assert!(
+        stderr.contains("rs number: 'rsID' (2).") && !stderr.contains("DNA change:"),
+        "{stderr}"
+    );
+
+    let (names, stderr) = sent_with(&[], "Col1\tCol2\nrs334\trs6025\n");
+    assert_eq!(names, ["rs334"]);
+    assert!(
+        stderr.contains("rs number: 'Col1' (1).") && !stderr.contains("DNA change:"),
+        "{stderr}"
+    );
+    let (names, stderr) = sent_with(&["--dna-column", "Col2"], "Col1\tCol2\nrs334\trs6025\n");
+    assert_eq!(names, ["rs6025"]);
+    assert!(
+        stderr.contains("rs number: 'Col2' (2).") && !stderr.contains("DNA change:"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn an_rs_only_table_matches_a_lone_number_in_a_mixed_table() {
+    let mixed = format!("DNA\tNote\n{BRAF}\tchange\nrs113488022\tone\nRS334\tmany\nrs999\tnone\n");
+    let only = "Marker\tNote\nrs113488022\tone\nRS334\tmany\nrs999\tnone\n";
+    let mixed_rows = checked("GRCh38", &mixed, true, rs_answer);
+    let only_rows = checked("GRCh38", only, true, rs_answer);
+    assert_eq!(only_rows.len(), 3);
+    for (mixed_row, only_row) in mixed_rows[1..].iter().zip(&only_rows) {
+        for heading in hgvs_sh::table::HEADINGS {
+            assert_eq!(
+                only_row[heading], mixed_row[heading],
+                "column {heading} differs for {:?}",
+                only_row["Note"]
+            );
+        }
+    }
+    // Single variant: check with the lone-number sentence.
+    assert_eq!(only_rows[0]["hgvs_status"], "check");
+    assert_eq!(only_rows[0]["hgvs_c"], BRAF);
+    assert!(
+        only_rows[0]["hgvs_note"]
+            .contains("Read from the rs number alone. It can stand for other changes too."),
+        "{:?}",
+        only_rows[0]
+    );
+    // Several changes: not_read, lists both changes, picks neither.
+    assert_eq!(only_rows[1]["hgvs_status"], "not_read");
+    assert_eq!(only_rows[1]["hgvs_c"], "");
+    assert_eq!(only_rows[1]["hgvs_g"], "");
+    assert!(
+        only_rows[1]["hgvs_note"].contains("rs334 names several changes:")
+            && only_rows[1]["hgvs_note"].contains("NM_000518.5:c.20A>C")
+            && only_rows[1]["hgvs_note"].contains("NM_000518.5:c.20A>T"),
+        "{:?}",
+        only_rows[1]
+    );
+    // None found: not_read with service reason.
+    assert_eq!(only_rows[2]["hgvs_status"], "not_read");
+    assert_eq!(only_rows[2]["hgvs_c"], "");
+    assert!(
+        only_rows[2]["hgvs_note"].contains("No."),
+        "{:?}",
+        only_rows[2]
+    );
+
+    // Count before sending matches both live and dry-run, deduplicating repeats.
+    for (typed, expected) in [
+        ("Marker\nrs334\n", "1 rs number goes to the service."),
+        (
+            "Marker\nrs334\nRS334\nrs113488022\n",
+            "2 rs numbers go to the service.",
+        ),
+        (only, "3 rs numbers go to the service."),
+    ] {
+        for flag in [&["--dry-run"][..], &[]] {
+            let args = [&["table", "-", "--assembly", "GRCh38"], flag].concat();
+            let (out, calls) = ask(serve_rows(true, |_, name| rs_answer(name)), &args, typed);
+            let told = String::from_utf8(out.stderr).unwrap();
+            assert!(out.status.success(), "{told}");
+            assert!(
+                told.contains("rs number: 'Marker' (1).") && !told.contains("DNA change:"),
+                "{typed}: {told}"
+            );
+            assert!(told.contains(expected), "{typed}: {told}");
+            assert_eq!(calls.is_empty(), !flag.is_empty());
+        }
+    }
+}
+
+#[test]
+fn an_rs_only_table_checks_a_gene_column_beside_it() {
+    let mixed = format!(
+        "Gene\tDNA\nBRAF\t{BRAF}\nBRAF\trs113488022\nHBB\trs113488022\nRS1\trs113488022\nHBB\trs334\n"
+    );
+    let only = "Gene\tMarker\nBRAF\trs113488022\nHBB\trs113488022\nRS1\trs113488022\nHBB\trs334\n";
+    let (names, stderr) = sent_with(&[], only);
+    assert_eq!(names, ["rs113488022", "rs334"]);
+    assert!(
+        stderr.contains("Gene: 'Gene' (1). rs number: 'Marker' (2).")
+            && !stderr.contains("DNA change:"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("2 rs numbers go to the service."),
+        "{stderr}"
+    );
+
+    let mixed_rows = checked("GRCh38", &mixed, true, rs_answer);
+    let only_rows = checked("GRCh38", only, true, rs_answer);
+    for (mixed_row, only_row) in mixed_rows[1..].iter().zip(&only_rows) {
+        for heading in hgvs_sh::table::HEADINGS {
+            assert_eq!(
+                only_row[heading], mixed_row[heading],
+                "column {heading} differs for gene {}",
+                only_row["Gene"]
+            );
+        }
+    }
+    // Matching gene has no contradiction; wrong genes (including RS1) do.
+    assert!(!only_rows[0]["hgvs_note"].contains("The table says"));
+    assert!(
+        only_rows[1]["hgvs_note"].contains("The table says HBB, but this is in BRAF."),
+        "{:?}",
+        only_rows[1]
+    );
+    assert!(
+        only_rows[2]["hgvs_note"].contains("The table says RS1, but this is in BRAF."),
+        "{:?}",
+        only_rows[2]
+    );
+}
+
+#[test]
+fn non_rs_columns_are_refused_with_an_rs_example() {
+    let want = "The table has no column with DNA or protein changes, such as c.76A>T, p.Gly12Ser or rs334.";
+    for (args, typed) in [
+        (&[][..], "Gene\tNote\nKRAS\tnew\n"),
+        (&[], "ID\n12345\n67890\n"),
+        (&[], "rsID\n12345\n67890\n"),
+        (&[], "Col1\nRS1\nRS1\n"),
+        (&[], "rsID\nRS1\n"),
+        (&[], "Gene\nRS1\nBRAF\n"),
+        (&[], "Status\nrs-negative\nrs-positive\n"),
+        (&[], "rsID\nrs-negative\n"),
+        (&[], "Notes\nrs334\nrs-negative\n"),
+        (&[], "Notes\nrs334\nsee text\nconfirmed\n"),
+        (&[], "Marker\nNA\n-\n.\n\n"),
+        (&["--dna-column", "Num"], "Num\n12345\n"),
+        (&["--dna-column", "Gene"], "Gene\nRS1\n"),
+    ] {
+        let said = refused_table(args, typed);
+        assert!(said.contains(want), "{args:?} {typed:?}: {said}");
+    }
+    let said = refused_table(&[], "Sample\nrs112\nrs223\n");
+    assert!(said.contains(want), "{said}");
+    let said = refused_table(&["--dna-column", "Sample"], "Sample\nrs112\nrs223\n");
+    assert!(said.contains("about people or samples"), "{said}");
+    let said = refused_table(&[], "rs334\nrs6025\n");
+    assert!(said.contains("no headings"), "{said}");
+}
+
+fn run_rs_file(
+    folder: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+    out_name: Option<&str>,
+) -> (Vec<u8>, String, Vec<String>) {
+    let input = folder.join(name);
+    std::fs::write(&input, bytes).unwrap();
+    let output = out_name.map(|o| folder.join(o));
+    let mut args = vec!["table", input.to_str().unwrap(), "--assembly", "GRCh38"];
+    if let Some(ref out_path) = output {
+        args.extend(["-o", out_path.to_str().unwrap()]);
+    }
+    let service = serve_rows(true, |part, variant| {
+        if part == "search" {
+            rs_answer(variant)
+        } else {
+            serde_json::json!({
+                "status": "ok",
+                "assembly": "GRCh38",
+                "hgvs_g": variant,
+                "gnomad": {"status": "not_seen"}
+            })
+        }
+    });
+    let (out, calls) = ask(service, &args, "");
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{name}: {stderr}");
+    let sent_names = calls
+        .iter()
+        .filter(|call| call.path == "/search")
+        .flat_map(|call| {
+            let asked: Value = serde_json::from_str(&call.body).unwrap();
+            serde_json::from_value::<Vec<String>>(asked["variants"].clone()).unwrap()
+        })
+        .collect();
+    let written = match output {
+        Some(path) => std::fs::read(path).unwrap(),
+        None => out.stdout,
+    };
+    (written, stderr, sent_names)
+}
+
+#[test]
+fn an_rs_only_table_works_in_csv_tsv_jsonl_and_pipes_while_mixed_tables_stay() {
+    let folder = std::env::temp_dir().join(format!("hgvs-rs-text-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let csv = "Marker,Note\nrs113488022,melanoma\nRS334,sickle\n";
+    let tsv = csv.replace(',', "\t");
+    let jsonl = "{\"marker\":\"rs113488022\",\"note\":\"melanoma\"}\n{\"marker\":\"RS334\",\"note\":\"sickle\"}\n";
+
+    // CSV file and CSV via pipe.
+    let (csv_out, csv_err, csv_sent) = run_rs_file(&folder, "in.csv", csv.as_bytes(), None);
+    assert_eq!(csv_sent, ["rs113488022", "rs334"]);
+    assert!(
+        csv_err.contains("rs number: 'Marker' (1).")
+            && csv_err.contains("2 rs numbers go to the service."),
+        "{csv_err}"
+    );
+    let csv_text = String::from_utf8(csv_out).unwrap();
+    assert!(
+        csv_text.contains(BRAF) && csv_text.contains("rs334 names several changes:"),
+        "{csv_text}"
+    );
+    assert_eq!(sent(csv), ["rs113488022", "rs334"]);
+
+    // TSV file and TSV via pipe.
+    let (tsv_out, _, tsv_sent) = run_rs_file(&folder, "in.tsv", tsv.as_bytes(), None);
+    assert_eq!(tsv_sent, ["rs113488022", "rs334"]);
+    let tsv_text = String::from_utf8(tsv_out).unwrap();
+    assert!(
+        tsv_text.contains(BRAF) && tsv_text.contains("rs334 names several changes:"),
+        "{tsv_text}"
+    );
+    assert_eq!(sent(&tsv), ["rs113488022", "rs334"]);
+
+    // JSON Lines file.
+    let (jsonl_out, jsonl_err, jsonl_sent) =
+        run_rs_file(&folder, "in.jsonl", jsonl.as_bytes(), None);
+    assert_eq!(jsonl_sent, ["rs113488022", "rs334"]);
+    assert!(
+        jsonl_err.contains("rs number: 'marker' (1).")
+            && jsonl_err.contains("2 rs numbers go to the service."),
+        "{jsonl_err}"
+    );
+    let jsonl_lines: Vec<Value> = String::from_utf8(jsonl_out)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(jsonl_lines[0]["hgvs_status"], "check");
+    assert_eq!(jsonl_lines[0]["hgvs_c"], BRAF);
+    assert_eq!(jsonl_lines[1]["hgvs_status"], "not_read");
+    assert!(
+        jsonl_lines[1]["hgvs_note"]
+            .as_str()
+            .unwrap()
+            .contains("NM_000518.5:c.20A>T")
+    );
+
+    // Mixed tables stay unchanged: DNA leads, an unnamed rs column beside DNA isn't sent.
+    let mixed_unnamed = format!("DNA\tMarker\n{BRAF}\trs334\n\trs6025\n");
+    assert_eq!(sent(&mixed_unnamed), [BRAF]);
+    let mixed_named = format!("DNA\trsID\n{BRAF}\tRS334\n\trs334\n");
+    let (names, stderr) = sent_with(&[], &mixed_named);
+    assert_eq!(names, [format!("{BRAF} rs334"), "rs334".into()]);
+    assert!(
+        stderr.contains("DNA change: 'DNA' (1). rs number: 'rsID' (2)."),
+        "{stderr}"
+    );
+
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_rs_only_excel_workbook_picks_the_rs_sheet() {
+    use crate::check_table::book;
+    let folder = std::env::temp_dir().join(format!("hgvs-rs-xlsx-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let rs_rows = book::rows(&[
+        &["Marker", "Note"],
+        &["rs113488022", "melanoma"],
+        &["RS334", "sickle"],
+    ]);
+    let single_xlsx = book::simple(&rs_rows);
+    let multi_xlsx = book::zipped(&book::parts(
+        &[
+            ("README", &book::rows(&[&["About"], &["Study summary"]])),
+            ("SNPs", &rs_rows),
+        ],
+        "",
+        "",
+    ));
+    let cell_at = |xml: &str, place: &str| {
+        book::cells(xml)
+            .into_iter()
+            .find(|(at, _, _)| at == place)
+            .map(|(_, _, text)| text)
+    };
+
+    // Single-sheet Excel file.
+    let (xlsx_out, _, xlsx_sent) =
+        run_rs_file(&folder, "one.xlsx", &single_xlsx, Some("one-out.xlsx"));
+    assert_eq!(xlsx_sent, ["rs113488022", "rs334"]);
+    let parts = book::unzipped(&xlsx_out);
+    let xml = book::text_of(&parts, "xl/worksheets/sheet1.xml");
+    assert_eq!(cell_at(&xml, "C2").as_deref(), Some("check"), "{xml}");
+    assert_eq!(cell_at(&xml, "G2").as_deref(), Some(BRAF), "{xml}");
+    assert_eq!(cell_at(&xml, "C3").as_deref(), Some("not_read"), "{xml}");
+    assert!(
+        cell_at(&xml, "D3")
+            .unwrap()
+            .contains("rs334 names several changes:"),
+        "{xml}"
+    );
+
+    // Multi-sheet Excel workbook: README sheet first, rs-only SNPs sheet second.
+    let (multi_out, multi_err, multi_sent) =
+        run_rs_file(&folder, "multi.xlsx", &multi_xlsx, Some("multi-out.xlsx"));
+    assert_eq!(multi_sent, ["rs113488022", "rs334"]);
+    assert!(
+        multi_err.starts_with("Sheet: 'SNPs'. Headings: row 1. rs number: 'Marker' (A)."),
+        "{multi_err}"
+    );
+    assert!(!multi_err.contains("also holds"), "{multi_err}");
+    let parts = book::unzipped(&multi_out);
+    assert!(cell_at(&book::text_of(&parts, "xl/worksheets/sheet1.xml"), "B1").is_none());
+    let snps = book::text_of(&parts, "xl/worksheets/sheet2.xml");
+    assert_eq!(cell_at(&snps, "C2").as_deref(), Some("check"), "{snps}");
+    assert_eq!(cell_at(&snps, "G2").as_deref(), Some(BRAF), "{snps}");
+    assert_eq!(cell_at(&snps, "C3").as_deref(), Some("not_read"), "{snps}");
+    assert!(
+        cell_at(&snps, "D3")
+            .unwrap()
+            .contains("rs334 names several changes:"),
+        "{snps}"
+    );
+
+    // A second rs-only sheet is reported truthfully as variants, not DNA changes.
+    let two_rs = book::zipped(&book::parts(
+        &[
+            ("Small", &book::rows(&[&["rsID"], &["rs334"]])),
+            ("Big", &rs_rows),
+        ],
+        "",
+        "",
+    ));
+    let (_, two_err, two_sent) = run_rs_file(&folder, "two-rs.xlsx", &two_rs, None);
+    assert_eq!(two_sent, ["rs113488022", "rs334"]);
+    assert!(
+        two_err.starts_with("Sheet: 'Big'. Headings: row 1. rs number: 'Marker' (A)."),
+        "{two_err}"
+    );
+    assert!(
+        two_err
+            .contains("Sheet 'Small' also holds variants, in 1 cell. Take it with --sheet Small.")
+            && !two_err.contains("DNA changes"),
+        "{two_err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&folder);
+}

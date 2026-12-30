@@ -4,7 +4,7 @@ use super::super::draw::{
     BOLD, DOUBT, FAULT, Keys, Line, PLAIN, Page, QUIET, Room, count, counted, cut, fact, width,
     wrap,
 };
-use super::{At, Cursor, Group, Held, Item, Of, Planned, Table, held, saving};
+use super::{At, Cursor, Group, Held, Item, Of, Planned, Table, held, saving, taken_column};
 use hgvs_sh::table::{OneRow, session::words};
 use ratatui::style::Modifier;
 
@@ -129,7 +129,7 @@ fn draw_held(table: &Table, plan: &Planned, mut cursor: Cursor, page: &mut Page<
         "Sheet"
     };
     page.put(1, 1, heading, QUIET);
-    page.put_right(1, "Changes", QUIET);
+    page.put_right(1, "Variants", QUIET);
     let mut texts = Vec::new();
     for (y, at) in cursor
         .fit(entries.len(), listed(page.room().height))
@@ -142,7 +142,7 @@ fn draw_held(table: &Table, plan: &Planned, mut cursor: Cursor, page: &mut Page<
                 };
                 let says = match (sheet.is_hidden, sheet.is_taken) {
                     (true, _) => "The file hides this sheet.",
-                    (_, true) => "It has the most DNA changes, or you chose it.",
+                    (_, true) => "It has the most variants, or you chose it.",
                     _ => "Only one sheet is looked up.",
                 };
                 (1, sheet.name.clone(), sheet.changes, says)
@@ -219,10 +219,9 @@ fn shown(table: &Table, plan: &Planned, at: usize, line: Of) -> Option<Shown> {
         }
         Of::Column(of) => {
             let chosen = columns.and_then(|columns| columns.places.get(&of).copied());
-            let mut taken = part.columns.iter();
             // The plan says which one is read. Only if it can't, there is just the choice.
-            let taken = taken.find(|(one, _, _)| *one == of).map(|one| one.1);
-            let number = taken.or(chosen);
+            let taken = taken_column(&part.columns, of, chosen);
+            let number = taken.map(|(_, number)| number).or(chosen);
             let cells = number.into_iter().flat_map(|number: usize| {
                 let rows = part.rows.iter();
                 rows.filter_map(move |row| row.get(number - 1))
@@ -234,7 +233,7 @@ fn shown(table: &Table, plan: &Planned, at: usize, line: Of) -> Option<Shown> {
             let hint = format!("{:<8} {cells}", own(chosen.is_some()));
             let name = number.and_then(|number| part.names.get(number - 1));
             Shown {
-                name: of.name(),
+                name: taken.map_or(of, |(used, _)| used).name(),
                 answer: name.cloned().unwrap_or_else(|| "–".to_owned()),
                 is_own: chosen.is_some(),
                 hint: number.map_or_else(|| "none found".to_owned(), |_| hint),

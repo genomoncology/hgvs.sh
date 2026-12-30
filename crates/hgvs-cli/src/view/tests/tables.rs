@@ -1180,3 +1180,255 @@ fn every_screen_fits_a_small_window() {
         },
     );
 }
+
+/// A table whose only variant column holds rs numbers opens under any heading and sends only them.
+#[test]
+fn an_rs_only_table_opens_and_looks_up_in_the_viewer() {
+    let typed = "Marker\tNote\nrs113488022\tmelanoma\nRS334\tsickle\n";
+    let beside: Value = serde_json::from_str(include_str!(
+        "../../../../../conformance/additions/beside.json"
+    ))
+    .unwrap();
+    let reply_for = |name: &str| -> Value {
+        let wanted = if name == "rs113488022" {
+            "NM_004333.6:c.1799T>A"
+        } else {
+            name
+        };
+        beside["answers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["operation"] == "search" && one["request"]["variant"] == wanted)
+            .unwrap()["reply"]
+            .clone()
+    };
+    let rs_service = move |_: usize, call: &Call| -> Action {
+        if call.path.ends_with("/info") {
+            return answer(call);
+        }
+        let asked: Value = serde_json::from_str(&call.body).unwrap();
+        let is_search = call.path.ends_with("/search");
+        let mut whole = RECORDED[if is_search { "search" } else { "annotate" }].clone();
+        let mut rows = Vec::new();
+        for name in asked["variants"].as_array().unwrap() {
+            let name = name.as_str().unwrap();
+            let mut row = if is_search {
+                reply_for(name)
+            } else {
+                json!({"status": "ok", "hgvs_g": name, "gnomad": {"status": "not_seen"}})
+            };
+            let parts = row.as_object_mut().unwrap();
+            for shared in [
+                "assembly",
+                "canonical_set",
+                "releases",
+                "summary",
+                "nothing_found",
+                "not_held",
+            ] {
+                parts.remove(shared);
+            }
+            row["input"] = json!(name);
+            rows.push(row);
+        }
+        whole["results"] = json!(rows);
+        Action::Reply {
+            status: 200,
+            body: whole.to_string(),
+        }
+    };
+    for (width, height) in SIZES {
+        let desk = Desk::new();
+        let path = desk.put("markers.tsv", typed);
+        let calls = with(rs_service, |url| {
+            let mut seen = desk.table(url, &path, width, height);
+            seen.assert_has(&["markers.tsv", "2 rows", "Marker", "Note isn’t sent"]);
+            let rs_line = seen
+                .having("guessed")
+                .into_iter()
+                .find(|line| line.starts_with("rs number"))
+                .unwrap_or_else(|| panic!("rs number line missing in\n{}", seen.text()));
+            assert!(
+                rs_line.contains("Marker") && rs_line.contains("rs113488022, RS334"),
+                "{rs_line}"
+            );
+            seen.assert_lacks(&["DNA change"]);
+            seen.press(KeyCode::Enter);
+            let prompt = said(&seen);
+            assert!(
+                prompt.contains("2 variants go to 127.0.0.1:")
+                    && prompt.contains(
+                        ": 2 rs numbers, such as rs113488022. Nothing else of your table is sent."
+                    ),
+                "{prompt}"
+            );
+            seen.press(KeyCode::Char('y'));
+            seen.assert_has(&[
+                "0 OK   1 To check   1 Not read",
+                "Read from the rs number alone. It can stand for other changes too.",
+            ]);
+            // Open the rows list and inspect both rows.
+            seen.press(KeyCode::Enter).assert_has(&[
+                "2    To check",
+                "rs113488022",
+                "3    Not read",
+                "RS334",
+            ]);
+            seen.keys(&[KeyCode::Down, KeyCode::Enter]).assert_has(&[
+                "Row 3",
+                "RS334",
+                "rs334 names several changes:",
+            ]);
+        });
+        assert_eq!(searched(&calls), ["rs113488022", "rs334"]);
+    }
+}
+
+/// Stepping columns in the viewer updates the label to match whether the chosen column holds rs
+/// numbers or DNA changes, and a multi-sheet workbook counts rs-only sheets without zeroing them.
+#[test]
+fn rs_only_column_label_and_workbook_sheet_count_in_the_viewer() {
+    // Switching between an rs column and a DNA column updates the line label.
+    let desk = Desk::new();
+    let path = desk.put(
+        "both.tsv",
+        "Col1\tCol2\nrs113488022\tc.34G>A\nrs334\tc.35G>A\n",
+    );
+    let mut seen = desk.table("http://127.0.0.1:9", &path, 80, 24);
+    assert!(
+        seen.having("DNA change")
+            .iter()
+            .any(|line| line.contains("Col2")),
+        "{}",
+        seen.text()
+    );
+    // Move to the DNA change line (row index 3: Build, Gene, Transcript, DNA change) and pick Col1.
+    seen.keys(&[KeyCode::Down, KeyCode::Down, KeyCode::Down, KeyCode::Left]);
+    assert!(
+        seen.marked().starts_with("rs number")
+            && seen.marked().contains("Col1")
+            && seen.marked().contains("yours"),
+        "{}",
+        seen.text()
+    );
+    // Stepping right back to Col2 restores the DNA change label.
+    seen.press(KeyCode::Right);
+    assert!(
+        seen.marked().starts_with("DNA change") && seen.marked().contains("Col2"),
+        "{}",
+        seen.text()
+    );
+
+    // Multi-sheet workbook: README (0) + SNPs (2 rs numbers) shows 2 for SNPs, not 0.
+    use super::tables_kept::book;
+    let xlsx = book::zipped(&book::parts(
+        &[
+            ("README", &book::rows(&[&["About"], &["Study summary"]])),
+            (
+                "SNPs",
+                &book::rows(&[
+                    &["Marker", "Note"],
+                    &["rs113488022", "melanoma"],
+                    &["RS334", "sickle"],
+                ]),
+            ),
+        ],
+        "",
+        "",
+    ));
+    let book_path = desk.put("snps.xlsx", &xlsx);
+    let mut seen = desk.table("http://127.0.0.1:9", &book_path, 80, 24);
+    seen.assert_has(&[
+        "2 sheets",
+        "Variants",
+        "It has the most variants, or you chose it.",
+    ]);
+    assert_eq!(
+        seen.marked().split_whitespace().collect::<Vec<_>>(),
+        ["SNPs", "2"]
+    );
+    assert!(seen.having("README")[0].ends_with(" 0"), "{}", seen.text());
+    seen.press(KeyCode::Enter);
+    assert!(
+        seen.having("rs number")
+            .iter()
+            .any(|line| line.contains("Marker")),
+        "{}",
+        seen.text()
+    );
+}
+
+/// A table of star names opens in the viewer, counts star names by their own word before sending,
+/// keeps pairs local, and shows the service's full sentence in the row. Uses the real `POST /search`
+/// reply for `CYP2C9*3` recorded on December 30, 2026.
+#[test]
+fn a_star_name_table_opens_and_looks_up_in_the_viewer() {
+    let typed = "Gene\tAllele\tDrug\nCYP2C9\t*3\twarfarin\nCYP2C9\t*1/*3\twarfarin\n";
+    const CYP2C9_3_REPLY: &str = r#"{"input":"CYP2C9*3","status":"ok","read_as":{"said":["The Clinical Pharmacogenetics Implementation Consortium lists CYP2C9*3 for this change. For the clinical function of CYP2C9*3 it says \"No function\"."],"star_name":{"name":"CYP2C9*3","source":"Clinical Pharmacogenetics Implementation Consortium v1.62.0","function":"No function"},"name":"NC_000010.11:g.94981296A>C","assembly":"GRCh38","assembly_from":"request","chose_default_transcript":false},"hgvs_g":"NC_000010.11:g.94981296A>C","address":"/variant/GRCh38-10-94981296-A-C","names":[{"canonical":true,"catalog":"refseq","consequence":"missense","gene":"CYP2C9","hgvs_c":"NM_000771.4:c.1075A>C","label":"mane_select","location":{"number":7,"region":"exon","total":9},"mane_ensembl":"ENST00000260682.8","protein":{"hgvs_p":"NP_000762.2:p.(Ile359Leu)","prediction":"known"},"so_terms":["SO:0001583"],"strand":"+","transcript":"NM_000771.4"}],"names_available":2,"clinvar":{"records":[{"variant_id":8408,"classifications":[{"kind":"germline","text":"drug response; other","review_status":"criteria provided, multiple submitters, no conflicts"}]}]}}"#;
+    let star_service = move |_: usize, call: &Call| -> Action {
+        if call.path.ends_with("/info") {
+            return answer(call);
+        }
+        let asked: Value = serde_json::from_str(&call.body).unwrap();
+        let is_search = call.path.ends_with("/search");
+        let mut whole = RECORDED[if is_search { "search" } else { "annotate" }].clone();
+        let rows: Vec<Value> = asked["variants"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|name| {
+                let name = name.as_str().unwrap();
+                if is_search {
+                    let mut reply: Value = serde_json::from_str(CYP2C9_3_REPLY).unwrap();
+                    reply["input"] = json!(name);
+                    reply
+                } else {
+                    json!({"status": "ok", "hgvs_g": name, "gnomad": {"status": "not_seen"}})
+                }
+            })
+            .collect();
+        whole["results"] = json!(rows);
+        Action::Reply {
+            status: 200,
+            body: whole.to_string(),
+        }
+    };
+    for (width, height) in SIZES {
+        let desk = Desk::new();
+        let path = desk.put("pgx.tsv", typed);
+        let calls = with(star_service, |url| {
+            let mut seen = desk.table(url, &path, width, height);
+            seen.assert_has(&["pgx.tsv", "2 rows", "Allele", "Drug isn’t sent"]);
+            let star_line = seen
+                .having("guessed")
+                .into_iter()
+                .find(|line| line.starts_with("Star name"))
+                .unwrap_or_else(|| panic!("Star name line missing in\n{}", seen.text()));
+            assert!(
+                star_line.contains("Allele") && star_line.contains("*3, *1/*3"),
+                "{star_line}"
+            );
+            seen.assert_lacks(&["DNA change"]);
+            seen.press(KeyCode::Enter);
+            let prompt = said(&seen);
+            assert!(
+                prompt.contains("1 variant goes to 127.0.0.1:")
+                    && prompt.contains(
+                        ": 1 star name, such as CYP2C9*3. Nothing else of your table is sent."
+                    ),
+                "{prompt}"
+            );
+            seen.press(KeyCode::Char('y'));
+            seen.assert_has(&["0 OK   1 To check   1 Not read"]);
+            seen.keys(&[KeyCode::End, KeyCode::Enter, KeyCode::Enter]);
+            let detail = said(&seen);
+            assert!(
+                detail.contains("NM_000771.4:c.1075A>C")
+                    && detail.contains("Consortium lists CYP2C9*3"),
+                "{detail}"
+            );
+        });
+        assert_eq!(searched(&calls), ["CYP2C9*3"]);
+    }
+}

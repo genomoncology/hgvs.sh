@@ -186,7 +186,7 @@
       "type": "object",
       "properties": {
         "changes": {
-          "description": "How many of its cells hold a DNA change. A hidden sheet is read only if somebody takes it.",
+          "description": "How many of its cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none. A hidden sheet is read only if somebody takes it.",
           "type": [
             "integer",
             "null"
@@ -324,6 +324,12 @@
           "format": "uint",
           "minimum": 0
         },
+        "starNames": {
+          "description": "Texts with a star name such as `CYP2C9*3`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "texts": {
           "type": "integer",
           "format": "uint",
@@ -341,6 +347,7 @@
         "transcripts",
         "changes",
         "places",
+        "starNames",
         "numbers",
         "later"
       ]
@@ -374,9 +381,14 @@
           "const": "class"
         },
         {
-          "description": "A separate column of rs numbers.",
+          "description": "A column of rs numbers.",
           "type": "string",
           "const": "rs"
+        },
+        {
+          "description": "A column of star names.",
+          "type": "string",
+          "const": "star"
         },
         {
           "description": "Part of a genomic address.",

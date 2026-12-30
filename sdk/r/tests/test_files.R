@@ -513,3 +513,11 @@ close(tbl)
 same(vapply(plan$tables[[1]]$columns, function(x) x$use, ""),
      c("dna", "rs", rep("place", 4)))
 same(unlist(plan$toSend$names), c("NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"))
+
+writeLines(c("Gene\tAllele", "CYP2C9\t*3", "CYP2C9\t*1/*3"), "stars.tsv")
+tbl <- hgvs_open_table("stars.tsv", lookup = FALSE)
+plan <- hgvs_table_plan(tbl)
+close(tbl)
+same(vapply(plan$tables[[1]]$columns, function(x) x$use, ""), c("gene", "star"))
+same(plan$toSend$starNames, 1)
+same(unlist(plan$toSend$names), "CYP2C9*3")

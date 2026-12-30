@@ -2,7 +2,10 @@
 
 use super::{
     columns::{first_word, is_heading},
-    cut::{accessions, changes, is_date, is_symbol, lone_number, proteins},
+    cut::{
+        accessions, cell_star_allele, cell_star_name, changes, is_date, is_star_pair, is_symbol,
+        lone_number, proteins,
+    },
     genes::is_gene,
     hidden::{is_seen, readings},
     is_nothing,
@@ -10,7 +13,7 @@ use super::{
 
 /// One thing that a cell can hold.
 #[derive(Clone, Copy, Debug)]
-#[repr(u16)]
+#[repr(u32)]
 pub(super) enum Fact {
     /// A DNA change.
     Change = 1,
@@ -40,12 +43,18 @@ pub(super) enum Fact {
     Rs = 1 << 12,
     /// A complete name only in a column headed for changes.
     Whole = 1 << 13,
+    /// A full star name such as `CYP2C9*3` or `CYP2C9 *3`.
+    Star = 1 << 14,
+    /// A bare star allele such as `*3` or `*2A`, valid only beside a gene column.
+    BareStar = 1 << 15,
+    /// A genotype pair of star alleles such as `*1/*3` or `CYP2C9*1/*3`.
+    StarPair = 1 << 16,
 }
 
 /// All that a cell holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Facts {
-    facts: u16,
+    facts: u32,
     /// How many DNA changes it holds, up to 255.
     changes: u8,
 }
@@ -62,6 +71,15 @@ impl Facts {
                 .iter()
                 .any(|one| one.address.is_none() && one.change.starts_with(signs))
         };
+        facts.set(Fact::StarPair, is_star_pair(cell));
+        facts.set(
+            Fact::Star,
+            found.is_empty() && cell_star_name(cell).is_some(),
+        );
+        facts.set(
+            Fact::BareStar,
+            found.is_empty() && cell_star_allele(cell).is_some(),
+        );
         facts.set(
             Fact::Whole,
             found.is_empty() && super::cut::whole_name(cell),
@@ -113,12 +131,12 @@ impl Facts {
 
     fn set(&mut self, fact: Fact, holds: bool) {
         if holds {
-            self.facts |= fact as u16;
+            self.facts |= fact as u32;
         }
     }
 
     pub(super) fn has(self, fact: Fact) -> bool {
-        self.facts & fact as u16 != 0
+        self.facts & fact as u32 != 0
     }
 
     /// The most DNA changes that it can hold.

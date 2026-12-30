@@ -533,6 +533,7 @@ impl Questions {
                 numbers.extend(own);
                 let (reference, gene) = (name.split_once(':'), name.split_once(' '));
                 match (reference, gene) {
+                    _ if super::cut::star_name(&change).is_some() => all.star_names += 1,
                     _ if super::address(&change).is_some() => all.places += 1,
                     (Some((place, _)), _)
                         if place.starts_with("chr") || place.starts_with("NC_") =>
@@ -614,6 +615,8 @@ pub struct ToSend {
     pub changes: usize,
     /// Texts with a place on a chromosome.
     pub places: usize,
+    /// Texts with a star name such as `CYP2C9*3`.
+    pub star_names: usize,
     /// Different rs numbers in them, alone or beside a change.
     pub numbers: usize,
     /// What can follow, which depends on the answers.

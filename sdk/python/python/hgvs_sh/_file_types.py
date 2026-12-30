@@ -579,6 +579,8 @@ class Sent:
         # Different rs numbers, alone or beside a change.
         self.numbers: int = data['numbers']
         self.places: int = data['places']
+        # Texts with a star name such as `CYP2C9*3`.
+        self.star_names: int = data['starNames']
         self.texts: int = data['texts']
         self.transcripts: int = data['transcripts']
 
@@ -658,7 +660,7 @@ class OneSheet:
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.raw = data
-        # How many of its cells hold a DNA change. A hidden sheet is read only if somebody takes it.
+        # How many of its cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none. A hidden sheet is read only if somebody takes it.
         self.changes: int | None = data['changes'] if data.get('changes') is not None else None
         self.is_hidden: bool = data['isHidden']
         # Whether it is the one that is read.

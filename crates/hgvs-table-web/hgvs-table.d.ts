@@ -117,7 +117,7 @@ export interface Sheet {
   name: string;
   isHidden: boolean;
   isTaken: boolean;
-  /** How many cells hold a DNA change. A hidden sheet is read only when a person takes it. */
+  /** How many cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none. A hidden sheet is read only when a person takes it. */
   changes?: number;
 }
 
@@ -162,7 +162,7 @@ export interface PlannedTable {
   to: number;
   headerRow: number;
   assembly: string;
-  columns: (Column & { use: ColumnUse | "rs" | "place"; /** False for the classification, which is only compared. */ isSent: boolean })[];
+  columns: (Column & { use: ColumnUse | "rs" | "star" | "place"; /** False for the classification, which is only compared. */ isSent: boolean })[];
   /** Columns that nothing is sent from. */
   notSent: Column[];
   /** Those of them that hold variants too. DNA changes aren't looked up. Protein changes and places
@@ -193,6 +193,8 @@ export interface ToSend {
   /** Texts with a change on a transcript or of a protein, and texts with a place on a chromosome. */
   changes: number;
   places: number;
+  /** Texts with a star name such as CYP2C9*3. */
+  starNames: number;
   /** Different rs numbers in these texts, alone or beside a change. */
   numbers: number;
   /** What can follow. It depends on the answers. */

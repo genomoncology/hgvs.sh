@@ -723,10 +723,13 @@ impl Table {
             }
             Of::Column(of_use) => {
                 let count = of.names.len();
-                let taken = of.columns.iter().find(|(of, _, _)| *of == of_use);
-                let taken = taken.map(|(_, number, _)| *number);
+                let own = self
+                    .choices
+                    .tables
+                    .get(&part)
+                    .and_then(|wish| wish.columns.places.get(&of_use).copied());
+                let taken = taken_column(&of.columns, of_use, own).map(|(_, number)| number);
                 let places = &mut self.wish(part).columns.places;
-                let own = places.get(&of_use).copied();
                 let Some(at) = own.or(taken).or(Some(if to_right { count } else { 1 })) else {
                     return;
                 };
@@ -1180,6 +1183,29 @@ impl Table {
     }
 }
 
+/// Which column stands on a plan line, mapping an rs-only or star-name primary column onto the
+/// `Use::Dna` slot.
+fn taken_column(
+    columns: &[(Use, usize, bool)],
+    of: Use,
+    chosen: Option<usize>,
+) -> Option<(Use, usize)> {
+    if let Some(&(used, number, _)) = columns.iter().find(|(one, _, _)| *one == of) {
+        return Some((used, number));
+    }
+    if of == Use::Dna {
+        if let Some(&(_, number, _)) = columns.iter().find(|(one, _, _)| *one == Use::Star) {
+            return Some((Use::Star, number));
+        }
+        if let Some(&(_, number, _)) = columns.iter().find(|(one, _, _)| *one == Use::Rs)
+            && (chosen == Some(number) || columns.iter().all(|(one, _, _)| *one != Use::Protein))
+        {
+            return Some((Use::Rs, number));
+        }
+    }
+    None
+}
+
 /// An entry of the list of what a file holds.
 #[derive(Clone, Copy, Debug)]
 enum Held {
@@ -1220,7 +1246,7 @@ fn own_change(row: &OneRow<'_>, plan: &Planned) -> String {
     let part = plan.parts.get(row.table);
     let columns = part.map_or(&[][..], |part| &part.columns);
     let of = |of: Use| columns.iter().find(|(one, _, _)| *one == of);
-    [Use::Dna, Use::Protein, Use::Rs]
+    [Use::Dna, Use::Star, Use::Protein, Use::Rs]
         .into_iter()
         .filter_map(of)
         .filter_map(|(_, number, _)| row.own.get(number - 1))

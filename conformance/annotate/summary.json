@@ -7,20 +7,16 @@
   },
   "not_held": [
     {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+    },
+    {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
     },
     {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-    },
-    {
-      "about": "predictions",
-      "finding": "Predictions"
-    },
-    {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
     },
     {
       "about": "papers",

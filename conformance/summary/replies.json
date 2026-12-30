@@ -10,20 +10,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -227,7 +223,7 @@
     "- GRCh37: [`NC_000007.13:g.140453136A>T`](/variant/GRCh37-7-140453136-A-T)",
     "- dbSNP: [rs113488022](https://www.ncbi.nlm.nih.gov/snp/rs113488022)",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh38-7-140753336-A-T)"
    ]
   },
@@ -241,20 +237,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -418,7 +410,7 @@
     "## Nothing found",
     "- ClinVar, on tumors: no classification. May 2026",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh38-7-117587806-G-A)"
    ]
   },
@@ -432,20 +424,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -550,7 +538,7 @@
     "## Nothing found",
     "- ClinVar May 2026 has no record of this change.",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh38-1-60000000-A-G)"
    ]
   },
@@ -564,20 +552,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -631,7 +615,7 @@
     "- ClinVar May 2026 has no record of this change.",
     "- UTA 2021 + NCBI November 2026 + MANE 1.5, on transcripts: none here. December 28, 2026",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh38-1-96500000-G-T)"
    ]
   },
@@ -645,20 +629,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -766,7 +746,7 @@
     "## Nothing found",
     "- ClinVar, on tumors: no classification. May 2026",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "- Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026.",
     "[Link to share this answer](/variant/GRCh38-M-3243-A-G)"
    ]
@@ -781,20 +761,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -933,7 +909,7 @@
     "## Nothing found",
     "- ClinVar, on tumors: no classification. May 2026",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh38-11-36574288-TC-T)"
    ]
   },
@@ -947,20 +923,16 @@
     "canonical_set": "mane",
     "not_held": [
      {
+      "about": "dbsnp",
+      "finding": "A direct list of rs numbers from dbSNP"
+     },
+     {
       "about": "drug_statements",
-      "finding": "Drug statements from CIViC and CPIC"
+      "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
      },
      {
       "about": "lab_measurements",
       "finding": "Lab measurements"
-     },
-     {
-      "about": "predictions",
-      "finding": "Predictions"
-     },
-     {
-      "about": "gene_diseases",
-      "finding": "The gene's diseases"
      },
      {
       "about": "papers",
@@ -1157,7 +1129,7 @@
     "- GRCh38: [`NC_000007.14:g.140753336A>T`](/variant/GRCh38-7-140753336-A-T)",
     "- dbSNP: [rs113488022](https://www.ncbi.nlm.nih.gov/snp/rs113488022)",
     "## Not on this site yet",
-    "- Drug statements from CIViC and CPIC, lab measurements, predictions, the gene's diseases and papers. We haven't looked, so there may be some.",
+    "- A direct list of rs numbers from dbSNP, drug statements from the Clinical Pharmacogenetics Implementation Consortium, lab measurements and papers. We haven't looked, so there may be some.",
     "[Link to share this answer](/variant/GRCh37-7-140453136-A-T)"
    ]
   }
@@ -1171,20 +1143,16 @@
   },
   "not_held": [
    {
+    "about": "dbsnp",
+    "finding": "A direct list of rs numbers from dbSNP"
+   },
+   {
     "about": "drug_statements",
-    "finding": "Drug statements from CIViC and CPIC"
+    "finding": "Drug statements from the Clinical Pharmacogenetics Implementation Consortium"
    },
    {
     "about": "lab_measurements",
     "finding": "Lab measurements"
-   },
-   {
-    "about": "predictions",
-    "finding": "Predictions"
-   },
-   {
-    "about": "gene_diseases",
-    "finding": "The gene's diseases"
    },
    {
     "about": "papers",

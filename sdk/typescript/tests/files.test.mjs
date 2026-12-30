@@ -1022,3 +1022,17 @@ test("the plan names the rs column and the parts of the address", async t => {
     [["dna", "DNA"], ["rs", "rs_id"], ["place", "Chr"], ["place", "Pos"], ["place", "Ref"], ["place", "Alt"]]);
   assert.deepEqual(plan.toSend.names, ["NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"]);
 });
+
+test("the plan names the star column and keeps pairs local", async t => {
+  const name = path.join(scratch(t), "stars.tsv");
+  fs.writeFileSync(name, "Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n");
+  const table = await hgvs.openTable(name, offline);
+  const plan = await table.plan();
+  await table.close();
+  assert.deepEqual(
+    plan.tables[0].columns.map(col => [col.use, col.heading]),
+    [["gene", "Gene"], ["star", "Allele"]],
+  );
+  assert.equal(plan.toSend.starNames, 1);
+  assert.deepEqual(plan.toSend.names, ["CYP2C9*3"]);
+});

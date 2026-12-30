@@ -234,9 +234,8 @@ fn the_sheet_with_the_most_changes_is_taken_unless_one_is_named() {
     assert_eq!(at(&text_of(&made, SHEET), "C1"), None);
     assert!(done.said.starts_with("Sheet: 'A & B'."), "{}", done.said);
     assert!(
-        done.said.contains(
-            "Sheet 'Notes' also holds DNA changes, in 1 cell. Take it with --sheet Notes."
-        ),
+        done.said
+            .contains("Sheet 'Notes' also holds variants, in 1 cell. Take it with --sheet Notes."),
         "{}",
         done.said
     );
@@ -272,7 +271,7 @@ fn a_sheet_on_the_other_build_is_not_read_as_this_one() {
         let cell = at(&text_of(&made, "xl/worksheets/sheet3.xml"), "C2");
         assert_eq!(cell.as_deref(), Some("ok"));
         assert!(
-            done.said.contains("Sheet 'On hg19' also holds DNA changes"),
+            done.said.contains("Sheet 'On hg19' also holds variants"),
             "{}",
             done.said
         );

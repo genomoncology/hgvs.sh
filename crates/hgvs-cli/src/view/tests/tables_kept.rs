@@ -13,7 +13,7 @@ use std::{
 
 #[path = "../../../tests/check_table/book.rs"]
 #[expect(dead_code, reason = "The tests of the command use the rest of it.")]
-mod book;
+pub(super) mod book;
 
 const ENTER: KeyCode = KeyCode::Enter;
 const ESC: KeyCode = KeyCode::Esc;

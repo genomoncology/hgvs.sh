@@ -2,7 +2,7 @@
 //! The replies are a real service's, recorded by record.py. The people in these tables are made up.
 
 mod above;
-mod book;
+pub(crate) mod book;
 mod builds;
 mod columns;
 mod elsewhere;

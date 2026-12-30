@@ -240,6 +240,16 @@ impl Sheet {
         (changes, places, proteins)
     }
 
+    /// How many cells hold a star name in a column that can be read for them.
+    pub(super) fn star_names(&self) -> usize {
+        super::columns::star_count(self)
+    }
+
+    /// How many cells hold an rs number in a column that can be read for them.
+    pub(super) fn rs_numbers(&self) -> usize {
+        super::columns::rs_count(self)
+    }
+
     /// Look at what the next rows hold, which is most of the work of reading a table. Returns
     /// whether rows are left. Whoever doesn't ask for it waits for all of it later.
     pub fn look(&mut self, rows: usize) -> bool {

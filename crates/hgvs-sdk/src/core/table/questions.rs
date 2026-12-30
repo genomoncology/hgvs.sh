@@ -25,6 +25,8 @@ use std::{
 };
 
 const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
+pub(super) const STAR_PAIR: &str =
+    "This names both copies of the gene, so it wasn't sent. Look up one at a time.";
 const ONLY_NUMBER: &str = "Write one rs number on its own, or give the change beside it.";
 const NO_GENE: &str = "The row names no gene and no transcript.";
 const ONLY_PROTEIN: &str =
@@ -68,6 +70,12 @@ pub struct Asked {
     /// Number from a separate cell sent alongside a name.
     pub(super) separate_number: Option<String>,
     pub(super) evidence: Option<Box<super::alleles::Evidence>>,
+    /// Whether this row asks for a star name such as `CYP2C9*3`.
+    pub(super) is_star: bool,
+    /// A protein change beside a star name, compared locally against the answer.
+    pub(super) star_protein: Option<String>,
+    /// DNA changes in other columns, compared locally against the answer of a star name.
+    pub(super) beside_dna: Vec<(usize, String, Option<String>, String)>,
     /// The changes that other columns name beside it.
     pub(super) own: Vec<Own>,
     /// The protein changes that stand there with a DNA change or a place.
@@ -531,6 +539,159 @@ impl<'a> Reader<'a> {
         Some(asked)
     }
 
+    /// A star name cell, joined (`CYP2C9*3`) or bare (`*3`) beside a gene column.
+    fn star_cell(&self, row: usize, names: Names<'_>, dna: &str, protein: &str) -> Option<Asked> {
+        if is_nothing(dna) {
+            return None;
+        }
+        let mut numbers = Vec::new();
+        let _ = take_numbers(dna, &mut numbers);
+        if let Some(star) = cut::cell_star_name(dna) {
+            let own_names = if names.of.gene_above {
+                Names { gene: "", ..names }
+            } else {
+                names
+            };
+            return Some(self.star(row, own_names, star, false, numbers, protein));
+        }
+        if self
+            .columns
+            .dna
+            .is_some_and(|at| columns::says_rs(self.sheet.cell(self.columns.header, at)))
+        {
+            return None;
+        }
+        let allele = cut::cell_star_allele(dna)?;
+        Some(self.bare_star(row, names, &allele, numbers, protein))
+    }
+
+    pub(super) fn bare_star(
+        &self,
+        row: usize,
+        names: Names<'_>,
+        allele: &str,
+        numbers: Vec<String>,
+        protein: &str,
+    ) -> Asked {
+        let gene_cell = if is_nothing(names.gene) {
+            ""
+        } else {
+            names.gene
+        };
+        let genes = columns::gene_of(gene_cell);
+        let table_gene = genes
+            .as_ref()
+            .ok()
+            .filter(|genes| genes.len() == 1)
+            .and_then(|genes| genes.first())
+            .cloned();
+        let (gene, from_above) = if !gene_cell.is_empty() && !names.of.gene_above {
+            match table_gene.filter(|gene| is_gene(gene)) {
+                Some(gene) => (gene, false),
+                None => {
+                    return Asked {
+                        refused: Some(no_gene(genes, names.gene, None, &Asked::default())),
+                        ..Asked::default()
+                    };
+                }
+            }
+        } else if let Some(on_gene) = &self.on.gene {
+            (on_gene.clone(), false)
+        } else if names.of.gene_above
+            && let Some(gene) = table_gene.filter(|gene| is_gene(gene))
+        {
+            (gene, true)
+        } else {
+            return Asked {
+                refused: Some(no_gene(genes, names.gene, None, &Asked::default())),
+                ..Asked::default()
+            };
+        };
+        self.star(
+            row,
+            names,
+            format!("{gene}{allele}"),
+            from_above,
+            numbers,
+            protein,
+        )
+    }
+
+    pub(super) fn star(
+        &self,
+        row: usize,
+        names: Names<'_>,
+        star: String,
+        from_above: bool,
+        mut numbers: Vec<String>,
+        protein: &str,
+    ) -> Asked {
+        let transcript_compared = self
+            .columns
+            .transcript
+            .is_some_and(|at| self.others.columns.dna.contains(&at))
+            && read_changes(names.transcript).found.iter().any(|one| {
+                one.address.is_none() && one.problem.is_none() && one.change.starts_with(['c', 'n'])
+            });
+        let standalone_names = if transcript_compared {
+            Names {
+                transcript: "",
+                ..names
+            }
+        } else {
+            names
+        };
+        let mut asked = self.standalone(row, standalone_names, "the star name");
+        asked.is_star = true;
+        asked.name = Some(star);
+        asked.evidence = self.columns.alleles.read(self.sheet, row);
+        if from_above {
+            asked.says(Reason::FromAbove, GENE_ABOVE);
+            asked.notes.extend(self.whose.doubt(None, names, false));
+        }
+        let protein = take_numbers(protein, &mut numbers);
+        if !is_nothing(&protein) {
+            let read = read_proteins(&protein, self.columns.bare_protein);
+            let unread = read.unread.filter(|text| !text.contains(is_hidden));
+            match read.found.as_slice() {
+                [only] => {
+                    if let Ok(parsed) = protein_of(Some(only), &mut asked) {
+                        asked.star_protein = parsed;
+                    }
+                }
+                [] if unread.is_none() => {
+                    asked.doubt(
+                        Reason::NotCompared,
+                        format!(
+                            "'{}' in the protein column wasn't compared.",
+                            shown(protein.trim())
+                        ),
+                    );
+                }
+                [] => {}
+                _ => {
+                    asked.doubt(
+                        Reason::NotCompared,
+                        "The row has more than one protein change, so they weren't compared.",
+                    );
+                }
+            }
+            if read.found.len() <= 1
+                && let Some(unread) = unread
+            {
+                asked.doubt(
+                    Reason::UnreadWord,
+                    format!(
+                        "'{}' in the cell wasn't read, so see whether it changes the meaning.",
+                        shown(&unread)
+                    ),
+                );
+            }
+        }
+        self.with_numbers(row, numbers, None, std::slice::from_mut(&mut asked));
+        asked
+    }
+
     fn read(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
         let dna = self.cell(row, self.columns.dna);
         let protein = self.cell(row, self.columns.protein);
@@ -539,6 +700,17 @@ impl<'a> Reader<'a> {
         };
         if is_heading(self.columns.dna, dna) || is_heading(self.columns.protein, protein) {
             return Vec::new();
+        }
+        if cut::is_star_pair(dna)
+            || cut::is_star_pair(protein)
+                && !(is_nothing(dna)
+                    && self.columns.bare_protein
+                    && cut::is_stop_loss_list(protein))
+        {
+            return vec![Asked::refused(Reason::NoChange, STAR_PAIR)];
+        }
+        if let Some(asked) = self.star_cell(row, names, dna, protein) {
+            return vec![asked];
         }
         if let Some(asked) = self.whole_cell(row, names, dna, protein) {
             return vec![asked];
@@ -721,7 +893,7 @@ impl<'a> Reader<'a> {
             asked.build = one.reference.as_deref().and_then(super::Address::reference);
             return asked;
         }
-        let Ok(known) = protein_of(one, &mut asked) else {
+        let Ok(known) = protein_of(one.protein.as_deref(), &mut asked) else {
             return asked;
         };
         let before = beside.map(str::to_owned);
@@ -808,8 +980,8 @@ fn marked_once<'n>(names: impl Iterator<Item = &'n String>) -> Vec<String> {
 
 /// The protein change of a cell written anew, if it is one that we can read. An error means that
 /// nothing is left to ask for, and `asked` says why.
-fn protein_of(one: &Found, asked: &mut Asked) -> Result<Option<String>, ()> {
-    let Some(name) = one.protein.as_deref() else {
+fn protein_of(name: Option<&str>, asked: &mut Asked) -> Result<Option<String>, ()> {
+    let Some(name) = name else {
         return Ok(None);
     };
     if let Some(read) = grammar::protein(name.trim_start_matches("p.")) {
@@ -1093,10 +1265,17 @@ impl Questions {
         self.tables.iter().map(|table| {
             let of = &table.columns;
             let named = |column: usize| (sheet.cell(of.header, column), column + 1);
+            let dna_use = if of.dna.is_some_and(|at| only_rs(sheet, table, at)) {
+                Use::Rs
+            } else if of.dna.is_some_and(|at| only_star(sheet, table, at)) {
+                Use::Star
+            } else {
+                Use::Dna
+            };
             let columns = [
                 (Use::Gene, of.gene),
                 (Use::Transcript, of.transcript),
-                (Use::Dna, of.dna),
+                (dna_use, of.dna),
                 (Use::Protein, of.protein),
                 (Use::Class, of.class),
                 (Use::Rs, of.rs),
@@ -1136,6 +1315,57 @@ impl Questions {
             }
         })
     }
+}
+
+/// Whether column `at` of `table` holds only rs numbers, with no DNA, place, protein, star or
+/// other whole-cell changes.
+fn only_rs(sheet: &Sheet, table: &Table, at: usize) -> bool {
+    let heading = sheet.cell(table.columns.header, at);
+    let allows_whole = columns::allows_whole(heading);
+    let mut has_rs = false;
+    for row in table.columns.header + 1..table.end {
+        let cell = sheet.cell(row, at);
+        if !cell.is_empty() && cell == heading {
+            continue;
+        }
+        if sheet.has(row, at, Fact::Change)
+            || sheet.has(row, at, Fact::MarkedProtein)
+            || sheet.has(row, at, Fact::Star)
+            || !columns::says_rs(heading) && sheet.has(row, at, Fact::BareStar)
+            || (!sheet.has(row, at, Fact::Rs) && sheet.has(row, at, Fact::Whole) && allows_whole)
+        {
+            return false;
+        }
+        has_rs |= sheet.has(row, at, Fact::Rs);
+    }
+    has_rs
+}
+
+/// Whether column `at` of `table` holds only star names, with no DNA, place, protein, rs or other
+/// whole-cell changes.
+fn only_star(sheet: &Sheet, table: &Table, at: usize) -> bool {
+    let heading = sheet.cell(table.columns.header, at);
+    let allows_whole = columns::allows_whole(heading);
+    let bare_ok =
+        (table.columns.gene.is_some() || table.on.gene.is_some()) && !columns::says_rs(heading);
+    let mut has_star = false;
+    for row in table.columns.header + 1..table.end {
+        let cell = sheet.cell(row, at);
+        if !cell.is_empty() && cell == heading {
+            continue;
+        }
+        let is_star =
+            sheet.has(row, at, Fact::Star) || bare_ok && sheet.has(row, at, Fact::BareStar);
+        if sheet.has(row, at, Fact::Change)
+            || sheet.has(row, at, Fact::MarkedProtein)
+            || sheet.has(row, at, Fact::Rs)
+            || (!is_star && sheet.has(row, at, Fact::Whole) && allows_whole)
+        {
+            return false;
+        }
+        has_star |= is_star;
+    }
+    has_star
 }
 
 /// The names of some changes, each once and in their order.
@@ -1178,8 +1408,10 @@ pub enum Use {
     Protein,
     /// The table's own classification.
     Class,
-    /// A separate column of rs numbers.
+    /// A column of rs numbers.
     Rs,
+    /// A column of star names.
+    Star,
     /// Part of a genomic address.
     Place,
 }
@@ -1203,6 +1435,7 @@ impl Use {
             Self::Protein => "Protein change",
             Self::Class => "Classification",
             Self::Rs => "rs number",
+            Self::Star => "Star name",
             Self::Place => "Genomic address",
         }
     }

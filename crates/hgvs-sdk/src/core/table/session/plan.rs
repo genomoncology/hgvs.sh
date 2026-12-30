@@ -105,7 +105,7 @@ pub struct OneSheet<'a> {
     pub is_hidden: bool,
     /// Whether it is the one that is read.
     pub is_taken: bool,
-    /// How many of its cells hold a DNA change. A hidden sheet is read only if somebody takes it.
+    /// How many of its cells hold a DNA change or place, or protein changes, star names or rs numbers if it has none. A hidden sheet is read only if somebody takes it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changes: Option<usize>,
 }
@@ -174,6 +174,7 @@ pub struct OneTable<'a> {
 
 /// What would be sent.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct Sent {
     /// Pending input texts, once per genome build. Later questions depend on service replies.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -187,6 +188,8 @@ pub struct Sent {
     pub transcripts: usize,
     pub changes: usize,
     pub places: usize,
+    /// Texts with a star name such as `CYP2C9*3`.
+    pub star_names: usize,
     /// Different rs numbers, alone or beside a change.
     pub numbers: usize,
     pub later: Later,
@@ -337,6 +340,7 @@ impl From<ToSend> for Sent {
             transcripts: all.transcripts,
             changes: all.changes,
             places: all.places,
+            star_names: all.star_names,
             numbers: all.numbers,
             later: Later {
                 at_most: later.at_most(),
@@ -373,5 +377,104 @@ impl<'a> Plan<'a> {
             fault,
             no_room,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::{Choice, Choices, Questions, Sheet, Sheets, Tab, Use, Wish};
+
+    fn tsv(text: &[u8]) -> Sheet {
+        let mut sheet = Sheet::read(text.to_vec(), b'\t').unwrap();
+        sheet.look(usize::MAX);
+        sheet
+    }
+
+    #[test]
+    fn rs_only_columns_report_rs_use_and_dna_column_follows_content() {
+        let rs_sheet = tsv(b"Marker\tNote\nrs113488022\ta\nRS334\tb\n");
+        let rs_q = Questions::read(&rs_sheet, &Choices::Whole(Wish::default()), "GRCh38");
+        let cols: Vec<_> = rs_q.tables(&rs_sheet).next().unwrap().columns;
+        assert_eq!(cols, vec![(Use::Rs, "Marker", 1)]);
+        assert_eq!(serde_json::to_value(Use::Rs).unwrap(), "rs");
+
+        // Explicit dna choice on a sparse rs column still labels it rs.
+        let sparse = tsv(b"Col1\tNote\nrs113488022\ta\nsee text\tb\n");
+        let wish = Wish {
+            columns: Choice {
+                dna: Some("Col1".into()),
+                ..Choice::default()
+            },
+            ..Wish::default()
+        };
+        let sparse_q = Questions::read(&sparse, &Choices::Whole(wish.clone()), "GRCh38");
+        assert_eq!(
+            sparse_q.tables(&sparse).next().unwrap().columns,
+            vec![(Use::Rs, "Col1", 1)]
+        );
+
+        // Explicit dna choice on a mixed DNA + rs column keeps dna.
+        let mixed = tsv(b"Gene\tCol1\nBRAF\tNM_004333.6:c.1799T>A\nBRAF\trs334\n");
+        let mixed_q = Questions::read(&mixed, &Choices::Whole(wish), "GRCh38");
+        assert_eq!(
+            mixed_q.tables(&mixed).next().unwrap().columns,
+            vec![(Use::Gene, "Gene", 1), (Use::Dna, "Col1", 2)]
+        );
+    }
+
+    #[test]
+    fn sheet_tabs_count_rs_only_sheets_without_changing_dna_sheet_counts() {
+        let readme = tsv(b"About\nStudy summary\n");
+        let snps = tsv(b"Marker\nrs113488022\nRS334\n");
+        let changes =
+            tsv(b"Gene\tcDNA\tProtein\nKRAS\tc.34G>A\tp.Gly12Ser\nKRAS\tc.35G>A\tp.Gly12Asp\n");
+        let tabs = vec![
+            Tab::new("README", false),
+            Tab::new("SNPs", false),
+            Tab::new("Variants", false),
+            Tab::new("Hidden", true),
+        ];
+        let mut sheets = Sheets::new(tabs, None, "GRCh38").unwrap();
+        sheets.take(0, readme, ());
+        sheets.take(1, snps, ());
+        sheets.take(2, changes, ());
+        let (chosen, tabs) = sheets.finish().unwrap();
+        assert_eq!(chosen.at, 2);
+        assert_eq!(tabs[0].changes, Some(0));
+        assert_eq!(tabs[1].changes, Some(2));
+        assert_eq!(tabs[2].changes, Some(2));
+        assert_eq!(tabs[3].changes, None);
+    }
+
+    #[test]
+    fn star_name_columns_report_star_use_and_sheet_counts() {
+        let star_sheet = tsv(b"Gene\tAllele\nCYP2C9\t*3\nTPMT\t*3A\n");
+        let star_q = Questions::read(&star_sheet, &Choices::Whole(Wish::default()), "GRCh38");
+        let cols: Vec<_> = star_q.tables(&star_sheet).next().unwrap().columns;
+        assert_eq!(cols, vec![(Use::Gene, "Gene", 1), (Use::Star, "Allele", 2)]);
+        assert_eq!(serde_json::to_value(Use::Star).unwrap(), "star");
+
+        let replies = super::super::super::Replies::default();
+        let to_send = star_q.to_send(&replies);
+        assert_eq!(to_send.star_names, 2);
+        assert_eq!(to_send.changes, 0);
+        assert_eq!(to_send.genes, 0);
+        let sent = super::Sent::from(to_send);
+        let encoded = serde_json::to_value(&sent).unwrap();
+        assert_eq!(encoded["starNames"], 2);
+        assert_eq!(
+            sent.says("hgvs.sh"),
+            "2 variants go to hgvs.sh: 2 star names. Nothing else of your table is sent."
+        );
+
+        let readme = tsv(b"About\nStudy summary\n");
+        let tabs = vec![Tab::new("README", false), Tab::new("PGx", false)];
+        let mut sheets = Sheets::new(tabs, None, "GRCh38").unwrap();
+        sheets.take(0, readme, ());
+        sheets.take(1, star_sheet, ());
+        let (chosen, tabs) = sheets.finish().unwrap();
+        assert_eq!(chosen.at, 1);
+        assert_eq!(tabs[0].changes, Some(0));
+        assert_eq!(tabs[1].changes, Some(2));
     }
 }

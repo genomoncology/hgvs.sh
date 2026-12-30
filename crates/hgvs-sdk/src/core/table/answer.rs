@@ -9,10 +9,11 @@ use super::super::{
 use super::{
     HEADINGS,
     beside::{self, AboutColumn},
-    cut::whole,
+    cut::{shown, whole},
     lookup::{Replies, View},
     note::{Note, Reason},
     questions::{Asked, Questions, Row, is_transcript},
+    same_protein::same_protein,
     sheet::Sheet,
     verdict::{self, Verdict},
 };
@@ -685,7 +686,7 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
                 note.field != "read_as.numbers_beside"
                     && !(alone && note.field == "read_as.not_compared")
             });
-        } else if read.rsid_agrees.is_none() && !selected
+        } else if read.rsid_agrees.is_none() && !selected && listed.is_none()
             || read.more.contains_key("numbers_beside") && listed.is_none()
         {
             line.check(
@@ -710,7 +711,7 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         return Line::refused(Reason::DefaultTranscript, reason);
     }
     if let Some(bases) = &asked.evidence
-        && let Some(reason) = bases.doubt(&line.hgvs_g)
+        && let Some(reason) = bases.doubt(&line.hgvs_g, asked.is_star)
     {
         line.check(Reason::NotCompared, reason);
     }
@@ -922,6 +923,56 @@ impl Context<'_> {
     }
 }
 
+/// Compare a protein change beside a star name with the answer's predicted proteins.
+fn compare_star_protein(asked: &Asked, names: &[&TranscriptName], line: &mut Line) -> bool {
+    let Some(given) = asked.star_protein.as_deref() else {
+        return false;
+    };
+    let proteins: Vec<_> = names
+        .iter()
+        .filter_map(|name| name.protein.as_ref()?.hgvs_p.as_deref())
+        .collect();
+    if proteins.is_empty() {
+        line.check(
+            Reason::NotCompared,
+            format!(
+                "The protein change '{}' wasn't compared because the answer names no protein.",
+                shown(given)
+            ),
+        );
+        return false;
+    }
+    let said: Vec<_> = proteins
+        .iter()
+        .map(|theirs| same_protein(given, theirs))
+        .collect();
+    if said.contains(&Some(true)) {
+        return true;
+    }
+    if said.contains(&None) {
+        line.check(
+            Reason::NotCompared,
+            format!(
+                "The protein change '{}' wasn't compared with this answer.",
+                shown(given)
+            ),
+        );
+    } else {
+        let theirs = proteins
+            .first()
+            .and_then(|p| p.rsplit(':').next())
+            .unwrap_or_default();
+        line.check(
+            Reason::OtherProtein,
+            format!(
+                "The table says '{}', which isn't the protein change of this answer, {theirs}.",
+                shown(given)
+            ),
+        );
+    }
+    false
+}
+
 fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
     let answers = of.answers;
     let mut line = answer(asked, answers, of.builds, tally);
@@ -934,7 +985,8 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
         && result.kind() == SearchKind::Variant
         && !line.is_refused
     {
-        let (notes, failed) = of.others.compare_row(asked, result, of.columns, answers);
+        let (notes, failed, confirmed_beside) =
+            of.others.compare_row(asked, result, of.columns, answers);
         line.notes.extend(notes);
         if let Some((column, place)) = failed {
             let text = format!(
@@ -944,6 +996,36 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
             line.has_failed = true;
             let note = Note::doubt(Reason::ServiceFailed, text);
             line.notes.push(note.on(column));
+        }
+        let is_star = asked.is_star
+            || result
+                .read_as
+                .as_ref()
+                .is_some_and(|read| read.more.contains_key("star_name"));
+        if is_star {
+            for note in &mut line.notes {
+                if note.reason == Reason::NotCompared {
+                    note.is_doubt = true;
+                }
+            }
+            let confirmed_protein =
+                compare_star_protein(asked, &names_for(result, asked), &mut line);
+            let confirmed_rs = result
+                .read_as
+                .as_ref()
+                .is_some_and(|read| read.rsid_agrees == Some(true));
+            let confirmed_alleles = asked
+                .evidence
+                .as_ref()
+                .is_some_and(|bases| bases.has_pair() && bases.doubt(&line.hgvs_g, true).is_none());
+            let confirmed =
+                confirmed_rs || confirmed_alleles || confirmed_protein || confirmed_beside;
+            if !confirmed && !line.notes.iter().any(|note| note.is_doubt) {
+                line.check(
+                    Reason::NotCompared,
+                    "Read from the star name alone. Nothing else in the row confirms it.",
+                );
+            }
         }
     }
     if item.is_some() && of.is_open(asked) {

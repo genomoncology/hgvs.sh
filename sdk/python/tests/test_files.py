@@ -955,3 +955,16 @@ def test_joined_change_and_separate_number_in_the_checked_rows(tmp_path: Path) -
             assert conflict.note.startswith("ClinVar lists rs6025 for NM_000130.5:c.1601G>A, not for this change.")
             assert joined.own == ["KRASG12D", "", "COVID19A"]
             assert joined.note == "Write the gene and change separately."
+
+
+def test_plan_names_star_column_and_keeps_pairs_local(tmp_path: Path) -> None:
+    path = tmp_path / "stars.tsv"
+    path.write_text("Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n")
+    with hgvs.open_table(path, lookup=False) as table:
+        plan = table.plan()
+        assert [(c.use, c.heading) for c in plan.tables[0].columns] == [
+            ("gene", "Gene"),
+            ("star", "Allele"),
+        ]
+        assert plan.to_send.star_names == 1
+        assert plan.to_send.names == ["CYP2C9*3"]

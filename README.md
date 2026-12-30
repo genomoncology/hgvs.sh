@@ -20,7 +20,7 @@ Check `url` in `hgvs config show` and any address you set in your program. The d
 
 - **List** · `hgvs annotate -f FILE` and pipes send each nonblank line. Check for one variant per line and nothing else, no patient names or numbers.
 - **VCF** · Only positions, bases and the genome build go for lookup. Inspect them offline with `hgvs vcf FILE --no-lookup --tsv --columns chrom,pos,ref,alt`.
-- **Table** · Only genes, transcripts, places and changes go for lookup. Check the names with `hgvs table FILE --dry-run`.
+- **Table** · Only genes, transcripts, places, changes, star names and rs numbers go for lookup. Check the names with `hgvs table FILE --dry-run`.
 
 ## The command
 
@@ -42,7 +42,7 @@ NM_004333.6:c.1799T>A	inherited	Conflicting classifications of pathogenicity	15 
 NM_004333.6:c.1799T>A	tumor	Tier I - Strong, and Oncogenic		Tier I for diagnosis (14), a poorer outlook (1), response to a drug (2). Also Tier II - Potential, for diagnosis (5).	ClinVar, May 2026	hgvs annotate 'NM_004333.6:c.1799T>A' --fields clinvar,clinvar.records.conditions,clinvar.records.submissions
 NM_004333.6:c.1799T>A	gene	BRAF: 1,557 variants in ClinVar		129 pathogenic or likely pathogenic, 69 conflicting, 652 of uncertain significance, 668 likely benign or benign.	ClinVar, May 2026	hgvs gene 'BRAF'
 NM_004333.6:c.1799T>A	names	10 of 13 other transcripts number it differently	V600E alone doesn't say which DNA change: c.1799_1800delinsAA gives it too	rs113488022. On GRCh38 and GRCh37.	UTA 2021 + NCBI November 2026 + MANE 1.5, December 28, 2026	hgvs annotate 'NM_004333.6:c.1799T>A' --transcripts all --fields names
-NM_004333.6:c.1799T>A	not_held	Drug statements from CIViC and CPIC	Lab measurements	Predictions	The gene's diseases	Papers	Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026.
+NM_004333.6:c.1799T>A	not_held	A direct list of rs numbers from dbSNP	Drug statements from the Clinical Pharmacogenetics Implementation Consortium	Lab measurements	Papers	Transcripts on mitochondrial DNA. Ours are UTA 2021 + NCBI November 2026 + MANE 1.5's of December 28, 2026.
 ClinVar May 2026
 NM_004333.6:c.1799T>A	BRAF	NM_004333.6:c.1799T>A	NP_004324.2:p.(Val600Glu)	exon 15/18	[canonical, mane_select]	ENST00000646891.2
 NM_004333.6:c.1799T>A	ClinVar 13961	[germline: "Conflicting classifications of pathogenicity" ("criteria provided, conflicting classifications"), somatic_clinical_impact: "Tier I - Strong", for diagnosis (14), a poorer outlook (1), response to a drug (2); also Tier II - Potential, for diagnosis (5) ("criteria provided, multiple submitters"), oncogenicity: "Oncogenic" ("criteria provided, single submitter")]	15 of 21 submissions: somatic, not inherited

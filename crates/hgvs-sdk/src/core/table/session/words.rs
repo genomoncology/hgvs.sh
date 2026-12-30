@@ -41,6 +41,17 @@ impl Column<'_> {
 }
 
 impl Sent {
+    /// What the command says about star names before sending them.
+    #[doc(hidden)]
+    pub fn star_names_sent(&self) -> Option<String> {
+        if self.star_names == 0 {
+            return None;
+        }
+        let verb = one_or(self.star_names, "goes", "go");
+        let what = counted(self.star_names, "star name");
+        Some(format!("{what} {verb} to the service."))
+    }
+
     /// What the command says about the numbers before sending them.
     #[doc(hidden)]
     pub fn numbers_sent(&self) -> Option<String> {
@@ -48,7 +59,7 @@ impl Sent {
             return None;
         }
         let verb = one_or(self.numbers, "goes", "go");
-        let beside = if self.texts > self.changes + self.places {
+        let beside = if self.texts > self.changes + self.places + self.star_names {
             ""
         } else {
             one_or(self.numbers, " with its change", " with their changes")
@@ -76,6 +87,7 @@ impl Sent {
             (self.genes, "gene"),
             (self.transcripts, "transcript"),
             (self.changes, "change"),
+            (self.star_names, "star name"),
             (self.numbers, "rs number"),
         ];
         let kinds = kinds.into_iter().filter(|(count, _)| *count > 0);

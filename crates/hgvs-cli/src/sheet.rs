@@ -178,6 +178,9 @@ impl Table {
         let plan = table.plan()?;
         say_columns(&plan, quiet, self.dry_run);
         book_notes(&plan, quiet);
+        if let Some(text) = plan.to_send.star_names_sent() {
+            say(quiet, &text);
+        }
         if let Some(text) = plan.to_send.numbers_sent() {
             say(quiet, &text);
         }
@@ -310,7 +313,7 @@ fn book_notes(plan: &Plan<'_>, quiet: bool) {
         say(
             false,
             &format!(
-                "Sheet '{name}' also holds DNA changes, in {count} {cells}. Take it with --sheet {quote}{name}{quote}."
+                "Sheet '{name}' also holds variants, in {count} {cells}. Take it with --sheet {quote}{name}{quote}."
             ),
         );
     }
