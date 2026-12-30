@@ -38,6 +38,8 @@ pub(super) enum Fact {
     Heading = 1 << 11,
     /// One rs number occupying the whole cell.
     Rs = 1 << 12,
+    /// A complete name only in a column headed for changes.
+    Whole = 1 << 13,
 }
 
 /// All that a cell holds.
@@ -60,6 +62,10 @@ impl Facts {
                 .iter()
                 .any(|one| one.address.is_none() && one.change.starts_with(signs))
         };
+        facts.set(
+            Fact::Whole,
+            found.is_empty() && super::cut::whole_name(cell),
+        );
         facts.set(Fact::Rs, lone_number(cell).is_some());
         facts.set(Fact::Change, !found.is_empty());
         facts.set(

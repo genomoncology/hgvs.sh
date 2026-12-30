@@ -1884,3 +1884,19 @@ fn a_narrow_output_keeps_the_reason_when_the_filter_needs_more_fields() {
         json!({"status":"not_covered","reason":NOT_HELD})
     );
 }
+
+#[test]
+fn the_frequency_note_counts_only_mitochondrial_alleles_among_those_left_out() {
+    let vcf = HARDLY_READ.replace("chr1\t942934", "chrM\t3243");
+    let args = ["vcf", "-", "--filter", "gnomad_af < 0.01"];
+    let notes = String::from_utf8(pipe(service, &vcf, &args).0.stderr).unwrap();
+    assert!(notes.contains("how common 3 of the alleles"), "{notes}");
+    assert!(notes.contains("1 is mitochondrial (1 row)"), "{notes}");
+    assert!(in_a_page::agrees(&service, &vcf, &args[2..]));
+    let two = vcf.replacen("0/1:99", "1/2:99", 1).replace(
+        "chrM\t3243\tROW_ELSEWHERE\tG\tT",
+        "MT\t3243\tROW_ELSEWHERE\tG\tT,A",
+    );
+    let notes = String::from_utf8(pipe(service, &two, &args).0.stderr).unwrap();
+    assert!(notes.contains("2 are mitochondrial (1 row)"), "{notes}");
+}

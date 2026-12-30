@@ -871,6 +871,7 @@ impl Run {
             let mut near_misses = Vec::new();
             let mut other_record = None;
             let mut steps = Vec::new();
+            let mut counted = false;
             for (index, screened) in screened.iter_mut().enumerate() {
                 let (Some(allele), reply) = (kept(place.alleles.start + index), reply(index))
                 else {
@@ -885,7 +886,8 @@ impl Run {
                 if let Some(reply) = reply {
                     selection.sought.see(reply);
                     if let Some(reason) = selection.filter.unsaid(&&allele, reply) {
-                        self.summary.unsaid(reason, answer);
+                        self.summary
+                            .unsaid_on(reason, answer, allele.row().chrom, &mut counted);
                     }
                     if answer != Answer::Yes {
                         let near = selection.filter.near_miss_allele(&&allele, reply);

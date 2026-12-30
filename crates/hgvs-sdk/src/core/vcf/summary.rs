@@ -200,6 +200,10 @@ struct InGnomad {
 #[derive(Clone, Debug, Serialize)]
 struct CannotSay {
     alleles: usize,
+    #[serde(skip)]
+    mitochondrial: usize,
+    #[serde(skip)]
+    mitochondrial_rows: usize,
     /// A filter that finds them.
     filter: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -351,6 +355,8 @@ impl Summary {
                     .then(InGnomad::default),
                 gnomad_cannot_say: filter.finds_unsaid().map(|(line, finds_others)| CannotSay {
                     alleles: 0,
+                    mitochondrial: 0,
+                    mitochondrial_rows: 0,
                     filter: line.to_owned(),
                     filter_finds_others: finds_others,
                     reasons: BTreeMap::new(),
@@ -708,6 +714,28 @@ impl Summary {
         self.filtered.as_ref()?.clinvar_elsewhere.as_ref()
     }
 
+    /// Both readers visit all the alleles of a row together. Count that row only once.
+    pub(super) fn unsaid_on(
+        &mut self,
+        reason: &str,
+        answer: Answer,
+        chrom: &str,
+        counted: &mut bool,
+    ) {
+        self.unsaid(reason, answer);
+        if answer != Answer::Yes
+            && super::columns::chromosome(chrom) == "MT"
+            && let Some(counts) = self
+                .filtered
+                .as_mut()
+                .and_then(|of| of.gnomad_cannot_say.as_mut())
+        {
+            counts.mitochondrial += 1;
+            counts.mitochondrial_rows += usize::from(!*counted);
+            *counted = true;
+        }
+    }
+
     /// Count an allele that meets the rest of the filter, but for this reason gnomAD can't tell how
     /// common it is. `answer` is what the filter says about it.
     pub fn unsaid(&mut self, reason: &str, answer: Answer) {
@@ -899,8 +927,19 @@ impl CannotSay {
         } else {
             ""
         };
+        let mt = self.mitochondrial;
+        let rows = self.mitochondrial_rows;
+        let apart = if mt == 0 {
+            String::new()
+        } else {
+            format!(
+                " {mt} {} mitochondrial ({rows} {}).",
+                plural(mt, "is", "are"),
+                plural(rows, "row", "rows")
+            )
+        };
         Some(format!(
-            "gnomAD can't say how common {alleles} of the alleles looked up {}{so}. {} finds {them}{others}. {}.",
+            "gnomAD can't say how common {alleles} of the alleles looked up {}{so}.{apart} {} finds {them}{others}. {}.",
             plural(alleles, "is", "are"),
             self.filter,
             self.why()

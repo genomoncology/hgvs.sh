@@ -241,9 +241,10 @@ impl Selection {
         summary: &mut Summary,
     ) {
         let alleles = row.with_sample(self.filter.sample());
+        let mut counted = false;
         for ((allele, answer), reply) in alleles.zip(answers).zip(replies) {
             if let Some(reason) = reply.and_then(|reply| self.filter.unsaid(&allele, reply)) {
-                summary.unsaid(reason, *answer);
+                summary.unsaid_on(reason, *answer, row.chrom, &mut counted);
             }
         }
     }

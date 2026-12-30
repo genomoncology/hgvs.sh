@@ -925,3 +925,33 @@ def test_plan_names_address_and_number(tmp_path: Path) -> None:
             ("dna", "DNA"), ("rs", "rs_id"), ("place", "Chr"), ("place", "Pos"), ("place", "Ref"), ("place", "Alt")
         ]
         assert plan.to_send.names == ["NM_004333.6:c.1799T>A", "1-169549811-C-G rs6025"]
+
+
+def test_joined_change_and_separate_number_in_the_checked_rows(tmp_path: Path) -> None:
+    path = tmp_path / "changes.tsv"
+    path.write_text("Variant\trs_id\tSample\nKRAS c.34G>A\trs6025\tPlate7B\nKRASG12D\t\tCOVID19A\n")
+    names = ["KRAS c.34G>A rs6025", "KRASG12D"]
+
+    def answer(call):
+        if call.path != "/search":
+            return table_server()(call)
+        assert call.json_body["variants"] == names
+        batch = next(item["response"] for item in SERVICE["tables"] if item["path"] == "/search")
+        row, = batch["results"]
+        read = dict(row["read_as"], rsid_agrees=False,
+                    numbers_beside=[{"number": "rs6025", "listed_for": ["NM_000130.5:c.1601G>A"]}])
+        refusal = {"code": "unsupported_syntax", "message": "Write the gene and change separately."}
+        return ScriptedReply(200, dict(batch, results=[
+            dict(row, input=names[0], read_as=read),
+            {"input": names[1], "status": "error", "error": refusal},
+        ]))
+
+    with LoopbackServer(handler=answer) as server:
+        with hgvs.open_table(path, client=hgvs.Client(url=server.url)) as table:
+            assert table.plan().to_send.names == names
+            table.annotate()
+            conflict, joined = table.rows()
+            assert conflict.status == "check"
+            assert conflict.note.startswith("ClinVar lists rs6025 for NM_000130.5:c.1601G>A, not for this change.")
+            assert joined.own == ["KRASG12D", "", "COVID19A"]
+            assert joined.note == "Write the gene and change separately."

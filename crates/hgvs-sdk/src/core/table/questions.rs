@@ -65,6 +65,8 @@ pub struct Asked {
     pub(super) on_genome: Option<OnGenome>,
     /// The places in the genome that other columns give for it.
     pub(super) beside: Vec<Given>,
+    /// Number from a separate cell sent alongside a name.
+    pub(super) separate_number: Option<String>,
     pub(super) evidence: Option<Box<super::alleles::Evidence>>,
     /// The changes that other columns name beside it.
     pub(super) own: Vec<Own>,
@@ -90,6 +92,13 @@ impl Asked {
     /// Why nothing can be asked, if that is so.
     pub fn refusal(&self) -> Option<&str> {
         self.refused.as_ref().map(|note| note.text.as_str())
+    }
+
+    fn include_number(&mut self, mut name: String, number: &str, separate: bool) {
+        name.push(' ');
+        name.push_str(number);
+        self.name = Some(name);
+        self.separate_number = separate.then(|| number.to_owned());
     }
 
     fn doubt(&mut self, reason: Reason, text: impl Into<String>) {
@@ -217,23 +226,28 @@ fn share<T>(items: &[T], at: usize, of: usize) -> Option<&T> {
 /// Send the rs number of a row with its change. With several of either nobody can tell from here whose
 /// a number is, so none is sent, and the row is to check. A number can make a protein change sure, so
 /// with it goes only one whose cell was read to the end. `unread` is what was left there.
-pub(super) fn add_numbers(numbers: &[String], unread: Option<&str>, asked: &mut [Asked]) {
+fn add_numbers(
+    numbers: &[String],
+    separate: Option<&str>,
+    unread: Option<&str>,
+    asked: &mut [Asked],
+) {
     let (Some((last, first)), count) = (numbers.split_last(), asked.len()) else {
         return;
     };
     for one in asked {
-        let Some(name) = &mut one.name else { continue };
+        let Some(name) = &one.name else { continue };
         let is_address = super::address(name).is_some();
         let why = if count > 1 || name.contains('/') && !is_address {
             ", because the row has more than one change".to_owned()
         } else if !first.is_empty() {
             ", because the row has more than one number".to_owned()
-        } else if is_address {
+        } else if is_address && separate.is_none() {
             ", because it can't go with an address".to_owned()
         } else if let Some(text) = unread.filter(|_| one.only_protein) {
             format!(", because '{}' in the cell wasn't read", shown(text))
         } else {
-            *name += &format!(" {last}");
+            one.include_number(name.clone(), last, separate.is_some());
             continue;
         };
         let text = match first {
@@ -401,26 +415,42 @@ impl<'a> Reader<'a> {
         }
     }
 
+    pub(super) fn with_numbers(
+        &self,
+        row: usize,
+        mut numbers: Vec<String>,
+        unread: Option<&str>,
+        asked: &mut [Asked],
+    ) {
+        let separate = cut::lone_number(self.cell(row, self.columns.rs));
+        if let Some(number) = &separate
+            && !numbers.contains(number)
+        {
+            numbers.push(number.clone());
+        }
+        add_numbers(&numbers, separate.as_deref(), unread, asked);
+        if separate.is_some() && self.is_raised(row, [self.columns.rs, None]) {
+            for one in asked {
+                one.doubt(Reason::RaisedText, RAISED);
+            }
+        }
+    }
+
     /// The number is the entire question. The rest of the row still has to agree.
     pub(super) fn number(&self, row: usize, names: Names<'_>, number: String) -> Asked {
-        let genes = columns::gene_of(names.gene);
-        let mut asked = Asked {
-            name: Some(number),
-            gene: self.on.gene.clone(),
-            named: self.whose.named(row, names),
-            class: self.cell(row, self.columns.class).to_owned(),
-            ..Asked::default()
-        };
+        let mut asked = self.standalone(row, names, "the rs number");
         let mut evidence = self.columns.alleles.read(self.sheet, row);
         if let Some(bases) = evidence.as_mut()
-            && let Some(name) = bases.question(asked.name.as_deref().unwrap_or_default())
+            && let Some(name) = bases.question()
         {
-            asked.name = Some(name);
+            asked.include_number(name, &number, true);
             asked.on_genome = Some(OnGenome {
                 has_bases: true,
                 is_said: self.is_build_said,
             });
             bases.sent = true;
+        } else {
+            asked.name = Some(number);
         }
         if evidence.as_ref().is_none_or(|bases| !bases.has_pair()) {
             asked.doubt(
@@ -429,6 +459,17 @@ impl<'a> Reader<'a> {
             );
         }
         asked.evidence = evidence;
+        asked
+    }
+
+    fn standalone(&self, row: usize, names: Names<'_>, what: &str) -> Asked {
+        let genes = columns::gene_of(names.gene);
+        let mut asked = Asked {
+            gene: self.on.gene.clone(),
+            named: self.whose.named(row, names),
+            class: self.cell(row, self.columns.class).to_owned(),
+            ..Asked::default()
+        };
         if !is_nothing(names.gene) {
             match genes {
                 Ok(genes) if genes.len() == 1 => asked.gene = genes.into_iter().next(),
@@ -442,10 +483,52 @@ impl<'a> Reader<'a> {
         if !is_nothing(names.transcript) || self.on.transcript.is_some() {
             asked.doubt(
                 Reason::NotCompared,
-                "The transcript wasn't compared with the rs number.",
+                format!("The transcript wasn't compared with {what}."),
             );
         }
         asked
+    }
+
+    fn whole_cell(&self, row: usize, names: Names<'_>, dna: &str, protein: &str) -> Option<Asked> {
+        let column = match (is_nothing(dna), is_nothing(protein)) {
+            (true, true) => self.columns.rs,
+            (false, true) => self.columns.dna,
+            (true, false) => self.columns.protein,
+            (false, false) => None,
+        }?;
+        let cell = self.sheet.cell(row, column);
+        if let Some(number) = cut::lone_number(cell) {
+            let mut asked = self.number(row, names, number);
+            if self.columns.rs == Some(column) && self.sheet.is_raised(row, column) {
+                asked.doubt(Reason::RaisedText, RAISED);
+            }
+            return Some(asked);
+        }
+        if !self.sheet.has(row, column, Fact::Whole)
+            || !columns::allows_whole(self.sheet.cell(self.columns.header, column))
+        {
+            return None;
+        }
+        let mut asked = self.standalone(row, names, "this name");
+        asked.name = Some(cell.trim().to_owned());
+        // A region name already ends in its own number.
+        if let Some(number) = cell
+            .split_whitespace()
+            .next_back()
+            .and_then(cut::lone_number)
+        {
+            if let Some(other) = cut::lone_number(self.cell(row, self.columns.rs))
+                && number != other
+            {
+                return Some(Asked::refused(
+                    Reason::NotCompared,
+                    "The row has more than one number. Give one rs number for the change.",
+                ));
+            }
+        } else {
+            self.with_numbers(row, Vec::new(), None, std::slice::from_mut(&mut asked));
+        }
+        Some(asked)
     }
 
     fn read(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
@@ -457,17 +540,7 @@ impl<'a> Reader<'a> {
         if is_heading(self.columns.dna, dna) || is_heading(self.columns.protein, protein) {
             return Vec::new();
         }
-        let (alone, column) = match (is_nothing(dna), is_nothing(protein)) {
-            (true, true) => (self.cell(row, self.columns.rs), self.columns.rs),
-            (false, true) => (dna, None),
-            (true, false) => (protein, None),
-            (false, false) => ("", None),
-        };
-        if let Some(number) = cut::lone_number(alone) {
-            let mut asked = self.number(row, names, number);
-            if column.is_some_and(|at| self.sheet.is_raised(row, at)) {
-                asked.doubt(Reason::RaisedText, RAISED);
-            }
+        if let Some(asked) = self.whole_cell(row, names, dna, protein) {
             return vec![asked];
         }
         // The changes are read as if no rs number stood beside them, so that it can hide none of them.
@@ -506,7 +579,7 @@ impl<'a> Reader<'a> {
                     one.doubt(Reason::UnreadWord, unread);
                 }
             }
-            add_numbers(&numbers, None, &mut asked);
+            self.with_numbers(row, numbers, None, &mut asked);
             return asked;
         }
         let only = if is_nothing(dna) {
@@ -517,7 +590,7 @@ impl<'a> Reader<'a> {
         if !only.found.is_empty() {
             let found: Vec<_> = only.found.into_iter().map(Found::only).collect();
             let mut asked = self.asked(row, names, &found, 0);
-            add_numbers(&numbers, only.unread.as_deref(), &mut asked);
+            self.with_numbers(row, numbers, only.unread.as_deref(), &mut asked);
             return asked;
         }
         if is_nothing(dna) && numbers.is_empty() {

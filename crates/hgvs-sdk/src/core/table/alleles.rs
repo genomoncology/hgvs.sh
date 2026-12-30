@@ -73,7 +73,7 @@ impl Evidence {
         Some(chr.strip_prefix("CHR").unwrap_or(chr))
     }
 
-    pub(super) fn question(&self, number: &str) -> Option<String> {
+    pub(super) fn question(&self) -> Option<String> {
         if self.ambiguous {
             return None;
         }
@@ -85,10 +85,10 @@ impl Evidence {
         let name = format!("{chr}-{pos}-{reference}-{alternate}");
         // Don't let a cell supply an extra field or a build label.
         address(&name).filter(|a| a.build.is_none())?;
-        Some(format!("{name} {number}"))
+        Some(name)
     }
 
-    pub(super) fn doubt(&self, name: &str, agreement: Option<bool>) -> Option<&'static str> {
+    pub(super) fn doubt(&self, name: &str) -> Option<&'static str> {
         if self.ambiguous {
             return Some("The allele columns or their genome builds aren't clear.");
         }
@@ -119,9 +119,6 @@ impl Evidence {
         let fits = |a, b| agrees(&self.pair[0], a) && agrees(&self.pair[1], b);
         if !fits(reference, alternate) && !fits(alternate, reference) {
             return Some("The effect and other alleles don't match the answer on this strand.");
-        }
-        if self.sent && agreement.is_none() {
-            return Some("The service didn't say whether the rs number matches this change.");
         }
         None
     }

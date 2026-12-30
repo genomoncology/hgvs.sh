@@ -1060,3 +1060,41 @@ pub(super) fn is_date(cell: &str) -> bool {
         _ => false,
     }
 }
+
+/// A whole name from a change column. Only the service decides where a gene ends.
+/// A word like Plate7B fits too, so the actual heading must allow it.
+pub(super) fn whole_name(cell: &str) -> bool {
+    let word = cell.trim();
+    if !(4..=48).contains(&word.len()) || !word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return false;
+    }
+    if let Some((gene, number)) = word
+        .split_once(" gene region ")
+        .or_else(|| word.split_once(" region "))
+    {
+        return is_gene(gene) && lone_number(number).is_some();
+    }
+    if let Some((gene, allele)) = word.split_once('*')
+        && !allele.is_empty()
+    {
+        let suffix = allele.trim_start_matches(|c: char| c.is_ascii_digit());
+        return suffix.len() < allele.len()
+            && (suffix.is_empty()
+                || suffix.len() == 1 && suffix.starts_with(|c: char| c.is_ascii_uppercase()))
+            && is_gene(gene);
+    }
+    if !word
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'*'))
+    {
+        return false;
+    }
+    let stem = word.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '*');
+    let head = stem.trim_end_matches(|c: char| c.is_ascii_digit());
+    let tail = word.get(stem.len()..).unwrap_or_default();
+    head.len() >= 3
+        && head.len() < stem.len()
+        && head.ends_with(|c: char| c.is_ascii_alphabetic())
+        && matches!(tail.len(), 1 | 3)
+        && grammar::protein(word).is_none()
+}

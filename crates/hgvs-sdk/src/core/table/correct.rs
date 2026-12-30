@@ -6,7 +6,7 @@
 use super::{
     cut::{Found, lone_number, read_changes, read_only_proteins, read_proteins, take_numbers},
     genes::is_gene,
-    questions::{Asked, On, Questions, Row, add_numbers, no_change, pair},
+    questions::{Asked, On, Questions, Row, no_change, pair},
     sheet::Sheet,
     whose::{Names, known_genes},
 };
@@ -111,7 +111,7 @@ impl Questions {
             read.found
         };
         let with_numbers = |mut asked: Vec<Asked>| {
-            add_numbers(&numbers, read.unread.as_deref(), &mut asked);
+            reader.with_numbers(row, numbers, read.unread.as_deref(), &mut asked);
             asked
         };
         if !has_own {

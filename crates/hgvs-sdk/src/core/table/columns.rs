@@ -84,7 +84,7 @@ pub(super) struct Columns {
     pub(super) dna: Option<usize>,
     pub(super) protein: Option<usize>,
     pub(super) class: Option<usize>,
-    /// A separate rsID column is read only on rows with no change.
+    /// The first populated rsID column beside the change.
     pub(super) rs: Option<usize>,
     pub(super) alleles: super::alleles::Alleles,
     /// Whether the column of the protein changes may write them without `p.`: its heading says that
@@ -568,7 +568,10 @@ impl Finder<'_> {
     fn protein(&self, taken: Columns) -> Option<usize> {
         let is_protein = |column: usize| {
             let bare = says_protein(self.heading(column));
-            self.mostly_has(column, protein_change(bare))
+            self.mostly(column, |row| {
+                self.sheet.has(row, column, protein_change(bare))
+                    || taken.dna.is_none() && bare && self.sheet.has(row, column, Fact::Whole)
+            })
         };
         let columns: Vec<_> = self
             .free(taken)
@@ -887,12 +890,21 @@ pub(super) fn starts(sheet: &Sheet) -> Vec<usize> {
         !has_number && changes > 0 && about + changes >= 2
     };
     let (mut starts, mut has_variant) = (vec![0], false);
+    let mut header = 0;
     for row in 0..sheet.len() {
-        if has_variant && is_heading(row) {
-            starts.push(row);
-            has_variant = false;
+        if is_heading(row) {
+            header = row;
+            if has_variant {
+                starts.push(row);
+                has_variant = false;
+            }
         }
-        has_variant = has_variant || holds_change(sheet, row);
+        has_variant = has_variant
+            || holds_change(sheet, row)
+            || sheet
+                .facts(row)
+                .enumerate()
+                .any(|(at, facts)| facts.has(Fact::Whole) && allows_whole(sheet.cell(header, at)));
     }
     starts
 }
@@ -988,6 +1000,13 @@ fn says_rs(heading: &str) -> bool {
     )
 }
 
+pub(super) fn allows_whole(heading: &str) -> bool {
+    !about_people(heading)
+        && (says_dna(heading)
+            || says_protein(heading)
+            || heading.trim().eq_ignore_ascii_case("change"))
+}
+
 fn allows_rs(heading: &str) -> bool {
     says_address(heading)
         || says_protein(heading)
@@ -1005,6 +1024,15 @@ fn count_dna(sheet: &Sheet, explicit: bool, protein: bool) -> (Vec<usize>, bool)
     let mut changes = count(sheet, |_| Fact::Change);
     // Don't let a separate identifier column displace a change.
     if changes.iter().all(|&n| n == 0) && (explicit || !protein) {
+        let mut whole = count(sheet, |_| Fact::Whole);
+        for (at, n) in whole.iter_mut().enumerate() {
+            if *n > 0 && !heads(sheet, at, allows_whole) {
+                *n = 0;
+            }
+        }
+        if whole.iter().any(|&n| n > 0) {
+            return (whole, false);
+        }
         let mut numbers = count(sheet, |_| Fact::Rs);
         for (at, n) in numbers.iter_mut().enumerate() {
             if *n > 0 && !explicit && !heads(sheet, at, allows_rs) {
@@ -1082,7 +1110,9 @@ impl Guess {
             let is = |head: &String| wanted.is_some_and(|wanted| heading_matches(wanted)(head));
             for (row, cells) in sheet.cells().enumerate() {
                 if let Some(at) = column
-                    && (sheet.has(row, at, fact) || sheet.has(row, at, Fact::Rs))
+                    && (sheet.has(row, at, fact)
+                        || sheet.has(row, at, Fact::Rs)
+                        || sheet.has(row, at, Fact::Whole) && heads(sheet, at, allows_whole))
                 {
                     return find_header(sheet, row, at, true)
                         .ok_or_else(|| NO_HEADINGS.to_owned().into());
@@ -1097,7 +1127,10 @@ impl Guess {
         let bare = heads(sheet, column, says_protein);
         let holds = |row: &usize| {
             let has = |fact| sheet.has(*row, column, fact);
-            has(Fact::Change) || has(Fact::Rs) || self.dna.is_none() && has(protein_change(bare))
+            has(Fact::Change)
+                || has(Fact::Rs)
+                || has(Fact::Whole) && heads(sheet, column, allows_whole)
+                || self.dna.is_none() && has(protein_change(bare))
         };
         let first = (0..sheet.len()).find(holds);
         let header = first.and_then(|first| find_header(sheet, first, column, false));

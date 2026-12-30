@@ -626,6 +626,37 @@ fn lists_for_another(name: &str, result: &SearchResult) -> bool {
     listed.any(|one| one.is_another_change() && is_same_name(&one.name, name))
 }
 
+/// Only an explicit empty list for this number means ClinVar doesn't list it.
+fn listed_for<'a>(
+    more: &'a serde_json::Map<String, serde_json::Value>,
+    number: &str,
+) -> Option<&'a [serde_json::Value]> {
+    let [one] = more.get("numbers_beside")?.as_array()?.as_slice() else {
+        return None;
+    };
+    let list = one.get("listed_for")?.as_array()?;
+    (one.get("number")?.as_str()? == number
+        && list
+            .iter()
+            .all(|item| item.as_str().is_some_and(|text| !text.is_empty())))
+    .then_some(list)
+}
+
+/// A protein name with a number can select one ClinVar record instead of a list of changes.
+fn selected_record(read: &ReadAs, number: &str, clinvar: Option<&ClinVar>) -> bool {
+    let Some(ClinVar::Records { records, .. }) = clinvar else {
+        return false;
+    };
+    let id = read
+        .more
+        .get("variant_id")
+        .and_then(serde_json::Value::as_u64);
+    read.more.get("number").and_then(serde_json::Value::as_str) == Some(number)
+        && records
+            .iter()
+            .any(|record| Some(record.variant_id.get()) == id)
+}
+
 fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Builds) -> Line {
     let names = names_for(result, asked);
     let clinvar = result.clinvar.as_deref();
@@ -642,7 +673,27 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         ..Line::default()
     };
     let gnomad = write_frequency(answers, result.frequency_key(), &mut line);
-    let asides = result.notes_in_check(&names, gnomad, answers.has_names());
+    let mut asides = result.notes_in_check(&names, gnomad, answers.has_names());
+    if let (Some(number), Some(read)) = (&asked.separate_number, &result.read_as) {
+        let listed = listed_for(&read.more, number);
+        let selected = asked.only_protein && selected_record(read, number, clinvar);
+        if read.rsid_agrees != Some(true) && listed.is_some_and(<[_]>::is_empty) {
+            // If ClinVar has no number for the change itself, the service may
+            // list this number among the parts it couldn't compare.
+            let alone = read.not_compared.as_deref() == Some(std::slice::from_ref(number));
+            asides.retain(|note| {
+                note.field != "read_as.numbers_beside"
+                    && !(alone && note.field == "read_as.not_compared")
+            });
+        } else if read.rsid_agrees.is_none() && !selected
+            || read.more.contains_key("numbers_beside") && listed.is_none()
+        {
+            line.check(
+                Reason::NotCompared,
+                "The service didn't say whether the rs number matches this change.",
+            );
+        }
+    }
     let asides = contradictions_first(asides, &mut line);
     let Some(read) = &result.read_as else {
         line.check(
@@ -659,7 +710,7 @@ fn variant(asked: &Asked, result: &SearchResult, answers: &View<'_>, builds: Bui
         return Line::refused(Reason::DefaultTranscript, reason);
     }
     if let Some(bases) = &asked.evidence
-        && let Some(reason) = bases.doubt(&line.hgvs_g, read.rsid_agrees)
+        && let Some(reason) = bases.doubt(&line.hgvs_g)
     {
         line.check(Reason::NotCompared, reason);
     }
@@ -698,6 +749,7 @@ fn alternatives(meanings: &[Candidates<'_>]) -> Option<String> {
 /// Say what is so for each meaning, and return what is so for each of their changes. `is_list` is
 /// whether the row says itself which names it lists.
 fn say_meanings<'a>(
+    asked: &Asked,
     meanings: &[Candidates<'a>],
     is_list: bool,
     release: Option<&str>,
@@ -706,6 +758,11 @@ fn say_meanings<'a>(
     // What is so for one meaning comes first, because every row of a table of proteins is to check, and
     // all of them go on with the same sentence.
     let (mut about, of_changes) = Candidates::notes_in_check(meanings, release);
+    if let (Some(number), [one]) = (&asked.separate_number, meanings)
+        && listed_for(one.more, number).is_some_and(<[_]>::is_empty)
+    {
+        about.retain(|note| note.field != "numbers_beside");
+    }
     if is_list {
         // The sentence on a list names each of its changes.
         about.retain(|one| one.field != "means");
@@ -766,7 +823,7 @@ fn protein(asked: &Asked, result: &SearchResult) -> Line {
         ..Line::default()
     };
     let release = result.releases.get("clinvar").map(String::as_str);
-    let of_changes = say_meanings(&meanings, alternatives.is_some(), release, &mut line);
+    let of_changes = say_meanings(asked, &meanings, alternatives.is_some(), release, &mut line);
     let listed = listed.join(", ");
     // The service has such a note where it can't list every change that gives the protein change.
     let is_partial = meanings
