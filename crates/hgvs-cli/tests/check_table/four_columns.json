@@ -1,0 +1,2703 @@
+{
+ "info": {
+  "hgvs_version": "21.1.5",
+  "version": "0.1.0",
+  "assemblies": [
+   {
+    "name": "GRCh38",
+    "sequences": "2021-01-29",
+    "transcript_sources": {
+     "alignments": "uta_20210129b",
+     "genes": "ncbi_20210129",
+     "mane": "1.5"
+    },
+    "sources": [
+     "names",
+     "clinvar",
+     "gnomad",
+     "clingen",
+     "clingen_genes",
+     "gencc",
+     "gnomad_constraint",
+     "gnomad_mt",
+     "uniprot",
+     "alphamissense",
+     "civic"
+    ],
+    "clingen_requires_grch37": 0,
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "names.gene_today",
+     "names.from_splice_site",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions",
+     "clinvar.records.somatic_only",
+     "clinvar.listed_by_name",
+     "gnomad.status",
+     "gnomad.reason",
+     "gnomad.counted_on",
+     "gnomad.allele_count",
+     "gnomad.allele_number",
+     "gnomad.frequency",
+     "gnomad.homozygotes",
+     "gnomad.hemizygotes",
+     "gnomad.highest",
+     "gnomad.groups",
+     "gnomad.warnings",
+     "clingen.decisions",
+     "clingen.decisions.earlier",
+     "clingen.decisions.classification",
+     "clingen.decisions.disease",
+     "clingen.decisions.disease_id",
+     "clingen.decisions.inheritance",
+     "clingen.decisions.panel",
+     "clingen.decisions.approved",
+     "clingen.decisions.published",
+     "clingen.decisions.rules_met",
+     "clingen.decisions.rules_not_met",
+     "clingen.decisions.summary",
+     "clingen.decisions.guideline",
+     "clingen.decisions.url",
+     "clingen_genes.gene",
+     "clingen_genes.status",
+     "clingen_genes.hgnc_id",
+     "clingen_genes.diseases",
+     "clingen_genes.diseases.disease",
+     "clingen_genes.diseases.mondo_id",
+     "clingen_genes.diseases.classification",
+     "clingen_genes.diseases.inheritance",
+     "clingen_genes.diseases.panel",
+     "clingen_genes.diseases.date",
+     "clingen_genes.diseases.sop",
+     "clingen_genes.diseases.report",
+     "clingen_genes.dosage",
+     "clingen_genes.dosage.haploinsufficiency",
+     "clingen_genes.dosage.triplosensitivity",
+     "clingen_genes.dosage.date",
+     "clingen_genes.dosage.report",
+     "gencc.gene",
+     "gencc.status",
+     "gencc.hgnc_id",
+     "gencc.diseases",
+     "gencc.diseases.disease",
+     "gencc.diseases.mondo_id",
+     "gencc.diseases.groups",
+     "gencc.diseases.groups.classification",
+     "gencc.diseases.groups.count",
+     "gencc.diseases.statements",
+     "gencc.diseases.statements.submitter",
+     "gencc.diseases.statements.classification",
+     "gencc.diseases.statements.inheritance",
+     "gencc.diseases.statements.date",
+     "gencc.diseases.statements.report",
+     "gencc.diseases.statements.sgc_id",
+     "gencc.diseases.statements.run_date",
+     "gencc.diseases.clingen_copy",
+     "uniprot.protein",
+     "uniprot.position",
+     "uniprot.status",
+     "uniprot.accession",
+     "uniprot.reason",
+     "uniprot.reference_length",
+     "uniprot.uniprot_length",
+     "uniprot.features",
+     "uniprot.experiments",
+     "uniprot.uncertain",
+     "alphamissense.predictions",
+     "alphamissense.predictions.score",
+     "alphamissense.predictions.class",
+     "alphamissense.predictions.transcript",
+     "alphamissense.predictions.protein_change",
+     "alphamissense.predictions.uniprot",
+     "alphamissense.predictions.same_change",
+     "alphamissense.predictions.same_transcript",
+     "civic.counts",
+     "civic.profiles",
+     "civic.exact",
+     "civic.exact.id",
+     "civic.exact.url",
+     "civic.exact.profile",
+     "civic.exact.evidence_type",
+     "civic.exact.says",
+     "civic.exact.direction",
+     "civic.exact.significance",
+     "civic.exact.drugs",
+     "civic.exact.drugs_are",
+     "civic.exact.disease",
+     "civic.exact.level",
+     "civic.exact.level_means",
+     "civic.exact.stars",
+     "civic.exact.origin",
+     "civic.exact.flagged",
+     "civic.exact.paper",
+     "civic.exact.paper_url",
+     "civic.exact.text",
+     "civic.groups",
+     "civic.groups.id",
+     "civic.groups.url",
+     "civic.groups.profile",
+     "civic.groups.evidence_type",
+     "civic.groups.says",
+     "civic.groups.direction",
+     "civic.groups.significance",
+     "civic.groups.drugs",
+     "civic.groups.drugs_are",
+     "civic.groups.disease",
+     "civic.groups.level",
+     "civic.groups.level_means",
+     "civic.groups.stars",
+     "civic.groups.origin",
+     "civic.groups.flagged",
+     "civic.groups.paper",
+     "civic.groups.paper_url",
+     "civic.groups.text",
+     "civic.other_profiles",
+     "civic.undecided"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28",
+     "gnomad": "4.1 exomes",
+     "alphamissense": "2023-09-19",
+     "civic": "2026-12-01",
+     "clingen": "2026-05-04",
+     "clingen_genes": "2026-05-04",
+     "gencc": "2026-12-20",
+     "gnomad_constraint": "4.1.2",
+     "gnomad_mt": "3.1",
+     "uniprot": "2026_01"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   },
+   {
+    "name": "GRCh37",
+    "sequences": "2021-01-29",
+    "transcript_sources": {
+     "alignments": "uta_20210129b",
+     "genes": "ncbi_20210129",
+     "mane": "1.5"
+    },
+    "sources": [
+     "names",
+     "clinvar",
+     "clingen",
+     "clingen_genes",
+     "gencc",
+     "gnomad_constraint",
+     "gnomad_mt",
+     "uniprot",
+     "alphamissense",
+     "civic"
+    ],
+    "clingen_requires_grch37": 0,
+    "fields": [
+     "names.transcript",
+     "names.catalog",
+     "names.gene",
+     "names.strand",
+     "names.canonical",
+     "names.label",
+     "names.mane_ensembl",
+     "names.hgvs_c",
+     "names.protein",
+     "names.protein.prediction",
+     "names.protein.hgvs_p",
+     "names.consequence",
+     "names.so_terms",
+     "names.location",
+     "names.location.region",
+     "names.location.number",
+     "names.location.total",
+     "names.gene_today",
+     "names.from_splice_site",
+     "clinvar.records",
+     "clinvar.records.variant_id",
+     "clinvar.records.classifications",
+     "clinvar.records.classifications.kind",
+     "clinvar.records.classifications.text",
+     "clinvar.records.classifications.review_status",
+     "clinvar.records.conditions",
+     "clinvar.records.submissions",
+     "clinvar.records.somatic_only",
+     "clinvar.listed_by_name",
+     "clingen.decisions",
+     "clingen.decisions.earlier",
+     "clingen.decisions.classification",
+     "clingen.decisions.disease",
+     "clingen.decisions.disease_id",
+     "clingen.decisions.inheritance",
+     "clingen.decisions.panel",
+     "clingen.decisions.approved",
+     "clingen.decisions.published",
+     "clingen.decisions.rules_met",
+     "clingen.decisions.rules_not_met",
+     "clingen.decisions.summary",
+     "clingen.decisions.guideline",
+     "clingen.decisions.url",
+     "clingen_genes.gene",
+     "clingen_genes.status",
+     "clingen_genes.hgnc_id",
+     "clingen_genes.diseases",
+     "clingen_genes.diseases.disease",
+     "clingen_genes.diseases.mondo_id",
+     "clingen_genes.diseases.classification",
+     "clingen_genes.diseases.inheritance",
+     "clingen_genes.diseases.panel",
+     "clingen_genes.diseases.date",
+     "clingen_genes.diseases.sop",
+     "clingen_genes.diseases.report",
+     "clingen_genes.dosage",
+     "clingen_genes.dosage.haploinsufficiency",
+     "clingen_genes.dosage.triplosensitivity",
+     "clingen_genes.dosage.date",
+     "clingen_genes.dosage.report",
+     "gencc.gene",
+     "gencc.status",
+     "gencc.hgnc_id",
+     "gencc.diseases",
+     "gencc.diseases.disease",
+     "gencc.diseases.mondo_id",
+     "gencc.diseases.groups",
+     "gencc.diseases.groups.classification",
+     "gencc.diseases.groups.count",
+     "gencc.diseases.statements",
+     "gencc.diseases.statements.submitter",
+     "gencc.diseases.statements.classification",
+     "gencc.diseases.statements.inheritance",
+     "gencc.diseases.statements.date",
+     "gencc.diseases.statements.report",
+     "gencc.diseases.statements.sgc_id",
+     "gencc.diseases.statements.run_date",
+     "gencc.diseases.clingen_copy",
+     "uniprot.protein",
+     "uniprot.position",
+     "uniprot.status",
+     "uniprot.accession",
+     "uniprot.reason",
+     "uniprot.reference_length",
+     "uniprot.uniprot_length",
+     "uniprot.features",
+     "uniprot.experiments",
+     "uniprot.uncertain",
+     "alphamissense.predictions",
+     "alphamissense.predictions.score",
+     "alphamissense.predictions.class",
+     "alphamissense.predictions.transcript",
+     "alphamissense.predictions.protein_change",
+     "alphamissense.predictions.uniprot",
+     "alphamissense.predictions.same_change",
+     "alphamissense.predictions.same_transcript",
+     "civic.counts",
+     "civic.profiles",
+     "civic.exact",
+     "civic.exact.id",
+     "civic.exact.url",
+     "civic.exact.profile",
+     "civic.exact.evidence_type",
+     "civic.exact.says",
+     "civic.exact.direction",
+     "civic.exact.significance",
+     "civic.exact.drugs",
+     "civic.exact.drugs_are",
+     "civic.exact.disease",
+     "civic.exact.level",
+     "civic.exact.level_means",
+     "civic.exact.stars",
+     "civic.exact.origin",
+     "civic.exact.flagged",
+     "civic.exact.paper",
+     "civic.exact.paper_url",
+     "civic.exact.text",
+     "civic.groups",
+     "civic.groups.id",
+     "civic.groups.url",
+     "civic.groups.profile",
+     "civic.groups.evidence_type",
+     "civic.groups.says",
+     "civic.groups.direction",
+     "civic.groups.significance",
+     "civic.groups.drugs",
+     "civic.groups.drugs_are",
+     "civic.groups.disease",
+     "civic.groups.level",
+     "civic.groups.level_means",
+     "civic.groups.stars",
+     "civic.groups.origin",
+     "civic.groups.flagged",
+     "civic.groups.paper",
+     "civic.groups.paper_url",
+     "civic.groups.text",
+     "civic.other_profiles",
+     "civic.undecided"
+    ],
+    "releases": {
+     "clinvar": "2026_May",
+     "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28",
+     "alphamissense": "2023-09-19",
+     "civic": "2026-12-01",
+     "clingen": "2026-05-04",
+     "clingen_genes": "2026-05-04",
+     "gencc": "2026-12-20",
+     "gnomad_constraint": "4.1.2",
+     "gnomad_mt": "3.1",
+     "uniprot": "2026_01"
+    },
+    "catalogs": [
+     "refseq"
+    ],
+    "transcript_ranking": true
+   }
+  ],
+  "transports": [
+   "json"
+  ],
+  "gene_lists": {
+   "GRCh37": {
+    "listed": 4431727,
+    "not_listed": [
+     {
+      "reason": "conflicting_places",
+      "variants": 4
+     },
+     {
+      "reason": "invalid_input",
+      "variants": 6
+     },
+     {
+      "reason": "limit_exceeded",
+      "variants": 1137
+     },
+     {
+      "reason": "no_change",
+      "variants": 712
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 87982
+     },
+     {
+      "reason": "no_gene",
+      "variants": 560
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1557
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "reference_mismatch",
+      "variants": 3
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 17
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 57
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 7127
+     },
+     {
+      "reason": "no_gene",
+      "variants": 560
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 12
+     }
+    ]
+   },
+   "GRCh38": {
+    "listed": 4431255,
+    "not_listed": [
+     {
+      "reason": "conflicting_places",
+      "variants": 1
+     },
+     {
+      "reason": "invalid_input",
+      "variants": 2
+     },
+     {
+      "reason": "limit_exceeded",
+      "variants": 935
+     },
+     {
+      "reason": "no_change",
+      "variants": 1064
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 88298
+     },
+     {
+      "reason": "no_gene",
+      "variants": 580
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1557
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 727
+     },
+     {
+      "reason": "reference_mismatch",
+      "variants": 1
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 12
+     }
+    ],
+    "records": 4524432,
+    "without_gene": [
+     {
+      "reason": "limit_exceeded",
+      "variants": 45
+     },
+     {
+      "reason": "no_change",
+      "variants": 1
+     },
+     {
+      "reason": "no_exact_place",
+      "variants": 7154
+     },
+     {
+      "reason": "no_gene",
+      "variants": 580
+     },
+     {
+      "reason": "no_single_change",
+      "variants": 1537
+     },
+     {
+      "reason": "only_in_another_record",
+      "variants": 4
+     },
+     {
+      "reason": "unsupported_syntax",
+      "variants": 2
+     }
+    ]
+   }
+  },
+  "clinvar_combinations": true,
+  "rs_numbers": false,
+  "star_names": "Clinical Pharmacogenetics Implementation Consortium v1.62.0, December 9, 2026",
+  "limits": {
+   "max_batch_size": 500,
+   "max_body_bytes": 524288,
+   "max_exon_to_exon_dup_span": 75000,
+   "max_exon_to_exon_span": 300000,
+   "max_hgvs_len": 4096,
+   "max_indel_span": 50000,
+   "max_literal_insert_len": 1000,
+   "max_reply_bytes": 8000000,
+   "max_request_ms": 20000,
+   "max_slide": 100000,
+   "max_tool_reply_bytes": 40000,
+   "max_transcripts": 100
+  }
+ },
+ "search": {
+  "assembly": "GRCh38",
+  "releases": {
+   "clinvar": "2026_May",
+   "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "results": [
+   {
+    "input": "7-140753336-A-T",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140753336|A|T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chr7:g.140753336A>T",
+    "status": "ok",
+    "read_as": {
+     "name": "NC_000007.14:g.140753336A>T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "7-140753336-A-T rs113488022",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140753336|A|T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "rsid_agrees": true
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.V600E",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140753336|A|T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "protein_agrees": true
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.Val600Glu",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140753336|A|T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "protein_agrees": true
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.V600K",
+    "status": "error",
+    "error": {
+     "code": "invalid_input",
+     "details": {},
+     "message": "On NM_004333.6, this change gives p.(Val600Glu), not p.V600K. Look up the one you mean: `7|140753336|A|T` or `BRAF:p.V600K`."
+    }
+   },
+   {
+    "input": "7-140753336-T-A",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "T",
+      "matching_assembly": "GRCh37",
+      "matching_name": "NC_000007.13:g.140753336T>A",
+      "meaning": "NC_000007.13:g.140753336T>A",
+      "near": {
+       "address": "/gene/BRAF/variants/13#v2664272",
+       "label": "See BRAF near c.1799"
+      },
+      "observed_ref": "A"
+     },
+     "message": "You wrote T. The reference here is A. Is this position from GRCh37? There, position 140753336 has the base you wrote, perhaps by chance. That is NC_000007.13:g.140753336T>A. If you mean GRCh37, send `NC_000007.13:g.140753336T>A` with assembly GRCh37."
+    }
+   },
+   {
+    "input": "7-140453136-A-T",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "matching_assembly": "GRCh37",
+      "matching_name": "NC_000007.13:g.140453136A>T",
+      "meaning": "BRAF V600E, c.1799T>A",
+      "near": {
+       "address": "/gene/MKRN1/variants/1#v3396455",
+       "label": "See MKRN1 near c.*1381"
+      },
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T. Is this position from GRCh37? There, position 140453136 has the base you wrote, perhaps by chance. That is BRAF V600E, c.1799T>A. If you mean GRCh37, send `NC_000007.13:g.140453136A>T` with assembly GRCh37."
+    }
+   },
+   {
+    "input": "9-5073770-G-T",
+    "status": "ok",
+    "read_as": {
+     "name": "9|5073770|G|T",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000009.12:g.5073770G>T",
+    "address": "/variant/GRCh38-9-5073770-G-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "JAK2",
+      "hgvs_c": "NM_004972.4:c.1849G>T",
+      "label": "mane_select",
+      "location": {
+       "number": 14,
+       "region": "exon",
+       "total": 25
+      },
+      "mane_ensembl": "ENST00000381652.4",
+      "protein": {
+       "hgvs_p": "NP_004963.1:p.(Val617Phe)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "+",
+      "transcript": "NM_004972.4"
+     }
+    ],
+    "names_available": 16,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 14662,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic/Likely pathogenic",
+         "review_status": "criteria provided, multiple submitters, no conflicts"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "MT-3243-A-G",
+    "status": "ok",
+    "read_as": {
+     "name": "MT|3243|A|G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chrM:3243:A:G",
+    "status": "ok",
+    "read_as": {
+     "name": "chrM|3243|A|G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "MT-3243-A-G rs199474657",
+    "status": "ok",
+    "read_as": {
+     "name": "MT|3243|A|G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "rsid_agrees": true
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chrM:3243:A:G rs199474657",
+    "status": "ok",
+    "read_as": {
+     "name": "chrM|3243|A|G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "rsid_agrees": true
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chrM:m.3243A>G",
+    "status": "ok",
+    "read_as": {
+     "name": "NC_012920.1:m.3243A>G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "MT:m.3243A>G",
+    "status": "ok",
+    "read_as": {
+     "name": "NC_012920.1:m.3243A>G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "13-32340300-GT-G",
+    "status": "ok",
+    "read_as": {
+     "name": "13|32340300|GT|G",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000013.11:g.32340301del",
+    "address": "/variant/GRCh38-13-32340300-GT-G",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "frameshift",
+      "gene": "BRCA2",
+      "hgvs_c": "NM_000059.4:c.5946del",
+      "label": "mane_select",
+      "location": {
+       "number": 11,
+       "region": "exon",
+       "total": 27
+      },
+      "mane_ensembl": "ENST00000380152.8",
+      "protein": {
+       "hgvs_p": "NP_000050.3:p.(Ser1982ArgfsTer22)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001589"
+      ],
+      "strand": "+",
+      "transcript": "NM_000059.4"
+     }
+    ],
+    "names_available": 8,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9325,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "BRAF p.V600E",
+    "status": "ok",
+    "answer": {
+     "address": "/variant/GRCh38-7-140753336-A-T",
+     "because": "the only change of a single base, and ClinVar has a record of it"
+    },
+    "gene": "BRAF",
+    "fits_canonical": true,
+    "changes": [
+     {
+      "bases_changed": 1,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "bases_changed": 2,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799_1800delinsAA",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
+      "address": "/variant/GRCh38-7-140753335-CA-TT",
+      "clinvar": {
+       "status": "no_match"
+      }
+     }
+    ]
+   },
+   {
+    "input": "BRAF p.Val600Glu",
+    "status": "ok",
+    "answer": {
+     "address": "/variant/GRCh38-7-140753336-A-T",
+     "because": "the only change of a single base, and ClinVar has a record of it"
+    },
+    "gene": "BRAF",
+    "fits_canonical": true,
+    "changes": [
+     {
+      "bases_changed": 1,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "bases_changed": 2,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799_1800delinsAA",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.14:g.140753335_140753336delinsTT",
+      "address": "/variant/GRCh38-7-140753335-CA-TT",
+      "clinvar": {
+       "status": "no_match"
+      }
+     }
+    ]
+   },
+   {
+    "input": "BRAF c.1799T>A",
+    "status": "ok",
+    "read_as": {
+     "name": "NM_004333.6:c.1799T>A",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": true,
+     "other_places": {
+      "count": 0
+     }
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "NM_004333.6:c.1799T>A",
+    "status": "ok",
+    "read_as": {
+     "name": "NM_004333.6:c.1799T>A",
+     "assembly": "GRCh38",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 17,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "rs113488022",
+    "status": "ok",
+    "number": "rs113488022",
+    "variants": [
+     {
+      "variant_id": 13961,
+      "gene": "BRAF",
+      "hgvs_g": "NC_000007.14:g.140753336A>T",
+      "address": "/variant/GRCh38-7-140753336-A-T",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "clinvar_name": "NM_001354609.2:c.1799T>A",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "variant_id": 40389,
+      "gene": "BRAF",
+      "hgvs_g": "NC_000007.14:g.140753336A>C",
+      "address": "/variant/GRCh38-7-140753336-A-C",
+      "hgvs_c": "NM_004333.6:c.1799T>G",
+      "hgvs_p": "NP_004324.2:p.(Val600Gly)",
+      "clinvar_name": "NM_004333.6(BRAF):c.1799T>G",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 40389,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Pathogenic",
+           "review_status": "reviewed by expert panel"
+          }
+         ],
+         "submission_count": 6
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "on_grch37": {
+  "assembly": "GRCh37",
+  "releases": {
+   "clinvar": "2026_May",
+   "names": "UTA 2021 + NCBI September 2024 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "results": [
+   {
+    "input": "7-140753336-A-T",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "matching_assembly": "GRCh38",
+      "matching_name": "NC_000007.14:g.140753336A>T",
+      "meaning": "BRAF V600E, c.1799T>A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T. Is this position from GRCh38? There, position 140753336 has the base you wrote, perhaps by chance. That is BRAF V600E, c.1799T>A. If you mean GRCh38, send `NC_000007.14:g.140753336A>T` with assembly GRCh38."
+    }
+   },
+   {
+    "input": "chr7:g.140753336A>T",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "matching_assembly": "GRCh38",
+      "matching_name": "NC_000007.14:g.140753336A>T",
+      "meaning": "BRAF V600E, c.1799T>A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T. Is this position from GRCh38? There, position 140753336 has the base you wrote, perhaps by chance. That is BRAF V600E, c.1799T>A. If you mean GRCh38, send `NC_000007.14:g.140753336A>T` with assembly GRCh38."
+    }
+   },
+   {
+    "input": "7-140753336-A-T rs113488022",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T."
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.V600E",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T."
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.Val600Glu",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T."
+    }
+   },
+   {
+    "input": "7-140753336-A-T p.V600K",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "A",
+      "observed_ref": "T"
+     },
+     "message": "You wrote A. The reference here is T."
+    }
+   },
+   {
+    "input": "7-140753336-T-A",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140753336|T|A",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.13:g.140753336T>A",
+    "address": "/variant/GRCh37-7-140753336-T-A",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "status": "no_match"
+    }
+   },
+   {
+    "input": "7-140453136-A-T",
+    "status": "ok",
+    "read_as": {
+     "name": "7|140453136|A|T",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.13:g.140453136A>T",
+    "address": "/variant/GRCh37-7-140453136-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 18,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "9-5073770-G-T",
+    "status": "ok",
+    "read_as": {
+     "name": "9|5073770|G|T",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000009.11:g.5073770G>T",
+    "address": "/variant/GRCh37-9-5073770-G-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "JAK2",
+      "hgvs_c": "NM_004972.4:c.1849G>T",
+      "label": "mane_select",
+      "location": {
+       "number": 14,
+       "region": "exon",
+       "total": 25
+      },
+      "mane_ensembl": "ENST00000381652.4",
+      "protein": {
+       "hgvs_p": "NP_004963.1:p.(Val617Phe)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "+",
+      "transcript": "NM_004972.4"
+     }
+    ],
+    "names_available": 16,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 14662,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic/Likely pathogenic",
+         "review_status": "criteria provided, multiple submitters, no conflicts"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "MT-3243-A-G",
+    "status": "ok",
+    "read_as": {
+     "name": "MT|3243|A|G",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh37-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chrM:3243:A:G",
+    "status": "error",
+    "error": {
+     "code": "unsupported_syntax",
+     "details": {},
+     "message": "On GRCh37, chrM can mean an older sequence. Write MT for NC_012920.1."
+    }
+   },
+   {
+    "input": "MT-3243-A-G rs199474657",
+    "status": "ok",
+    "read_as": {
+     "name": "MT|3243|A|G",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false,
+     "rsid_agrees": true
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh37-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "chrM:3243:A:G rs199474657",
+    "status": "error",
+    "error": {
+     "code": "unsupported_syntax",
+     "details": {},
+     "message": "On GRCh37, chrM can mean an older sequence. Write MT for NC_012920.1."
+    }
+   },
+   {
+    "input": "chrM:m.3243A>G",
+    "status": "error",
+    "error": {
+     "code": "unsupported_syntax",
+     "details": {},
+     "message": "On GRCh37, chrM can mean an older sequence. Write MT for NC_012920.1."
+    }
+   },
+   {
+    "input": "MT:m.3243A>G",
+    "status": "ok",
+    "read_as": {
+     "name": "NC_012920.1:m.3243A>G",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh37-M-3243-A-G",
+    "names": [],
+    "names_available": 0,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 9589,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Pathogenic",
+         "review_status": "reviewed by expert panel"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "13-32340300-GT-G",
+    "status": "error",
+    "error": {
+     "code": "reference_mismatch",
+     "details": {
+      "expected_ref": "GT",
+      "here": {
+       "edit": "delAAinsG",
+       "matching_assembly": "GRCh37",
+       "matching_name": "NC_000013.10:g.32340300_32340301delAAinsG",
+       "meaning": "RXFP2 c.497+136_497+137delinsG",
+       "near": {
+        "address": "/gene/RXFP2/variants/1?assembly=GRCh37#v1252621",
+        "label": "See RXFP2 near c.497+136"
+       }
+      },
+      "matching_assembly": "GRCh38",
+      "matching_name": "NC_000013.11:g.32340300_32340301delGTinsG",
+      "meaning": "BRCA2 c.5946del, p.(Ser1982ArgfsTer22)",
+      "observed_ref": "AA"
+     },
+     "message": "You wrote GT. The reference here is AA. Is this position from GRCh38? There, positions 32340300 to 32340301 have the bases you wrote, perhaps by chance. That is BRCA2 c.5946del, p.(Ser1982ArgfsTer22). If you mean GRCh38, send `NC_000013.11:g.32340300_32340301delGTinsG` with assembly GRCh38. Did you mean `NC_000013.10:g.32340300_32340301delAAinsG` on GRCh37? That is RXFP2 c.497+136_497+137delinsG."
+    }
+   },
+   {
+    "input": "BRAF p.V600E",
+    "status": "ok",
+    "answer": {
+     "address": "/variant/GRCh37-7-140453136-A-T",
+     "because": "the only change of a single base, and ClinVar has a record of it"
+    },
+    "gene": "BRAF",
+    "fits_canonical": true,
+    "changes": [
+     {
+      "bases_changed": 1,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.13:g.140453136A>T",
+      "address": "/variant/GRCh37-7-140453136-A-T",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "bases_changed": 2,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799_1800delinsAA",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
+      "address": "/variant/GRCh37-7-140453135-CA-TT",
+      "clinvar": {
+       "status": "no_match"
+      }
+     }
+    ]
+   },
+   {
+    "input": "BRAF p.Val600Glu",
+    "status": "ok",
+    "answer": {
+     "address": "/variant/GRCh37-7-140453136-A-T",
+     "because": "the only change of a single base, and ClinVar has a record of it"
+    },
+    "gene": "BRAF",
+    "fits_canonical": true,
+    "changes": [
+     {
+      "bases_changed": 1,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.13:g.140453136A>T",
+      "address": "/variant/GRCh37-7-140453136-A-T",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "bases_changed": 2,
+      "transcript": "NM_004333.6",
+      "canonical": true,
+      "hgvs_c": "NM_004333.6:c.1799_1800delinsAA",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "hgvs_g": "NC_000007.13:g.140453135_140453136delinsTT",
+      "address": "/variant/GRCh37-7-140453135-CA-TT",
+      "clinvar": {
+       "status": "no_match"
+      }
+     }
+    ]
+   },
+   {
+    "input": "BRAF c.1799T>A",
+    "status": "ok",
+    "read_as": {
+     "name": "NM_004333.6:c.1799T>A",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": true,
+     "other_places": {
+      "count": 0
+     }
+    },
+    "hgvs_g": "NC_000007.13:g.140453136A>T",
+    "address": "/variant/GRCh37-7-140453136-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 18,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "NM_004333.6:c.1799T>A",
+    "status": "ok",
+    "read_as": {
+     "name": "NM_004333.6:c.1799T>A",
+     "assembly": "GRCh37",
+     "assembly_from": "request",
+     "chose_default_transcript": false
+    },
+    "hgvs_g": "NC_000007.13:g.140453136A>T",
+    "address": "/variant/GRCh37-7-140453136-A-T",
+    "names": [
+     {
+      "canonical": true,
+      "catalog": "refseq",
+      "consequence": "missense",
+      "gene": "BRAF",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "label": "mane_select",
+      "location": {
+       "number": 15,
+       "region": "exon",
+       "total": 18
+      },
+      "mane_ensembl": "ENST00000646891.2",
+      "protein": {
+       "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+       "prediction": "known"
+      },
+      "so_terms": [
+       "SO:0001583"
+      ],
+      "strand": "-",
+      "transcript": "NM_004333.6"
+     }
+    ],
+    "names_available": 18,
+    "clinvar": {
+     "records": [
+      {
+       "variant_id": 13961,
+       "classifications": [
+        {
+         "kind": "germline",
+         "text": "Conflicting classifications of pathogenicity",
+         "review_status": "criteria provided, conflicting classifications"
+        },
+        {
+         "kind": "somatic_clinical_impact",
+         "text": "Tier I - Strong",
+         "review_status": "criteria provided, multiple submitters",
+         "statements": [
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 14
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "prognostic",
+           "clinical_significance": "poor outcome",
+           "submissions": 1
+          },
+          {
+           "text": "Tier I - Strong",
+           "assertion_type": "therapeutic",
+           "clinical_significance": "sensitivity/response",
+           "submissions": 2
+          },
+          {
+           "text": "Tier II - Potential",
+           "assertion_type": "diagnostic",
+           "clinical_significance": "supports diagnosis",
+           "submissions": 5
+          }
+         ]
+        },
+        {
+         "kind": "oncogenicity",
+         "text": "Oncogenic",
+         "review_status": "criteria provided, single submitter"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "input": "rs113488022",
+    "status": "ok",
+    "number": "rs113488022",
+    "variants": [
+     {
+      "variant_id": 13961,
+      "gene": "BRAF",
+      "hgvs_g": "NC_000007.13:g.140453136A>T",
+      "address": "/variant/GRCh37-7-140453136-A-T",
+      "hgvs_c": "NM_004333.6:c.1799T>A",
+      "hgvs_p": "NP_004324.2:p.(Val600Glu)",
+      "clinvar_name": "NM_001354609.2:c.1799T>A",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 13961,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Conflicting classifications of pathogenicity",
+           "review_status": "criteria provided, conflicting classifications"
+          },
+          {
+           "kind": "somatic_clinical_impact",
+           "text": "Tier I - Strong",
+           "review_status": "criteria provided, multiple submitters",
+           "statements": [
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 14
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "prognostic",
+             "clinical_significance": "poor outcome",
+             "submissions": 1
+            },
+            {
+             "text": "Tier I - Strong",
+             "assertion_type": "therapeutic",
+             "clinical_significance": "sensitivity/response",
+             "submissions": 2
+            },
+            {
+             "text": "Tier II - Potential",
+             "assertion_type": "diagnostic",
+             "clinical_significance": "supports diagnosis",
+             "submissions": 5
+            }
+           ]
+          },
+          {
+           "kind": "oncogenicity",
+           "text": "Oncogenic",
+           "review_status": "criteria provided, single submitter"
+          }
+         ],
+         "submission_count": 45
+        }
+       ]
+      }
+     },
+     {
+      "variant_id": 40389,
+      "gene": "BRAF",
+      "hgvs_g": "NC_000007.13:g.140453136A>C",
+      "address": "/variant/GRCh37-7-140453136-A-C",
+      "hgvs_c": "NM_004333.6:c.1799T>G",
+      "hgvs_p": "NP_004324.2:p.(Val600Gly)",
+      "clinvar_name": "NM_004333.6(BRAF):c.1799T>G",
+      "clinvar": {
+       "records": [
+        {
+         "variant_id": 40389,
+         "classifications": [
+          {
+           "kind": "germline",
+           "text": "Pathogenic",
+           "review_status": "reviewed by expert panel"
+          }
+         ],
+         "submission_count": 6
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "annotate": {
+  "assembly": "GRCh38",
+  "releases": {
+   "gnomad": "4.1 exomes"
+  },
+  "results": [
+   {
+    "input": "NC_000007.14:g.140753336A>T",
+    "status": "ok",
+    "hgvs_g": "NC_000007.14:g.140753336A>T",
+    "address": "/variant/GRCh38-7-140753336-A-T",
+    "gnomad": {
+     "status": "seen",
+     "allele_count": 2,
+     "allele_number": 1460618,
+     "frequency": 1.36928e-06,
+     "homozygotes": 0,
+     "highest": {
+      "group": "sas",
+      "allele_count": 1,
+      "allele_number": 86244,
+      "frequency": 1.1595e-05,
+      "homozygotes": 0
+     },
+     "groups": [
+      {
+       "group": "afr",
+       "allele_count": 0,
+       "allele_number": 33426,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "amr",
+       "allele_count": 0,
+       "allele_number": 44684,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "asj",
+       "allele_count": 0,
+       "allele_number": 26098,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "eas",
+       "allele_count": 0,
+       "allele_number": 39610,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "fin",
+       "allele_count": 0,
+       "allele_number": 53382,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "mid",
+       "allele_count": 0,
+       "allele_number": 5746,
+       "frequency": 0.0,
+       "homozygotes": 0
+      },
+      {
+       "group": "nfe",
+       "allele_count": 1,
+       "allele_number": 1111098,
+       "frequency": 9.00011e-07,
+       "homozygotes": 0
+      },
+      {
+       "group": "sas",
+       "allele_count": 1,
+       "allele_number": 86244,
+       "frequency": 1.1595e-05,
+       "homozygotes": 0
+      },
+      {
+       "group": "remaining",
+       "allele_count": 0,
+       "allele_number": 60330,
+       "frequency": 0.0,
+       "homozygotes": 0
+      }
+     ],
+     "warnings": []
+    }
+   },
+   {
+    "input": "NC_000009.12:g.5073770G>T",
+    "status": "ok",
+    "hgvs_g": "NC_000009.12:g.5073770G>T",
+    "address": "/variant/GRCh38-9-5073770-G-T",
+    "gnomad": {
+     "status": "not_covered",
+     "reason": "This service holds no gnomAD counts for this chromosome"
+    }
+   },
+   {
+    "input": "NC_000013.11:g.32340301del",
+    "status": "ok",
+    "hgvs_g": "NC_000013.11:g.32340301del",
+    "address": "/variant/GRCh38-13-32340300-GT-G",
+    "gnomad": {
+     "status": "not_covered",
+     "reason": "This service holds no gnomAD counts for this chromosome"
+    }
+   },
+   {
+    "input": "NC_012920.1:m.3243A>G",
+    "status": "ok",
+    "hgvs_g": "NC_012920.1:m.3243A>G",
+    "address": "/variant/GRCh38-M-3243-A-G",
+    "gnomad": {
+     "status": "not_covered",
+     "reason": "gnomAD's exomes count chromosomes 1 to 22, X and Y. For mitochondrial DNA ask for `gnomad_mt`."
+    }
+   }
+  ]
+ }
+}

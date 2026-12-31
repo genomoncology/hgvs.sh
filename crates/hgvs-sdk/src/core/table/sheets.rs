@@ -4,7 +4,7 @@ use super::Sheet;
 
 /// What a sheet holds, so that one can be compared with another: whether it is on the right genome
 /// build, and then how many DNA changes, places, protein changes, star names and rs numbers it has.
-type Rank = (bool, usize, usize, usize, usize, usize);
+type Rank = (bool, usize, usize, usize, usize, usize, usize);
 
 /// A sheet by its tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,16 +102,21 @@ impl<G> Sheets<G> {
         let (changes, places, proteins) = sheet.changes();
         let stars = sheet.star_names();
         let rs = sheet.rs_numbers();
+        let addresses = match changes + places + proteins + stars + rs {
+            0 => super::columns::address_header(&sheet).map_or(0, |(_, count)| count),
+            _ => 0,
+        };
         if let Some(tab) = self.tabs.get_mut(at) {
             tab.changes = Some(match changes + places {
                 0 if proteins > 0 => proteins,
                 0 if stars > 0 => stars,
-                0 => rs,
+                0 if rs > 0 => rs,
+                0 => addresses,
                 count => count,
             });
         }
         let is_fit = changes > 0 || places > 0 && !sheet.is_on_other(&self.build);
-        let rank = (is_fit, changes, places, proteins, stars, rs);
+        let rank = (is_fit, changes, places, proteins, stars, rs, addresses);
         if self.best.as_ref().is_none_or(|(best, _)| rank > *best) {
             self.best = Some((rank, Chosen { at, sheet, kept }));
         }

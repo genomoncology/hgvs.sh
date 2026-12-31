@@ -3,8 +3,9 @@
 use super::{
     super::vcf::NOTE_COLUMN,
     Missing, Refusal, Use,
+    alleles::read_four,
     beside::{Beside, Number},
-    builds::{build_of, glued},
+    builds::{build_of, glued, without_build},
     cut::{changes, is_date, proteins, shown, symbols},
     facts::{Fact, Facts},
     hidden::plain,
@@ -87,6 +88,7 @@ pub(super) struct Columns {
     /// The first populated rsID column beside the change.
     pub(super) rs: Option<usize>,
     pub(super) alleles: super::alleles::Alleles,
+    pub(super) four: Option<[usize; 4]>,
     /// Whether the column of the protein changes may write them without `p.`: its heading says that
     /// it holds them, or a person does.
     pub(super) bare_protein: bool,
@@ -110,6 +112,7 @@ impl Columns {
     /// Whether something was taken from a column.
     pub(super) fn has(&self, column: usize) -> bool {
         self.each().iter().any(|(_, of)| *of == Some(column))
+            || self.four.is_some_and(|parts| parts.contains(&column))
     }
 
     /// These columns with what a person chose, for a table that can't be read that way. It still
@@ -146,6 +149,7 @@ impl Columns {
         let sent = self.each().into_iter();
         sent.filter_map(|(of, column)| column.filter(|_| of != Use::Class))
             .chain(self.rs)
+            .chain(self.four.into_iter().flatten())
             .chain(self.alleles.address_columns().into_iter().flatten())
     }
 
@@ -929,8 +933,11 @@ pub(super) fn elsewhere(
     columns: Option<Columns>,
 ) -> Option<(String, usize)> {
     let is_free = |at: usize| {
-        columns.is_none_or(|of| of.dna != Some(at) && of.protein != Some(at))
-            && !is_ours(sheet.cell(columns.map_or(0, |of| of.header), at))
+        columns.is_none_or(|of| {
+            of.dna != Some(at)
+                && of.protein != Some(at)
+                && of.four.is_none_or(|parts| !parts.contains(&at))
+        }) && !is_ours(sheet.cell(columns.map_or(0, |of| of.header), at))
     };
     let is_change = |facts: Facts| facts.has(Fact::Change) || facts.has(Fact::Protein);
     let cells = sheet.row(row).iter().zip(sheet.facts(row)).enumerate();
@@ -1364,7 +1371,7 @@ impl Guess {
     }
 
     /// The row of the headings, above the first change.
-    fn header(self, sheet: &Sheet, choice: &Choice) -> Result<usize, Refusal> {
+    fn header(self, sheet: &Sheet, choice: &Choice, allow_four: bool) -> Result<usize, Refusal> {
         // A chosen column may be the only evidence of a change. Resolve it again
         // on the actual heading row to check for missing or duplicate headings.
         for (of, fact) in [(Use::Dna, Fact::Change), (Use::Protein, Fact::BareProtein)] {
@@ -1397,6 +1404,9 @@ impl Guess {
             if let Some(refusal) = find_pair_refusal(sheet) {
                 return Err(refusal);
             }
+            if allow_four && let Some((row, _)) = address_header(sheet) {
+                return Ok(row);
+            }
             return Err(no_changes());
         };
         let bare = heads(sheet, column, says_protein);
@@ -1427,12 +1437,13 @@ pub(super) fn find(
         if !choice.has(Use::Dna) {
             check_side(sheet, &counts, short)?;
         }
+        let allow_four = short && !choice.has(Use::Dna) && !choice.has(Use::Protein);
         let header = match choice.header_row {
             Some(row) => {
                 let found = row.checked_sub(1).filter(|row| *row < sheet.len());
                 found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
             }
-            None => guess.header(sheet, choice)?,
+            None => guess.header(sheet, choice, allow_four)?,
         };
         if guess.only_bare
             && let Some(first) = guess.dna
@@ -1463,6 +1474,7 @@ pub(super) fn find(
             class: given(Use::Class)?,
             rs: None,
             alleles: Default::default(),
+            four: None,
             bare_protein: choice.has(Use::Protein),
             bare_address: choice.has(Use::Dna),
             other_gene: None,
@@ -1477,7 +1489,7 @@ pub(super) fn find(
             columns.dna = free.or_else(|| fullest(&counts, |_| true));
         }
         let full = columns.dna.or(columns.protein).or(guess.protein);
-        let has_change = |row: &usize| full.is_some_and(|at| !sheet.has(*row, at, Fact::Nothing));
+        let has_change = |row: &usize| full.is_none_or(|at| !sheet.has(*row, at, Fact::Nothing));
         let finder = Finder {
             sheet,
             header,
@@ -1491,21 +1503,66 @@ pub(super) fn find(
             let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
             finder.body = (header + 1..sheet.len()).filter(has_change).collect();
         }
-        let columns = finish_columns(columns, &finder, choice)?;
+        let columns = finish_columns(columns, &finder, choice, allow_four)?;
         Ok((columns, finder.beside(columns)))
     };
-    // Changes without their `g.` lead a column only where nothing else does, so that a table which was
-    // read before is read the same.
+    // Changes without their `g.` and four-column addresses lead only where nothing else does, so
+    // that a table which was read before is read the same.
     match run(sheet, false) {
         Err(refusal) if refusal.message == NO_CHANGES => run(&sheet.with_short(), true),
         columns => columns,
     }
 }
 
+fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<([usize; 4], usize), Refusal> {
+    let (mut slots, mut competing) = ([None; 4], None);
+    let empty = |column| (row + 1..sheet.len()).all(|at| super::is_nothing(sheet.cell(at, column)));
+    for column in (0..sheet.width()).filter(|column| !taken.has(*column)) {
+        let slot = match without_build(sheet.cell(row, column)).as_str() {
+            "chr" | "chrom" | "chromosome" => 0,
+            "pos" | "position" | "start" | "chrstart" | "chromstart" | "chrpos"
+            | "genomicposition" | "startposition" => 1,
+            "ref" | "reference" | "refallele" | "referenceallele" => 2,
+            "alt" | "alternate" | "altallele" | "alternateallele" | "alternativeallele" => 3,
+            _ => continue,
+        };
+        if let Some(target) = slots.get_mut(slot) {
+            let kept = target.filter(|&first| !empty(first));
+            let previous = kept.or_else(|| target.replace(column));
+            competing = competing.or(previous.map(|first| (first, column)));
+        }
+    }
+    let [Some(chrom), Some(pos), Some(before), Some(after)] = slots else {
+        return Err(no_changes());
+    };
+    let parts = [chrom, pos, before, after];
+    let valid = |&at: &usize| matches!(read_four(sheet, row, at, parts), Ok(Some(_)));
+    let count = (row + 1..sheet.len()).filter(valid).count();
+    match competing {
+        _ if count == 0 => Err(no_changes()),
+        Some((first, second)) => {
+            let [first, second] = [first, second].map(|column| shown(sheet.cell(row, column)));
+            Err(format!("Columns '{first}' and '{second}' compete for a genomic address.").into())
+        }
+        None => Ok((parts, count)),
+    }
+}
+
+pub(super) fn address_header(sheet: &Sheet) -> Option<(usize, usize)> {
+    let rows = (0..sheet.len()).filter(|&row| !sheet.cell(row, 0).trim_start().starts_with("##"));
+    rows.take(50)
+        .find_map(|row| match find_four(sheet, row, Columns::default()) {
+            Ok((_, count)) => Some((row, count)),
+            Err(refusal) if refusal.message != NO_CHANGES => Some((row, 0)),
+            Err(_) => None,
+        })
+}
+
 fn finish_columns(
     mut columns: Columns,
     finder: &Finder<'_>,
     choice: &Choice,
+    allow_four: bool,
 ) -> Result<Columns, Refusal> {
     columns.bare_address |= columns
         .dna
@@ -1514,12 +1571,15 @@ fn finish_columns(
     columns.transcript = columns.transcript.or_else(|| finder.transcript(columns));
     columns.protein = columns.protein.or_else(|| finder.protein(columns));
     columns.class = columns.class.or_else(|| finder.class(columns));
-    columns.other_gene = finder.other_gene(columns);
     let heading = columns.protein.map(|column| finder.heading(column));
     columns.bare_protein |= heading.is_some_and(says_protein);
     if columns.dna.is_none() && columns.protein.is_none() {
-        return Err(no_changes());
+        if !allow_four {
+            return Err(no_changes());
+        }
+        columns.four = Some(find_four(finder.sheet, finder.header, columns)?.0);
     }
+    columns.other_gene = finder.other_gene(columns);
     for at in [columns.dna, columns.protein].into_iter().flatten() {
         if is_pair_column(finder.sheet, finder.header, at) {
             return Err(pair_refusal(Some(finder.heading(at))));

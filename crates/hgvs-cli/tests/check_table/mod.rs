@@ -7,6 +7,7 @@ mod builds;
 mod columns;
 mod elsewhere;
 mod excel;
+mod four_columns;
 mod hidden;
 mod listed;
 mod notes;

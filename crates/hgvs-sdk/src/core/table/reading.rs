@@ -478,8 +478,8 @@ fn is_build_said(
 ) -> Result<bool, Refusal> {
     let (header, columns) = (section.columns.header, section.columns);
     let has = |r, f| columns.dna.is_some_and(|at| sheet.has(r, at, f));
-    let is_on_genome =
-        (header + 1..section.end).any(|r| has(r, Fact::Place) || has(r, Fact::ShortPlace));
+    let is_on_genome = columns.four.is_some()
+        || (header + 1..section.end).any(|r| has(r, Fact::Place) || has(r, Fact::ShortPlace));
     let mut is_own = false;
     // If a person chose the columns, they count for the tables below too.
     let below = columns::starts(sheet).into_iter();
@@ -491,7 +491,8 @@ fn is_build_said(
             true => from,
             false => columns::top(sheet, heading),
         };
-        for column in [columns.dna, columns.transcript].into_iter().flatten() {
+        let checked = [columns.dna, columns.transcript].into_iter().flatten();
+        for column in checked.chain(columns.four.into_iter().flatten()) {
             let named = columns::build_over(sheet, top..=heading, column);
             // Of a build that the service doesn't have, only the places are of no use.
             let named = named.filter(|over| is_on_genome || is_read(over.build));
@@ -615,12 +616,14 @@ fn without_headings(sheet: &Sheet, row: usize) -> Option<Asked> {
 /// Say that a change stands where no column was read.
 fn misplaced(sheet: &Sheet, row: usize, columns: Columns) -> Option<Asked> {
     let (change, at) = columns::elsewhere(sheet, row, Some(columns))?;
-    let read = columns.dna.or(columns.protein).unwrap_or_default();
+    let from = match columns.dna.or(columns.protein) {
+        Some(read) => format!("column {}", read + 1),
+        None => "the chromosome, position, Ref and Alt columns".to_owned(),
+    };
     let text = format!(
-        "'{}' stands in column {}, and the changes were read from column {}. Put such rows into a table of their own.",
+        "'{}' stands in column {}, and the changes were read from {from}. Put such rows into a table of their own.",
         shown(&change),
         at + 1,
-        read + 1
     );
     Some(Asked::refused(Reason::OtherColumn, text))
 }

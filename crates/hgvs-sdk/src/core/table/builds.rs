@@ -201,6 +201,17 @@ pub(super) fn build_of(text: &str) -> Option<&'static str> {
     })
 }
 
+/// Heading in lowercase with only letters and digits, and one known build name taken off the end.
+pub(super) fn without_build(heading: &str) -> String {
+    let only = heading.chars().filter(|sign| sign.is_alphanumeric());
+    let key: String = only.map(|sign| sign.to_ascii_lowercase()).collect();
+    let mut names = NAMES.iter().chain(&EXACT);
+    let cut = build_of(heading)
+        .or_else(|| glued(heading))
+        .and_then(|_| names.find_map(|(name, _)| key.strip_suffix(&name.to_ascii_lowercase())));
+    cut.map_or(key.clone(), str::to_owned)
+}
+
 /// Whether a name can be written in two words with this between them.
 fn is_joint(between: &str) -> bool {
     matches!(between, " " | "\u{a0}" | "-" | "_" | ": ")

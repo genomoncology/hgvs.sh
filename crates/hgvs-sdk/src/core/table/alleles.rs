@@ -1,6 +1,6 @@
 //! Bases beside an rs number. Only an ordered Ref and Alt can name the change.
 
-use super::{address, is_nothing, place::Place, sheet::Sheet};
+use super::{address, cut::shown, grammar, is_nothing, note, place::Place, sheet::Sheet};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Alleles {
@@ -143,4 +143,52 @@ impl Evidence {
         }
         None
     }
+}
+
+/// Read chromosome, position, Ref and Alt once, or say which cell doesn't fit.
+pub(super) fn read_four(
+    sheet: &Sheet,
+    header: usize,
+    row: usize,
+    columns: [usize; 4],
+) -> Result<Option<String>, note::Note> {
+    let cells = columns.map(|column| sheet.cell(row, column).trim());
+    let heads = columns.map(|column| sheet.cell(header, column).trim());
+    let [_, pos_cell, ref_cell, alt_cell] = cells;
+    let mut pairs = cells.iter().zip(heads);
+    if pairs.all(|(cell, head)| cell.eq_ignore_ascii_case(head))
+        || [pos_cell, ref_cell, alt_cell].into_iter().all(is_nothing)
+    {
+        return Ok(None);
+    }
+    if columns.iter().any(|&column| sheet.is_raised(row, column)) {
+        let text = "A cell of this row has raised or lowered text, such as a footnote mark, so nothing was sent. Remove the mark and try again.";
+        return Err(note::Note::doubt(note::Reason::RaisedText, text));
+    }
+    let [upper, _, reference, alternate] = cells.map(str::to_ascii_uppercase);
+    let chromosome = upper.strip_prefix("CHR").unwrap_or(&upper);
+    let is_digits = (1..=9).contains(&pos_cell.len())
+        && !pos_cell.starts_with('0')
+        && pos_cell.bytes().all(|byte| byte.is_ascii_digit());
+    let bases = |text: &str| !text.is_empty() && text.bytes().all(|byte| b"ACGT".contains(&byte));
+    let is_chrom = grammar::is_accession(&format!("chr{chromosome}"));
+    let checks = [
+        (is_chrom, "a known chromosome"),
+        (is_digits, "a position in plain digits from 1 up"),
+        (bases(&reference), "DNA bases (A, C, G and T)"),
+        (bases(&alternate), "DNA bases (A, C, G and T)"),
+    ];
+    let mut pairs = heads.into_iter().zip(cells).zip(checks);
+    if let Some(((heading, value), (_, expected))) = pairs.find(|(_, (ok, _))| !ok) {
+        let head = shown(heading);
+        let text = match value {
+            "" => format!("'{head}' is empty."),
+            _ => format!("'{}' in '{head}' isn't {expected}.", shown(value)),
+        };
+        return Err(note::Note::doubt(note::Reason::NoChange, text));
+    }
+    Ok(Some(match chromosome {
+        "M" => format!("chrM:{pos_cell}:{reference}:{alternate}"),
+        _ => format!("{chromosome}-{pos_cell}-{reference}-{alternate}"),
+    }))
 }

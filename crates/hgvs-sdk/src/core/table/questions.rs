@@ -2,6 +2,7 @@
 
 use super::{
     Missing, Refusal,
+    alleles::read_four,
     beside::{Given, LeftOut, Others, Own, Pair},
     columns::{self, Columns},
     cut::{
@@ -363,7 +364,22 @@ impl<'a> Reader<'a> {
     /// The changes of a row. A mark behind a name, such as a raised `a`, can't be told from a
     /// letter of it, so nothing that was read with one is sure.
     pub(super) fn row(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
-        let mut asked = self.read(row, names);
+        let mut asked = match self.columns.four {
+            None => self.read(row, names),
+            Some(parts) => match read_four(self.sheet, self.columns.header, row, parts) {
+                Ok(Some(change)) => {
+                    let one = Found {
+                        address: Some(super::Address { build: None }),
+                        change,
+                        has_bases: true,
+                        ..Found::default()
+                    };
+                    self.asked(row, names, &[one], 0)
+                }
+                Ok(None) => Vec::new(),
+                Err(note) => vec![Asked::refused(note.reason, note.text)],
+            },
+        };
         if names.of.is_raised || self.is_raised(row, [self.columns.dna, self.columns.protein]) {
             for one in &mut asked {
                 one.doubt(Reason::RaisedText, RAISED);
@@ -848,7 +864,7 @@ impl<'a> Reader<'a> {
         address: super::Address,
         protein: Option<String>,
     ) -> Asked {
-        if !self.columns.bare_address && address.build.is_none() {
+        if self.columns.four.is_none() && !self.columns.bare_address && address.build.is_none() {
             let heading = shown(self.cell(self.columns.header, self.columns.dna));
             asked.refused = Some(unreadable(format!(
                 "This could be an identifier in '{heading}'. Choose it with --dna-column to look it up."
@@ -857,7 +873,9 @@ impl<'a> Reader<'a> {
         }
         asked.name = Some(one.change.clone());
         asked.is_own = true;
-        asked.on_genome = Some(OnGenome {
+        let is_mt = self.columns.four.is_some()
+            && (one.change.starts_with("MT-") || one.change.starts_with("chrM:"));
+        asked.on_genome = (!is_mt).then_some(OnGenome {
             has_bases: true,
             is_said: self.is_build_said || address.build.is_some(),
         });
@@ -1254,6 +1272,9 @@ impl Questions {
     }
 
     pub(super) fn address_columns(&self, table: &Table) -> Option<[usize; 4]> {
+        if table.columns.four.is_some() {
+            return table.columns.four;
+        }
         table.columns.alleles.address_columns().filter(|_| {
             self.changes_in(table.from..table.end)
                 .any(|asked| asked.evidence.as_ref().is_some_and(|bases| bases.sent))
