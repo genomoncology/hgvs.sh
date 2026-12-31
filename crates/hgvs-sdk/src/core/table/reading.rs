@@ -477,12 +477,9 @@ fn is_build_said(
     build: Build<'_>,
 ) -> Result<bool, Refusal> {
     let (header, columns) = (section.columns.header, section.columns);
-    let is_place = |row: usize| {
-        columns
-            .dna
-            .is_some_and(|at| sheet.has(row, at, Fact::Place))
-    };
-    let is_on_genome = (header + 1..section.end).any(is_place);
+    let has = |r, f| columns.dna.is_some_and(|at| sheet.has(r, at, f));
+    let is_on_genome =
+        (header + 1..section.end).any(|r| has(r, Fact::Place) || has(r, Fact::ShortPlace));
     let mut is_own = false;
     // If a person chose the columns, they count for the tables below too.
     let below = columns::starts(sheet).into_iter();

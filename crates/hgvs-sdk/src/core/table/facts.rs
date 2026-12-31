@@ -3,8 +3,8 @@
 use super::{
     columns::{first_word, is_heading},
     cut::{
-        accessions, cell_star_allele, cell_star_name, changes, is_date, is_star_pair, is_symbol,
-        lone_number, proteins,
+        Found, accessions, cell_star_allele, cell_star_name, changes, is_date, is_star_pair,
+        is_symbol, lone_number, proteins,
     },
     genes::is_gene,
     hidden::{is_seen, readings},
@@ -49,6 +49,8 @@ pub(super) enum Fact {
     BareStar = 1 << 15,
     /// A genotype pair of star alleles such as `*1/*3` or `CYP2C9*1/*3`.
     StarPair = 1 << 16,
+    /// A change on a chromosome that was written without its `g.`.
+    ShortPlace = 1 << 17,
 }
 
 /// All that a cell holds.
@@ -60,12 +62,13 @@ pub(super) struct Facts {
 }
 
 impl Facts {
-    pub(super) fn of(cell: &str) -> Self {
-        let found = changes(cell);
-        let mut facts = Self {
-            changes: u8::try_from(found.len()).unwrap_or(u8::MAX),
-            ..Self::default()
-        };
+    pub(super) fn of(cell: &str, short: bool) -> Self {
+        let mut found = changes(cell);
+        let mut facts = Self::default();
+        let is_short = |one: &Found| one.rewritten && one.change.starts_with('g');
+        facts.set(Fact::ShortPlace, found.iter().any(is_short));
+        found.retain(|one| short || !one.rewritten);
+        facts.changes = u8::try_from(found.len()).unwrap_or(u8::MAX);
         let starts = |signs: &[char]| {
             found
                 .iter()

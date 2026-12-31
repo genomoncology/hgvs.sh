@@ -241,7 +241,7 @@ pub struct Address {
     pub(crate) build: Option<&'static str>,
 }
 
-const DASHES: [char; 8] = ['-', '‐', '‑', '‒', '–', '—', '―', '−'];
+pub(super) const DASHES: [char; 8] = ['-', '‐', '‑', '‒', '–', '—', '―', '−'];
 
 // RefSeq versions in chromosome order 1 through 22, X, Y.
 // NC_012920.1 is shared and cannot identify a build.

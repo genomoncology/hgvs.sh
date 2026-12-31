@@ -941,7 +941,8 @@ pub(super) fn elsewhere(
                 || columns.is_some_and(|of| says_address(sheet.cell(of.header, *at))))
     });
     cells.find_map(|(at, (cell, _))| {
-        let found = changes(cell).into_iter().next().map(|found| found.change);
+        let found = changes(cell).into_iter().find(|f| !f.rewritten);
+        let found = found.map(|f| f.change);
         let found = found.or_else(|| proteins(cell, false).into_iter().next());
         found.map(|change| (change, at))
     })
@@ -962,7 +963,7 @@ pub(super) fn no_changes() -> Refusal {
 }
 
 /// Refuse a table with a column for each variant and not a row.
-fn check_side(sheet: &Sheet, counts: &[usize]) -> Result<(), Refusal> {
+fn check_side(sheet: &Sheet, counts: &[usize], short: bool) -> Result<(), Refusal> {
     // A row can only be too wide with more changes than any column has, and two are never too many.
     let enough = counts.iter().copied().max().unwrap_or_default().max(2);
     let ours: Vec<_> = (0..sheet.width())
@@ -978,7 +979,8 @@ fn check_side(sheet: &Sheet, counts: &[usize]) -> Result<(), Refusal> {
             .iter()
             .zip(&ours)
             .filter(|(_, ours)| !**ours)
-            .flat_map(|(cell, _)| changes(cell));
+            .flat_map(|(cell, _)| changes(cell))
+            .filter(|found| short || !found.rewritten);
         let all = all.map(|found| found.change);
         all.collect::<BTreeSet<_>>().len()
     };
@@ -1348,7 +1350,7 @@ impl Guess {
             protein.is_some() || choice.has(Use::Protein),
         );
         let says = |cell: &str| {
-            (says_dna(cell) || is_star && says_star(cell)) && !Facts::of(cell).has(Fact::Dna)
+            (says_dna(cell) || is_star && says_star(cell)) && !Facts::of(cell, false).has(Fact::Dna)
         };
         let dna = fullest(&counts, |column| heads(sheet, column, says));
         (
@@ -1420,76 +1422,84 @@ pub(super) fn find(
     choice: &Choice,
     build: &str,
 ) -> Result<(Columns, Beside), Refusal> {
-    let (mut guess, mut counts) = Guess::new(sheet, choice);
-    if !choice.has(Use::Dna) {
-        check_side(sheet, &counts)?;
-    }
-    let header = match choice.header_row {
-        Some(row) => {
-            let found = row.checked_sub(1).filter(|row| *row < sheet.len());
-            found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
+    let run = |sheet: &Sheet, short: bool| -> Result<(Columns, Beside), Refusal> {
+        let (mut guess, mut counts) = Guess::new(sheet, choice);
+        if !choice.has(Use::Dna) {
+            check_side(sheet, &counts, short)?;
         }
-        None => guess.header(sheet, choice)?,
-    };
-    if guess.only_bare
-        && let Some(first) = guess.dna
-    {
-        for (at, count) in counts.iter_mut().enumerate() {
-            if *count > 0 && !says_address(sheet.cell(header, at)) {
-                *count = 0;
+        let header = match choice.header_row {
+            Some(row) => {
+                let found = row.checked_sub(1).filter(|row| *row < sheet.len());
+                found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
+            }
+            None => guess.header(sheet, choice)?,
+        };
+        if guess.only_bare
+            && let Some(first) = guess.dna
+        {
+            for (at, count) in counts.iter_mut().enumerate() {
+                if *count > 0 && !says_address(sheet.cell(header, at)) {
+                    *count = 0;
+                }
+            }
+            guess.dna = fullest(&counts, |_| true);
+            if guess.dna.is_none() {
+                let title = shown(sheet.cell(header, first));
+                return Err(Refusal {
+                    message: format!(
+                        "Column '{title}' could hold identifiers. Its heading doesn't say that these are variants."
+                    ),
+                    ..no_changes()
+                });
             }
         }
-        guess.dna = fullest(&counts, |_| true);
-        if guess.dna.is_none() {
-            let title = shown(sheet.cell(header, first));
-            return Err(Refusal {
-                message: format!(
-                    "Column '{title}' could hold identifiers. Its heading doesn't say that these are variants."
-                ),
-                ..no_changes()
-            });
+        let given = |of| choice.find(sheet, header, of);
+        let mut columns = Columns {
+            header,
+            gene: given(Use::Gene)?,
+            transcript: given(Use::Transcript)?,
+            dna: given(Use::Dna)?,
+            protein: given(Use::Protein)?,
+            class: given(Use::Class)?,
+            rs: None,
+            alleles: Default::default(),
+            bare_protein: choice.has(Use::Protein),
+            bare_address: choice.has(Use::Dna),
+            other_gene: None,
+        };
+        columns.check(sheet)?;
+        if columns.dna.is_none() {
+            // A column that a person chose for something else is no DNA change, whatever it holds.
+            for (_, count) in (counts.iter_mut().enumerate()).filter(|(at, _)| columns.has(*at)) {
+                *count = 0;
+            }
+            let free = guess.dna.filter(|at| !columns.has(*at));
+            columns.dna = free.or_else(|| fullest(&counts, |_| true));
         }
-    }
-    let given = |of| choice.find(sheet, header, of);
-    let mut columns = Columns {
-        header,
-        gene: given(Use::Gene)?,
-        transcript: given(Use::Transcript)?,
-        dna: given(Use::Dna)?,
-        protein: given(Use::Protein)?,
-        class: given(Use::Class)?,
-        rs: None,
-        alleles: Default::default(),
-        bare_protein: choice.has(Use::Protein),
-        bare_address: choice.has(Use::Dna),
-        other_gene: None,
-    };
-    columns.check(sheet)?;
-    if columns.dna.is_none() {
-        // A column that a person chose for something else is no DNA change, whatever it holds.
-        for (_, count) in (counts.iter_mut().enumerate()).filter(|(at, _)| columns.has(*at)) {
-            *count = 0;
+        let full = columns.dna.or(columns.protein).or(guess.protein);
+        let has_change = |row: &usize| full.is_some_and(|at| !sheet.has(*row, at, Fact::Nothing));
+        let finder = Finder {
+            sheet,
+            header,
+            build,
+            body: (header + 1..sheet.len()).filter(has_change).collect(),
+        };
+        let mut finder = finder;
+        if let (false, Some(guess)) = (choice.has(Use::Dna), columns.dna) {
+            let taken = finder.dna(guess, &counts);
+            columns.dna = Some(taken);
+            let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
+            finder.body = (header + 1..sheet.len()).filter(has_change).collect();
         }
-        let free = guess.dna.filter(|at| !columns.has(*at));
-        columns.dna = free.or_else(|| fullest(&counts, |_| true));
-    }
-    let full = columns.dna.or(columns.protein).or(guess.protein);
-    let has_change = |row: &usize| full.is_some_and(|at| !sheet.has(*row, at, Fact::Nothing));
-    let finder = Finder {
-        sheet,
-        header,
-        build,
-        body: (header + 1..sheet.len()).filter(has_change).collect(),
+        let columns = finish_columns(columns, &finder, choice)?;
+        Ok((columns, finder.beside(columns)))
     };
-    let mut finder = finder;
-    if let (false, Some(guess)) = (choice.has(Use::Dna), columns.dna) {
-        let taken = finder.dna(guess, &counts);
-        columns.dna = Some(taken);
-        let has_change = |row: &usize| !sheet.has(*row, taken, Fact::Nothing);
-        finder.body = (header + 1..sheet.len()).filter(has_change).collect();
+    // Changes without their `g.` lead a column only where nothing else does, so that a table which was
+    // read before is read the same.
+    match run(sheet, false) {
+        Err(refusal) if refusal.message == NO_CHANGES => run(&sheet.with_short(), true),
+        columns => columns,
     }
-    let columns = finish_columns(columns, &finder, choice)?;
-    Ok((columns, finder.beside(columns)))
 }
 
 fn finish_columns(

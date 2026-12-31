@@ -256,8 +256,8 @@ impl Sheet {
         let end = self.len().min(self.looked.saturating_add(rows));
         for line in self.rows.get_mut(self.looked..end).into_iter().flatten() {
             let facts = |cell: &String| {
-                let (facts, short) = (Facts::of(cell), cell.trim());
-                (short == cell || Facts::of(short) == facts).then_some(facts)
+                let (facts, short) = (Facts::of(cell, false), cell.trim());
+                (short == cell || Facts::of(short, false) == facts).then_some(facts)
             };
             line.facts = line.cells.iter().map(facts).collect();
         }
@@ -273,7 +273,7 @@ impl Sheet {
         let cells = cells.iter().enumerate();
         cells.map(|(at, cell)| {
             let known = known.get(at).copied().flatten();
-            known.unwrap_or_else(|| Facts::of(cell))
+            known.unwrap_or_else(|| Facts::of(cell, false))
         })
     }
 
@@ -281,8 +281,18 @@ impl Sheet {
     pub(super) fn has(&self, row: usize, column: usize, fact: Fact) -> bool {
         let known = self.rows.get(row).and_then(|line| line.facts.get(column));
         let facts = known.copied().flatten();
-        let facts = facts.unwrap_or_else(|| Facts::of(self.cell(row, column)));
+        let facts = facts.unwrap_or_else(|| Facts::of(self.cell(row, column), false));
         facts.has(fact)
+    }
+
+    /// The same sheet, where changes without their `g.` count like those with it.
+    pub(super) fn with_short(&self) -> Self {
+        let mut sheet = self.part(0..self.len());
+        for line in &mut sheet.rows {
+            let facts = line.cells.iter().map(|cell| Some(Facts::of(cell, true)));
+            line.facts = facts.collect();
+        }
+        sheet
     }
 
     pub(super) fn name(&self) -> &str {

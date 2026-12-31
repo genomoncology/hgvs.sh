@@ -1432,3 +1432,104 @@ fn a_star_name_table_opens_and_looks_up_in_the_viewer() {
         assert_eq!(searched(&calls), ["CYP2C9*3"]);
     }
 }
+
+/// A table of chromosome changes without `g.` and genomic stretches (plus one bare place that
+/// stays unread) opens in the viewer, counts places on a chromosome before sending, and shows each
+/// row's answer.
+#[test]
+fn chromosome_changes_without_g_and_stretches_open_in_the_viewer() {
+    let typed = "Gene\tVariant\n\
+        BRAF\tchr7:140753336A>T\n\
+        TP53\tchr17:7674220 C>T\n\
+        BRAF\tNC_000007.14:140753336A>T\n\
+        RHPN2\tchr19:33471512-33484890del\n\
+        RHPN2\tchr19:33,471,512-33,484,890 del\n\
+        RHPN2\tchr19:33471512\u{2013}33484890 deletion\n\
+        RHPN2\tNC_000019.10:g.33471512-33484890del\n\
+        \tchrM:3243A>G\n\
+        RHPN2\tchr19:33471512-33484890\n";
+    let stretch_service = |_: usize, call: &Call| -> Action {
+        if call.path.ends_with("/info") {
+            return answer(call);
+        }
+        let asked: Value = serde_json::from_str(&call.body).unwrap();
+        let is_search = call.path.ends_with("/search");
+        let assembly = asked["assembly"].as_str().unwrap_or("GRCh38");
+        let kind = match is_search {
+            true if assembly == "GRCh37" => "on_grch37",
+            true => "search",
+            false => "annotate",
+        };
+        let mut reply = RECORDED[kind].clone();
+        let known = reply["results"].as_array().unwrap().clone();
+        let rows: Vec<Value> = asked["variants"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|name| {
+                let key = name.as_str().unwrap();
+                if let Some(row) = known.iter().find(|row| row["input"] == *name) {
+                    return row.clone();
+                }
+                if !is_search {
+                    return json!({"input": key, "status": "ok", "hgvs_g": key, "gnomad": {"status": "not_seen"}});
+                }
+                if key == "chr17:g.7674220C>T" {
+                    return json!({
+                        "input": key, "status": "ok",
+                        "read_as": {"name": "NC_000017.11:g.7674220C>T", "assembly": assembly, "assembly_from": "request", "chose_default_transcript": false},
+                        "hgvs_g": "NC_000017.11:g.7674220C>T", "address": "/variant/GRCh38-17-7674220-C-T",
+                        "names": [{"canonical": true, "catalog": "refseq", "consequence": "missense", "gene": "TP53", "hgvs_c": "NM_000546.6:c.743G>A", "label": "mane_select", "so_terms": ["SO:0001583"], "strand": "-", "transcript": "NM_000546.6"}],
+                        "names_available": 1, "clinvar": {"status": "no_match"},
+                    });
+                }
+                if matches!(key, "chr19:g.33471512_33484890del" | "NC_000019.10:g.33471512_33484890del") {
+                    return json!({
+                        "input": key, "status": "ok",
+                        "read_as": {"name": "NC_000019.10:g.33471512_33484890del", "assembly": assembly, "assembly_from": "request", "chose_default_transcript": false},
+                        "hgvs_g": "NC_000019.10:g.33471512_33484890del",
+                        "address": "/variant/GRCh38-19-33471512-del",
+                        "names": [{"canonical": true, "catalog": "refseq", "consequence": "deletion", "gene": "RHPN2", "hgvs_c": "NM_033103.5:c.1_100del", "label": "mane_select", "so_terms": ["SO:0001572"], "strand": "-", "transcript": "NM_033103.5"}],
+                        "names_available": 1, "clinvar": {"status": "no_match"},
+                    });
+                }
+                panic!("unexpected variant in viewer test: {key}");
+            })
+            .collect();
+        reply["results"] = json!(rows);
+        Action::Reply {
+            status: 200,
+            body: reply.to_string(),
+        }
+    };
+    for (width, height) in SIZES {
+        let desk = Desk::new();
+        let path = desk.put("stretches.tsv", typed);
+        let calls = with(stretch_service, |url| {
+            let mut seen = desk.table(url, &path, width, height);
+            seen.assert_has(&["stretches.tsv", "9 rows", "DNA change", "Variant"]);
+            seen.press(KeyCode::Enter);
+            let prompt = said(&seen);
+            assert!(
+                prompt.contains("6 variants go to 127.0.0.1:")
+                    && prompt.contains("6 places on a chromosome, such as chr7:g.140753336A>T."),
+                "{prompt}"
+            );
+            seen.press(KeyCode::Char('y'));
+            seen.assert_has(&["8 OK   0 To check   1 Not read"]);
+        });
+        assert_eq!(
+            searched(&calls),
+            [
+                "chr7:g.140753336A>T",
+                "chr17:g.7674220C>T",
+                "chr19:g.33471512_33484890del",
+                "chrM:m.3243A>G",
+                "NC_000007.14:g.140753336A>T",
+                "NC_000019.10:g.33471512_33484890del",
+                "chr17:g.7674220C>T",
+                "chr7:g.140753336A>T",
+            ]
+        );
+    }
+}

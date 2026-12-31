@@ -16,6 +16,7 @@ mod places;
 mod private;
 mod refused;
 mod silent;
+mod stretches;
 
 use super::command;
 use hgvs_loopback::{Call, serve};

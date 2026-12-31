@@ -25,6 +25,8 @@ pub(super) struct Found {
     pub(super) has_bases: bool,
     /// Why the change can't be asked for.
     pub(super) problem: Option<String>,
+    /// Whether the cell had no `g.` and `short` put it in. Such a change doesn't choose a column.
+    pub(super) rewritten: bool,
 }
 
 impl Found {
@@ -751,6 +753,22 @@ fn reference_before(text: &str) -> Option<String> {
     Some(last)
 }
 
+/// The signs to read, and whether only `short::with_g` made a change of them. A cell with a change on
+/// a transcript stays as it is.
+fn signs_of(cell: &str) -> (Vec<char>, bool) {
+    let signs = visible(cell);
+    let with_g = super::short::with_g(cell);
+    let begins = |at: &usize| Text(&signs).begins(*at).is_some();
+    let labels: String = (0..signs.len())
+        .filter(begins)
+        .filter_map(|at| signs.get(at))
+        .collect();
+    if with_g == cell || labels.contains(['c', 'C', 'n']) {
+        return (signs, false);
+    }
+    (visible(&with_g), labels.is_empty())
+}
+
 /// The same, with what else the cell holds.
 pub(super) fn read_changes(cell: &str) -> Read<Found> {
     if let Some(address) = super::address(cell) {
@@ -764,7 +782,7 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
             unread: None,
         };
     }
-    let signs = visible(cell);
+    let (signs, rewritten) = signs_of(cell);
     let text = Text(&signs);
     let mut found: Vec<Found> = Vec::new();
     let mut read = known_accessions(&signs);
@@ -802,7 +820,6 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
             }
             let dna = grammar::dna(kind.chars().next().unwrap_or_default(), &part);
             found.push(Found {
-                address: None,
                 reference: reference.clone(),
                 before: before.clone(),
                 problem: problem(&kind, &part, hanging.as_deref(), dna.is_some()),
@@ -812,6 +829,7 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
                     .as_ref()
                     .filter(|(name, _)| only && has_number(name))
                     .map(|(name, _)| format!("p.{name}")),
+                ..Found::default()
             });
         }
         if hanging.is_none() {
@@ -826,6 +844,9 @@ pub(super) fn read_changes(cell: &str) -> Read<Found> {
         while text.at(at).is_some_and(|sign| MARKS.contains(&sign)) {
             at += 1;
         }
+    }
+    for one in &mut found {
+        one.rewritten = rewritten;
     }
     Read {
         unread: unread(&signs, &read),

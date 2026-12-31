@@ -197,7 +197,7 @@ pub(super) fn is_transcript(name: &str) -> bool {
 }
 
 /// Whether the name says where a `g.` or `m.` change is.
-fn is_chromosome(name: &str) -> bool {
+pub(super) fn is_chromosome(name: &str) -> bool {
     (name.starts_with("NC_") && name.contains('.') || name.starts_with("chr"))
         && grammar::is_accession(name)
 }
@@ -318,8 +318,8 @@ impl Learning {
         self.row += 1;
         self.gene.see(sheet, row);
         self.transcript.see(sheet, row);
-        let dna = columns.dna;
-        if let Some(column) = dna.filter(|column| sheet.has(row, *column, Fact::Change)) {
+        let has = |c| sheet.has(row, c, Fact::Change) || sheet.has(row, c, Fact::ShortPlace);
+        if let Some(column) = columns.dna.filter(|&c| has(c)) {
             let found = changes(sheet.cell(row, column)).into_iter();
             for word in found.filter_map(|found| found.before) {
                 self.habits.learn(&word);
