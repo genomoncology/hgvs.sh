@@ -164,3 +164,32 @@ fn at_place_in_the_rust_reply() {
         assert_eq!(place.more["extra"], true);
     }
 }
+
+/// Use the recorded changes at one place as if the service had chosen the transcript.
+#[test]
+fn other_bases_on_the_default_transcript_keep_the_two_frequencies_apart() {
+    let mut data: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../conformance/at-place.json")).unwrap();
+    for row in data["search"]["GRCh38"]["results"].as_array_mut().unwrap() {
+        let input = row["input"].as_str().unwrap();
+        if let Some(change) = input.strip_prefix("NM_001330214.1:") {
+            row["input"] = serde_json::json!(format!("STK16 {change}"));
+            row["read_as"]["chose_default_transcript"] = true.into();
+        }
+    }
+    let typed = b"Gene\tcDNA\nSTK16\tc.782_783delinsAT\nSTK16\tc.782T>A\n";
+    let service = |call: &hgvs_loopback::Call| super::super::notes::answer(&data, call);
+    let (out, calls) = ask(service, &["--assembly", "GRCh38", "-"], typed);
+    let call = calls.iter().find(|call| call.path == "/annotate").unwrap();
+    let asked: serde_json::Value = serde_json::from_str(&call.body).unwrap();
+    assert_eq!(
+        asked["variants"],
+        serde_json::json!([
+            "NM_001330214.1:c.782T>A",
+            "NM_001330214.1:c.782_783delinsAT"
+        ])
+    );
+    let found = rows(&out, '\t');
+    assert_eq!(found[0]["gnomad_frequency"], "not covered");
+    assert_eq!(found[1]["gnomad_frequency"], "0.0000116307");
+}

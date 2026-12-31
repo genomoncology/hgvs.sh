@@ -5,7 +5,7 @@
 
 use super::super::command;
 use super::super::elsewhere::{ask, asked_fields, leave_out};
-use super::files::{by_name, checked, serve_rows};
+use super::files::{by_name, checked_with, serve_rows};
 use hgvs_loopback::Call;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -122,6 +122,10 @@ fn two_build_star_service(call: &Call) -> (u16, String, Vec<(String, String)>) {
     (200, body.to_string(), Vec::new())
 }
 
+fn checked_star(typed: &str, find: fn(&str) -> Value) -> Vec<BTreeMap<String, String>> {
+    checked_with(&["--dna-column", "Allele"], "GRCh38", typed, true, find)
+}
+
 fn sent_with(args: &[&str], typed: &str) -> (Vec<String>, String) {
     let service = serve_rows(true, |part, name| {
         if part == "search" {
@@ -184,16 +188,15 @@ fn dry_run(args: &[&str], typed: &str) -> (Vec<String>, String) {
 #[test]
 fn a_cell_with_a_star_name_is_sent_and_keeps_the_service_sentence_whole() {
     for typed in [
-        "Variant\nCYP2C9*3\n",
         "Allele\nCYP2C9*3\n",
         "Allele\nCYP2C9 *3\n",
         "Allele\ncyp2c9*3\n",
         "Allele\ncyp2c9 *3\n",
         "Gene\tAllele\nCYP2C9\t*3\n",
     ] {
-        let (names, _) = sent_with(&[], typed);
+        let (names, _) = sent_with(&["--dna-column", "Allele"], typed);
         assert_eq!(names, ["CYP2C9*3"], "{typed:?}");
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows.len(), 1, "{typed:?}");
         assert_eq!(rows[0]["hgvs_status"], "check", "{typed:?}: {rows:?}");
         assert_eq!(rows[0]["hgvs_read_as"], CYP2C9_3_G, "{typed:?}");
@@ -216,18 +219,18 @@ fn a_cell_with_a_star_name_is_sent_and_keeps_the_service_sentence_whole() {
         "Gene\tAllele\nDPYD\t*2A\n",
         "Gene\tAllele\nDPYD\t*2a\n",
     ] {
-        let (names, _) = sent_with(&[], typed);
+        let (names, _) = sent_with(&["--dna-column", "Allele"], typed);
         assert_eq!(names, ["DPYD*2A"], "{typed:?}");
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], "check", "{rows:?}");
         assert_eq!(rows[0]["hgvs_c"], "NM_000110.4:c.1905+1G>A", "{rows:?}");
     }
 
     // Gene filled from row above works for bare star alleles too.
     let fill_down = "Gene\tAllele\nCYP2C9\t*2\n\t*3\n";
-    let (names, _) = sent_with(&[], fill_down);
+    let (names, _) = sent_with(&["--dna-column", "Allele"], fill_down);
     assert_eq!(names, ["CYP2C9*2", "CYP2C9*3"]);
-    let rows = checked("GRCh38", fill_down, true, star_answer);
+    let rows = checked_star(fill_down, star_answer);
     assert_eq!(rows[0]["hgvs_c"], CYP2C9_2_C);
     assert_eq!(rows[1]["hgvs_c"], CYP2C9_3_C);
     assert!(
@@ -241,7 +244,7 @@ fn a_cell_with_a_star_name_is_sent_and_keeps_the_service_sentence_whole() {
 #[test]
 fn several_none_unlisted_and_older_service_refusals_are_not_read() {
     let typed = "Allele\nTPMT*3A\nCYP2C9*1\nCYP2C9*999\n";
-    let rows = checked("GRCh38", typed, true, star_answer);
+    let rows = checked_star(typed, star_answer);
     for (row, expected) in rows.iter().zip([TPMT_3A_ERR, CYP2C9_1_ERR, UNLISTED_ERR]) {
         assert_eq!(row["hgvs_status"], "not_read", "{row:?}");
         assert_eq!(row["hgvs_c"], "", "{row:?}");
@@ -251,7 +254,7 @@ fn several_none_unlisted_and_older_service_refusals_are_not_read() {
     }
 
     // An older service that doesn't know star names shows its refusal sentence.
-    let older = checked("GRCh38", "Allele\nCYP2C9*3\n", true, |_| {
+    let older = checked_star("Allele\nCYP2C9*3\n", |_| {
         json!({
             "assembly": "GRCh38",
             "status": "error",
@@ -269,37 +272,41 @@ fn several_none_unlisted_and_older_service_refusals_are_not_read() {
 /// beside it or alleles that agree. Never a false `ok`.
 #[test]
 fn star_name_is_check_alone_and_ok_with_rs_or_alleles() {
-    let alone = checked("GRCh38", "Allele\nCYP2C9*3\n", true, star_answer);
+    let alone = checked_star("Allele\nCYP2C9*3\n", star_answer);
     assert_eq!(alone[0]["hgvs_status"], "check", "{alone:?}");
     assert!(
         unquote(&alone[0]["hgvs_note"]).contains(CYP2C9_3_SAID),
         "{alone:?}"
     );
 
-    let with_gene = checked("GRCh38", "Gene\tAllele\nCYP2C9\t*3\n", true, star_answer);
+    let with_gene = checked_star("Gene\tAllele\nCYP2C9\t*3\n", star_answer);
     assert_eq!(with_gene[0]["hgvs_status"], "check", "{with_gene:?}");
 
-    let wrong_gene = checked(
-        "GRCh38",
-        "Gene\tAllele\nTPMT\tCYP2C9*3\n",
-        true,
-        star_answer,
-    );
+    let wrong_gene = checked_star("Gene\tAllele\nTPMT\tCYP2C9*3\n", star_answer);
     assert_eq!(wrong_gene[0]["hgvs_status"], "check", "{wrong_gene:?}");
     assert!(
         wrong_gene[0]["hgvs_note"].contains("The table says TPMT, but this is in CYP2C9."),
         "{wrong_gene:?}"
     );
 
-    // Matching rs number beside it (separate column and same cell) -> ok.
+    // An explicit choice keeps a separate rs column out of the question.
     for typed in [
         "Allele\trsID\nCYP2C9*3\trs1057910\n",
         "Gene\tAllele\trsID\nCYP2C9\t*3\trs1057910\n",
-        "Allele\nCYP2C9*3 rs1057910\n",
     ] {
-        let (names, _) = sent_with(&[], typed);
+        assert_eq!(
+            sent_with(&["--dna-column", "Allele"], typed).0,
+            ["CYP2C9*3"]
+        );
+        assert_eq!(sent_with(&[], typed).0, ["rs1057910"]);
+    }
+    for typed in [
+        "Allele\nCYP2C9*3 rs1057910\n",
+        "Gene\tAllele\nCYP2C9\t*3 rs1057910\n",
+    ] {
+        let (names, _) = sent_with(&["--dna-column", "Allele"], typed);
         assert_eq!(names, ["CYP2C9*3 rs1057910"], "{typed:?}");
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], "ok", "{typed:?}: {rows:?}");
         assert!(
             unquote(&rows[0]["hgvs_note"]).contains(CYP2C9_3_RS_SAID),
@@ -309,12 +316,7 @@ fn star_name_is_check_alone_and_ok_with_rs_or_alleles() {
 
     // Real disagreeing rs reply (numbers_beside without rsid_agrees): check with ClinVar contradiction,
     // without falsely claiming the service didn't say whether the rs number matches.
-    let wrong_rs = checked(
-        "GRCh38",
-        "Allele\trsID\nCYP2C9*3\trs6025\n",
-        true,
-        star_answer,
-    );
+    let wrong_rs = checked_star("Allele\nCYP2C9*3 rs6025\n", star_answer);
     assert_eq!(wrong_rs[0]["hgvs_status"], "check", "{wrong_rs:?}");
     assert!(
         wrong_rs[0]["hgvs_note"].contains("ClinVar lists rs6025"),
@@ -327,10 +329,10 @@ fn star_name_is_check_alone_and_ok_with_rs_or_alleles() {
 
     // Unlisted rs number (listed_for: []) or service omitting rsid_agrees and numbers_beside -> check.
     for typed in [
-        "Allele\trsID\nCYP2C9*3\trs9999999999\n",
-        "Allele\trsID\nCYP2C9*3\trs112\n",
+        "Allele\nCYP2C9*3 rs9999999999\n",
+        "Allele\nCYP2C9*3 rs112\n",
     ] {
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], "check", "{typed:?}: {rows:?}");
     }
 
@@ -363,7 +365,7 @@ fn star_name_is_check_alone_and_ok_with_rs_or_alleles() {
         ),
         ("Gene\tAllele\tRef\tAlt\nTPMT\tCYP2C9*3\tA\tC\n", "check"),
     ] {
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], want, "{typed:?}: {rows:?}");
     }
 }
@@ -387,17 +389,15 @@ fn star_name_is_confirmed_by_protein_or_dna_beside_it() {
             "ok",
         ),
     ] {
-        let (names, _) = sent_with(&[], typed);
+        let (names, _) = sent_with(&["--dna-column", "Allele"], typed);
         assert_eq!(names, ["CYP2C9*3"], "{typed:?}");
-        let rows = checked("GRCh38", typed, true, star_answer);
+        let rows = checked_star(typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], want, "{typed:?}: {rows:?}");
     }
 
     // Finding 3 (empty first protein) and Finding 4 (p.= or p.? beside Ref/Alt): never ok.
-    let empty_first = checked(
-        "GRCh38",
+    let empty_first = checked_star(
         "Gene\tAllele\tProtein\tOther protein\tRef\tAlt\nCYP2C9\t*2\tR144C\tR144C\tC\tT\nCYP2C9\t*3\t\tR144C\tA\tC\n",
-        true,
         star_answer,
     );
     assert_eq!(empty_first[0]["hgvs_status"], "ok", "{empty_first:?}");
@@ -407,7 +407,7 @@ fn star_name_is_confirmed_by_protein_or_dna_beside_it() {
         let typed = format!(
             "Gene\tAllele\tProtein\tRef\tAlt\nCYP2C9\t*2\tR144C\tC\tT\nCYP2C9\t*3\t{uncompared}\tA\tC\n"
         );
-        let rows = checked("GRCh38", &typed, true, star_answer);
+        let rows = checked_star(&typed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], "ok", "{uncompared}: {rows:?}");
         assert_eq!(rows[1]["hgvs_status"], "check", "{uncompared}: {rows:?}");
     }
@@ -494,7 +494,14 @@ fn star_name_place_confirmation_rejects_contradicting_places_in_same_cell() {
     ] {
         let (out, _) = ask(
             two_build_star_service,
-            &["table", "-", "--assembly", "GRCh38"],
+            &[
+                "table",
+                "-",
+                "--assembly",
+                "GRCh38",
+                "--dna-column",
+                "Allele",
+            ],
             typed,
         );
         assert!(
@@ -523,13 +530,13 @@ fn a_star_pair_never_leaves_the_computer_in_any_column_or_option() {
         "*1/*3 rs1057910",
     ] {
         let mixed = format!("Gene\tAllele\nCYP2C9\t*2\nCYP2C9\t*3\nCYP2C9\t{pair}\n");
-        let (names, _) = sent_with(&[], &mixed);
+        let (names, _) = sent_with(&["--dna-column", "Allele"], &mixed);
         assert_eq!(
             names,
             ["CYP2C9*2", "CYP2C9*3"],
             "pair {pair:?} leaked into request: {names:?}"
         );
-        let rows = checked("GRCh38", &mixed, true, star_answer);
+        let rows = checked_star(&mixed, star_answer);
         assert_eq!(rows[0]["hgvs_status"], "check", "{pair:?}");
         assert_eq!(rows[1]["hgvs_status"], "check", "{pair:?}");
         assert_eq!(rows[2]["hgvs_status"], "not_read", "{pair:?}: {rows:?}");
@@ -610,7 +617,7 @@ fn a_star_pair_never_leaves_the_computer_in_any_column_or_option() {
 fn column_detection_precedence_and_non_star_asterisks() {
     for heading in ["Allele", "Variant", "Star allele", "Marker", "Col1"] {
         let typed = format!("{heading}\nCYP2C9*3\n");
-        let (names, stderr) = sent_with(&[], &typed);
+        let (names, stderr) = sent_with(&["--dna-column", heading], &typed);
         assert_eq!(names, ["CYP2C9*3"], "{heading}");
         assert!(
             stderr.contains(&format!("Star name: '{heading}' (1).")),
@@ -634,7 +641,7 @@ fn column_detection_precedence_and_non_star_asterisks() {
         );
     }
     let sample_beside_star = "Sample\tCol1\nCYP2C9*3\tCYP2C9*2\nCYP2C9*3\t\n";
-    let (names, stderr) = sent_with(&[], sample_beside_star);
+    let (names, stderr) = sent_with(&["--dna-column", "Col1"], sample_beside_star);
     assert_eq!(names, ["CYP2C9*2"]);
     assert!(stderr.contains("Star name: 'Col1' (2)."), "{stderr}");
 
@@ -651,7 +658,7 @@ fn column_detection_precedence_and_non_star_asterisks() {
     }
 
     let mixed_forms = "Gene\tAllele\nCYP2C9\t*3\nCYP2D6\t*1xN\nCYP2D6\tCYP2D6*4.001\nHLA-B\tHLA-B*57:01\nBRAF\tBRAF*\nHBB\trs334*\nCYP2C9\t0.01*\nCYP2C9\t**\n";
-    let (names, _) = sent_with(&[], mixed_forms);
+    let (names, _) = sent_with(&["--dna-column", "Allele"], mixed_forms);
     assert_eq!(names, ["CYP2C9*3"], "non-star leaked: {names:?}");
 
     let stops = "Gene\tProtein\tP value\nTP53\tR175*\t0.01*\nBRCA1\tp.Arg97*\t**\n";
@@ -665,7 +672,7 @@ fn column_detection_precedence_and_non_star_asterisks() {
     assert!(stderr.contains("DNA change: 'cDNA' (3)."), "{stderr}");
 
     let pval_beside_star = "Gene\tAllele\tP value\nCYP2C9\t*3\t0.01*\nCYP2C9\t*2\t**\n";
-    let (names, _) = sent_with(&[], pval_beside_star);
+    let (names, _) = sent_with(&["--dna-column", "Allele"], pval_beside_star);
     assert_eq!(names, ["CYP2C9*3", "CYP2C9*2"]);
 
     let (names, stderr) = sent_with(
@@ -681,7 +688,15 @@ fn column_detection_precedence_and_non_star_asterisks() {
 
     let (out, _) = ask(
         serve_rows(true, |_, name| star_answer(name)),
-        &["table", "-", "--assembly", "GRCh38", "--fail-on-item-error"],
+        &[
+            "table",
+            "-",
+            "--assembly",
+            "GRCh38",
+            "--dna-column",
+            "Allele",
+            "--fail-on-item-error",
+        ],
         "Allele\nCYP2C9*999\n",
     );
     assert_eq!(out.status.code(), Some(1));
@@ -769,34 +784,34 @@ fn non_star_column_parity_stop_loss_rs_footnotes_and_star_edge_tables() {
         ),
         // Star allele followed by rs number in an Allele column still reads as a star name.
         (
-            &[],
+            &["--dna-column", "Allele"],
             "Gene\tAllele\nCYP2C9\t*3 rs1057910\n",
             "Star name: 'Allele' (2).",
             vec!["CYP2C9*3 rs1057910"],
         ),
         // Finding 9(a): C-allele address in an unrelated ID column never blocks a star column.
         (
-            &[],
+            &["--dna-column", "Allele"],
             "Gene\tAllele\tID\nCYP2C9\t*3\t10-94981296-A-C\n",
             "Star name: 'Allele' (2).",
             vec!["CYP2C9*3"],
         ),
         // Finding 9(b): --gene-column enables bare star alleles under an unfamiliar gene heading.
         (
-            &["--gene-column", "Target"],
+            &["--dna-column", "Allele", "--gene-column", "Target"],
             "Target\tAllele\nCYP2C9\t*3\n",
             "Gene: 'Target' (1). Star name: 'Allele' (2).",
             vec!["CYP2C9*3"],
         ),
         (
-            &["--gene-column", "1"],
+            &["--dna-column", "Allele", "--gene-column", "1"],
             "Target\tAllele\nCYP2C9\t*3\n",
             "Gene: 'Target' (1). Star name: 'Allele' (2).",
             vec!["CYP2C9*3"],
         ),
         // Finding 9(c): a title row naming a gene above `Gene` still finds the gene column.
         (
-            &[],
+            &["--dna-column", "Allele"],
             "CYP2C9 variants\t\nGene\tAllele\nCYP2C9\t*3\n",
             "Headings: row 2. Gene: 'Gene' (1). Star name: 'Allele' (2).",
             vec!["", "CYP2C9*3"],
@@ -826,7 +841,18 @@ fn before_sending_counts_star_names_by_their_own_word() {
         ),
     ] {
         for flag in [&["--dry-run"][..], &[]] {
-            let args = [&["table", "-", "--assembly", "GRCh38"], flag].concat();
+            let args = [
+                &[
+                    "table",
+                    "-",
+                    "--assembly",
+                    "GRCh38",
+                    "--dna-column",
+                    "Allele",
+                ],
+                flag,
+            ]
+            .concat();
             let (out, calls) = ask(two_build_star_service, &args, typed);
             let stderr = String::from_utf8(out.stderr).unwrap();
             assert!(out.status.success(), "{stderr}");
@@ -847,6 +873,7 @@ fn run_star_file(
     std::fs::write(&input, bytes).unwrap();
     let output = out_name.map(|o| folder.join(o));
     let mut args = vec!["table", input.to_str().unwrap(), "--assembly", "GRCh38"];
+    args.extend(["--dna-column", "Allele"]);
     args.extend(extra);
     if let Some(ref out_path) = output {
         args.extend(["-o", out_path.to_str().unwrap()]);

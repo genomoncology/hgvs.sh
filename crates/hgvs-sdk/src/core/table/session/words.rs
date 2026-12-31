@@ -1,7 +1,7 @@
 //! What a page and a terminal say about a table, in the same words.
 
 use super::super::super::grouped;
-use super::super::{Holds, Stage};
+use super::super::{Holds, Stage, Use};
 use super::Correction;
 use super::plan::{Column, Later, OneTable, Plan, Sent};
 use std::collections::BTreeMap;
@@ -97,8 +97,13 @@ impl Sent {
         }
         let such_as = self.names.first();
         let such_as = such_as.map_or_else(String::new, |name| format!(", such as {name}"));
+        let too = if self.has_build {
+            " The genome build goes too."
+        } else {
+            ""
+        };
         format!(
-            "{} {} to {to}: {}{such_as}. Nothing else of your table is sent.",
+            "{} {} to {to}: {}{such_as}.{too} Nothing else of your table is sent.",
             counted(self.texts, "variant"),
             one_or(self.texts, "goes", "go"),
             listed(&what),
@@ -183,8 +188,13 @@ impl OneTable<'_> {
             let what = format!("{are} sent, and {stay_in} in your table.");
             says.push((listed(&stay), what));
         }
-        for one in self.columns.iter().filter(|one| !one.is_sent) {
-            let what = "isn’t sent either, only compared with ClinVar’s answer here.";
+        for one in &self.columns {
+            let what = match one.of {
+                Use::Class => "isn’t sent either, only compared with ClinVar’s answer here.",
+                Use::Build => "names the genome build, which goes with your variants.",
+                Use::Checked => "isn’t sent, only checked here.",
+                _ => continue,
+            };
             says.push((self.called(&one.column), what.to_owned()));
         }
         for holds in [Holds::Dna, Holds::Protein, Holds::Place, Holds::Open] {

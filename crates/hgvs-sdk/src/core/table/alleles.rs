@@ -151,7 +151,7 @@ impl Evidence {
 /// The columns that write a variant as a place and its bases.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Four {
-    /// Chromosome, position, Ref and Alt. Only these are sent.
+    /// Chromosome, position, Ref and Alt. Only these are sent, and beside a `-` the end.
     pub cells: [usize; 4],
     /// Where the variant ends, which a `-` in Ref or Alt needs.
     pub end: Option<usize>,

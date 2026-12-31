@@ -1245,3 +1245,117 @@ fn caller_somatic_agrees_with_each_program_on_each_allele() {
         }
     }
 }
+
+#[test]
+fn caller_somatic_requires_mutect2_filtering_even_after_variant_filtration() {
+    // Made-up pair with shortened header lines from cfdna/cfdna-unfiltered.vcf,
+    // mito/unfiltered.vcf and mito/filtered.vcf.
+    // https://github.com/broadinstitute/gatk/tree/322bbd1303c9f205e184740cd0416619d2c77e2b/src/test/resources/org/broadinstitute/hellbender/tools/mutect
+    let warning = "##filtering_status=Warning: unfiltered Mutect 2 calls.";
+    let mito = "##filtering_status=Warning: unfiltered Mutect2 calls.";
+    let filtered = "##filtering_status=These calls have been filtered by FilterMutectCalls";
+    let caller = "##source=Mutect2";
+    let later = "##source=VariantFiltration";
+    let own = "##source=FilterMutectCalls";
+    let raw = format!("{caller}\n{warning}");
+    let passed = format!("{own}\n{caller}\n{filtered}");
+    let pair = file(&[[".", "A", "C", "GT", "0/0", "0/1"]]);
+    for (header, filter, cell) in [
+        (format!("{raw}\n{later}"), "PASS", ""),
+        (raw.clone(), ".", ""),
+        (passed.clone(), "PASS", "true"),
+        (format!("{passed}\n{later}"), "PASS", "true"),
+        (format!("{later}\n{mito}\n{caller}"), "PASS", ""),
+        (format!("{raw}\n{later}"), "LowQual", ""),
+        (format!("{warning}\n{passed}"), "PASS", ""),
+        (format!("{own}\n{caller}\n{later}"), "PASS", "true"),
+        (format!("{caller}\n{later}"), "PASS", "true"),
+        // GATK's tests also include a warning without a source and one after a merge.
+        // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/test/resources/org/broadinstitute/hellbender/tools/mutect/expected.testExposureOfSmithWatermanParameters.M2.gatk4.vcf
+        // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/test/resources/org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs/combined.MT.g.vcf
+        (warning.into(), ".", ""),
+        (format!("{raw}\n##source=CombineGVCFs"), ".", ""),
+    ] {
+        let vcf = pair.replace("PASS", filter).replace(
+            "#CHROM",
+            &format!("##tumor_sample=TUMOR\n##normal_sample=NORMAL\n{header}\n#CHROM"),
+        );
+        let args = [
+            "vcf",
+            "-",
+            "--no-lookup",
+            "--tsv",
+            "--columns",
+            "position,caller_somatic",
+        ];
+        let (out, _) = pipe(service, &vcf, &args);
+        let report = summary(&out);
+        assert_eq!(out.status.code(), Some(0), "{report}");
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            format!("position\tcaller_somatic\n100\t{cell}\n"),
+            "{header} {filter}"
+        );
+        if cell.is_empty() {
+            assert_eq!(
+                report["caller_somatic"],
+                "caller_somatic is missing because Mutect2 reports unfiltered calls, so run FilterMutectCalls."
+            );
+        }
+    }
+}
+
+#[test]
+fn caller_somatic_recognizes_mutect2_from_its_filter_after_a_header_merge() {
+    // Made-up pair with header lines from the selected GATK example.
+    // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/test/resources/org/broadinstitute/hellbender/tools/mutect/dream/vcfs/sample_4.false_positives.vcf
+    let source = "##source=FilterMutectCalls";
+    let status = "##filtering_status=These calls have been filtered by FilterMutectCalls to label false positives with a list of failed filters and true positives with PASS.";
+    let pair = file(&[[".", "A", "C", "GT", "0/0", "0/1"]]).replace("PASS\t.", "PASS\tSOMATIC");
+    let strelka =
+        "##source=strelka\n##INFO=<ID=SOMATIC,Number=0,Type=Flag,Description=\"Somatic mutation\">";
+    for (header, expected) in [
+        (format!("{source}\n##source=SelectVariants"), "100 true"),
+        (
+            format!("{status}\n##source=LeftAlignAndTrimVariants"),
+            "100 true",
+        ),
+        (format!("{source}\n{status}"), "100 true"),
+        (format!("{source}\n{strelka}"), "100 "),
+        (format!("{strelka}\n{status}"), "100 "),
+        (format!("{status} extra"), "100 "),
+        ("##MutectVersion=2.1".into(), "100 "),
+    ] {
+        let vcf = pair.replace(
+            "#CHROM",
+            &format!("##tumor_sample=TUMOR\n##normal_sample=NORMAL\n{header}\n#CHROM"),
+        );
+        assert_eq!(
+            table(&vcf, "position,caller_somatic"),
+            [expected],
+            "{header}"
+        );
+    }
+}
+
+#[test]
+fn caller_somatic_keeps_gatk3_calls_with_a_mutect2_warning() {
+    let vcf = include_str!("../../../../conformance/files/caller-gatk3.vcf").replace(
+        "#CHROM",
+        "##filtering_status=Warning: unfiltered Mutect 2 calls.\n#CHROM",
+    );
+    assert_eq!(
+        table(&vcf, "position,caller_somatic"),
+        ["10 true", "20 false"]
+    );
+}
+
+#[test]
+fn caller_somatic_keeps_strelka2_calls_with_a_mutect2_warning() {
+    let pair = file(&[[".", "A", "C", "GT", "0/0", "0/1"]]);
+    let vcf = pair.replace("PASS\t.", "PASS\tSOMATIC").replace(
+        "#CHROM",
+        "##source=strelka\n##INFO=<ID=SOMATIC,Number=0,Type=Flag,Description=\"Somatic mutation\">\n##filtering_status=Warning: unfiltered Mutect 2 calls.\n#CHROM",
+    );
+    assert_eq!(table(&vcf, "position,caller_somatic"), ["100 true"]);
+}

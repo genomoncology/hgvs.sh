@@ -674,7 +674,11 @@ fn leading_column_and_refusals_match_existing_behavior() {
         ),
     ];
     for &(table, want_col, want_name) in cases {
-        let (out, calls) = ask(service, &["--dry-run", "-"], table.as_bytes());
+        let mut args = vec!["--dry-run", "-"];
+        if want_col.starts_with("Star name") {
+            args.extend(["--dna-column", "Allele"]);
+        }
+        let (out, calls) = ask(service, &args, table.as_bytes());
         assert_eq!(out.status.code(), Some(0), "{table}: {}", text(&out.stderr));
         assert!(calls.is_empty());
         assert!(
@@ -772,10 +776,10 @@ fn three_hundred_small_tables_keep_the_same_leading_column() {
         usize::try_from(state >> 33).unwrap()
     };
 
-    // Several columns of star names are never read, so a short cell can lead beside them.
+    // Star names need a column choice, so a short cell can lead beside them.
     let has_none = |refusal: &str| {
         refusal.contains("no column with DNA or protein changes")
-            || refusal.contains("can hold a person's two copies of a gene")
+            || refusal.contains("holds star names")
     };
     let (mut kept, mut newly_read) = (0_usize, 0_usize);
     for case in 0..300 {
@@ -830,10 +834,7 @@ fn three_hundred_small_tables_keep_the_same_leading_column() {
             (Err(_), Err(_)) => {}
         }
     }
-    assert!(
-        kept > 100 && newly_read > 20,
-        "expected both kept ({kept}) and newly read ({newly_read}) tables among 300"
-    );
+    assert_eq!((kept, newly_read), (93, 122));
 }
 
 /// Generated test: 2,000 cells of random text around a piece; the name that's sent never holds a

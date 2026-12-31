@@ -38,7 +38,7 @@ const { bytes } = await table.save();
 
 ## What leaves the browser
 
-Nothing, unless the page sends it. The WebAssembly module has no imports, so it can't reach anything at all, and the build fails if it ever gets one. A request holds genes, transcripts, changes and places. Each is written anew from what was read, so no other word of a cell can be in it, and no heading, no classification and no name of a file or a sheet.
+Nothing, unless the page sends it. The WebAssembly module has no imports, so it can't reach anything at all, and the build fails if it ever gets one. A request holds genes, transcripts, changes, places and the genome build, if the table or a person names it. Each is written anew from what was read, so no other word of a cell can be in it, and no other word of a heading, no classification and no name of a file or a sheet.
 
 `pending(start, count)` gives up to `count` pairs of `assembly` and `text`, starting at zero. Use `texts` from the resolved question as the total. Ask again after a change or a lookup. Failed names are included even before `retry()`. Keep the sentences in `says` beside the list because further questions depend on the answers.
 

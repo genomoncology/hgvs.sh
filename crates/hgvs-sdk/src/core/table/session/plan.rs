@@ -137,7 +137,7 @@ pub struct UsedColumn<'a> {
     pub of: Use,
     #[serde(flatten)]
     pub column: Column<'a>,
-    /// Whether something of it is sent. The table's own classification is only compared.
+    /// Whether something of it is sent. The table's own classification is only compared, and what is `checked` is only checked.
     pub is_sent: bool,
 }
 
@@ -193,6 +193,9 @@ pub struct Sent {
     /// Different rs numbers, alone or beside a change.
     pub numbers: usize,
     pub later: Later,
+    /// Whether the table or a person names the genome build, so that it goes too.
+    #[serde(skip)]
+    pub(super) has_build: bool,
 }
 
 /// What can follow.
@@ -290,8 +293,11 @@ fn one_table<'a>(sheet: &'a Sheet, taken: Taken<'a>, is_book: bool) -> OneTable<
         column: place(number, is_book),
     };
     let headings = sheet.row(taken.header_row - 1);
-    // A table that can't be read has no headings that we know of.
-    let is_known = !taken.columns.is_empty();
+    let is_known = !taken.columns.is_empty()
+        || matches!(
+            taken.refusal.as_ref().and_then(|r| r.missing),
+            Some(table::Missing::Star { .. })
+        );
     let others = headings.iter().enumerate().filter(|(at, _)| {
         let used = |(_, _, number): &(Use, &str, usize)| *number == at + 1;
         is_known && !taken.columns.iter().any(used)
@@ -323,7 +329,7 @@ fn one_table<'a>(sheet: &'a Sheet, taken: Taken<'a>, is_book: bool) -> OneTable<
             .map(|(of, heading, number)| UsedColumn {
                 of,
                 column: column(heading, number),
-                is_sent: of != Use::Class,
+                is_sent: !matches!(of, Use::Class | Use::Checked),
             })
             .collect(),
     }
@@ -334,6 +340,7 @@ impl From<ToSend> for Sent {
         let later = all.later;
         Self {
             names: Vec::new(),
+            has_build: false,
             next: None,
             texts: all.texts,
             genes: all.genes,
@@ -363,17 +370,16 @@ impl<'a> Plan<'a> {
     ) -> Self {
         let is_book = !sheets.is_empty();
         let tables = questions.tables(sheet);
+        let to_send = fault.as_ref().map_or(to_send, |_| ToSend::default());
+        let mut to_send = Sent::from(to_send);
+        to_send.has_build = questions.about_tables().any(|(_, _, is_said)| is_said);
         Self {
             tables: tables
                 .map(|taken| one_table(sheet, taken, is_book))
                 .collect(),
             sheets,
             hidden_rows,
-            to_send: if fault.is_some() {
-                ToSend::default().into()
-            } else {
-                to_send.into()
-            },
+            to_send,
             fault,
             no_room,
         }
@@ -449,7 +455,9 @@ mod tests {
     #[test]
     fn star_name_columns_report_star_use_and_sheet_counts() {
         let star_sheet = tsv(b"Gene\tAllele\nCYP2C9\t*3\nTPMT\t*3A\n");
-        let star_q = Questions::read(&star_sheet, &Choices::Whole(Wish::default()), "GRCh38");
+        let mut wish = Wish::default();
+        wish.columns.dna = Some("Allele".into());
+        let star_q = Questions::read(&star_sheet, &Choices::Whole(wish), "GRCh38");
         let cols: Vec<_> = star_q.tables(&star_sheet).next().unwrap().columns;
         assert_eq!(cols, vec![(Use::Gene, "Gene", 1), (Use::Star, "Allele", 2)]);
         assert_eq!(serde_json::to_value(Use::Star).unwrap(), "star");

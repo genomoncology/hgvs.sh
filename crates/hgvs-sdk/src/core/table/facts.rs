@@ -3,8 +3,8 @@
 use super::{
     columns::{first_word, is_heading},
     cut::{
-        Found, accessions, cell_star_allele, cell_star_name, changes, is_date, is_star_form,
-        is_star_pair, is_symbol, lone_number, proteins,
+        Found, accessions, cell_star_allele, cell_star_name, changes, is_date, is_star_pair,
+        is_symbol, lone_number, proteins,
     },
     genes::is_gene,
     hidden::{is_seen, readings},
@@ -51,8 +51,6 @@ pub(super) enum Fact {
     StarPair = 1 << 16,
     /// A change on a chromosome that was written without its `g.`.
     ShortPlace = 1 << 17,
-    /// A pair of star names, or star names in a form that we don't read, such as `*2xN`.
-    StarForm = 1 << 18,
 }
 
 /// All that a cell holds.
@@ -85,8 +83,6 @@ impl Facts {
             Fact::BareStar,
             found.is_empty() && cell_star_allele(cell).is_some(),
         );
-        let is_form = cell.contains('*') && !facts.has(Fact::BareStar) && is_star_form(cell);
-        facts.set(Fact::StarForm, is_form || facts.has(Fact::StarPair));
         facts.set(
             Fact::Whole,
             found.is_empty() && super::cut::whole_name(cell),

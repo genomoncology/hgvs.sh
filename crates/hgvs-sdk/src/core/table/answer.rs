@@ -976,10 +976,13 @@ fn compare_star_protein(asked: &Asked, names: &[&TranscriptName], line: &mut Lin
 fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
     let answers = of.answers;
     let mut line = answer(asked, answers, of.builds, tally);
+    if let Some(note) = &asked.held_star {
+        line.says(Reason::NoChange, note);
+    }
     let item = asked.name.as_ref().and_then(|name| answers.name(name));
     if matches!(item, Some(BatchItem::Ok { .. })) && !line.is_refused {
-        let notes = beside::Others::own_notes(asked, of.columns);
-        line.notes.extend(notes);
+        line.notes
+            .extend(beside::Others::own_notes(asked, of.columns));
     }
     if let Some(BatchItem::Ok { result }) = item
         && result.kind() == SearchKind::Variant
@@ -994,14 +997,12 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
                 answers.other
             );
             line.has_failed = true;
-            let note = Note::doubt(Reason::ServiceFailed, text);
-            line.notes.push(note.on(column));
+            let note = Note::doubt(Reason::ServiceFailed, text).on(column);
+            line.notes.push(note);
         }
-        let is_star = asked.is_star
-            || result
-                .read_as
-                .as_ref()
-                .is_some_and(|read| read.more.contains_key("star_name"));
+        let read_as = result.read_as.as_ref();
+        let is_star =
+            asked.is_star || read_as.is_some_and(|read| read.more.contains_key("star_name"));
         if is_star {
             for note in &mut line.notes {
                 if note.reason == Reason::NotCompared {
@@ -1010,10 +1011,7 @@ fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
             }
             let confirmed_protein =
                 compare_star_protein(asked, &names_for(result, asked), &mut line);
-            let confirmed_rs = result
-                .read_as
-                .as_ref()
-                .is_some_and(|read| read.rsid_agrees == Some(true));
+            let confirmed_rs = read_as.is_some_and(|read| read.rsid_agrees == Some(true));
             let confirmed_alleles = asked
                 .evidence
                 .as_ref()

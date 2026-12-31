@@ -869,6 +869,13 @@ fn is_bare_protein(word: &str) -> bool {
         _ => false,
     };
     let after = rest.trim_start_matches(|sign: char| sign.is_ascii_digit());
+    // A short form such as *4A could be a star allele. Keep stop changes such as *143Q.
+    if first == "*" && after.len() == 1 && after.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        let position = rest.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        if position.trim_start_matches('0').len() < 3 {
+            return false;
+        }
+    }
     is_name
         && after.len() < rest.len()
         && after
@@ -933,7 +940,7 @@ pub(super) fn read_proteins(cell: &str, bare: bool) -> Read<String> {
         }
         at = end.max(at + 1);
     }
-    if found.is_empty() && bare {
+    if found.is_empty() && bare && cell_star_name(cell).is_none() {
         let words = bare_proteins(&signs);
         let texts = words.iter().map(|at| text.part(at.start, at.end));
         found.extend(texts.map(|word| format!("p.{word}")));
@@ -1152,13 +1159,6 @@ fn is_star_side(part: &str) -> bool {
         || !before.contains(char::is_whitespace) && super::genes::gene_symbol(before).is_some()
 }
 
-/// Whether a cell holds only star names, also in forms that we don't read, such as `*2xN`, `*1x≥3`,
-/// `*4.001` or `*36+*10`.
-pub(super) fn is_star_form(cell: &str) -> bool {
-    let text = hidden::plain(cell).replace(['×', '≥'], "x");
-    text.split(['+', '/', '|', ',', ';']).all(is_star_side)
-}
-
 /// Whether a cell names a pair of star alleles (a person's genotype, both copies of a gene),
 /// such as `*1/*3`, `CYP2C9*1/*3`, `CYP2C9 *1 / *3`, `CYP2C9*1/CYP2C9*3` or `*1|*3`.
 pub(super) fn is_star_pair(cell: &str) -> bool {
@@ -1280,14 +1280,16 @@ pub(super) fn cell_star_allele(cell: &str) -> Option<String> {
         return None;
     }
     let trimmed = cell.trim();
-    star_allele(trimmed).or_else(|| {
-        if !trimmed.starts_with('*') {
-            return None;
-        }
-        let mut numbers = Vec::new();
-        let rest = take_numbers(trimmed, &mut numbers);
-        (!numbers.is_empty()).then(|| star_allele(&rest)).flatten()
-    })
+    star_allele(trimmed)
+        .or_else(|| {
+            if !trimmed.starts_with('*') {
+                return None;
+            }
+            let mut numbers = Vec::new();
+            let rest = take_numbers(trimmed, &mut numbers);
+            (!numbers.is_empty()).then(|| star_allele(&rest)).flatten()
+        })
+        .filter(|word| !is_bare_protein(word))
 }
 
 /// A whole name from a change column. Only the service decides where a gene ends.

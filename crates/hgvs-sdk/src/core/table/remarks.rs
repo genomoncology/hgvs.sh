@@ -27,6 +27,14 @@ impl Refusal {
             Some(Missing::Gene) => {
                 " Add --on with the gene or the transcript, such as --on BRAF or --on NM_004333.6, or name the column with --gene-column or --transcript-column.".to_owned()
             }
+            Some(Missing::Star { number, .. }) => {
+                let how = if is_page {
+                    format!("choose DNA change for column {number}")
+                } else {
+                    format!("choose it with --dna-column {number}")
+                };
+                format!(" If each row is about one star name and not about a person, {how}.")
+            }
             Some(Missing::Changes) if is_page => {
                 " Choose the column with the DNA change or the protein change.".to_owned()
             }

@@ -516,6 +516,9 @@ same(unlist(plan$toSend$names), c("NM_004333.6:c.1799T>A", "1-169549811-C-G rs60
 
 writeLines(c("Gene\tAllele", "CYP2C9\t*3", "CYP2C9\t*1/*3"), "stars.tsv")
 tbl <- hgvs_open_table("stars.tsv", lookup = FALSE)
+same(hgvs_table_plan(tbl)$toSend$starNames, 0)
+close(tbl)
+tbl <- hgvs_open_table("stars.tsv", lookup = FALSE, dna_column = "Allele")
 plan <- hgvs_table_plan(tbl)
 close(tbl)
 same(vapply(plan$tables[[1]]$columns, function(x) x$use, ""), c("gene", "star"))

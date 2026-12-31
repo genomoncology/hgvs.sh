@@ -1399,9 +1399,16 @@ fn a_star_name_table_opens_and_looks_up_in_the_viewer() {
         let path = desk.put("pgx.tsv", typed);
         let calls = with(star_service, |url| {
             let mut seen = desk.table(url, &path, width, height);
+            seen.keys(&[
+                KeyCode::Down,
+                KeyCode::Down,
+                KeyCode::Down,
+                KeyCode::Right,
+                KeyCode::Right,
+            ]);
             seen.assert_has(&["pgx.tsv", "2 rows", "Allele", "Drug isn’t sent"]);
             let star_line = seen
-                .having("guessed")
+                .having("yours")
                 .into_iter()
                 .find(|line| line.starts_with("Star name"))
                 .unwrap_or_else(|| panic!("Star name line missing in\n{}", seen.text()));
@@ -1448,10 +1455,7 @@ fn two_columns_of_star_names_stay_here_in_the_viewer() {
             |url| {
                 let mut seen = desk.table(url, &path, width, height);
                 let told = said(&seen);
-                assert!(
-                    told.contains("two copies of a gene, so nothing was sent"),
-                    "{told}"
-                );
+                assert!(told.contains("can be a person's genotype"), "{told}");
                 seen.press(KeyCode::Enter);
                 seen.press(KeyCode::Char('l'));
                 seen.press(KeyCode::Char('y'));

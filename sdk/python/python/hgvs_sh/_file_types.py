@@ -649,7 +649,7 @@ class UsedColumn:
         # Its letters in Excel, and its number in a text.
         self.column: str = data['column']
         self.heading: str = data['heading']
-        # Whether something of it is sent. The table's own classification is only compared.
+        # Whether something of it is sent. The table's own classification is only compared, and what is `checked` is only checked.
         self.is_sent: bool = data['isSent']
         self.number: int = data['number']
         self.use: Any = data['use']

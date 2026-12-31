@@ -23,7 +23,6 @@ impl SearchResult {
     pub(super) fn frequency_key(&self) -> Option<&str> {
         let place = self.hgvs_g.as_deref()?;
         if let Some(read) = &self.read_as
-            && !read.chose_default_transcript
             && let Some((transcript, _)) = read.name.split_once(':')
             && self.names.iter().flatten().any(|row| {
                 row.transcript == transcript

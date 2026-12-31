@@ -23,6 +23,7 @@ pub(super) struct Origin {
     other: bool,
     mixed: bool,
     gatk3: bool,
+    unfiltered_mutect2: bool,
     pair_ids: [bool; 2],
     sq: bool,
     somatic: bool,
@@ -33,13 +34,14 @@ pub(super) struct Origin {
 impl Origin {
     fn source(&mut self, source: &str) {
         let caller = match source {
-            "Mutect2" => Caller::Mutect2,
+            // A header merge can keep the filter's source and drop Mutect2's.
+            // https://github.com/samtools/htsjdk/blob/0c954897a52fd826d1a214531a47225b4629d94a/src/main/java/htsjdk/variant/vcf/VCFUtils.java#L73-L153
+            "Mutect2" | "FilterMutectCalls" => Caller::Mutect2,
             // GATK writes the tool's class name as a source even for steps that
             // only select, trim, filter or annotate existing variants.
             // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/engine/GATKTool.java#L981-L993
             // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/utils/variant/GATKVariantContextUtils.java#L70-L79
             "FilterAlignmentArtifacts"
-            | "FilterMutectCalls"
             | "Funcotator"
             | "LeftAlignAndTrimVariants"
             | "SelectVariants"
@@ -80,6 +82,18 @@ impl Origin {
         };
         if let Some(source) = line.strip_prefix("##source=") {
             self.source(source);
+        } else if let Some(status) = line.strip_prefix("##filtering_status=") {
+            // FilterMutectCalls replaces the warning. VariantFiltration copies it and can write PASS.
+            // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/tools/walkers/mutect/Mutect2Engine.java#L262-L265
+            // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/tools/walkers/mutect/filtering/FilterMutectCalls.java#L117-L130
+            // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/tools/walkers/filters/VariantFiltration.java#L288
+            // https://github.com/broadinstitute/gatk/blob/322bbd1303c9f205e184740cd0416619d2c77e2b/src/main/java/org/broadinstitute/hellbender/tools/walkers/filters/VariantFiltration.java#L411-L434
+            const FILTERED: &str = "These calls have been filtered by FilterMutectCalls to label false positives with a list of failed filters and true positives with PASS.";
+            if status == FILTERED {
+                self.identify(Caller::Mutect2);
+            }
+            self.unfiltered_mutect2 |= status.starts_with("Warning: unfiltered Mutect 2 calls.")
+                || status.starts_with("Warning: unfiltered Mutect2 calls.");
         } else if let Some(version) = fields("##DRAGENVersion=<") {
             // https://github.com/emedgene/vcfio/blob/HEAD/tests/samples/sample1.no_variants.vcf#L2
             if version.contains(&("ID", "dragen")) {
@@ -99,6 +113,14 @@ impl Origin {
     }
 
     pub(super) fn paired(&self, header: &Header) -> Result<Caller, &'static str> {
+        if self.unfiltered_mutect2
+            && !self.gatk3
+            && matches!(self.caller, None | Some(Caller::Mutect2))
+        {
+            return Err(
+                "caller_somatic is missing because Mutect2 reports unfiltered calls, so run FilterMutectCalls.",
+            );
+        }
         let caller = self
             .caller
             .ok_or("caller_somatic is missing because the header names no recognized caller.")?;

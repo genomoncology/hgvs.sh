@@ -68,6 +68,7 @@ pub(super) struct Table {
     pub(super) from: usize,
     pub(super) end: usize,
     pub(super) columns: Columns,
+    star_rows: Vec<Option<usize>>,
     pub(super) others: Others,
     pub(super) build: String,
     /// Whether a person, a heading or a title names that build.
@@ -97,6 +98,7 @@ impl Table {
             },
             is_build_said: self.is_build_said,
             configured: self.configured,
+            star_rows: &self.star_rows,
             others: &self.others,
         }
     }
@@ -171,10 +173,7 @@ fn chosen(
             *row -= start;
         }
         let found = columns::find(part.as_ref().unwrap_or(sheet), &choice, build);
-        let (mut columns, mut others) = found?;
-        if columns::keeps_stars(part.as_ref().unwrap_or(sheet), &choice) {
-            others.kept_stars.push(section.start..section.end);
-        }
+        let (mut columns, others) = found?;
         columns.header += start;
         Ok(Section {
             start: section.start,
@@ -243,6 +242,10 @@ impl Reading {
                 refusal.get_or_insert(reason);
                 None
             });
+            let mut section = section;
+            if let Some(Missing::Star { header, .. }) = refusal.as_ref().and_then(|r| r.missing) {
+                section.columns.header = header;
+            }
             let is_said = match &refusal {
                 None => is_build_said(sheet, from, &section, build),
                 Some(_) => Ok(false),
@@ -259,6 +262,7 @@ impl Reading {
                 from,
                 end: section.end,
                 columns: section.columns,
+                star_rows: wish.columns.star_rows(sheet, section.columns, section.end),
                 others,
                 build: build.name.to_owned(),
                 is_build_said: is_said,
@@ -331,7 +335,17 @@ impl Reading {
             left -= end - from;
             read_rows(sheet, table, from..end, hold, read);
         }
-        self.at < tables.len()
+        let more = self.at < tables.len();
+        // A protein beside a star name can look usable until we discover it lacks a gene.
+        if !more
+            && !self.questions.changes().any(|item| item.name.is_some())
+            && let [table] = self.questions.tables.as_mut_slice()
+            && table.refusal.is_none()
+            && !table.columns.chosen_dna
+        {
+            table.refusal = columns::star_choice(sheet, Some(table.columns.header + 1));
+        }
+        more
     }
 
     /// The questions, once no step is left.
@@ -367,6 +381,11 @@ fn read_rows(
             Row::Headings
         } else if is_empty {
             Row::Outside
+        } else if row < header && reader.held_column(row).is_some() {
+            Row::Changes(vec![Asked::refused(
+                Reason::NoChange,
+                super::questions::STAR_KEPT,
+            )])
         } else if from == 0 && row < header {
             match hold.headless {
                 Some(first) if row >= first => {
@@ -400,12 +419,11 @@ fn sections(sheet: &Sheet, choice: &Choice, build: &str) -> Result<Vec<Section>,
     let ends = starts.iter().skip(1).copied().chain([sheet.len()]);
     let (mut sections, mut refusal): (Vec<Section>, _) = (Vec::new(), None);
     for (start, end) in starts.iter().copied().zip(ends) {
-        let kept = |part| columns::keeps_stars(part, choice).then_some(start..end);
-        let (found, kept) = if starts.len() == 1 {
-            (columns::find(sheet, choice, build), kept(sheet))
+        let found = if starts.len() == 1 {
+            columns::find(sheet, choice, build)
         } else {
             let part = sheet.part(start..end);
-            let (found, kept) = (columns::find(&part, choice, build), kept(&part));
+            let found = columns::find(&part, choice, build);
             if start > 0
                 && let Some(above) = sections.last_mut()
                 && !found
@@ -413,14 +431,12 @@ fn sections(sheet: &Sheet, choice: &Choice, build: &str) -> Result<Vec<Section>,
                     .is_ok_and(|(columns, _)| columns::is_headed(&part, *columns))
             {
                 above.end = end;
-                above.others.kept_stars.extend(kept);
                 continue;
             }
-            (found, kept)
+            found
         };
         match found {
-            Ok((mut columns, mut others)) => {
-                others.kept_stars.extend(kept);
+            Ok((mut columns, others)) => {
                 columns.header += start;
                 sections.push(Section {
                     start,

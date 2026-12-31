@@ -961,6 +961,8 @@ def test_plan_names_star_column_and_keeps_pairs_local(tmp_path: Path) -> None:
     path = tmp_path / "stars.tsv"
     path.write_text("Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n")
     with hgvs.open_table(path, lookup=False) as table:
+        assert table.plan().to_send.star_names == 0
+    with hgvs.open_table(path, lookup=False, dna_column="Allele") as table:
         plan = table.plan()
         assert [(c.use, c.heading) for c in plan.tables[0].columns] == [
             ("gene", "Gene"),

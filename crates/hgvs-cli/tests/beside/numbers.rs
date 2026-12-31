@@ -480,10 +480,19 @@ fn joined_names_reach_search_whole_only_under_change_headings() {
         for name in names {
             typed.push_str(&format!("{name}\tSample9A\n"));
         }
-        assert_eq!(sent(&typed), names, "{heading}");
+        let expected: Vec<_> = names
+            .into_iter()
+            .filter(|name| *name != "CYP2C9*2")
+            .collect();
+        assert_eq!(sent(&typed), expected, "{heading}");
         let rows = checked("GRCh38", &typed, true, by_name);
-        for row in rows {
-            assert!(row["hgvs_note"].contains("No."), "{row:?}");
+        for (row, name) in rows.iter().zip(names) {
+            let why = if name == "CYP2C9*2" {
+                "The star name stayed on your computer"
+            } else {
+                "No."
+            };
+            assert!(row["hgvs_note"].contains(why), "{row:?}");
         }
     }
     for heading in ["Sample", "Protein sample", "ID", "Notes"] {

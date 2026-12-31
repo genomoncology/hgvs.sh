@@ -128,7 +128,10 @@ fn an_answer_in_another_gene_is_to_check() {
 
 #[test]
 fn a_star_name_goes_with_another_name_of_its_gene() {
-    let (_, sent) = read(&[], "Gene\tAllele\nCPD6\t*4\nCYP2C9\t*2\n");
+    let (_, sent) = read(
+        &["--dna-column", "Allele"],
+        "Gene\tAllele\nCPD6\t*4\nCYP2C9\t*2\n",
+    );
     assert_eq!(sent, ["CYP2D6*4", "CYP2C9*2"]);
     // Both copies of a person's gene stay here.
     let typed = b"Gene\tAllele 1\tAllele 2\nCPD6\t*4\t*10\nP450-DB1\t*1\t*4\n";

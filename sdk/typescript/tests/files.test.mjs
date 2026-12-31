@@ -1026,7 +1026,10 @@ test("the plan names the rs column and the parts of the address", async t => {
 test("the plan names the star column and keeps pairs local", async t => {
   const name = path.join(scratch(t), "stars.tsv");
   fs.writeFileSync(name, "Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n");
-  const table = await hgvs.openTable(name, offline);
+  const first = await hgvs.openTable(name, offline);
+  assert.equal((await first.plan()).toSend.starNames, 0);
+  await first.close();
+  const table = await hgvs.openTable(name, {...offline, dnaColumn: "Allele"});
   const plan = await table.plan();
   await table.close();
   assert.deepEqual(

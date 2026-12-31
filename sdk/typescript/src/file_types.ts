@@ -391,14 +391,14 @@ export type UsedColumn = {
   /** Its letters in Excel, and its number in a text. */
   readonly column: string;
   readonly heading: string;
-  /** Whether something of it is sent. The table's own classification is only compared. */
+  /** Whether something of it is sent. The table's own classification is only compared, and what is `checked` is only checked. */
   readonly isSent: boolean;
   readonly number: number;
   readonly use: Use;
 };
 
 /** What a column is for. */
-export type Use = "gene" | "transcript" | "dna" | "protein" | "class" | "rs" | "star" | "place";
+export type Use = "gene" | "transcript" | "dna" | "protein" | "class" | "rs" | "star" | "place" | "build" | "checked";
 
 /** A sheet of an Excel file. */
 export type OneSheet = {

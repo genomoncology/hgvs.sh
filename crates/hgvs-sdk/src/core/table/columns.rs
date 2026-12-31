@@ -49,7 +49,7 @@ impl Choice {
             Use::Dna => &self.dna,
             Use::Protein => &self.protein,
             Use::Class => &self.class,
-            Use::Rs | Use::Star | Use::Place => return None,
+            Use::Rs | Use::Star | Use::Place | Use::Build | Use::Checked => return None,
         }
         .as_deref()
     }
@@ -62,6 +62,36 @@ impl Choice {
     /// Whether a person chose anything.
     pub(super) fn is_some(&self) -> bool {
         self.header_row.is_some() || Use::ALL.into_iter().any(|of| self.has(of))
+    }
+
+    /// The row that ended the star choice, if any. Only the chosen heading can renew it.
+    pub(super) fn star_rows(&self, sheet: &Sheet, of: Columns, end: usize) -> Vec<Option<usize>> {
+        let Some(at) = of.dna.filter(|_| of.chosen_dna) else {
+            return Vec::new();
+        };
+        let same = heading_matches(sheet.cell(of.header, at));
+        let by_name = self.dna.as_deref().is_some_and(&same);
+        let gene_at = |row| of.gene.map_or("", |i| sheet.cell(row, i).trim());
+        let mut stopped = None;
+        let mut rows = Vec::new();
+        for row in of.header + 1..end {
+            let cell = sheet.cell(row, at).trim();
+            let gene = gene_at(row);
+            // Allele lists also hold combinations such as *13+*1.
+            let data = cell.is_empty()
+                && (gene.is_empty() || !sheet.row(row).iter().any(|head| says_star(head)))
+                || matches!(cell.as_bytes(), [b'*', b'0'..=b'9', ..])
+                || [Fact::Star, Fact::Change, Fact::Protein, Fact::Rs]
+                    .into_iter()
+                    .any(|fact| sheet.has(row, at, fact))
+                || !gene.is_empty() && genes_called(gene, false) == [gene];
+            let heading = says_gene(gene) || !gene.is_empty() && gene == gene_at(of.header);
+            if heading || !data {
+                stopped = (!(by_name && same(cell))).then_some(stopped.unwrap_or(row));
+            }
+            rows.push(stopped);
+        }
+        rows
     }
 
     /// The column that a person means.
@@ -95,6 +125,8 @@ pub(super) struct Columns {
     pub(super) bare_protein: bool,
     /// The heading or a column choice allows addresses without a build.
     pub(super) bare_address: bool,
+    /// Only a DNA column chosen by the reader can supply a star name.
+    pub(super) chosen_dna: bool,
     /// Another column that seems to hold genes. It wasn't read, so it can contradict what was.
     pub(super) other_gene: Option<usize>,
 }
@@ -399,7 +431,7 @@ fn by_position(sheet: &Sheet, wanted: &str) -> Option<usize> {
     column.filter(|at| *at < sheet.width())
 }
 
-fn heading_matches(wanted: &str) -> impl Fn(&String) -> bool {
+fn heading_matches(wanted: &str) -> impl Fn(&str) -> bool {
     let seen = |text: &str| plain(text).trim().to_lowercase();
     let wanted = seen(wanted);
     move |head| seen(head) == wanted
@@ -610,7 +642,7 @@ impl Finder<'_> {
 
     /// The columns with variants that weren't taken. One that was taken for its protein changes or
     /// transcripts can hold DNA changes or places too.
-    fn beside(&self, taken: Columns, is_chosen: bool) -> Beside {
+    fn beside(&self, taken: Columns) -> Beside {
         let (mut beside, mut numbers) = (Beside::default(), Vec::new());
         let held = Held::of(self.sheet, self.header);
         let free: Vec<_> = self.free(taken).collect();
@@ -651,12 +683,6 @@ impl Finder<'_> {
             }
         }
         self.pair_numbers(&numbers, &mut beside);
-        if !is_chosen {
-            let mut stars = star_columns(self.sheet, taken.gene.is_some());
-            let known = beside.all();
-            stars.retain(|at| !taken.has(*at) && known.iter().all(|(of, _)| of != at));
-            beside.open.extend(stars);
-        }
         beside
     }
 
@@ -766,6 +792,10 @@ fn count(sheet: &Sheet, wanted: impl Fn(usize) -> Fact) -> Vec<usize> {
         }
     }
     counts
+}
+
+fn bare_stop(sheet: &Sheet, row: usize, column: usize) -> bool {
+    sheet.has(row, column, Fact::BareProtein) && sheet.cell(row, column).trim().starts_with('*')
 }
 
 /// The headings of the columns above the first change. Several rows may stand there, so it is the
@@ -1107,210 +1137,61 @@ fn says_star(heading: &str) -> bool {
     )
 }
 
-fn allows_star(heading: &str) -> bool {
-    !about_people(heading)
-        && (says_dna(heading)
-            || says_star(heading)
-            || heading.trim().eq_ignore_ascii_case("change"))
-}
-
-fn has_gene_beside(sheet: &Sheet, skip: usize) -> bool {
-    (0..sheet.width()).any(|at| {
-        if at == skip {
-            return false;
-        }
-        (0..sheet.len().min(50)).any(|header| {
-            let heading = sheet.cell(header, at);
-            if !says_gene(heading) || is_ours(heading) || about_people(heading) {
-                return false;
-            }
-            let (mut all, mut good) = (0_usize, 0_usize);
-            for row in header + 1..sheet.len() {
-                if sheet.has(row, at, Fact::Nothing) || sheet.cell(row, at) == heading {
-                    continue;
-                }
-                all += 1;
-                good += usize::from(is_gene_cell(sheet, row, at));
-            }
-            good > 0 && good * 2 >= all
-        })
-    })
-}
-
-fn is_star_cell(sheet: &Sheet, row: usize, column: usize, bare_ok: bool) -> bool {
-    sheet.has(row, column, Fact::Star) || bare_ok && sheet.has(row, column, Fact::BareStar)
-}
-
-/// Counts of star names, star pairs and non-empty cells in a column below its heading. `pair` is the
-/// fact that counts as a pair.
-fn star_stats(
-    sheet: &Sheet,
-    column: usize,
-    bare_ok: bool,
-    pair: Fact,
-) -> (usize, usize, usize, Option<usize>) {
-    let Some(first) = (0..sheet.len())
-        .find(|&row| is_star_cell(sheet, row, column, bare_ok) || sheet.has(row, column, pair))
-    else {
-        return (0, 0, 0, None);
-    };
-    let header = find_header(sheet, first, column, false);
-    if let Some(row) = header
-        && (is_ours(sheet.cell(row, column)) || about_people(sheet.cell(row, column)))
-    {
-        return (0, 0, 0, None);
+/// A name that needs a DNA column choice. A stop change written as a protein is still readable.
+pub(super) fn withheld(sheet: &Sheet, row: usize, at: usize, header: usize) -> bool {
+    if !sheet.has(row, at, Fact::Star) && !sheet.has(row, at, Fact::BareStar) {
+        return false;
     }
-    let bare_ok = bare_ok && header.is_none_or(|row| !says_rs(sheet.cell(row, column)));
-    let title = header.map(|row| sheet.cell(row, column));
-    let from = header.map_or(0, |row| row + 1);
-    let (mut stars, mut pairs, mut non_empty) = (0_usize, 0_usize, 0_usize);
-    for row in from..sheet.len() {
-        if sheet.has(row, column, Fact::Nothing) || title == Some(sheet.cell(row, column)) {
+    let heading = sheet.cell(header, at);
+    // An asterisk can mark a footnote.
+    let key = heading
+        .trim()
+        .to_ascii_lowercase()
+        .replace([' ', '_', '-'], "");
+    let footnote = sheet.has(row, at, Fact::BareStar)
+        && (matches!(key.as_str(), "note" | "notes" | "pvalue")
+            || says_rs(heading) && super::cut::star_allele(sheet.cell(row, at)).is_none());
+    !(about_people(heading) || footnote)
+}
+
+/// Count names for the sheet picker, even before a column is chosen.
+pub(super) fn star_count(sheet: &Sheet) -> usize {
+    (0..sheet.width())
+        .map(|at| {
+            (0..sheet.len())
+                .filter(|&row| withheld(sheet, row, at, 0))
+                .count()
+        })
+        .sum()
+}
+
+pub(super) fn star_choice(sheet: &Sheet, header_row: Option<usize>) -> Option<Refusal> {
+    for at in 0..sheet.width() {
+        let Some(first) = (0..sheet.len())
+            .find(|&row| sheet.has(row, at, Fact::Star) || sheet.has(row, at, Fact::BareStar))
+        else {
+            continue;
+        };
+        if first == 0 {
+            return Some(NO_HEADINGS.to_owned().into());
+        }
+        let header = header_row
+            .and_then(|row| row.checked_sub(1))
+            .or_else(|| find_header(sheet, first, at, false))
+            .unwrap_or(0);
+        if !withheld(sheet, first, at, header) {
             continue;
         }
-        non_empty += 1;
-        stars += usize::from(is_star_cell(sheet, row, column, bare_ok));
-        pairs += usize::from(sheet.has(row, column, pair));
+        let number = at + 1;
+        let title = shown(sheet.cell(header, at));
+        return Some(Refusal {
+            message: format!(
+                "Column '{title}' ({number}) holds star names. Together they can be a person's genotype, so none was sent."
+            ),
+            missing: Some(Missing::Star { number, header }),
+        });
     }
-    (stars, pairs, non_empty, header)
-}
-
-fn count_star(sheet: &Sheet, explicit: bool, has_gene: bool, protein: bool) -> Vec<usize> {
-    let entries: Vec<_> = (0..sheet.width())
-        .map(|at| {
-            let bare_ok = explicit || has_gene || has_gene_beside(sheet, at);
-            let (count, pairs, non_empty, header) = star_stats(sheet, at, bare_ok, Fact::StarPair);
-            if count == 0 || pairs > count {
-                return (0, false, false);
-            }
-            let is_headed = header.is_some_and(|row| allows_star(sheet.cell(row, at)));
-            // Beside a protein column, bare `*3` needs a star/allele/variant heading; full star
-            // names such as `CYP2C9*3` still lead under any non-personal heading.
-            if !explicit && protein && !is_headed {
-                let from = header.map_or(0, |row| row + 1);
-                let has_full = (from..sheet.len()).any(|row| sheet.has(row, at, Fact::Star));
-                if !has_full {
-                    return (0, false, false);
-                }
-            }
-            let is_mostly =
-                count * 2 > non_empty || (count + pairs) * 2 > non_empty && count >= pairs;
-            (count, is_headed, is_mostly)
-        })
-        .collect();
-    if explicit {
-        return entries.into_iter().map(|(count, _, _)| count).collect();
-    }
-    let has_headed = entries
-        .iter()
-        .any(|&(count, headed, _)| count > 0 && headed);
-    entries
-        .into_iter()
-        .map(|(count, headed, mostly)| {
-            if count > 0 && (if has_headed { headed } else { mostly }) {
-                count
-            } else {
-                0
-            }
-        })
-        .collect()
-}
-
-/// Whether two headings differ only in what tells a person's two copies apart, such as `Allele 1` and
-/// `allele_2`, or `Maternal allele` and `Paternal allele`.
-fn are_twins(first: &str, second: &str) -> bool {
-    let copies = [
-        ("1", "2"),
-        ("a", "b"),
-        ("i", "ii"),
-        ("first", "second"),
-        ("mat", "pat"),
-        ("mother", "father"),
-    ];
-    // `NAT1` and `NAT2` are two genes.
-    let are_genes = is_gene(first) && is_gene(second);
-    let [first, second] = [first, second].map(|heading| words(heading).concat());
-    let differ = |heading: &str, other: &str, (copy, twin): (&str, &str)| {
-        heading.match_indices(copy).any(|(at, _)| {
-            let (before, after) = heading.split_at(at);
-            other == format!("{before}{}", after.replacen(copy, twin, 1))
-        })
-    };
-    let is_twin = |copy| differ(&first, &second, copy) || differ(&second, &first, copy);
-    !are_genes && copies.into_iter().any(is_twin)
-}
-
-/// The columns with star names or pairs of them and their twins by heading, if there are several.
-/// They can be both copies of a person's gene.
-/// `bare` is whether `*3` counts without a gene beside it.
-fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
-    let has_full = |at| (0..sheet.len()).any(|row| sheet.has(row, at, Fact::Star));
-    let bare = bare || (0..sheet.width()).any(has_full);
-    let is_star = |at: &usize| {
-        // `*76del` below `c.76A>T` is a change of the DNA.
-        let has_dna = (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::Dna));
-        let pair = if has_dna {
-            Fact::StarPair
-        } else {
-            Fact::StarForm
-        };
-        let bare = bare || has_gene_beside(sheet, *at);
-        let (stars, pairs, ..) = star_stats(sheet, *at, bare, pair);
-        // `*143Q` in a protein column is a change of the protein.
-        let is_protein = heads(sheet, *at, says_protein)
-            && (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::BareProtein));
-        stars + pairs > 0 && !is_protein
-    };
-    let stars: Vec<_> = (0..sheet.width()).filter(is_star).collect();
-    // A twin can hold anything but genes. Its heading stands above the first star name.
-    let is_twin = |at: usize, star: usize| {
-        let is_above = |row: &usize| {
-            !is_star_cell(sheet, *row, star, true) && !sheet.has(*row, star, Fact::StarForm)
-        };
-        let mut above = (0..sheet.len()).take_while(is_above);
-        above.any(|row| {
-            are_twins(sheet.cell(row, star), sheet.cell(row, at))
-                && !(row + 1..sheet.len()).any(|below| is_gene(sheet.cell(below, at)))
-        })
-    };
-    let mut columns: Vec<_> = (0..sheet.width())
-        .filter(|at| stars.contains(at) || stars.iter().any(|star| is_twin(*at, *star)))
-        .collect();
-    if columns.len() == 1 {
-        columns.clear();
-    }
-    columns
-}
-
-/// Why a table without a readable change is refused, if it has several columns of star names.
-fn star_refusal(sheet: &Sheet, choice: &Choice, refusal: Refusal) -> Refusal {
-    let columns = star_columns(sheet, choice.has(Use::Gene));
-    let header = columns
-        .iter()
-        .find_map(|at| star_stats(sheet, *at, true, Fact::StarForm).3);
-    let names = columns.iter().map(|at| {
-        let heading = header.map_or("", |row| sheet.cell(row, *at));
-        format!("'{}' ({})", shown(heading.trim()), at + 1)
-    });
-    let names: Vec<_> = names.collect();
-    let Some((last, others)) = names.split_last().filter(|_| refusal.message == NO_CHANGES) else {
-        return refusal;
-    };
-    Refusal::from(format!(
-        "Columns {} and {last} can hold a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns.",
-        others.join(", ")
-    ))
-}
-
-/// Whether star names must stay here, because several columns have some. A person's own choice of the
-/// column stands.
-pub(super) fn keeps_stars(sheet: &Sheet, choice: &Choice) -> bool {
-    !choice.has(Use::Dna) && !star_columns(sheet, true).is_empty()
-}
-
-/// How many star names a sheet holds in its readable star-name column, for ranking Excel sheets.
-pub(super) fn star_count(sheet: &Sheet) -> usize {
-    count_star(sheet, false, false, false).into_iter().sum()
+    None
 }
 
 fn pair_refusal(heading: Option<&str>) -> Refusal {
@@ -1330,8 +1211,11 @@ fn pair_refusal(heading: Option<&str>) -> Refusal {
 /// Refuse a table whose only candidate column holds star-name pairs (genotypes).
 fn find_pair_refusal(sheet: &Sheet) -> Option<Refusal> {
     for at in 0..sheet.width() {
-        let (stars, pairs, _, header) = star_stats(sheet, at, true, Fact::StarPair);
-        if pairs > 0 && pairs > stars {
+        let Some(first) = (0..sheet.len()).find(|&row| sheet.has(row, at, Fact::StarPair)) else {
+            continue;
+        };
+        let header = find_header(sheet, first, at, false);
+        if is_pair_column(sheet, header.unwrap_or(0), at) {
             let heading = header.map(|row| sheet.cell(row, at));
             return Some(pair_refusal(heading));
         }
@@ -1374,15 +1258,10 @@ pub(super) fn rs_count(sheet: &Sheet) -> usize {
 
 /// How many DNA changes each column holds. Places on the genome count only where there is nothing
 /// else, and our own columns never do.
-fn count_dna(
-    sheet: &Sheet,
-    explicit: bool,
-    has_gene: bool,
-    protein: bool,
-) -> (Vec<usize>, bool, bool) {
+fn count_dna(sheet: &Sheet, explicit: bool, protein: bool) -> (Vec<usize>, bool) {
     let counts = count(sheet, |_| Fact::Dna);
     if counts.iter().any(|count| *count > 0) {
-        return (counts, false, false);
+        return (counts, false);
     }
     let mut changes = count(sheet, |_| Fact::Change);
     let bare = count(sheet, |_| Fact::Unlabelled);
@@ -1396,52 +1275,28 @@ fn count_dna(
             .collect()
     };
     if labelled.iter().any(|&n| n > 0) {
-        return (labelled, false, false);
+        return (labelled, false);
     }
-    let has_headed_address = !explicit
-        && changes.iter().enumerate().any(|(at, &n)| {
-            n > 0
-                && (0..sheet.len())
-                    .find(|&row| sheet.has(row, at, Fact::Change))
-                    .and_then(|first| find_header(sheet, first, at, false))
-                    .is_some_and(|header| says_address(sheet.cell(header, at)))
-        });
-    if !has_headed_address {
-        let mut stars = count_star(sheet, explicit, has_gene, protein);
-        if !explicit && !star_columns(sheet, has_gene).is_empty() {
-            stars.fill(0);
-        }
-        let has_stars = stars.iter().any(|&n| n > 0);
-        let mut whole = if changes.iter().all(|&n| n == 0) && (explicit || !protein) {
-            let mut whole = count(sheet, |_| Fact::Whole);
-            for (at, n) in whole.iter_mut().enumerate() {
-                if *n > 0 && !heads(sheet, at, allows_whole) {
-                    *n = 0;
-                }
-            }
-            whole
-        } else {
-            vec![0; sheet.width()]
-        };
-        if has_stars || whole.iter().any(|&n| n > 0) {
-            for (w, s) in whole.iter_mut().zip(stars) {
-                *w += s;
-            }
-            return (whole, false, has_stars);
-        }
-    }
-    // Don't let a separate identifier column displace a change.
     if changes.iter().all(|&n| n == 0) && (explicit || !protein) {
-        return (count_rs(sheet, explicit), false, false);
+        let mut whole = count(sheet, |_| Fact::Whole);
+        for (at, n) in whole.iter_mut().enumerate() {
+            if *n > 0 && !heads(sheet, at, allows_whole) {
+                *n = 0;
+            }
+        }
+        if whole.iter().any(|&n| n > 0) {
+            return (whole, false);
+        }
+        return (count_rs(sheet, explicit), false);
     }
     if !protein && changes == bare {
         // Keep these candidates until the actual heading row is known.
-        return (changes, true, false);
+        return (changes, true);
     }
     for (all, bare) in changes.iter_mut().zip(bare) {
         *all = all.saturating_sub(bare);
     }
-    (changes, false, false)
+    (changes, false)
 }
 
 /// The column with the changes, before the row of the headings is known.
@@ -1460,15 +1315,12 @@ impl Guess {
         let is_bare = |at: usize| bare.get(at).copied().unwrap_or_default();
         let proteins = count(sheet, |at| protein_change(is_bare(at)));
         let protein = fullest(&proteins, |column| heads(sheet, column, says_protein));
-        let (counts, only_bare, is_star) = count_dna(
+        let (counts, only_bare) = count_dna(
             sheet,
             choice.has(Use::Dna),
-            choice.has(Use::Gene),
             protein.is_some() || choice.has(Use::Protein),
         );
-        let says = |cell: &str| {
-            (says_dna(cell) || is_star && says_star(cell)) && !Facts::of(cell, false).has(Fact::Dna)
-        };
+        let says = |cell: &str| says_dna(cell) && !Facts::of(cell, false).has(Fact::Dna);
         let dna = fullest(&counts, |column| heads(sheet, column, says));
         (
             Self {
@@ -1480,8 +1332,26 @@ impl Guess {
         )
     }
 
+    fn keep_mixed_changes(&mut self, sheet: &Sheet, header: usize) {
+        // A mixed variant column still has readable p. changes and rs numbers
+        // when a bare stop change such as *2844K needs a p. of its own.
+        if self.dna.is_none()
+            && let Some(at) = self.protein
+            && sheet.row(header).iter().any(|head| says_gene(head))
+            && allows_whole(sheet.cell(header, at))
+            && !says_protein(sheet.cell(header, at))
+            && (header + 1..sheet.len()).any(|row| bare_stop(sheet, row, at))
+        {
+            self.dna = Some(at);
+        }
+    }
+
     /// The row of the headings, above the first change.
     fn header(self, sheet: &Sheet, choice: &Choice, allow_four: bool) -> Result<usize, Refusal> {
+        if let Some(row) = choice.header_row {
+            let found = row.checked_sub(1).filter(|row| *row < sheet.len());
+            return found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")));
+        }
         // A chosen column may be the only evidence of a change. Resolve it again
         // on the actual heading row to check for missing or duplicate headings.
         for (of, fact) in [(Use::Dna, Fact::Change), (Use::Protein, Fact::BareProtein)] {
@@ -1490,12 +1360,18 @@ impl Guess {
             }
             let place = choice.places.get(&of);
             let wanted = choice.name(of).filter(|_| place.is_none());
-            let mut column = place
+            let position = place
                 .and_then(|number| number.checked_sub(1))
                 .or_else(|| by_position(sheet, wanted?));
+            let mut column = position;
             let is = |head: &String| wanted.is_some_and(|wanted| heading_matches(wanted)(head));
             for (row, cells) in sheet.cells().enumerate() {
-                if let Some(at) = column
+                // A count below the headings can look like a column number.
+                let star = position.filter(|&at| {
+                    of == Use::Dna
+                        && (sheet.has(row, at, Fact::BareStar) || sheet.has(row, at, Fact::Star))
+                });
+                if let Some(at) = star.or(column)
                     && (sheet.has(row, at, fact)
                         || sheet.has(row, at, Fact::Rs)
                         || sheet.has(row, at, Fact::Star)
@@ -1526,6 +1402,7 @@ impl Guess {
                 || has(Fact::Rs)
                 || has(Fact::Star)
                 || has(Fact::BareStar)
+                || bare_stop(sheet, *row, column)
                 || has(Fact::StarPair)
                 || has(Fact::Whole) && heads(sheet, column, allows_whole)
                 || self.dna.is_none() && has(protein_change(bare))
@@ -1545,16 +1422,12 @@ pub(super) fn find(
     let run = |sheet: &Sheet, short: bool| -> Result<(Columns, Beside), Refusal> {
         let (mut guess, mut counts) = Guess::new(sheet, choice);
         if !choice.has(Use::Dna) {
-            check_side(sheet, &counts, short)?;
+            check_side(sheet, &counts, short)
+                .map_err(|refusal| star_choice(sheet, choice.header_row).unwrap_or(refusal))?;
         }
         let allow_four = short && !choice.has(Use::Dna) && !choice.has(Use::Protein);
-        let header = match choice.header_row {
-            Some(row) => {
-                let found = row.checked_sub(1).filter(|row| *row < sheet.len());
-                found.ok_or_else(|| Refusal::from(format!("The table has no row {row}.")))?
-            }
-            None => guess.header(sheet, choice, allow_four)?,
-        };
+        let header = guess.header(sheet, choice, allow_four)?;
+        guess.keep_mixed_changes(sheet, header);
         if guess.only_bare
             && let Some(first) = guess.dna
         {
@@ -1582,12 +1455,10 @@ pub(super) fn find(
             dna: given(Use::Dna)?,
             protein: given(Use::Protein)?,
             class: given(Use::Class)?,
-            rs: None,
-            alleles: Default::default(),
-            four: None,
             bare_protein: choice.has(Use::Protein),
             bare_address: choice.has(Use::Dna),
-            other_gene: None,
+            chosen_dna: choice.has(Use::Dna),
+            ..Columns::default()
         };
         columns.check(sheet)?;
         if columns.dna.is_none() {
@@ -1614,7 +1485,7 @@ pub(super) fn find(
             finder.body = (header + 1..sheet.len()).filter(has_change).collect();
         }
         let columns = finish_columns(columns, &finder, choice, allow_four)?;
-        Ok((columns, finder.beside(columns, choice.has(Use::Dna))))
+        Ok((columns, finder.beside(columns)))
     };
     // Changes without their `g.` and four-column addresses lead only where nothing else does, so
     // that a table which was read before is read the same.
@@ -1622,7 +1493,13 @@ pub(super) fn find(
         Err(refusal) if refusal.message == NO_CHANGES => run(&sheet.with_short(), true),
         columns => columns,
     };
-    found.map_err(|refusal| star_refusal(sheet, choice, refusal))
+    found.map_err(|refusal| {
+        if refusal.message == NO_CHANGES && !choice.has(Use::Dna) {
+            star_choice(sheet, choice.header_row).unwrap_or(refusal)
+        } else {
+            refusal
+        }
+    })
 }
 
 fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<(Four, usize), Refusal> {
@@ -1713,6 +1590,14 @@ fn finish_columns(
     columns.class = columns.class.or_else(|| finder.class(columns));
     let heading = columns.protein.map(|column| finder.heading(column));
     columns.bare_protein |= heading.is_some_and(says_protein);
+    if let Some(at) = columns.protein {
+        let rows = finder.header + 1..finder.sheet.len();
+        let is_star = |row| withheld(finder.sheet, row, at, finder.header);
+        let is_protein = |row| finder.sheet.has(row, at, Fact::BareProtein);
+        if rows.clone().any(is_star) && !rows.clone().any(is_protein) {
+            columns.protein = None;
+        }
+    }
     if columns.dna.is_none() && columns.protein.is_none() {
         if !allow_four {
             return Err(no_changes());
@@ -1729,8 +1614,6 @@ fn finish_columns(
         || columns.dna.is_some_and(|at| {
             (finder.header + 1..finder.sheet.len()).any(|row| {
                 finder.sheet.has(row, at, Fact::Change)
-                    || finder.sheet.has(row, at, Fact::Star)
-                    || !says_rs(finder.heading(at)) && finder.sheet.has(row, at, Fact::BareStar)
                     || finder.sheet.has(row, at, Fact::Whole) && allows_whole(finder.heading(at))
             })
         });

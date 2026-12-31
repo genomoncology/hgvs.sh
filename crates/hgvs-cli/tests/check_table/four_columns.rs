@@ -708,6 +708,10 @@ fn a_dash_is_read_as_a_deletion_or_an_insertion() {
         }
     }
 
+    let said = text(&ask(service, &["-"], maf.as_bytes()).0.stderr).to_owned();
+    let uses = "'End_Position' (5). Build: 'NCBI_Build' (2). Only checked: 'Strand' (6). Only checked: 'Tumor_Seq_Allele1' (8).\n";
+    assert!(said.contains(uses), "{said}");
+
     // An insertion names no base of the reference, so nothing says which build it is on.
     let alone = format!("{ANNOVAR}7\t55181318\t55181318\t-\tGCCAGCGTG\n");
     let status = |args: &[&str]| {
@@ -715,6 +719,33 @@ fn a_dash_is_read_as_a_deletion_or_an_insertion() {
     };
     assert_eq!(status(&["-"]), "check");
     assert_eq!(status(&ON_GRCH38), "ok");
+}
+
+#[test]
+fn the_end_is_named_as_read_only_beside_a_dash() {
+    let whole = "13\t32340301\t32340303\tTTC\t-\n";
+    let one = "7\t140753336\t140753336\tA\tT\n";
+    for (rows, is_read) in [(whole, true), (one, false), (&[one, whole].concat(), true)] {
+        let table = format!("{ANNOVAR}{rows}");
+        let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+        let said = "Genomic address: 'Alt' (5). Genomic address: 'End' (3).";
+        assert_eq!(
+            text(&out.stderr).contains(said),
+            is_read,
+            "{}",
+            text(&out.stderr)
+        );
+        let name = "chr13:g.32340301_32340303delTTC".to_owned();
+        assert_eq!(primary_sent(&calls).contains(&name), is_read);
+    }
+    // Such a column was also said not to be compared.
+    let table = format!("Chr\tStart\tEnd_Pos\tRef\tAlt\n{whole}");
+    let (out, _) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+    let said = text(&out.stderr);
+    assert!(
+        said.contains("'End_Pos' (3)") && !said.contains("wasn't"),
+        "{said}"
+    );
 }
 
 /// The place and bases of a VCF row as ANNOVAR and MAF write them: Start, End, Ref and Alt.

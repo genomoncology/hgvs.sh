@@ -79,6 +79,13 @@ pub enum Missing {
     Gene,
     /// The column with the changes.
     Changes,
+    /// The column number with star names and the row index of its heading.
+    Star {
+        /// Column number, starting at one.
+        number: usize,
+        /// Index of the heading row, starting at zero.
+        header: usize,
+    },
     /// The genome build, because a title or another column names this one and another would be read.
     Assembly(&'static str),
     /// This genome build, because the column that would be read is on it.
@@ -100,7 +107,7 @@ impl Refusal {
         match self.missing {
             Some(Missing::Gene) => Reason::NoGene,
             Some(Missing::Assembly(_) | Missing::ColumnAssembly(_)) => Reason::Build,
-            Some(Missing::Changes) | None => Reason::Columns,
+            Some(Missing::Changes | Missing::Star { .. }) | None => Reason::Columns,
         }
     }
 }

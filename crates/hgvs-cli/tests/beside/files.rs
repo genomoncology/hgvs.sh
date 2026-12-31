@@ -74,13 +74,27 @@ fn unseen(reply: &Value) -> Value {
 
 /// The rows of `hgvs table` for this text. Each name that is sent gets the reply that `find` has.
 pub(super) fn checked(build: &str, typed: &str, has_names: bool, find: fn(&str) -> Value) -> Rows {
+    checked_with(&[], build, typed, has_names, find)
+}
+
+pub(super) fn checked_with(
+    args: &[&str],
+    build: &str,
+    typed: &str,
+    has_names: bool,
+    find: fn(&str) -> Value,
+) -> Rows {
     let service = serve_rows(has_names, move |part, name| {
         if part == "search" {
             return find(name);
         }
         unseen(&json!({"assembly": "GRCh38", "hgvs_g": name}))
     });
-    let (out, _) = ask(service, &["table", "-", "--assembly", build], typed);
+    let (out, _) = ask(
+        service,
+        &[&["table", "-", "--assembly", build], args].concat(),
+        typed,
+    );
     let told = String::from_utf8(out.stdout).unwrap();
     assert!(
         out.status.success(),

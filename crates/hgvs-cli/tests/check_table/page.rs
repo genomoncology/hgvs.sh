@@ -205,6 +205,13 @@ fn choices(args: &[&str]) -> Option<(Value, Value, bool)> {
     Some((open, of, has_columns))
 }
 
+/// A page doesn't contact the service for a table without a name. So it doesn't know its data.
+fn unknown_data(page: &Page<'_>) -> &'static str {
+    let data = super::data_prefix().trim_start_matches("GRCh38");
+    let data = data.trim_end_matches(", asked ");
+    if page.sent.is_empty() { data } else { "" }
+}
+
 /// The page has the command's answers, or refuses what the command refuses.
 pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Output) {
     let Some((mut open, of, has_columns)) = choices(args) else {
@@ -234,7 +241,7 @@ pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Ou
         if of != json!({"columns": {}}) {
             // What the options say holds for each table.
             let tables = plan["tables"].as_array().unwrap().len();
-            plan = page.plan(&json!({"sheet": sheet, "tables": vec![of; tables]}))?;
+            plan = page.plan(&json!({"sheet": sheet, "tables": vec![of.clone(); tables]}))?;
         }
         Ok((page, plan))
     });
@@ -277,6 +284,7 @@ pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Ou
     }
     page.look_up()
         .unwrap_or_else(|fault| panic!("{args:?}: {fault}"));
+    assert_nothing_that_stays_is_sent(&mut page, &plan, &of);
     let is_book = file.starts_with(b"PK");
     let form = match to {
         Some(to) if to.ends_with(".csv") => Some("csv"),
@@ -285,10 +293,7 @@ pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Ou
     };
     let (bytes, saved) = page.save(form.filter(|_| is_book)).unwrap();
     let theirs = to.map_or_else(|| out.stdout.clone(), |to| fs::read(to).unwrap());
-    // A page doesn't contact the service for a table without a name. So it doesn't know its data.
-    let data = super::data_prefix().trim_start_matches("GRCh38");
-    let data = data.trim_end_matches(", asked ");
-    let data = if page.sent.is_empty() { data } else { "" };
+    let data = unknown_data(&page);
     let lossy =
         |bytes: &[u8]| in_the_commands_words(&String::from_utf8_lossy(bytes)).replace(data, "");
     if is_book && form.is_none() {
@@ -312,6 +317,85 @@ pub(super) fn agrees(service: Service<'_>, args: &[&str], typed: &[u8], out: &Ou
         && !args.contains(&"--quiet")
     {
         assert_eq!(about_columns(&mut page), said_of_columns(said), "{args:?}");
+    }
+}
+
+/// Whether a text has this one, and not as a part of a longer word or number.
+fn has_whole(text: &str, part: &str) -> bool {
+    let is_whole = |one: Option<char>, other: Option<char>| {
+        let both = one.zip(other);
+        both.is_none_or(|(one, other)| {
+            !(one.is_alphabetic() && other.is_alphabetic()
+                || one.is_numeric() && other.is_numeric())
+        })
+    };
+    text.match_indices(part).any(|(at, _)| {
+        is_whole(text[..at].chars().next_back(), part.chars().next())
+            && is_whole(
+                part.chars().next_back(),
+                text[at + part.len()..].chars().next(),
+            )
+    })
+}
+
+/// The genome build in a cell or a heading, by the end of its name.
+fn build_named(text: &str) -> Option<&'static str> {
+    let text = text.strip_suffix(".0").unwrap_or(text);
+    let names = [("GRCH38", "38"), ("GRCH37", "19"), ("GRCH37", "37")];
+    let (build, _) = names.into_iter().find(|(_, end)| text.ends_with(end))?;
+    Some(build)
+}
+
+/// No cell of a column that is said to stay is in what its table sends first, the genome build of the
+/// request included, unless the columns that are sent have each word of it too, or a person gave it
+/// for the whole table.
+fn assert_nothing_that_stays_is_sent(page: &mut Page<'_>, plan: &Value, of: &Value) {
+    let upper = |text: &Value| text.as_str().unwrap_or_default().trim().to_uppercase();
+    let rows = page.rows(&json!({}));
+    let first = page.sent.iter().find(|call| call.path == "/search");
+    let first: Value = first.map_or(Value::Null, |call| {
+        serde_json::from_str(&call.body).unwrap()
+    });
+    let assembly = upper(&first["assembly"]);
+    for (at, table) in plan["tables"].as_array().unwrap().iter().enumerate() {
+        let rows: Vec<_> = rows.iter().filter(|row| row["table"] == at).collect();
+        let cell = |row: &Value, column: &Value| {
+            let number = usize::try_from(column["number"].as_u64().unwrap()).unwrap();
+            upper(&row["own"][number - 1])
+        };
+        let columns = table["columns"].as_array().unwrap().iter();
+        let (sent, compared): (Vec<_>, Vec<_>) = columns.partition(|one| one["isSent"] == true);
+        // A gene can stand in a row above, and a heading can name the genome build.
+        let read = sent.iter().flat_map(|column| {
+            let cells = rows.iter().map(|row| cell(row, column));
+            cells.chain([upper(&column["heading"])])
+        });
+        let read: Vec<_> = read.chain([upper(&of["on"])]).collect();
+        let is_build_read = !of["assembly"].is_null()
+            || read
+                .iter()
+                .any(|text| build_named(text) == Some(&*assembly));
+        for row in &rows {
+            for column in table["notSent"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .chain(compared.iter().copied())
+            {
+                let stays = cell(row, column);
+                let mut names = row["names"].as_array().unwrap().iter().map(upper);
+                let is_sent = !stays.is_empty() && names.any(|name| has_whole(&name, &stays));
+                let mut words = stays.split(|sign: char| !sign.is_alphanumeric());
+                assert!(
+                    !is_sent || words.all(|word| read.iter().any(|cell| cell.contains(word))),
+                    "{column} is said to stay, and {stays} is in {row}"
+                );
+                assert!(
+                    is_build_read || build_named(&stays) != Some(&*assembly),
+                    "{column} is said to stay, and {assembly} goes with each question"
+                );
+            }
+        }
     }
 }
 
@@ -420,11 +504,171 @@ fn what_would_be_sent_is_known_before_anything_is() {
     assert_eq!(plan["toSend"]["texts"], 0);
 }
 
+/// The use and the heading of each column of the first table that is read, those that are sent and
+/// the others, what is said of the columns, and what is said of all that goes.
+fn uses_and_stays(typed: &str, choices: &Value) -> ([Vec<String>; 2], Value, String) {
+    let mut page = Page::open(&agreeable, typed.as_bytes(), &json!({})).unwrap();
+    let plan = page.plan(choices).unwrap();
+    let columns = plan["tables"][0]["columns"].as_array().unwrap().iter();
+    let (sent, checked): (Vec<_>, Vec<_>) = columns.partition(|column| column["isSent"] == true);
+    let called = |columns: Vec<&Value>| {
+        let words = |one: &Value, of: &str| one[of].as_str().unwrap().to_owned();
+        let columns = columns.into_iter();
+        columns
+            .map(|one| words(one, "use") + " " + &words(one, "heading"))
+            .collect()
+    };
+    let question = json!({"do": "question", "to": "the-service"});
+    let mut asks = page.wait(&question).unwrap();
+    let says = asks["says"][0].as_str().unwrap().to_owned();
+    let columns = [called(sent), called(checked)];
+    (columns, asks["tables"][0]["stays"].take(), says)
+}
+
+const CHECKED: &str = "isn’t sent, only checked here.";
+const STAYS: &str = "isn’t sent, and stays in your table.";
+const GOES: &str = "names the genome build, which goes with your variants.";
+
+#[test]
+fn a_column_that_is_compared_is_never_said_to_stay() {
+    let annovar = |row: &str| {
+        let table = format!("Chr\tStart\tEnd\tRef\tAlt\tStrand\tNote\n{row}\t+\tmine\n");
+        let (columns, stays, _) = uses_and_stays(&table, &json!({}));
+        (columns, stays)
+    };
+    let four = ["place Chr", "place Start", "place Ref", "place Alt"];
+    let ([sent, checked], stays) = annovar("13\t32340301\t32340303\tTTC\t-");
+    assert_eq!(sent, [&four[..], &["place End"]].concat());
+    assert_eq!(checked, ["checked Strand"]);
+    assert_eq!(stays, json!([["Note", STAYS], ["Strand", CHECKED]]));
+
+    // Without a dash nobody reads the end or the strand, and a row without a place has no dash.
+    for row in [
+        "7\t140753336\t140753336\tA\tT",
+        "7\t140753336\t140753336\tA\tT\t+\t\n\t.\t.\t-\t-",
+    ] {
+        let ([sent, checked], stays) = annovar(row);
+        assert_eq!(sent, four);
+        assert!(checked.is_empty());
+        let what = "aren’t sent, and stay in your table.";
+        assert_eq!(stays, json!([["End, Strand and Note", what]]));
+    }
+
+    // The answer to an rs number is compared with the bases beside it.
+    let table = "rsID\teffect_allele\tother_allele\tNote\nrs121913529\tT\tC\tmine\n";
+    let ([sent, checked], stays, _) = uses_and_stays(table, &json!({}));
+    assert_eq!(sent, ["rs rsID"]);
+    assert_eq!(checked, ["checked effect_allele", "checked other_allele"]);
+    let bases = [["effect_allele", CHECKED], ["other_allele", CHECKED]];
+    assert_eq!(stays, json!([["Note", STAYS], bases[0], bases[1]]));
+}
+
+#[test]
+fn a_column_that_names_the_genome_build_is_said_to_go() {
+    let chosen = json!({"tables": [{"assembly": "GRCh38"}]});
+    let with_it = "The genome build goes too. Nothing else of your table is sent.";
+    for heading in [
+        "NCBI_Build",
+        "Genome_Build",
+        "Build",
+        "Assembly",
+        "Genome_Assembly",
+        "Reference_Genome",
+    ] {
+        let maf = |build: &str| {
+            format!(
+                "{heading}\tChromosome\tStart_Position\tEnd_Position\tStrand\tReference_Allele\tTumor_Seq_Allele1\tTumor_Seq_Allele2\n{build}\t7\t140753336\t140753336\t+\tA\tA\tT\n"
+            )
+        };
+        for (build, choices) in [("GRCh38", &json!({})), ("38.0", &chosen)] {
+            let ([sent, checked], stays, says) = uses_and_stays(&maf(build), choices);
+            assert!(sent.contains(&format!("build {heading}")), "{sent:?}");
+            assert_eq!(checked, ["checked Strand", "checked Tumor_Seq_Allele1"]);
+            let others = [["Strand", CHECKED], ["Tumor_Seq_Allele1", CHECKED]];
+            let all = json!([
+                ["End_Position", STAYS],
+                [heading, GOES],
+                others[0],
+                others[1]
+            ]);
+            assert_eq!(stays, all);
+            assert!(says.ends_with(with_it), "{says}");
+        }
+        // Empty cells name none, so none goes.
+        let ([_, checked], _, says) = uses_and_stays(&maf(""), &json!({}));
+        assert_eq!(checked[0], format!("checked {heading}"));
+        assert!(!says.contains("genome build"), "{says}");
+    }
+    // A heading that names it belongs to a column that is sent.
+    let table = "Chr\tPos_hg38\tRef\tAlt\n7\t140753336\tA\tT\n";
+    let ([sent, _], _, says) = uses_and_stays(table, &json!({}));
+    assert_eq!(sent[1], "place Pos_hg38");
+    assert!(says.ends_with(with_it), "{says}");
+}
+
+#[test]
+fn a_protein_choice_does_not_put_star_names_on_the_send_list() {
+    let typed = b"Gene,Variant,Protein\nCYP2D6,c.100C>T,*4A\n";
+    let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
+    let plan = page
+        .plan(&json!({"tables":[{"columns":{"protein":3}}]}))
+        .unwrap();
+    assert_eq!(
+        plan["tables"][0]["notSent"][0]["heading"], "Protein",
+        "{plan}"
+    );
+    let pending = page
+        .wait(&json!({"do":"pending","start":0,"count":10}))
+        .unwrap();
+    assert_eq!(
+        pending,
+        json!([{"assembly":"GRCh38","text":"CYP2D6 c.100C>T"}])
+    );
+}
+
+#[test]
+fn an_unchosen_star_column_stays_on_the_page_even_after_a_correction() {
+    let typed = b"Gene\tVariant\tAllele\nCYP2D6\tc.100C>T\t*4\n";
+    let mut page = Page::open(&recorded, typed, &json!({})).unwrap();
+    let plan = page.plan(&json!({})).unwrap();
+    assert_eq!(
+        plan["tables"][0]["notSent"][0]["heading"], "Allele",
+        "{plan}"
+    );
+    assert_eq!(plan["toSend"]["starNames"], 0);
+    for text in ["*4", "CYP2D6*4"] {
+        let corrected = page
+            .wait(&json!({"do": "correct", "row":2, "text":text}))
+            .unwrap();
+        assert_eq!(corrected["names"], json!([]), "{corrected}");
+        assert_eq!(corrected["status"], "not_read");
+    }
+}
+
 #[test]
 fn star_names_report_star_use_count_and_guard_pairs_in_the_session() {
     let typed = "Gene\tAllele\nCYP2C9\t*3\nCYP2C9\t*1/*3\n";
     let mut page = Page::open(&recorded, typed.as_bytes(), &json!({})).unwrap();
     let plan = page.plan(&json!({})).unwrap();
+    assert_eq!(
+        plan["tables"][0]["notSent"][1]["heading"], "Allele",
+        "{plan}"
+    );
+    assert!(
+        plan["fault"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("DNA change"),
+        "{plan}"
+    );
+    let plan = page
+        .plan(&json!({"tables":[{"columns":{"dna":2}}]}))
+        .unwrap();
+    let pending = page
+        .wait(&json!({"do":"pending","start":0,"count":10}))
+        .unwrap();
+    assert_eq!(pending, json!([{"assembly":"GRCh38","text":"CYP2C9*3"}]));
+    assert!(page.sent.is_empty());
     let columns: Vec<_> = plan["tables"][0]["columns"]
         .as_array()
         .unwrap()
@@ -1378,4 +1622,174 @@ fn damaged_shared_table_error() {
     assert_eq!(fault["code"], "service_failed");
     assert!(fault["message"].as_str().unwrap().contains("can't read"));
     assert_eq!(page.once(&json!({"do":"progress"})).unwrap()["answered"], 0);
+}
+
+#[test]
+fn star_permission_ends_at_another_heading() {
+    for (head, first, lower, expected) in [
+        ("cDNA", "c.430C>T", "Allele 1,Allele 2", "CYP2C9 c.430C>T"),
+        ("Star", "*3", "Mother,Father", "CYP2C9*3"),
+        ("Star", "*3", "CYP2D6,CYP2D6", "CYP2C9*3"),
+        ("Star", "*3", "Mother,rs123", "CYP2C9*3"),
+        ("Star", "*3", "rs123,Father", "CYP2C9*3"),
+    ] {
+        for gap in ["", "\n"] {
+            let table = format!("Gene,{head}\nCYP2C9,{first}\n{gap}Gene,{lower}\nCYP2D6,*4,*1\n");
+            for choice in [head, "2", "B"] {
+                let (out, calls) =
+                    super::ask(agreeable, &["-", "--dna-column", choice], table.as_bytes());
+                let mut names = vec![expected];
+                if lower.starts_with("rs123") {
+                    names.push("rs123");
+                }
+                assert_eq!(super::sent(&calls), names, "{choice} {table}");
+                assert!(
+                    text(&out.stdout).contains("stayed on your computer"),
+                    "{out:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn star_permission_on_the_page_applies_only_to_the_chosen_table() {
+    for dna in [json!("Star"), json!(2), json!("B")] {
+        let file = b"Gene,Star\nCYP2C9,*3\nGene,Mother,Father\nCYP2D6,*4,*1\n";
+        let mut page = Page::open(&agreeable, file, &json!({})).unwrap();
+        page.plan(&json!({"tables":[{"columns":{"dna":dna}}]}))
+            .unwrap();
+        page.look_up().unwrap();
+        assert_eq!(super::sent(&page.sent), ["CYP2C9*3"]);
+        let fixed = page
+            .wait(&json!({"do":"correct","row":4,"text":"CYP2D6*2"}))
+            .unwrap();
+        assert_eq!(fixed["names"], json!([]));
+    }
+}
+
+#[test]
+fn star_permission_notes_skip_footnotes() {
+    let file = b"Gene,cDNA,Note,P value\nCYP2C9,c.430C>T,*1,*5\n";
+    let (out, calls) = super::ask(agreeable, &["-"], file);
+    assert_eq!(super::sent(&calls), ["CYP2C9 c.430C>T"]);
+    assert!(!text(&out.stdout).contains("star name"), "{out:?}");
+}
+
+#[test]
+fn star_permission_names_the_column_that_stayed() {
+    let file = b"Gene,Allele 1,Allele 2\nCYP2C9,*3,*1\n";
+    let (out, calls) = super::ask(agreeable, &["-", "--dna-column", "2"], file);
+    assert_eq!(super::sent(&calls), ["CYP2C9*3"]);
+    assert!(
+        text(&out.stdout).contains("star name in column 'Allele 2' (3) stayed"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn star_permission_does_not_change_advice_for_bare_stops() {
+    let mixed = b"Variant\nNM_004333.6:c.1799T>A\n*2844K\n";
+    let (out, _) = super::ask(agreeable, &["-"], mixed);
+    assert!(text(&out.stdout).contains("p.*2844K"), "{out:?}");
+    let changes = b"Gene,Variant\nKRAS,*867H\nKRAS,p.Ala120Gly\nKRAS,rs334\n";
+    let (out, calls) = super::ask(agreeable, &["-"], changes);
+    assert_eq!(super::sent(&calls), ["KRAS p.Ala120Gly", "rs334"]);
+    assert!(text(&out.stdout).contains("p.*867H"), "{out:?}");
+    let file = b"Variant\nR196*\nQ1756fs*74\n*2844K\n";
+    let (out, calls) = super::ask(agreeable, &["-"], file);
+    assert!(calls.is_empty());
+    assert!(text(&out.stderr).contains("--protein-column"), "{out:?}");
+    let mut page = Page::open(&agreeable, file, &json!({})).unwrap();
+    let plan = page.plan(&json!({})).unwrap();
+    assert!(
+        plan["fault"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("protein change"),
+        "{plan}"
+    );
+}
+
+#[test]
+fn star_permission_survives_data_and_blanks() {
+    for (gene, cell) in [
+        ("CYP2C9", ""),
+        ("CYP2C9", "normal"),
+        ("C9orf72", "wt"),
+        ("CYP2C10", ""),
+        ("CYP2C9", "not tested"),
+        ("CYP2C9", "N/A"),
+        ("CYP2C9", "Mother"),
+    ] {
+        let file = format!(
+            "Gene,Allele,Function\n{gene},{cell},\nCYP2C9,*2,low\nTotal,,2\nCYP2C9,*3,none\n"
+        );
+        let (out, calls) = super::ask(agreeable, &["-", "--dna-column", "Allele"], file.as_bytes());
+        assert_eq!(super::sent(&calls), ["CYP2C9*2", "CYP2C9*3"], "{file}");
+        assert!(!text(&out.stdout).contains("stayed on your computer"));
+    }
+}
+
+#[test]
+fn star_permission_explains_where_it_ended() {
+    let args = ["-", "--dna-column", "Allele", "--on", "CYP2C9"];
+    let file = b"Allele,Function\n*2,low\n,2\n*3,none\nwt,normal\n*4,low\n";
+    let (out, calls) = super::ask(agreeable, &args, file);
+    let note = text(&out.stdout).lines().last().unwrap();
+    assert!(note.contains("row 5") && note.contains("'wt'"), "{note}");
+    assert!(note.contains("separate file") && !note.contains("didn't choose"));
+    assert_eq!(super::sent(&calls), ["CYP2C9*2", "CYP2C9*3"]);
+    let (_, calls) = super::ask(agreeable, &args, b"Allele,Function\n*4,low\n");
+    assert_eq!(super::sent(&calls), ["CYP2C9*4"]);
+}
+
+#[test]
+fn star_permission_needs_a_gene_for_bare_names() {
+    let file = b"Allele,Function\nCYP2C9,\n*2,low\n*3,none\n";
+    let (out, calls) = super::ask(agreeable, &["-", "--dna-column", "Allele"], file);
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert!(calls.is_empty());
+    assert!(text(&out.stderr).contains("--on"), "{out:?}");
+}
+
+#[test]
+fn star_permission_ends_even_at_a_blank_below_a_gene_heading() {
+    for head in ["Target", "Gene", "Symbol", "ID"] {
+        let table = format!("Gene,Star\nCYP2C9,*3\n{head},,Other allele\nCYP2D6,*4,*1\n");
+        let (out, calls) = super::ask(agreeable, &["-", "--dna-column", "B"], table.as_bytes());
+        assert_eq!(super::sent(&calls), ["CYP2C9*3"]);
+        let note = text(&out.stdout).lines().last().unwrap();
+        assert!(note.contains("row 3") && note.contains("blank"), "{note}");
+    }
+}
+
+#[test]
+fn star_permission_keeps_the_column_number_above_a_count() {
+    let file = b"Gene,Star,Function\nCYP2C9,unknown,2\nCYP2C19,*2,normal\n";
+    let (_, calls) = super::ask(agreeable, &["-", "--dna-column", "2"], file);
+    assert_eq!(super::sent(&calls), ["CYP2C19*2"]);
+}
+
+#[test]
+fn star_permission_needs_the_exact_current_symbol_beside_other_text() {
+    let mut sent = Vec::new();
+    for word in [
+        "ID", "Set", "Type", "Tag", "Chip", "Kit", "Sex", "Arm", "Cell", "target", "CYP2C10",
+        "cyp2c9", "C9ORF72", "C9orf16",
+    ] {
+        for cell in ["Allele 1", "Mother", "wt"] {
+            let file = format!("Gene,Star\nCYP2C9,*3\n{word},{cell},Father\nCYP2D6,*4,*1\n");
+            let (out, calls) =
+                super::ask(agreeable, &["-", "--dna-column", "Star"], file.as_bytes());
+            let names = super::sent(&calls);
+            if names != ["CYP2C9*3"] {
+                sent.push(format!("{word},{cell} sent {names:?}"));
+            } else {
+                let note = text(&out.stdout).lines().last().unwrap();
+                assert!(note.contains("row 3") && note.contains(cell), "{note}");
+            }
+        }
+    }
+    assert!(sent.is_empty(), "{sent:?}");
 }

@@ -162,7 +162,7 @@ export interface PlannedTable {
   to: number;
   headerRow: number;
   assembly: string;
-  columns: (Column & { use: ColumnUse | "rs" | "star" | "place"; /** False for the classification, which is only compared. */ isSent: boolean })[];
+  columns: (Column & { use: ColumnUse | "rs" | "star" | "place" | "build" | "checked"; /** False for the classification and for what is "checked", which are only compared. "build" names the genome build, which goes with each question. */ isSent: boolean })[];
   /** Columns that nothing is sent from. */
   notSent: Column[];
   /** Those of them that hold variants too. DNA changes aren't looked up. Protein changes and places

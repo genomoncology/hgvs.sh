@@ -5,6 +5,7 @@ use super::{
     Missing, Refusal,
     alleles::read_four,
     beside::{Given, LeftOut, Others, Own, Pair},
+    builds::build_in_cell,
     columns::{self, Columns},
     cut::{
         self, Found, accessions, changes, read_changes, read_only_proteins, read_proteins, shown,
@@ -29,7 +30,8 @@ use std::{
 const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
 pub(super) const STAR_PAIR: &str =
     "This names both copies of the gene, so it wasn't sent. Look up one at a time.";
-const STAR_COLUMNS: &str = "Several columns hold star names, which can be a person's two copies of a gene, so this one wasn't sent.";
+pub(super) const STAR_KEPT: &str =
+    "The star name stayed on your computer because you didn't choose its column for DNA changes.";
 const ONLY_NUMBER: &str = "Write one rs number on its own, or give the change beside it.";
 const NO_GENE: &str = "The row names no gene and no transcript.";
 const ONLY_PROTEIN: &str =
@@ -75,6 +77,8 @@ pub struct Asked {
     pub(super) evidence: Option<Box<super::alleles::Evidence>>,
     /// Whether this row asks for a star name such as `CYP2C9*3`.
     pub(super) is_star: bool,
+    /// A star name stayed here, whatever the service says about the other change.
+    pub(super) held_star: Option<String>,
     /// A protein change beside a star name, compared locally against the answer.
     pub(super) star_protein: Option<String>,
     /// DNA changes in other columns, compared locally against the answer of a star name.
@@ -361,6 +365,7 @@ pub(super) struct Reader<'a> {
     pub(super) whose: Whose<'a>,
     pub(super) is_build_said: bool,
     pub(super) configured: bool,
+    pub(super) star_rows: &'a [Option<usize>],
     pub(super) others: &'a Others,
 }
 
@@ -401,9 +406,51 @@ impl<'a> Reader<'a> {
                 one.doubt(Reason::RaisedText, RAISED);
             }
         }
+        if let Some(at) = self.held_column(row) {
+            if let Some(first) = asked.first_mut() {
+                if self.columns.chosen_dna {
+                    let title = shown(self.sheet.cell(self.columns.header, at));
+                    first.held_star = Some(format!(
+                        "The star name in column '{title}' ({}) stayed on your computer.",
+                        at + 1
+                    ));
+                } else if first.refusal() != Some(STAR_KEPT) {
+                    first.held_star = Some(STAR_KEPT.to_owned());
+                }
+            } else {
+                asked.push(Asked::refused(Reason::NoChange, STAR_KEPT));
+            }
+        }
         self.say_hidden(row, names, &mut asked);
         self.finish_row(row, &mut asked);
         asked
+    }
+
+    fn star_refusal(&self, row: usize) -> Option<String> {
+        let at = row.checked_sub(self.columns.header + 1);
+        let Some(stop) = at.and_then(|i| self.star_rows.get(i)) else {
+            return Some(STAR_KEPT.to_owned());
+        };
+        let stop = (*stop)?;
+        let text = shown(self.cell(stop, self.columns.dna));
+        let cell = if text.is_empty() {
+            "blank".to_owned()
+        } else {
+            format!("'{text}'")
+        };
+        Some(format!(
+            "The star name stayed on your computer. Your column choice ended at row {}, where the cell is {cell}. Save the rows you want with their headings in a separate file and choose the DNA column there.",
+            stop + 1
+        ))
+    }
+
+    fn held_star(&self, row: usize, at: usize) -> bool {
+        !(self.columns.chosen_dna && self.columns.dna == Some(at))
+            && columns::withheld(self.sheet, row, at, self.columns.header)
+    }
+
+    pub(super) fn held_column(&self, row: usize) -> Option<usize> {
+        (0..self.sheet.row(row).len()).find(|&at| self.held_star(row, at))
     }
 
     /// A row has one data label. Read the build the same way for original and corrected cells.
@@ -589,10 +636,11 @@ impl<'a> Reader<'a> {
             };
             return Some(self.star(row, own_names, star, false, numbers, protein));
         }
-        if self
-            .columns
-            .dna
-            .is_some_and(|at| columns::says_rs(self.sheet.cell(self.columns.header, at)))
+        if !numbers.is_empty()
+            && self
+                .columns
+                .dna
+                .is_some_and(|at| columns::says_rs(self.sheet.cell(self.columns.header, at)))
         {
             return None;
         }
@@ -661,6 +709,9 @@ impl<'a> Reader<'a> {
         mut numbers: Vec<String>,
         protein: &str,
     ) -> Asked {
+        if let Some(note) = self.star_refusal(row) {
+            return Asked::refused(Reason::NoChange, note);
+        }
         let transcript_compared = self
             .columns
             .transcript
@@ -728,8 +779,9 @@ impl<'a> Reader<'a> {
     }
 
     fn read(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
-        let dna = self.cell(row, self.columns.dna);
-        let protein = self.cell(row, self.columns.protein);
+        let readable = |at: &usize| !self.held_star(row, *at);
+        let dna = self.cell(row, self.columns.dna.filter(readable));
+        let protein = self.cell(row, self.columns.protein.filter(readable));
         let is_heading = |column: Option<usize>, cell: &str| {
             !cell.is_empty() && cell == self.cell(self.columns.header, column)
         };
@@ -745,10 +797,6 @@ impl<'a> Reader<'a> {
             return vec![Asked::refused(Reason::NoChange, STAR_PAIR)];
         }
         if let Some(asked) = self.star_cell(row, names, dna, protein) {
-            let mut kept = self.others.columns.kept_stars.iter();
-            if asked.name.is_some() && kept.any(|rows| rows.contains(&row)) {
-                return vec![Asked::refused(Reason::NoChange, STAR_COLUMNS)];
-            }
             return vec![asked];
         }
         if let Some(asked) = self.whole_cell(row, names, dna, protein) {
@@ -1309,6 +1357,33 @@ impl Questions {
         })
     }
 
+    /// What some row needs beside its place or number. The end is sent only for a `-`.
+    fn beside_address(&self, table: &Table, sheet: &Sheet) -> Vec<(Use, usize)> {
+        let checked = |column| (Use::Checked, column);
+        let Some(four) = table.columns.four else {
+            let (of, sent) = (table.columns.alleles, self.address_columns(table));
+            let mut asked = self.changes_in(table.from..table.end);
+            let is_read = asked.any(|one| one.evidence.is_some());
+            let bases = [of.reference, of.alternate, of.effect, of.other].into_iter();
+            let is_own = |at: &usize| is_read && sent.is_none_or(|sent| !sent.contains(at));
+            return bases.flatten().filter(is_own).map(checked).collect();
+        };
+        let rows = || table.columns.header + 1..table.end;
+        let cell = |row, column| sheet.cell(row, column).trim();
+        let builds = four.builds.into_iter().flatten().map(|at| {
+            let is_named = rows().any(|row| build_in_cell(cell(row, at)).is_some());
+            (if is_named { Use::Build } else { Use::Checked }, at)
+        });
+        let [_, position, bases @ ..] = four.cells;
+        let has_dash = rows().any(|row| {
+            !is_nothing(cell(row, position)) && bases.iter().any(|at| cell(row, *at) == "-")
+        });
+        let end = four.end.filter(|_| has_dash).map(|at| (Use::Place, at));
+        let strand = four.strand.filter(|_| four.is_maf || has_dash);
+        let others = strand.into_iter().chain(four.first_allele).map(checked);
+        end.into_iter().chain(builds).chain(others).collect()
+    }
+
     /// The columns that were taken from each table in the file.
     pub fn tables<'a>(&'a self, sheet: &'a Sheet) -> impl Iterator<Item = Taken<'a>> {
         self.tables.iter().map(|table| {
@@ -1334,9 +1409,11 @@ impl Questions {
                 Some((what, heading, number))
             });
             let address = self.address_columns(table);
-            let parts = address.into_iter().flatten().map(|column| {
+            let places = address.into_iter().flatten().map(|at| (Use::Place, at));
+            let places: Vec<_> = places.chain(self.beside_address(table, sheet)).collect();
+            let parts = places.iter().map(|&(what, column)| {
                 let (heading, number) = named(column);
-                (Use::Place, heading, number)
+                (what, heading, number)
             });
             let columns = columns.chain(parts);
             let refusal = table.refusal.clone();
@@ -1349,7 +1426,7 @@ impl Questions {
                     .columns
                     .all()
                     .into_iter()
-                    .filter(|(column, _)| address.is_none_or(|parts| !parts.contains(column)))
+                    .filter(|(column, _)| places.iter().all(|(_, at)| at != column))
                     .map(|(column, holds)| {
                         let (heading, number) = named(column);
                         LeftOut {
@@ -1463,6 +1540,10 @@ pub enum Use {
     Star,
     /// Part of a genomic address.
     Place,
+    /// It names the genome build, which goes with each question.
+    Build,
+    /// It is only checked, such as the strand beside a place.
+    Checked,
 }
 
 impl Use {
@@ -1486,6 +1567,8 @@ impl Use {
             Self::Rs => "rs number",
             Self::Star => "Star name",
             Self::Place => "Genomic address",
+            Self::Build => "Build",
+            Self::Checked => "Only checked",
         }
     }
 }

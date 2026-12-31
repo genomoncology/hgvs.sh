@@ -394,6 +394,16 @@
           "description": "Part of a genomic address.",
           "type": "string",
           "const": "place"
+        },
+        {
+          "description": "It names the genome build, which goes with each question.",
+          "type": "string",
+          "const": "build"
+        },
+        {
+          "description": "It is only checked, such as the strand beside a place.",
+          "type": "string",
+          "const": "checked"
         }
       ]
     },
@@ -409,7 +419,7 @@
           "type": "string"
         },
         "isSent": {
-          "description": "Whether something of it is sent. The table's own classification is only compared.",
+          "description": "Whether something of it is sent. The table's own classification is only compared, and what is `checked` is only checked.",
           "type": "boolean"
         },
         "number": {

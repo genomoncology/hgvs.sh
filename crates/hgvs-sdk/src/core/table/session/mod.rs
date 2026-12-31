@@ -49,7 +49,7 @@ impl Fault {
 fn missing(refusal: &Refusal) -> Option<&'static str> {
     refusal.missing.map(|missing| match missing {
         Missing::Gene => "gene",
-        Missing::Changes => "changes",
+        Missing::Changes | Missing::Star { .. } => "changes",
         Missing::Assembly(_) | Missing::ColumnAssembly(_) => "assembly",
     })
 }
