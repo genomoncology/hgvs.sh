@@ -1437,27 +1437,31 @@ fn a_star_name_table_opens_and_looks_up_in_the_viewer() {
 #[test]
 fn two_columns_of_star_names_stay_here_in_the_viewer() {
     let desk = Desk::new();
-    let typed = "Gene\tAllele 1\tAllele 2\nCYP2C9\t*2\t*3\nCYP2C19\t*1\t*2\n";
-    let path = desk.put("pairs.tsv", typed);
-    let (width, height) = SIZES[0];
-    let calls = with(
-        |_, call| answer(call),
-        |url| {
-            let mut seen = desk.table(url, &path, width, height);
-            let told = said(&seen);
-            assert!(
-                told.contains("two copies of a gene, so nothing was sent"),
-                "{told}"
-            );
-            seen.press(KeyCode::Enter);
-            seen.press(KeyCode::Char('l'));
-            seen.press(KeyCode::Char('y'));
-        },
-    );
-    assert!(
-        calls.iter().all(|call| !call.body.contains('*')),
-        "{calls:?}"
-    );
+    for typed in [
+        "Gene\tAllele 1\tAllele 2\nCYP2C9\t*2\t*3\nCYP2C19\t*1\t*2\n",
+        "Gene\tAllele 1\tAllele 2\nCYP2C9\t*2\twt\n",
+    ] {
+        let path = desk.put("pairs.tsv", typed);
+        let (width, height) = SIZES[0];
+        let calls = with(
+            |_, call| answer(call),
+            |url| {
+                let mut seen = desk.table(url, &path, width, height);
+                let told = said(&seen);
+                assert!(
+                    told.contains("two copies of a gene, so nothing was sent"),
+                    "{told}"
+                );
+                seen.press(KeyCode::Enter);
+                seen.press(KeyCode::Char('l'));
+                seen.press(KeyCode::Char('y'));
+            },
+        );
+        assert!(
+            calls.iter().all(|call| !call.body.contains('*')),
+            "{calls:?}"
+        );
+    }
 }
 
 /// A table of chromosome changes without `g.` and genomic stretches (plus one bare place that

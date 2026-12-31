@@ -8,6 +8,7 @@ use super::{
     builds::{build_of, glued, without_build},
     cut::{changes, is_date, proteins, shown, symbols},
     facts::{Fact, Facts},
+    genes::is_gene,
     hidden::plain,
     place::{Place, is_chromosome, only_number, read},
     sheet::Sheet,
@@ -1215,8 +1216,32 @@ fn count_star(sheet: &Sheet, explicit: bool, has_gene: bool, protein: bool) -> V
         .collect()
 }
 
-/// The columns with star names or pairs of them, if there are several. They can be both copies of a
-/// person's gene.
+/// Whether two headings differ only in what tells a person's two copies apart, such as `Allele 1` and
+/// `allele_2`, or `Maternal allele` and `Paternal allele`.
+fn are_twins(first: &str, second: &str) -> bool {
+    let copies = [
+        ("1", "2"),
+        ("a", "b"),
+        ("i", "ii"),
+        ("first", "second"),
+        ("mat", "pat"),
+        ("mother", "father"),
+    ];
+    // `NAT1` and `NAT2` are two genes.
+    let are_genes = is_gene(first) && is_gene(second);
+    let [first, second] = [first, second].map(|heading| words(heading).concat());
+    let differ = |heading: &str, other: &str, (copy, twin): (&str, &str)| {
+        heading.match_indices(copy).any(|(at, _)| {
+            let (before, after) = heading.split_at(at);
+            other == format!("{before}{}", after.replacen(copy, twin, 1))
+        })
+    };
+    let is_twin = |copy| differ(&first, &second, copy) || differ(&second, &first, copy);
+    !are_genes && copies.into_iter().any(is_twin)
+}
+
+/// The columns with star names or pairs of them and their twins by heading, if there are several.
+/// They can be both copies of a person's gene.
 /// `bare` is whether `*3` counts without a gene beside it.
 fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
     let has_full = |at| (0..sheet.len()).any(|row| sheet.has(row, at, Fact::Star));
@@ -1236,7 +1261,21 @@ fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
             && (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::BareProtein));
         stars + pairs > 0 && !is_protein
     };
-    let mut columns: Vec<_> = (0..sheet.width()).filter(is_star).collect();
+    let stars: Vec<_> = (0..sheet.width()).filter(is_star).collect();
+    // A twin can hold anything but genes. Its heading stands above the first star name.
+    let is_twin = |at: usize, star: usize| {
+        let is_above = |row: &usize| {
+            !is_star_cell(sheet, *row, star, true) && !sheet.has(*row, star, Fact::StarForm)
+        };
+        let mut above = (0..sheet.len()).take_while(is_above);
+        above.any(|row| {
+            are_twins(sheet.cell(row, star), sheet.cell(row, at))
+                && !(row + 1..sheet.len()).any(|below| is_gene(sheet.cell(below, at)))
+        })
+    };
+    let mut columns: Vec<_> = (0..sheet.width())
+        .filter(|at| stars.contains(at) || stars.iter().any(|star| is_twin(*at, *star)))
+        .collect();
     if columns.len() == 1 {
         columns.clear();
     }
@@ -1245,19 +1284,20 @@ fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
 
 /// Why a table without a readable change is refused, if it has several columns of star names.
 fn star_refusal(sheet: &Sheet, choice: &Choice, refusal: Refusal) -> Refusal {
-    let names = star_columns(sheet, choice.has(Use::Gene))
-        .into_iter()
-        .map(|at| {
-            let (_, _, _, header) = star_stats(sheet, at, true, Fact::StarForm);
-            let heading = header.map_or("", |row| sheet.cell(row, at));
-            format!("'{}' ({})", shown(heading.trim()), at + 1)
-        });
+    let columns = star_columns(sheet, choice.has(Use::Gene));
+    let header = columns
+        .iter()
+        .find_map(|at| star_stats(sheet, *at, true, Fact::StarForm).3);
+    let names = columns.iter().map(|at| {
+        let heading = header.map_or("", |row| sheet.cell(row, *at));
+        format!("'{}' ({})", shown(heading.trim()), at + 1)
+    });
     let names: Vec<_> = names.collect();
     let Some((last, others)) = names.split_last().filter(|_| refusal.message == NO_CHANGES) else {
         return refusal;
     };
     Refusal::from(format!(
-        "Columns {} and {last} hold star names. They can be a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns.",
+        "Columns {} and {last} can hold a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns.",
         others.join(", ")
     ))
 }

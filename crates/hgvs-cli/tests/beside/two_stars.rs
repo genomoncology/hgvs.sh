@@ -37,7 +37,7 @@ fn assert_refused(args: &[&str], typed: &str, columns: &str) {
     assert_eq!(code, Some(2), "{args:?} {typed:?}: {told}");
     assert!(names.is_empty(), "{names:?}");
     let sentence = format!(
-        "Columns {columns} hold star names. They can be a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns."
+        "Columns {columns} can hold a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns."
     );
     assert!(told.contains(&sentence), "{args:?} {typed:?}: {told}");
 }
@@ -236,6 +236,126 @@ fn a_star_name_beside_what_only_looks_like_one_is_still_read() {
         assert_eq!(names, [format!("CYP2D6 {cell}"), "CYP2D6 c.78A>G".into()]);
         assert!(!told.contains("wasn't looked up"), "{typed}: {told}");
     }
+}
+
+/// The headings of a person's two copies.
+const TWINS: [[&str; 2]; 19] = [
+    ["Allele 1", "Allele 2"],
+    ["Allele1", "Allele2"],
+    ["Allele 1", "ALLELE_2"],
+    ["allele-2", "Allele 1"],
+    ["Haplotype A", "Haplotype B"],
+    ["CYP2D6_1", "CYP2D6_2"],
+    ["Hap1", "Hap2"],
+    // HAP1 is a gene too.
+    ["HAP1", "HAP2"],
+    ["Maternal", "Paternal"],
+    ["father", "Mother"],
+    ["Allele maternal", "Allele paternal"],
+    ["Maternal allele", "Paternal allele"],
+    ["Father's allele", "Mother's allele"],
+    ["Mat", "Pat"],
+    ["Allele 1 (star)", "Allele 2 (star)"],
+    ["First allele", "Second allele"],
+    ["Allele I", "Allele II"],
+    ["1", "2"],
+    ["A", "B"],
+];
+
+/// The headings say that a column holds the second copy, whatever stands in it.
+#[test]
+fn a_star_name_beside_a_twin_heading_stays_here() {
+    for [first, second] in TWINS {
+        let columns = format!("'{first}' (2) and '{second}' (3)");
+        for other in [
+            "wt", "WT", "normal", "Unknown", "*?", "*4 (x2)", "x2", "2", "-", "",
+        ] {
+            for typed in [
+                format!("Gene\t{first}\t{second}\nCYP2D6\t*4\t{other}\n"),
+                format!("Gene\t{first}\t{second}\nCYP2D6\t{other}\tCYP2D6*4\n"),
+                format!("Gene\t{first}\t{second}\nTPMT\t{other}\t\nCYP2D6\t*4\t{other}\n"),
+            ] {
+                assert_refused(&["-"], &typed, &columns);
+            }
+        }
+    }
+    // The second of three columns, and no known heading beside them.
+    let typed = "Gene\tStar 1\tComment\tStar 2\nCYP2D6\t*4\tok\twt\n";
+    assert_refused(&["-"], typed, "'Star 1' (2) and 'Star 2' (4)");
+    let typed = "Mother\tFather\nwt\twt\nCYP2D6*4\twt\n";
+    let (code, _, told, names) = recorded(&["-"], typed);
+    assert_eq!((code, names), (Some(2), vec![]), "{told}");
+    // Another column leads, and the pair is named.
+    let typed = "Gene\tcDNA\tAllele 1\tAllele 2\nCYP2D6\tc.100C>T\t*4\twt\n";
+    let (_, _, told, names) = recorded(&["-"], typed);
+    assert_eq!(names, ["CYP2D6 c.100C>T"]);
+    for column in ["'Allele 1' (3)", "'Allele 2' (4)"] {
+        assert!(
+            told.contains(&format!("{column} wasn't looked up")),
+            "{told}"
+        );
+    }
+}
+
+/// Excel, JSON Lines and a lower section keep a star name beside a twin too.
+#[test]
+fn a_star_name_beside_a_twin_heading_stays_here_in_any_format() {
+    let folder = std::env::temp_dir().join(format!("hgvs-twins-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let columns = "'Allele 1' (2) and 'Allele 2' (3)";
+    let path = folder.join("twins.jsonl");
+    let line = r#"{"Gene":"CYP2D6","Allele 1":"*4","Allele 2":"wt"}"#;
+    std::fs::write(&path, format!("{line}\n")).unwrap();
+    assert_refused(&[path.to_str().unwrap()], "", columns);
+    let cells: [&[&str]; 2] = [&["Gene", "Allele 1", "Allele 2"], &["CYP2D6", "*4", "wt"]];
+    let sheets = [("Pairs", &*book::rows(&cells))];
+    let path = folder.join("twins.xlsx");
+    std::fs::write(&path, book::zipped(&book::parts(&sheets, "", ""))).unwrap();
+    let out = folder.join("out.xlsx");
+    let args = [path.to_str().unwrap(), "-o", out.to_str().unwrap()];
+    assert_refused(&args, "", columns);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    let changes = "Gene\tVariant\nCYP2C9\tc.430C>T\n";
+    for heads in ["Variant 1\tVariant 2", "Allele 1\tAllele 2"] {
+        let twins = format!("Gene\t{heads}\nCYP2D6\t*4\twt\n");
+        for typed in [format!("{changes}{twins}"), format!("{twins}{changes}")] {
+            let (_, _, told, names) = recorded(&["-"], &typed);
+            assert_eq!(names, ["CYP2C9 c.430C>T"], "{typed}: {told}");
+        }
+    }
+}
+
+/// Two genes, a gene column, other numbers and a column that a person names are no second copy.
+#[test]
+fn a_star_name_without_a_twin_is_still_read() {
+    for typed in [
+        "Gene\tStar 1\tScore 2\nCYP2D6\t*4\twt\n",
+        "Gene\tAllele 2\tAllele 3\nCYP2D6\t*4\twt\n",
+        "Gene\tAllele\tAllele 2\nCYP2D6\t*4\twt\n",
+        "Gene\tStar\tCopies\nCYP2D6\t*1\t2\nCYP2D6\t*4\t2\n",
+        "Sample\tCYP2D6\tCYP2D7\nx\tCYP2D6*4\twt\n",
+        "Sample\tNAT1\tNAT2\nx\tNAT1*4\twt\n",
+        "Column 1\tColumn 2\nCYP2D6\tCYP2D6*4\n",
+    ] {
+        assert!(sent_bodies(typed).contains("*4"), "{typed}");
+    }
+    let service = serve_rows(true, |_, name| by_name(name));
+    let args = [
+        "table",
+        "-",
+        "--assembly",
+        "GRCh38",
+        "--dna-column",
+        "Allele 1",
+    ];
+    let typed = "Gene\tAllele 1\tAllele 2\nCYP2D6\t*4\twt\n";
+    let (_, calls) = ask(service, &args, typed);
+    assert!(calls.iter().any(|call| call.body.contains("CYP2D6*4")));
+    let typed = "Gene\tcDNA 1\tcDNA 2\nCYP2D6\tc.100C>T\twt\n";
+    let (_, _, told, names) = recorded(&["-"], typed);
+    assert_eq!(names, ["CYP2D6 c.100C>T"]);
+    assert!(!told.contains("wasn't looked up"), "{told}");
 }
 
 /// What else names a change is asked for as before, and the star names are named as left out.
