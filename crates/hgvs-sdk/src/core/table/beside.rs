@@ -43,6 +43,8 @@ pub(super) struct Beside {
     /// What wasn't compared: more genes, a number without a chromosome, and places that mostly can't
     /// be read. Such a column can be among `places` too, for those that can.
     pub(super) open: Vec<usize>,
+    /// The rows whose star names are never sent.
+    pub(super) kept_stars: Vec<std::ops::Range<usize>>,
 }
 
 /// What such a column holds.

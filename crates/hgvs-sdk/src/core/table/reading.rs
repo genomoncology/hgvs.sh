@@ -171,7 +171,10 @@ fn chosen(
             *row -= start;
         }
         let found = columns::find(part.as_ref().unwrap_or(sheet), &choice, build);
-        let (mut columns, others) = found?;
+        let (mut columns, mut others) = found?;
+        if columns::keeps_stars(part.as_ref().unwrap_or(sheet), &choice) {
+            others.kept_stars.push(section.start..section.end);
+        }
         columns.header += start;
         Ok(Section {
             start: section.start,
@@ -397,11 +400,12 @@ fn sections(sheet: &Sheet, choice: &Choice, build: &str) -> Result<Vec<Section>,
     let ends = starts.iter().skip(1).copied().chain([sheet.len()]);
     let (mut sections, mut refusal): (Vec<Section>, _) = (Vec::new(), None);
     for (start, end) in starts.iter().copied().zip(ends) {
-        let found = if starts.len() == 1 {
-            columns::find(sheet, choice, build)
+        let kept = |part| columns::keeps_stars(part, choice).then_some(start..end);
+        let (found, kept) = if starts.len() == 1 {
+            (columns::find(sheet, choice, build), kept(sheet))
         } else {
             let part = sheet.part(start..end);
-            let found = columns::find(&part, choice, build);
+            let (found, kept) = (columns::find(&part, choice, build), kept(&part));
             if start > 0
                 && let Some(above) = sections.last_mut()
                 && !found
@@ -409,12 +413,14 @@ fn sections(sheet: &Sheet, choice: &Choice, build: &str) -> Result<Vec<Section>,
                     .is_ok_and(|(columns, _)| columns::is_headed(&part, *columns))
             {
                 above.end = end;
+                above.others.kept_stars.extend(kept);
                 continue;
             }
-            found
+            (found, kept)
         };
         match found {
-            Ok((mut columns, others)) => {
+            Ok((mut columns, mut others)) => {
+                others.kept_stars.extend(kept);
                 columns.header += start;
                 sections.push(Section {
                     start,

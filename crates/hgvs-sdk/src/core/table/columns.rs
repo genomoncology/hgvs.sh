@@ -609,7 +609,7 @@ impl Finder<'_> {
 
     /// The columns with variants that weren't taken. One that was taken for its protein changes or
     /// transcripts can hold DNA changes or places too.
-    fn beside(&self, taken: Columns) -> Beside {
+    fn beside(&self, taken: Columns, is_chosen: bool) -> Beside {
         let (mut beside, mut numbers) = (Beside::default(), Vec::new());
         let held = Held::of(self.sheet, self.header);
         let free: Vec<_> = self.free(taken).collect();
@@ -650,6 +650,12 @@ impl Finder<'_> {
             }
         }
         self.pair_numbers(&numbers, &mut beside);
+        if !is_chosen {
+            let mut stars = star_columns(self.sheet, taken.gene.is_some());
+            let known = beside.all();
+            stars.retain(|at| !taken.has(*at) && known.iter().all(|(of, _)| of != at));
+            beside.open.extend(stars);
+        }
         beside
     }
 
@@ -1203,6 +1209,51 @@ fn count_star(sheet: &Sheet, explicit: bool, has_gene: bool, protein: bool) -> V
         .collect()
 }
 
+/// The columns with star names or pairs of them, if there are several. They can be both copies of a
+/// person's gene.
+/// `bare` is whether `*3` counts without a gene beside it.
+fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
+    let has_full = |at| (0..sheet.len()).any(|row| sheet.has(row, at, Fact::Star));
+    let bare = bare || (0..sheet.width()).any(has_full);
+    let is_star = |at: &usize| {
+        let (stars, pairs, ..) = star_stats(sheet, *at, bare || has_gene_beside(sheet, *at));
+        // `*143Q` in a protein column is a change of the protein.
+        let is_protein = heads(sheet, *at, says_protein)
+            && (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::BareProtein));
+        stars + pairs > 0 && !is_protein
+    };
+    let mut columns: Vec<_> = (0..sheet.width()).filter(is_star).collect();
+    if columns.len() == 1 {
+        columns.clear();
+    }
+    columns
+}
+
+/// Why a table without a readable change is refused, if it has several columns of star names.
+fn star_refusal(sheet: &Sheet, choice: &Choice, refusal: Refusal) -> Refusal {
+    let names = star_columns(sheet, choice.has(Use::Gene))
+        .into_iter()
+        .map(|at| {
+            let (_, _, _, header) = star_stats(sheet, at, true);
+            let heading = header.map_or("", |row| sheet.cell(row, at));
+            format!("'{}' ({})", shown(heading.trim()), at + 1)
+        });
+    let names: Vec<_> = names.collect();
+    let Some((last, others)) = names.split_last().filter(|_| refusal.message == NO_CHANGES) else {
+        return refusal;
+    };
+    Refusal::from(format!(
+        "Columns {} and {last} hold star names. They can be a person's two copies of a gene, so nothing was sent. If each row is about one star name, keep one of the columns.",
+        others.join(", ")
+    ))
+}
+
+/// Whether star names must stay here, because several columns have some. A person's own choice of the
+/// column stands.
+pub(super) fn keeps_stars(sheet: &Sheet, choice: &Choice) -> bool {
+    !choice.has(Use::Dna) && !star_columns(sheet, true).is_empty()
+}
+
 /// How many star names a sheet holds in its readable star-name column, for ranking Excel sheets.
 pub(super) fn star_count(sheet: &Sheet) -> usize {
     count_star(sheet, false, false, false).into_iter().sum()
@@ -1302,7 +1353,10 @@ fn count_dna(
                     .is_some_and(|header| says_address(sheet.cell(header, at)))
         });
     if !has_headed_address {
-        let stars = count_star(sheet, explicit, has_gene, protein);
+        let mut stars = count_star(sheet, explicit, has_gene, protein);
+        if !explicit && !star_columns(sheet, has_gene).is_empty() {
+            stars.fill(0);
+        }
         let has_stars = stars.iter().any(|&n| n > 0);
         let mut whole = if changes.iter().all(|&n| n == 0) && (explicit || !protein) {
             let mut whole = count(sheet, |_| Fact::Whole);
@@ -1506,14 +1560,15 @@ pub(super) fn find(
             finder.body = (header + 1..sheet.len()).filter(has_change).collect();
         }
         let columns = finish_columns(columns, &finder, choice, allow_four)?;
-        Ok((columns, finder.beside(columns)))
+        Ok((columns, finder.beside(columns, choice.has(Use::Dna))))
     };
     // Changes without their `g.` and four-column addresses lead only where nothing else does, so
     // that a table which was read before is read the same.
-    match run(sheet, false) {
+    let found = match run(sheet, false) {
         Err(refusal) if refusal.message == NO_CHANGES => run(&sheet.with_short(), true),
         columns => columns,
-    }
+    };
+    found.map_err(|refusal| star_refusal(sheet, choice, refusal))
 }
 
 fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<(Four, usize), Refusal> {

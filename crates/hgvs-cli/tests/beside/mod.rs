@@ -10,6 +10,7 @@ mod files;
 mod kinds;
 mod numbers;
 mod stars;
+mod two_stars;
 
 /// What a real service answered, and how it describes the fields of its answers.
 static RECORDED: LazyLock<Value> = LazyLock::new(|| {

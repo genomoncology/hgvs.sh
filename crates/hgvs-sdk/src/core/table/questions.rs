@@ -28,6 +28,7 @@ use std::{
 const NO_CHANGE: &str = "The cell holds no change such as c.76A>T.";
 pub(super) const STAR_PAIR: &str =
     "This names both copies of the gene, so it wasn't sent. Look up one at a time.";
+const STAR_COLUMNS: &str = "Several columns hold star names, which can be a person's two copies of a gene, so this one wasn't sent.";
 const ONLY_NUMBER: &str = "Write one rs number on its own, or give the change beside it.";
 const NO_GENE: &str = "The row names no gene and no transcript.";
 const ONLY_PROTEIN: &str =
@@ -729,6 +730,10 @@ impl<'a> Reader<'a> {
             return vec![Asked::refused(Reason::NoChange, STAR_PAIR)];
         }
         if let Some(asked) = self.star_cell(row, names, dna, protein) {
+            let mut kept = self.others.columns.kept_stars.iter();
+            if asked.name.is_some() && kept.any(|rows| rows.contains(&row)) {
+                return vec![Asked::refused(Reason::NoChange, STAR_COLUMNS)];
+            }
             return vec![asked];
         }
         if let Some(asked) = self.whole_cell(row, names, dna, protein) {

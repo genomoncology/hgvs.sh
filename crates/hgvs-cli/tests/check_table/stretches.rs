@@ -772,6 +772,11 @@ fn three_hundred_small_tables_keep_the_same_leading_column() {
         usize::try_from(state >> 33).unwrap()
     };
 
+    // Several columns of star names are never read, so a short cell can lead beside them.
+    let has_none = |refusal: &str| {
+        refusal.contains("no column with DNA or protein changes")
+            || refusal.contains("hold star names. They can be a person's two copies of a gene")
+    };
     let (mut kept, mut newly_read) = (0_usize, 0_usize);
     for case in 0..300 {
         let ncols = 1 + next() % 4;
@@ -814,12 +819,12 @@ fn three_hundred_small_tables_keep_the_same_leading_column() {
             }
             (Err(e), Ok(s)) => {
                 assert!(
-                    e.contains("no column with DNA or protein changes"),
+                    has_none(e),
                     "case {case} overrode non-empty refusal ({e} -> {s:?}):\n{with_short}"
                 );
                 newly_read += 1;
             }
-            (Err(d), Err(s)) if !d.contains("no column with DNA or protein changes") => {
+            (Err(d), Err(s)) if !has_none(d) => {
                 assert_eq!(s, d, "case {case} changed refusal:\n{with_short}");
             }
             (Err(_), Err(_)) => {}
