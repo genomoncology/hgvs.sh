@@ -3,7 +3,7 @@
 use super::{
     super::vcf::NOTE_COLUMN,
     Missing, Refusal, Use,
-    alleles::read_four,
+    alleles::{Four, read_four},
     beside::{Beside, Number},
     builds::{build_of, glued, without_build},
     cut::{changes, is_date, proteins, shown, symbols},
@@ -88,7 +88,7 @@ pub(super) struct Columns {
     /// The first populated rsID column beside the change.
     pub(super) rs: Option<usize>,
     pub(super) alleles: super::alleles::Alleles,
-    pub(super) four: Option<[usize; 4]>,
+    pub(super) four: Option<Four>,
     /// Whether the column of the protein changes may write them without `p.`: its heading says that
     /// it holds them, or a person does.
     pub(super) bare_protein: bool,
@@ -112,7 +112,9 @@ impl Columns {
     /// Whether something was taken from a column.
     pub(super) fn has(&self, column: usize) -> bool {
         self.each().iter().any(|(_, of)| *of == Some(column))
-            || self.four.is_some_and(|parts| parts.contains(&column))
+            || (self.four).is_some_and(|four| {
+                four.cells.contains(&column) || four.is_maf && four.end == Some(column)
+            })
     }
 
     /// These columns with what a person chose, for a table that can't be read that way. It still
@@ -149,7 +151,7 @@ impl Columns {
         let sent = self.each().into_iter();
         sent.filter_map(|(of, column)| column.filter(|_| of != Use::Class))
             .chain(self.rs)
-            .chain(self.four.into_iter().flatten())
+            .chain(self.four.into_iter().flat_map(|four| four.cells))
             .chain(self.alleles.address_columns().into_iter().flatten())
     }
 
@@ -936,7 +938,7 @@ pub(super) fn elsewhere(
         columns.is_none_or(|of| {
             of.dna != Some(at)
                 && of.protein != Some(at)
-                && of.four.is_none_or(|parts| !parts.contains(&at))
+                && of.four.is_none_or(|four| !four.cells.contains(&at))
         }) && !is_ours(sheet.cell(columns.map_or(0, |of| of.header), at))
     };
     let is_change = |facts: Facts| facts.has(Fact::Change) || facts.has(Fact::Protein);
@@ -1514,7 +1516,7 @@ pub(super) fn find(
     }
 }
 
-fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<([usize; 4], usize), Refusal> {
+fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<(Four, usize), Refusal> {
     let (mut slots, mut competing) = ([None; 4], None);
     let empty = |column| (row + 1..sheet.len()).all(|at| super::is_nothing(sheet.cell(at, column)));
     for column in (0..sheet.width()).filter(|column| !taken.has(*column)) {
@@ -1532,11 +1534,40 @@ fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<([usize; 4], u
             competing = competing.or(previous.map(|first| (first, column)));
         }
     }
-    let [Some(chrom), Some(pos), Some(before), Some(after)] = slots else {
+    let named = |headings: &'static [&str]| {
+        let heading = move |at: &usize| without_build(sheet.cell(row, *at));
+        (0..sheet.width()).filter(move |at| headings.contains(&heading(at).as_str()))
+    };
+    // One column with such a heading. Of two, neither is sure.
+    let only = |headings| {
+        let mut named = named(headings);
+        named.next().filter(|_| named.next().is_none())
+    };
+    let mut builds = named(&[
+        "ncbibuild",
+        "genomebuild",
+        "build",
+        "assembly",
+        "genomeassembly",
+        "referencegenome",
+    ]);
+    // `Tumor_Seq_Allele1` is mostly the reference again.
+    let [chrom, pos, before, alternate] = slots;
+    let is_maf = alternate.is_none();
+    let after = alternate.or_else(|| only(&["tumorseqallele2"]));
+    let (Some(chrom), Some(pos), Some(before), Some(after)) = (chrom, pos, before, after) else {
         return Err(no_changes());
     };
-    let parts = [chrom, pos, before, after];
-    let valid = |&at: &usize| matches!(read_four(sheet, row, at, parts), Ok(Some(_)));
+    let four = Four {
+        cells: [chrom, pos, before, after],
+        end: only(&["end", "chrend", "chromend", "endposition", "endpos"]),
+        // The strand of a transcript can stand far behind that of a MAF file.
+        strand: named(&["strand"]).next(),
+        is_maf,
+        first_allele: named(&["tumorseqallele1"]).next().filter(|_| is_maf),
+        builds: std::array::from_fn(|_| builds.next()),
+    };
+    let valid = |&at: &usize| matches!(read_four(sheet, row, at, four), Ok(Some(_)));
     let count = (row + 1..sheet.len()).filter(valid).count();
     match competing {
         _ if count == 0 => Err(no_changes()),
@@ -1544,7 +1575,7 @@ fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<([usize; 4], u
             let [first, second] = [first, second].map(|column| shown(sheet.cell(row, column)));
             Err(format!("Columns '{first}' and '{second}' compete for a genomic address.").into())
         }
-        None => Ok((parts, count)),
+        None => Ok((four, count)),
     }
 }
 

@@ -4,7 +4,7 @@
 use super::{
     Missing, Refusal,
     beside::{Beside, Others},
-    builds::{build_of, glued},
+    builds::{build_in_cell, build_of, glued},
     columns::{self, Choice, Columns},
     cut::{proteins, read_changes, shown, take_numbers},
     facts::Fact,
@@ -465,6 +465,29 @@ fn other_build(text: &str, said: &str, build: Build<'_>, missing: Missing) -> Re
     }
 }
 
+/// Whether cells such as those under `NCBI_Build` name the build that is read. Another build stops
+/// the table, as in a heading.
+fn is_build_in_cells(sheet: &Sheet, of: &Section, build: Build<'_>) -> Result<bool, Refusal> {
+    let columns = of.columns.four.map(|four| four.builds).unwrap_or_default();
+    let mut said = BTreeMap::new();
+    for column in columns.into_iter().flatten() {
+        let cells = (of.columns.header + 1..of.end).map(|row| sheet.cell(row, column).trim());
+        said.extend(cells.filter_map(|cell| Some((build_in_cell(cell)?, column))));
+    }
+    let Some((other, column)) = said.iter().find(|(named, _)| **named != build.name) else {
+        return Ok(!said.is_empty());
+    };
+    let heading = sheet.cell(of.columns.header, *column);
+    let missing = Missing::ColumnAssembly(other);
+    let mut refusal = other_build(heading, other, build, missing);
+    if said.len() > 1 {
+        // Choosing one build doesn't help then.
+        refusal.message += " Other cells name another build. Put the rows of each build into a table of their own, or correct the cells.";
+        refusal.missing = None;
+    }
+    Err(refusal)
+}
+
 /// Whether a person, a heading or a title names the build that is read.
 ///
 /// A column whose heading names the other build is never read as this one, whatever else is said.
@@ -492,7 +515,7 @@ fn is_build_said(
             false => columns::top(sheet, heading),
         };
         let checked = [columns.dna, columns.transcript].into_iter().flatten();
-        for column in checked.chain(columns.four.into_iter().flatten()) {
+        for column in checked.chain(columns.four.into_iter().flat_map(|four| four.cells)) {
             let named = columns::build_over(sheet, top..=heading, column);
             // Of a build that the service doesn't have, only the places are of no use.
             let named = named.filter(|over| is_on_genome || is_read(over.build));
@@ -505,6 +528,7 @@ fn is_build_said(
             }
         }
     }
+    is_own |= is_build_in_cells(sheet, section, build)?;
     if is_own || build.is_chosen || !is_on_genome {
         return Ok(is_own || build.is_chosen);
     }

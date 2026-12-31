@@ -201,6 +201,21 @@ pub(super) fn build_of(text: &str) -> Option<&'static str> {
     })
 }
 
+/// The build that only a number names.
+fn by_number(number: &str) -> Option<&'static str> {
+    match number {
+        "36" | "18" => Some(GRCH36),
+        "37" | "19" => Some(GRCH37),
+        "38" => Some(GRCH38),
+        _ => None,
+    }
+}
+
+/// The build that a cell names in a column about builds, where a number is enough, also as `37.0`.
+pub(super) fn build_in_cell(cell: &str) -> Option<&'static str> {
+    by_number(cell.strip_suffix(".0").unwrap_or(cell)).or_else(|| build_of(cell))
+}
+
 /// Heading in lowercase with only letters and digits, and one known build name taken off the end.
 pub(super) fn without_build(heading: &str) -> String {
     let only = heading.chars().filter(|sign| sign.is_alphanumeric());
@@ -237,12 +252,7 @@ fn named(text: &str) -> Vec<&'static str> {
             // The other of two builds is often only its number, as in "GRCh37/38".
             let after = words.get(at + if whole.is_some() { 2 } else { 1 });
             let after = after.filter(|after| after.between == "/");
-            said.extend(after.and_then(|after| match after.text {
-                "36" | "18" => Some(GRCH36),
-                "37" | "19" => Some(GRCH37),
-                "38" => Some(GRCH38),
-                _ => None,
-            }));
+            said.extend(after.and_then(|after| by_number(after.text)));
         }
         before = word.text;
     }

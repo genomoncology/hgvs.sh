@@ -673,3 +673,331 @@ fn strict_heading_boundary_traps_send_nothing() {
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     assert_eq!(sent(&calls), ["BRAF p.Val600Glu"]);
 }
+
+const ANNOVAR: &str = "Chr\tStart\tEnd\tRef\tAlt\n";
+const MAF: &str = "Hugo_Symbol\tNCBI_Build\tChromosome\tStart_Position\tEnd_Position\tStrand\tReference_Allele\tTumor_Seq_Allele1\tTumor_Seq_Allele2\n";
+const ON_GRCH38: [&str; 3] = ["--assembly", "GRCh38", "-"];
+
+#[test]
+fn a_dash_is_read_as_a_deletion_or_an_insertion() {
+    let annovar =
+        format!("{ANNOVAR}13\t32340301\t32340301\tT\t-\n7\t55181318\t55181318\t-\tGCCAGCGTG\n");
+    let maf = format!(
+        "{MAF}BRCA2\tGRCh38\t13\t32340301\t32340301\t+\tT\tT\t-\nEGFR\tGRCh38\t7\t55181318\t55181319\t+\t-\t-\tGCCAGCGTG\nKRAS\tGRCh38\t13\t32340301\t32340301\t+\tT\tT\t-\n"
+    );
+    for table in [&annovar, &maf] {
+        let (out, calls) = ask(service, &["-"], table.as_bytes());
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        assert!(!text(&out.stderr).contains("wasn't looked up"), "{table}");
+        let names = [
+            "chr13:g.32340301delT",
+            "chr7:g.55181318_55181319insGCCAGCGTG",
+        ];
+        assert_eq!(primary_sent(&calls), names);
+        let got = rows(&out, '\t');
+        assert_eq!(got[0]["hgvs_status"], "ok", "{got:?}");
+        assert_eq!(got[0]["hgvs_c"], "NM_000059.4:c.5946del");
+        assert_eq!(got[1]["hgvs_status"], "ok", "{got:?}");
+        assert_eq!(
+            got[1]["hgvs_g"],
+            "NC_000007.14:g.55181318_55181319insGCCAGCGTG"
+        );
+        if let Some(wrong_gene) = got.get(2) {
+            assert_eq!(wrong_gene["hgvs_status"], "check", "{wrong_gene:?}");
+            assert!(wrong_gene["hgvs_note"].contains("KRAS"), "{wrong_gene:?}");
+        }
+    }
+
+    // An insertion names no base of the reference, so nothing says which build it is on.
+    let alone = format!("{ANNOVAR}7\t55181318\t55181318\t-\tGCCAGCGTG\n");
+    let status = |args: &[&str]| {
+        rows(&ask(service, args, alone.as_bytes()).0, '\t')[0]["hgvs_status"].clone()
+    };
+    assert_eq!(status(&["-"]), "check");
+    assert_eq!(status(&ON_GRCH38), "ok");
+}
+
+/// The place and bases of a VCF row as ANNOVAR and MAF write them: Start, End, Ref and Alt.
+fn dashed([position, before, after]: [&str; 3], is_maf: bool) -> String {
+    let anchor: usize = position.parse().unwrap();
+    if after.len() == 1 {
+        let (start, end) = (anchor + 1, anchor + before.len() - 1);
+        return format!("{start}\t{end}\t{}\t-", &before[1..]);
+    }
+    let end = anchor + usize::from(is_maf);
+    format!("{anchor}\t{end}\t-\t{}", &after[1..])
+}
+
+#[test]
+fn dashes_give_the_change_of_the_vcf_row() {
+    // Rows of ClinVar's VCF, with the name that ClinVar gives, most of them in a repeat.
+    let on_grch38: &[([&str; 4], &str)] = &[
+        (["1", "1213110", "TG", "T"], "NC_000001.11:g.1213117del"),
+        (["17", "43115774", "TC", "T"], "NC_000017.11:g.43115776del"),
+        (
+            ["10", "43114493", "CGAGCTG", "C"],
+            "NC_000010.11:g.43114494_43114499del",
+        ),
+        (
+            ["X", "32448609", "TTC", "T"],
+            "NC_000023.11:g.32448611_32448612del",
+        ),
+        (["2", "47414393", "C", "CA"], "NC_000002.12:g.47414394dup"),
+        (["3", "41233443", "A", "AG"], "NC_000003.12:g.41233445dup"),
+        (
+            ["20", "63359884", "T", "TGC"],
+            "NC_000020.11:g.63359885_63359886dup",
+        ),
+    ];
+    // ClinVar's file for this build was not at hand, only its places and bases.
+    let on_grch37: &[([&str; 4], &str)] = &[
+        (["17", "19566800", "GC", "G"], ""),
+        (["X", "9733669", "GGA", "G"], ""),
+        (["9", "100449400", "A", "AT"], ""),
+        (["18", "20601783", "C", "CTT"], ""),
+    ];
+    for (build, variants) in [("GRCh38", on_grch38), ("GRCh37", on_grch37)] {
+        let mut vcf = "CHROM\tPOS\tREF\tALT\n".to_owned();
+        let (mut annovar, mut maf) = (ANNOVAR.to_owned(), MAF.to_owned());
+        for ([chromosome, position, before, after], _) in variants {
+            vcf += &format!("{chromosome}\t{position}\t{before}\t{after}\n");
+            let row = [*position, *before, *after];
+            annovar += &format!("{chromosome}\t{}\n", dashed(row, false));
+            let cells = dashed(row, true);
+            let cells: Vec<_> = cells.split('\t').collect();
+            let [start, end, before, after] = cells[..] else {
+                panic!("{cells:?}")
+            };
+            maf += &format!(
+                "\t{build}\t{chromosome}\t{start}\t{end}\t+\t{before}\t{before}\t{after}\n"
+            );
+        }
+        let answers = |table: &str| {
+            let (out, _) = ask(service, &["--assembly", build, "-"], table.as_bytes());
+            let got = rows(&out, '\t').into_iter();
+            got.map(|row| row["hgvs_g"].clone()).collect::<Vec<_>>()
+        };
+        let want = answers(&vcf);
+        assert_eq!(want.len(), variants.len());
+        for (got, (row, by_clinvar)) in want.iter().zip(variants) {
+            assert!(!got.is_empty(), "{row:?}");
+            assert!(by_clinvar.is_empty() || got == by_clinvar, "{row:?}: {got}");
+        }
+        assert_eq!(answers(&annovar), want, "{annovar}");
+        assert_eq!(answers(&maf), want, "{maf}");
+    }
+}
+
+#[test]
+fn a_dash_that_does_not_fit_is_refused_with_its_cell() {
+    let refused_rows = [
+        ("13\t32340301\t32340302\tT\t-", "'32340302' in 'End'"),
+        ("13\t32340301\t32340300\tT\t-", "'32340300' in 'End'"),
+        ("7\t55181318\t55181317\t-\tG", "'55181317' in 'End'"),
+        ("7\t55181318\t55181320\t-\tG", "'55181320' in 'End'"),
+        // Under other headings a range can count from zero, so only MAF may give the next place.
+        ("7\t55181318\t55181319\t-\tG", "'55181319' in 'End'"),
+        ("13\t32340301\t32340301.0\tT\t-", "plain digits"),
+        ("13\t32340301\t32,340,301\tT\t-", "plain digits"),
+        ("7\t55181318\t\t-\tG", "'End' is empty"),
+        ("7\t55181318\t55181318\t-\t-", "'-' in 'Ref'"),
+        ("7\t55181318\t55181318\t-\tN", "'N' in 'Alt'"),
+        ("7\t55181318\t55181318\t-\t", "'Alt' is empty"),
+        ("7\t55181318\t55181318\tN\t-", "'N' in 'Ref'"),
+        ("7\t55181318\t55181318\tG\t--", "'--' in 'Alt'"),
+        ("7\t55181318\t55181318\tG\t\u{2013}", "in 'Alt'"),
+        ("7\t55181318\t55181318\tG\t.", "'.' in 'Alt'"),
+    ];
+    let mut table = format!("{ANNOVAR}7\t140753336\t140753336\tA\tT\n");
+    refused_rows
+        .iter()
+        .for_each(|(row, _)| table += &format!("{row}\n"));
+    // Without an End column, or with two, nobody can tell how the position is counted.
+    let without_end = "CHROM\tPOS\tREF\tALT\n7\t140753336\tA\tT\n13\t32340301\tT\t-\n";
+    let two_ends = "Chr\tStart\tEnd\tchromEnd\tRef\tAlt\n7\t140753336\t140753336\t140753336\tA\tT\n13\t32340301\t32340301\t32340301\tT\t-\n";
+    // The strand of a MAF file counts for each row, and elsewhere only beside a dash.
+    let strand = "Chr\tStart\tEnd\tRef\tAlt\tStrand\n7\t140753336\t140753336\tA\tT\t-\n13\t32340301\t32340301\tT\t-\t-\n";
+    let maf = format!(
+        "{MAF}\t\t7\t140753336\t140753336\t+\tA\tA\tT\n\t\t7\t140753336\t140753336\t-\tA\tA\tT\n"
+    );
+    let few = [
+        (table.as_str(), refused_rows.map(|(_, note)| note).to_vec()),
+        (without_end, vec!["'-' in 'ALT'"]),
+        (two_ends, vec!["'-' in 'Alt'"]),
+        (strand, vec!["'-' in 'Strand'"]),
+        (&maf, vec!["'-' in 'Strand'"]),
+    ];
+    for (table, notes) in few {
+        let (out, calls) = ask(service, &ON_GRCH38, table.as_bytes());
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        assert_eq!(sent(&calls), ["7-140753336-A-T"], "{table}");
+        let got = rows(&out, '\t');
+        assert_eq!(got[0]["hgvs_status"], "ok", "{got:?}");
+        assert_eq!(got.len(), notes.len() + 1);
+        for (row, note) in got[1..].iter().zip(notes) {
+            assert_eq!(row["hgvs_status"], "not_read", "{row:?}");
+            assert!(row["hgvs_note"].contains(note), "{note}: {row:?}");
+        }
+    }
+}
+
+#[test]
+fn the_build_cells_of_a_maf_file_count_as_a_heading_does() {
+    let table = |rows: &[(&str, &str)]| {
+        let row = |(build, position): &(&str, &str)| {
+            format!("BRAF\t{build}\t7\t{position}\t{position}\t+\tA\tA\tT\n")
+        };
+        MAF.to_owned() + &rows.iter().map(row).collect::<String>()
+    };
+    for build in ["GRCh37", "hg19", "37"] {
+        let older = table(&[(build, "140453136")]);
+        for args in [&["-"][..], &ON_GRCH38] {
+            let err = refused(args, older.as_bytes());
+            let said = "'NCBI_Build' names GRCh37, and GRCh38 would be read. Add --assembly GRCh37";
+            assert!(err.contains(said), "{err}");
+        }
+        let (out, _) = ask(service, &["--assembly", "GRCh37", "-"], older.as_bytes());
+        assert_eq!(rows(&out, '\t')[0]["hgvs_status"], "ok");
+    }
+    let mixed = table(&[("GRCh37", "140453136"), ("38", "140753336")]);
+    assert!(
+        refused(&["-"], mixed.as_bytes())
+            .contains("names GRCh37, and GRCh38 would be read. Other cells name another build")
+    );
+
+    // The cells say it too where the column of the new bases is only called Alt.
+    let plain = "NCBI_Build\tChr\tStart\tEnd\tRef\tAlt\nGRCh37\t7\t140453136\t140453136\tA\tT\n";
+    assert!(refused(&ON_GRCH38, plain.as_bytes()).contains("names GRCh37, and GRCh38"));
+
+    // This place has the same base on both builds, so only the cells can settle it.
+    let both = |build: &str| {
+        let row = format!("{MAF}JAK2\t{build}\t9\t5073770\t5073770\t+\tG\tG\tT\n");
+        let (out, _) = ask(service, &["-"], row.as_bytes());
+        rows(&out, '\t')[0]["hgvs_status"].clone()
+    };
+    for build in ["GRCh38", "hg38", "38"] {
+        assert_eq!(both(build), "ok", "{build}");
+    }
+    assert_eq!(both("38.0"), "ok");
+    assert_eq!(both(""), "check");
+}
+
+/// Each row of a table on GRCh38: whether it is read, or what its note says.
+fn each_row(table: &str, wanted: &[Option<&str>]) {
+    let (out, calls) = ask(service, &ON_GRCH38, table.as_bytes());
+    assert_eq!(out.status.code(), Some(0), "{table}{}", text(&out.stderr));
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), wanted.len());
+    for (row, wanted) in got.iter().zip(wanted) {
+        let status = if wanted.is_some() { "not_read" } else { "ok" };
+        assert_eq!(row["hgvs_status"], status, "{row:?}");
+        let note = wanted.unwrap_or_default();
+        assert!(row["hgvs_note"].contains(note), "{note}: {row:?}");
+    }
+    assert_eq!(sent(&calls).is_empty(), wanted.iter().all(Option::is_some));
+}
+
+const INSERTION: &str = "7\t55181318\t55181318\t-\tGCCAGCGTG";
+
+#[test]
+fn a_cell_that_names_no_known_build_refuses_its_row() {
+    for heading in [
+        "NCBI_Build",
+        "Genome_Build",
+        "Build",
+        "Assembly",
+        "Genome_Assembly",
+        "Reference_Genome",
+    ] {
+        let mut table = format!("{}\t{heading}\n", ANNOVAR.trim_end());
+        for build in [
+            "GRCh38",
+            "38.0",
+            "",
+            "mm10",
+            "unknown",
+            "hg19/hg38",
+            "GRCm38",
+        ] {
+            table += &format!("{INSERTION}\t{build}\n");
+        }
+        let cells = ["'mm10'", "'unknown'", "'hg19/hg38'", "'GRCm38'"];
+        let notes = cells.map(|cell| format!("{cell} in '{heading}'"));
+        let refused_rows = notes.iter().map(|note| Some(note.as_str()));
+        each_row(
+            &table,
+            &[None; 3]
+                .into_iter()
+                .chain(refused_rows)
+                .collect::<Vec<_>>(),
+        );
+
+        let older = format!("{}\t{heading}\n{INSERTION}\t37.0\n", ANNOVAR.trim_end());
+        assert!(refused(&ON_GRCH38, older.as_bytes()).contains("names GRCh37, and GRCh38"));
+    }
+    // Of two such columns, both count.
+    let two = format!(
+        "{}\tNCBI_Build\tAssembly\n{INSERTION}\t",
+        ANNOVAR.trim_end()
+    );
+    each_row(&format!("{two}GRCh38\thg38\n"), &[None]);
+    let err = refused(&ON_GRCH38, format!("{two}GRCh38\thg19\n").as_bytes());
+    assert!(err.contains("'Assembly' names GRCh37"), "{err}");
+}
+
+#[test]
+fn only_the_plus_strand_is_read_and_the_first_strand_column_counts() {
+    let mut table = format!("{}\tStrand\tExon\tSTRAND\n", ANNOVAR.trim_end());
+    let fine = ["+", "1", "+1", "", "."];
+    let others = ["-", "-1", "\u{2212}", "\u{2013}", "minus", "-1.0", "\u{ad}"];
+    for strand in fine.iter().chain(&others) {
+        table += &format!("{INSERTION}\t{strand}\t20\t-1\n");
+    }
+    let wanted = fine.iter().map(|_| None);
+    let wanted = wanted.chain(others.iter().map(|_| Some("in 'Strand' isn't '+'")));
+    each_row(&table, &wanted.collect::<Vec<_>>());
+}
+
+#[test]
+fn another_change_in_the_first_tumor_allele_refuses_the_row() {
+    let row = |place: &str, [before, first, second]: [&str; 3]| {
+        format!("\t\t{place}\t+\t{before}\t{first}\t{second}\n")
+    };
+    let braf = |alleles| row("7\t140753336\t140753336", alleles);
+    let brca2 = |alleles| row("13\t32340301\t32340301", alleles);
+    let table = [
+        MAF.to_owned(),
+        braf(["A", "A", "T"]),
+        braf(["A", "t", "T"]),
+        braf(["A", "", "T"]),
+        brca2(["T", "-", "-"]),
+        braf(["A", "T", "A"]),
+        braf(["A", "G", "T"]),
+        brca2(["T", "-", "T"]),
+    ];
+    let changes = ["'T'", "'G'", "'-'"].map(|cell| format!("{cell} in 'Tumor_Seq_Allele1'"));
+    let refused_rows = changes.iter().map(|note| Some(note.as_str()));
+    let wanted = [None; 4].into_iter().chain(refused_rows);
+    each_row(&table.concat(), &wanted.collect::<Vec<_>>());
+}
+
+#[test]
+fn end_pos_is_an_end_too() {
+    let table = "Chr\tStart\tEnd_Pos\tRef\tAlt\n13\t32340301\t32340301\tT\t-\n";
+    each_row(table, &[None]);
+}
+
+#[test]
+fn a_maf_file_with_changes_is_read_by_them_and_alt_goes_before_tumor_allele() {
+    let with_changes = "Hugo_Symbol\tHGVSc\tNCBI_Build\tChromosome\tStart_Position\tEnd_Position\tReference_Allele\tTumor_Seq_Allele2\nBRAF\tNM_004333.6:c.1799T>A\tGRCh37\t7\t140453136\t140453136\tA\tT\n";
+    let (out, calls) = ask(service, &["-"], with_changes.as_bytes());
+    assert_eq!(primary_sent(&calls), ["NM_004333.6:c.1799T>A"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+
+    let with_alt = "Chr\tStart\tRef\tAlt\tTumor_Seq_Allele2\n7\t140753336\tA\tT\tG\n";
+    let (_, calls) = ask(service, &ON_GRCH38, with_alt.as_bytes());
+    assert_eq!(sent(&calls), ["7-140753336-A-T"]);
+
+    let first_only = "Chr\tStart\tReference_Allele\tTumor_Seq_Allele1\n7\t140753336\tA\tT\n";
+    assert!(refused(&["-"], first_only.as_bytes()).contains("no column with DNA"));
+}

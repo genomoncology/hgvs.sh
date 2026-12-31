@@ -366,7 +366,10 @@ impl<'a> Reader<'a> {
     pub(super) fn row(&self, row: usize, names: Names<'_>) -> Vec<Asked> {
         let mut asked = match self.columns.four {
             None => self.read(row, names),
-            Some(parts) => match read_four(self.sheet, self.columns.header, row, parts) {
+            Some(four) => match read_four(self.sheet, self.columns.header, row, four) {
+                Ok(Some(name)) if name.contains(":g.") => {
+                    self.asked(row, names, &read_changes(&name).found, 0)
+                }
                 Ok(Some(change)) => {
                     let one = Found {
                         address: Some(super::Address { build: None }),
@@ -1272,8 +1275,8 @@ impl Questions {
     }
 
     pub(super) fn address_columns(&self, table: &Table) -> Option<[usize; 4]> {
-        if table.columns.four.is_some() {
-            return table.columns.four;
+        if let Some(four) = table.columns.four {
+            return Some(four.cells);
         }
         table.columns.alleles.address_columns().filter(|_| {
             self.changes_in(table.from..table.end)
