@@ -86,8 +86,7 @@ fn a_column_of_genes_that_is_not_read_puts_what_was_taken_in_doubt() {
     let said =
         "seems to hold genes and wasn't read, so see whether this row is about the same gene.";
     for (heads, first, second) in [
-        // Small letters aren't an official name, and neither is a description.
-        (HEADS, "kras", "nras"),
+        // A description or a number is no name.
         (HEADS, "K-ras gene", "N-ras gene"),
         (HEADS, "3845", "4893"),
         // Nothing says that this column holds genes but its cells.
@@ -134,7 +133,7 @@ fn a_transcript_from_above_counts_only_for_the_same_gene() {
     assert_eq!(sent[1], "NRAS c.35G>A p.Gly12Asp");
     // Nobody knows which gene the row is about.
     for (heads, first, second, said) in [
-        (HEADS, "HER2\t", "\t", "The row names no gene that we know"),
+        (HEADS, "HER2X\t", "\t", "The row names no gene that we know"),
         (&HEADS[5..], "", "", "The row names no gene that we know"),
         (
             HEADS,
@@ -239,7 +238,7 @@ fn a_gene_of_the_row_goes_before_the_one_that_was_given() {
     let (_, sent) = read_on(on, typed);
     assert_eq!(sent, ["NRAS c.35G>A", "KRAS c.35G>A", "HRAS c.35G>A"]);
     // One that isn't official can't be asked for, and it speaks against the given one.
-    for gene in ["K-RASX", "HER2", "KRAS, NRAS"] {
+    for gene in ["K-RASX", "HER2X", "KRAS, NRAS"] {
         let typed = format!("Gene\tcDNA\tProtein\n{gene}{BLANK}\n");
         let (found, sent) = read_on(on, &typed);
         assert_eq!(sent, ["KRAS c.35G>A p.Gly12Asp"], "{gene}");

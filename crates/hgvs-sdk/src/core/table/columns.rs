@@ -6,9 +6,9 @@ use super::{
     alleles::{Four, read_four},
     beside::{Beside, Number},
     builds::{build_of, glued, without_build},
-    cut::{changes, is_date, proteins, shown, symbols},
+    cut::{changes, gene_words, has_other_meaning, is_date, proteins, shown, symbols},
     facts::{Fact, Facts},
-    genes::is_gene,
+    genes::{genes_called, is_gene},
     hidden::plain,
     place::{Place, is_chromosome, only_number, read},
     sheet::Sheet,
@@ -525,7 +525,7 @@ impl Finder<'_> {
         let mut columns = self
             .free(taken)
             .filter(|column| says_gene(self.heading(*column)));
-        columns.find(|column| self.mostly_has(*column, Fact::Symbol))
+        columns.find(|column| self.mostly(*column, |row| is_gene_cell(self.sheet, row, *column)))
     }
 
     /// A column that says it holds genes, or holds them, and that isn't one of those taken.
@@ -1130,7 +1130,7 @@ fn has_gene_beside(sheet: &Sheet, skip: usize) -> bool {
                     continue;
                 }
                 all += 1;
-                good += usize::from(sheet.has(row, at, Fact::Symbol));
+                good += usize::from(is_gene_cell(sheet, row, at));
             }
             good > 0 && good * 2 >= all
         })
@@ -1777,4 +1777,33 @@ pub(super) fn gene_of(cell: &str) -> Result<Vec<String>, String> {
         ));
     }
     Ok(symbols(cell))
+}
+
+/// The same in the column of the genes, where `HER2 (ERBB2)`, all of it names of one gene, is today's.
+pub(super) fn genes_in_column(cell: &str) -> Result<Vec<String>, String> {
+    let found = gene_of(cell)?;
+    let text = plain(cell);
+    let words: Vec<_> = gene_words(&text).collect();
+    let is_read = !found.is_empty() && found.iter().all(|gene| is_gene(gene));
+    if is_read || has_other_meaning(&text.trim().to_ascii_uppercase()) {
+        return Ok(found);
+    }
+    let called = words
+        .iter()
+        .map(|word| genes_called(word, words.len() == 1));
+    let shared = called.reduce(|mut genes, other| {
+        genes.retain(|gene| other.contains(gene));
+        genes
+    });
+    Ok(match shared.as_deref() {
+        Some([gene]) => vec![(*gene).to_owned()],
+        _ => found,
+    })
+}
+
+/// Whether a cell below a heading for genes can be one.
+fn is_gene_cell(sheet: &Sheet, row: usize, column: usize) -> bool {
+    let cell = sheet.cell(row, column);
+    let has_other = || genes_in_column(cell).is_ok_and(|genes| !genes.is_empty());
+    sheet.has(row, column, Fact::Symbol) || symbols(cell).is_empty() && has_other()
 }

@@ -1,7 +1,7 @@
 //! What a person said yes to, and what they wrote themselves. A window asks here before it sends or
 //! throws away anything.
 
-use super::super::{Need, Questions, Replies, Stage};
+use super::super::{Need, Questions, Replies, Stage, whose::known_genes};
 use super::{Fault, Session, Work, not_planned, words::left_out};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -175,6 +175,10 @@ impl Session {
         let columns = columns.filter(|column| self.agreed.columns.contains(&(table.at(), *column)));
         let mut seen = vec![text.as_str()];
         seen.extend(columns.map(|column| table.sheet.cell(at, column)));
+        // A gene's cell can have another name than the one that is sent.
+        let genes = seen.iter().map(|cell| known_genes(cell, true).join(" "));
+        let genes: Vec<_> = genes.collect();
+        seen.extend(genes.iter().map(String::as_str));
         seen.extend(self.agreed.given.iter().map(String::as_str));
         let bare = |word: &str| word.replace(['(', ')'], "").to_uppercase();
         let seen: Vec<_> = seen.into_iter().map(bare).collect();

@@ -1200,6 +1200,15 @@ fn a_yes_to_a_row_brings_no_gene_that_nobody_saw_there() {
     page.send(&request);
     assert_eq!(names(&page), ["KRAS c.35G>A"]);
 
+    // So does another name of it.
+    let older = b"Gene\tcDNA\nKRAS\tc.34G>A\nKRAS2\ttypo\n";
+    let mut page = Page::open(&agreeable, older, &json!({})).unwrap();
+    page.plan(&json!({})).unwrap();
+    page.look_up().unwrap();
+    let request = correct(&mut page, 3).unwrap()["request"].clone();
+    page.send(&request);
+    assert_eq!(names(&page), ["KRAS c.35G>A"]);
+
     let other = json!({"tables": [{"columns": {"gene": 3}}]});
     for row in [5, 6] {
         let mut page = Page::open(&agreeable, typed, &json!({})).unwrap();

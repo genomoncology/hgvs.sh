@@ -988,13 +988,17 @@ pub(super) fn symbols(cell: &str) -> Vec<String> {
     if is_gene(text.trim()) {
         return vec![text.trim().to_owned()];
     }
-    let words = text.split(|sign: char| {
-        !sign.is_ascii_alphanumeric() && !matches!(sign, '-' | '_' | '.') && !is_hidden(sign)
-    });
-    words
+    gene_words(&text)
         .filter(|word| is_symbol(word))
         .map(str::to_owned)
         .collect()
+}
+
+pub(super) fn gene_words(text: &str) -> impl Iterator<Item = &str> + Clone {
+    let words = text.split(|sign: char| {
+        !sign.is_ascii_alphanumeric() && !matches!(sign, '-' | '_' | '.') && !is_hidden(sign)
+    });
+    words.filter(|word| !word.is_empty())
 }
 
 /// The accessions in a text: `NM_004333.6`, `ENST00000646891.2`, `NC_000007.14`, `chr7:`.

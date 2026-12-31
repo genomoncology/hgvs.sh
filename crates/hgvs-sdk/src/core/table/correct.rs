@@ -121,7 +121,7 @@ impl Questions {
         if read.found.is_empty() {
             return vec![no_change(text, !numbers.is_empty())];
         }
-        let genes = known_genes(text);
+        let genes = known_genes(text, false);
         let has_own = !genes.is_empty()
             || read.unread.is_some()
             || (read.found.iter()).any(|one| one.reference.is_some() || one.before.is_some());

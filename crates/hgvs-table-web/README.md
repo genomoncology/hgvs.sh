@@ -66,7 +66,7 @@ If the service gets other data in the middle, all is asked again, so that no tab
 
 ## Size and time
 
-`hgvs-table.wasm` has 2,248 kB, 790 kB with gzip and 581 kB with Brotli. The two scripts have 11 kB. Serve them compressed.
+`hgvs-table.wasm` has 3,123 kB, 1,161 kB with gzip and 885 kB with Brotli. The two scripts have 11 kB. Serve them compressed.
 
 The work runs in a worker, so a page never freezes. It goes in steps of 500 rows, and between two of them the worker answers the page. For a table of 100,000 rows with as many variants, on an Apple M5, all steps together take about 13 seconds, without the time of the service. The longest single step takes 0.6 seconds for CSV and 1.3 for Excel. These are the ones that write the finished file and read it again. All others take under 0.6 seconds.
 

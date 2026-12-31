@@ -479,14 +479,14 @@ fn a_name_for_the_whole_table_has_to_be_one_too() {
 
 #[test]
 fn a_gene_that_we_do_not_know_says_so_and_what_to_do() {
-    let typed = b"Gene\tcDNA\nHER2\tc.35G>A\nKRAS\tc.35G>A\n";
+    let typed = b"Gene\tcDNA\nHER2X\tc.35G>A\nKRAS\tc.35G>A\n";
     let (out, calls) = ask(agreeable, &["-"], typed);
-    assert_eq!(check("HER2", &calls), ["KRAS c.35G>A"]);
+    assert_eq!(check("HER2X", &calls), ["KRAS c.35G>A"]);
     let found = super::rows(&out, '\t');
     assert_eq!(found[0]["hgvs_status"], "not_read");
     assert_eq!(
         found[0]["hgvs_note"],
-        "'HER2' isn't an official gene name that we know, so it wasn't sent. Write the official one, which genenames.org finds, or a transcript such as NM_004333.6."
+        "'HER2X' isn't a gene name that we know, so it wasn't sent. Write the official one, which genenames.org finds, or a transcript such as NM_004333.6."
     );
     // An official name, an earlier one that the service still uses, and AR, which can also mean
     // autosomal recessive.

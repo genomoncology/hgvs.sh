@@ -5,7 +5,7 @@
 //! heading above it, puts it in doubt.
 
 use super::{
-    columns::{Columns, gene_of, holds_change},
+    columns::{Columns, gene_of, genes_in_column, holds_change},
     cut::{has_other_meaning, is_symbol, shown},
     facts::Fact,
     genes::is_gene,
@@ -74,9 +74,10 @@ fn stem(word: &str) -> Option<&str> {
     (stem.len() < word.len()).then_some(stem)
 }
 
-/// The official names of genes in a cell.
-pub(super) fn known_genes(cell: &str) -> Vec<String> {
-    let mut genes = gene_of(cell).unwrap_or_default();
+/// The official names of genes in a cell, also for their other names if it's in their column.
+pub(super) fn known_genes(cell: &str, in_column: bool) -> Vec<String> {
+    let read = if in_column { genes_in_column } else { gene_of };
+    let mut genes = read(cell).unwrap_or_default();
     genes.retain(|gene| is_gene(gene));
     genes
 }
@@ -145,7 +146,7 @@ impl<'a> Whose<'a> {
         let cells = self.sheet.row(row).iter().enumerate();
         let genes = cells.flat_map(|(at, cell)| {
             let is_gene_column = self.columns.gene == Some(at);
-            let genes = known_genes(cell).into_iter();
+            let genes = known_genes(cell, is_gene_column).into_iter();
             genes.filter(move |gene| is_gene_column || !has_other_meaning(gene))
         });
         genes.collect()
@@ -155,7 +156,7 @@ impl<'a> Whose<'a> {
     pub(super) fn named(&self, row: usize, names: Names<'_>) -> Vec<(String, String)> {
         let at = |place: String| move |gene: String| (place.clone(), gene);
         let own = self.genes_in(row).into_iter().map(at("The row".into()));
-        let above = known_genes(names.gene).into_iter();
+        let above = known_genes(names.gene, true).into_iter();
         let above = above.filter(|_| names.of.gene_above);
         let above = above.map(at("The gene cell above".into()));
         let heading = names.of.heading.filter(|heading| *heading != row);
@@ -176,7 +177,7 @@ impl<'a> Whose<'a> {
     /// The names of a row for one of its changes. If a gene stands before the change, nothing of
     /// another gene is taken from a row above.
     pub(super) fn names_of<'n>(&self, before: Option<&str>, mut names: Names<'n>) -> Names<'n> {
-        let is_same = |gene: &str| known_genes(names.gene) == [gene];
+        let is_same = |gene: &str| known_genes(names.gene, true) == [gene];
         if before.is_none_or(is_same) {
             return names;
         }
@@ -215,7 +216,7 @@ impl<'a> Whose<'a> {
                 "'{}' stands before the change and can be another gene, {SAME}",
                 shown(word)
             )
-        } else if is_transcript && known_genes(names.gene).is_empty() {
+        } else if is_transcript && known_genes(names.gene, true).is_empty() {
             format!("The row names no gene that we know, {SAME}")
         } else {
             return None;

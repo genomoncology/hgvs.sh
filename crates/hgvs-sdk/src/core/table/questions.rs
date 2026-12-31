@@ -1,6 +1,7 @@
 //! What to ask for each row.
 
 use super::{
+    super::asides::renamed,
     Missing, Refusal,
     alleles::read_four,
     beside::{Given, LeftOut, Others, Own, Pair},
@@ -10,7 +11,7 @@ use super::{
         take_numbers,
     },
     facts::Fact,
-    genes::is_gene,
+    genes::{genes_called, is_gene},
     grammar,
     hidden::{self, is_hidden, marked, plain},
     is_nothing,
@@ -117,6 +118,17 @@ impl Asked {
 
     fn says(&mut self, reason: Reason, text: impl Into<String>) {
         self.notes.push(Note::says(reason, text));
+    }
+
+    /// Say which gene was read if its cell has only another name for it.
+    fn say_other_name(&mut self, cell: &str, gene: &str) {
+        let cell = plain(cell);
+        let mut words = cut::gene_words(&cell);
+        if words.clone().all(|word| !word.eq_ignore_ascii_case(gene))
+            && let Some(name) = words.next()
+        {
+            self.says(Reason::AnotherName, renamed(name, gene));
+        }
     }
 }
 
@@ -491,7 +503,7 @@ impl<'a> Reader<'a> {
     }
 
     fn standalone(&self, row: usize, names: Names<'_>, what: &str) -> Asked {
-        let genes = columns::gene_of(names.gene);
+        let genes = columns::genes_in_column(names.gene);
         let mut asked = Asked {
             gene: self.on.gene.clone(),
             named: self.whose.named(row, names),
@@ -500,7 +512,10 @@ impl<'a> Reader<'a> {
         };
         if !is_nothing(names.gene) {
             match genes {
-                Ok(genes) if genes.len() == 1 => asked.gene = genes.into_iter().next(),
+                Ok(genes) if genes.len() == 1 => {
+                    asked.say_other_name(names.gene, &genes.concat());
+                    asked.gene = genes.into_iter().next();
+                }
                 Err(date) => asked.doubt(Reason::UnknownGene, date),
                 _ => asked.doubt(
                     Reason::NotCompared,
@@ -598,7 +613,7 @@ impl<'a> Reader<'a> {
         } else {
             names.gene
         };
-        let genes = columns::gene_of(gene_cell);
+        let genes = columns::genes_in_column(gene_cell);
         let table_gene = genes
             .as_ref()
             .ok()
@@ -924,13 +939,12 @@ impl<'a> Reader<'a> {
         };
         let before = beside.map(str::to_owned);
         let gene = names.gene;
-        let genes = columns::gene_of(if is_nothing(gene) { "" } else { gene });
-        let table_gene = genes
-            .as_ref()
-            .ok()
-            .and_then(|genes| share(genes, at, of))
-            .cloned();
+        let genes = columns::genes_in_column(if is_nothing(gene) { "" } else { gene });
+        let table_gene = genes.iter().find_map(|genes| share(genes, at, of).cloned());
         asked.gene = table_gene.clone().or_else(|| before.clone());
+        if let Some(today) = &table_gene {
+            asked.say_other_name(gene, today);
+        }
         if let Some(address) = one.address {
             return self.printed(asked, one, address, known);
         }
@@ -1047,11 +1061,17 @@ fn no_gene(
             format!("The row names several genes: {}.", genes.join(", ")),
         ),
         (Ok(genes), _) if !genes.is_empty() || !is_nothing(cell) && accessions(cell).is_empty() => {
+            let name = shown(genes.first().map_or(cell, String::as_str));
+            let genes = genes_called(name.trim(), true);
+            let why = match genes.len() {
+                0 | 1 => "isn't a gene name that we know".to_owned(),
+                2 | 3 => format!("can mean {}", genes.join(" or ")),
+                count => format!("can mean {count} genes"),
+            };
             (
                 Reason::UnknownGene,
                 format!(
-                    "'{}' isn't an official gene name that we know, so it wasn't sent. Write the official one, which genenames.org finds, {transcript}.",
-                    shown(genes.first().map_or(cell, String::as_str))
+                    "'{name}' {why}, so it wasn't sent. Write the official one, which genenames.org finds, {transcript}."
                 ),
             )
         }

@@ -9,6 +9,7 @@ disallowed-types = [
     { path = "std::cell::Cell", reason = "Interior state needs an item-level reason" },
     { path = "std::cell::RefCell", reason = "Interior state needs an item-level reason" },
     { path = "std::cell::OnceCell", reason = "Interior state needs an item-level reason" },
+    { path = "std::sync::LazyLock", reason = "Interior state needs an item-level reason" },
 ]
 
 disallowed-methods = [
