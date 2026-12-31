@@ -1148,6 +1148,13 @@ fn is_star_side(part: &str) -> bool {
         || !before.contains(char::is_whitespace) && super::genes::gene_symbol(before).is_some()
 }
 
+/// Whether a cell holds only star names, also in forms that we don't read, such as `*2xN`, `*1x≥3`,
+/// `*4.001` or `*36+*10`.
+pub(super) fn is_star_form(cell: &str) -> bool {
+    let text = hidden::plain(cell).replace(['×', '≥'], "x");
+    text.split(['+', '/', '|', ',', ';']).all(is_star_side)
+}
+
 /// Whether a cell names a pair of star alleles (a person's genotype, both copies of a gene),
 /// such as `*1/*3`, `CYP2C9*1/*3`, `CYP2C9 *1 / *3`, `CYP2C9*1/CYP2C9*3` or `*1|*3`.
 pub(super) fn is_star_pair(cell: &str) -> bool {

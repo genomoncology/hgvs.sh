@@ -5,7 +5,8 @@ use super::super::elsewhere::ask;
 use super::files::{by_name, serve_rows};
 use crate::check_table::book;
 
-/// What the command writes, its status and the names that it sent. No request holds a star.
+/// What the command writes, its status and the names that it sent. No request holds a star
+/// but that of `c.*76A>G`.
 fn recorded(args: &[&str], typed: &str) -> (Option<i32>, String, String, Vec<String>) {
     let service = serve_rows(true, |part, name| {
         if part == "search" {
@@ -18,7 +19,7 @@ fn recorded(args: &[&str], typed: &str) -> (Option<i32>, String, String, Vec<Str
     let mut names = Vec::new();
     for call in &calls {
         assert!(
-            !call.body.contains('*') && !call.path.contains('*'),
+            !call.body.replace("c.*76A>G", "").contains('*') && !call.path.contains('*'),
             "{args:?} {typed:?}: {call:?}"
         );
         if call.path == "/search" {
@@ -147,6 +148,96 @@ fn nothing_of_two_star_columns_is_sent_in_any_format() {
     );
 }
 
+/// The second copy is often written in a form that we don't read. Then the first is still half of a
+/// person's genotype.
+#[test]
+fn a_star_name_beside_a_form_that_we_do_not_read_stays_here() {
+    for form in [
+        "*1xN",
+        "*2x2",
+        "*2X2",
+        "*2×2",
+        "*1x≥3",
+        "*4.001",
+        "*1dup",
+        "*36+*10",
+        "*36 + *10",
+        "*36+*10/*4",
+        "*4, *5",
+        "(*1)",
+        "*57:01",
+    ] {
+        for gene in ["", "CYP2D6"] {
+            if form.starts_with('(') && !gene.is_empty() {
+                continue;
+            }
+            let second = format!("{gene}{form}");
+            for typed in [
+                format!("Gene\tAllele 1\tAllele 2\nCYP2D6\t*4\t\"{second}\"\n"),
+                format!("Gene\tAllele 1\tAllele 2\nCYP2D6\tCYP2D6*4\t\"{second}\"\n"),
+                format!("Gene\tMaternal\tPaternal\nTPMT\t*3A\t\nCYP2D6\t*4\t\"{second}\"\n"),
+                format!("Gene\tX\tY\nCYP2D6\t\"{second}\"\t*4\n"),
+            ] {
+                let heads: Vec<_> = typed.lines().next().unwrap().split('\t').collect();
+                let columns = format!("'{}' (2) and '{}' (3)", heads[1], heads[2]);
+                assert_refused(&["-"], &typed, &columns);
+            }
+            let typed = format!("Allele 1\tAllele 2\nCYP2D6*4\t\"{second}\"\n");
+            assert_refused(&["-"], &typed, "'Allele 1' (1) and 'Allele 2' (2)");
+            // Among the DNA changes, a star name is one of the two as well.
+            let typed =
+                format!("Gene\tVariant\tAllele\nCYP2D6\tc.100C>T\t\nCYP2D6\t*4\t\"{second}\"\n");
+            assert_eq!(recorded(&["-"], &typed).3, ["CYP2D6 c.100C>T"], "{typed:?}");
+        }
+    }
+}
+
+/// Everything that is asked for, also with a star.
+fn sent_bodies(typed: &str) -> String {
+    let service = serve_rows(true, |_, name| by_name(name));
+    let args = ["table", "-", "--assembly", "GRCh38"];
+    let (_, calls) = ask(service, &args, typed);
+    calls.iter().map(|call| call.body.as_str()).collect()
+}
+
+/// Changes of the protein and of the end of a transcript, footnotes and words aren't star names.
+#[test]
+fn a_star_name_beside_what_only_looks_like_one_is_still_read() {
+    for (heading, cell) in [
+        ("Protein", "*143Q"),
+        ("Protein", "*143Gln"),
+        ("Protein", "*143GlnextTer17"),
+        ("Protein", "R196*"),
+        ("AA change", "*143Qext"),
+        ("Note", "*"),
+        ("Note", "**"),
+        ("Note", "*76A>G"),
+        ("Note", "*see below"),
+        ("Note", "wt"),
+    ] {
+        let typed = format!("Gene\tStar\t{heading}\nCYP2D6\t*4\t{cell}\n");
+        assert!(sent_bodies(&typed).contains("CYP2D6*4"), "{typed}");
+    }
+    // The only column of star names is read, however many of its cells are in other forms.
+    let only = "Gene\tStar\nCYP2D6\t*4\nCYP2D6\t*1xN\nCYP2D6\t*36+*10\n";
+    assert!(sent_bodies(only).contains("CYP2D6*4"));
+
+    // Another column leads as before, and nothing more is said about the one with star names.
+    for (cell, note) in [
+        ("c.*76A>G", "*4"),
+        ("c.76A>G", "*"),
+        ("c.76A>G", "**"),
+        ("c.76A>G", "*1"),
+    ] {
+        let typed = format!(
+            "Gene\tcDNA\tNote\nCYP2D6\t{cell}\t{note}\nCYP2D6\tc.78A>G\t\nCYP2D6\t*76del\t\n"
+        );
+        let (_, _, told, names) = recorded(&["-"], &typed);
+        assert_eq!(names, [format!("CYP2D6 {cell}"), "CYP2D6 c.78A>G".into()]);
+        assert!(!told.contains("wasn't looked up"), "{typed}: {told}");
+    }
+}
+
 /// What else names a change is asked for as before, and the star names are named as left out.
 #[test]
 fn another_column_leads_beside_two_star_columns() {
@@ -210,10 +301,7 @@ fn a_lower_section_keeps_its_two_star_columns_too() {
     // The section with one column of star names is still read.
     let above = "Gene\tVariant\nCYP2C9\tCYP2C9*2\n";
     let lower = "Gene\tVariant 1\tVariant 2\nCYP2C9\t*3\t*5\n";
-    let service = serve_rows(true, |_, name| by_name(name));
-    let args = ["table", "-", "--assembly", "GRCh38"];
-    let (_, calls) = ask(service, &args, &format!("{above}{lower}"));
-    let bodies: String = calls.iter().map(|call| call.body.as_str()).collect();
+    let bodies = sent_bodies(&format!("{above}{lower}"));
     assert!(bodies.contains("CYP2C9*2"), "{bodies}");
     assert!(!bodies.contains("*3") && !bodies.contains("*5"), "{bodies}");
 }

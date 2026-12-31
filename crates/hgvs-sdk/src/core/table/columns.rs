@@ -1140,11 +1140,17 @@ fn is_star_cell(sheet: &Sheet, row: usize, column: usize, bare_ok: bool) -> bool
     sheet.has(row, column, Fact::Star) || bare_ok && sheet.has(row, column, Fact::BareStar)
 }
 
-/// Counts of star names, star pairs and non-empty cells in a column below its heading.
-fn star_stats(sheet: &Sheet, column: usize, bare_ok: bool) -> (usize, usize, usize, Option<usize>) {
-    let Some(first) = (0..sheet.len()).find(|&row| {
-        is_star_cell(sheet, row, column, bare_ok) || sheet.has(row, column, Fact::StarPair)
-    }) else {
+/// Counts of star names, star pairs and non-empty cells in a column below its heading. `pair` is the
+/// fact that counts as a pair.
+fn star_stats(
+    sheet: &Sheet,
+    column: usize,
+    bare_ok: bool,
+    pair: Fact,
+) -> (usize, usize, usize, Option<usize>) {
+    let Some(first) = (0..sheet.len())
+        .find(|&row| is_star_cell(sheet, row, column, bare_ok) || sheet.has(row, column, pair))
+    else {
         return (0, 0, 0, None);
     };
     let header = find_header(sheet, first, column, false);
@@ -1163,7 +1169,7 @@ fn star_stats(sheet: &Sheet, column: usize, bare_ok: bool) -> (usize, usize, usi
         }
         non_empty += 1;
         stars += usize::from(is_star_cell(sheet, row, column, bare_ok));
-        pairs += usize::from(sheet.has(row, column, Fact::StarPair));
+        pairs += usize::from(sheet.has(row, column, pair));
     }
     (stars, pairs, non_empty, header)
 }
@@ -1172,7 +1178,7 @@ fn count_star(sheet: &Sheet, explicit: bool, has_gene: bool, protein: bool) -> V
     let entries: Vec<_> = (0..sheet.width())
         .map(|at| {
             let bare_ok = explicit || has_gene || has_gene_beside(sheet, at);
-            let (count, pairs, non_empty, header) = star_stats(sheet, at, bare_ok);
+            let (count, pairs, non_empty, header) = star_stats(sheet, at, bare_ok, Fact::StarPair);
             if count == 0 || pairs > count {
                 return (0, false, false);
             }
@@ -1216,7 +1222,15 @@ fn star_columns(sheet: &Sheet, bare: bool) -> Vec<usize> {
     let has_full = |at| (0..sheet.len()).any(|row| sheet.has(row, at, Fact::Star));
     let bare = bare || (0..sheet.width()).any(has_full);
     let is_star = |at: &usize| {
-        let (stars, pairs, ..) = star_stats(sheet, *at, bare || has_gene_beside(sheet, *at));
+        // `*76del` below `c.76A>T` is a change of the DNA.
+        let has_dna = (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::Dna));
+        let pair = if has_dna {
+            Fact::StarPair
+        } else {
+            Fact::StarForm
+        };
+        let bare = bare || has_gene_beside(sheet, *at);
+        let (stars, pairs, ..) = star_stats(sheet, *at, bare, pair);
         // `*143Q` in a protein column is a change of the protein.
         let is_protein = heads(sheet, *at, says_protein)
             && (0..sheet.len()).any(|row| sheet.has(row, *at, Fact::BareProtein));
@@ -1234,7 +1248,7 @@ fn star_refusal(sheet: &Sheet, choice: &Choice, refusal: Refusal) -> Refusal {
     let names = star_columns(sheet, choice.has(Use::Gene))
         .into_iter()
         .map(|at| {
-            let (_, _, _, header) = star_stats(sheet, at, true);
+            let (_, _, _, header) = star_stats(sheet, at, true, Fact::StarForm);
             let heading = header.map_or("", |row| sheet.cell(row, at));
             format!("'{}' ({})", shown(heading.trim()), at + 1)
         });
@@ -1276,7 +1290,7 @@ fn pair_refusal(heading: Option<&str>) -> Refusal {
 /// Refuse a table whose only candidate column holds star-name pairs (genotypes).
 fn find_pair_refusal(sheet: &Sheet) -> Option<Refusal> {
     for at in 0..sheet.width() {
-        let (stars, pairs, _, header) = star_stats(sheet, at, true);
+        let (stars, pairs, _, header) = star_stats(sheet, at, true, Fact::StarPair);
         if pairs > 0 && pairs > stars {
             let heading = header.map(|row| sheet.cell(row, at));
             return Some(pair_refusal(heading));
