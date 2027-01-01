@@ -39,8 +39,6 @@ fn another_name_of_one_gene_is_asked_under_todays() {
         ("HER2/neu", "ERBB2"),
         // C9orf16 is an earlier name that the list has for itself too.
         ("C9ORF16", "BBLN"),
-        // ACTA2 is another gene, but ACTA was the official name of ACTA1.
-        ("ACTA", "ACTA1"),
         ("LGMD2A", "CAPN3"),
     ] {
         let (sent, note) = cell(typed);
@@ -54,6 +52,32 @@ fn another_name_of_one_gene_is_asked_under_todays() {
         assert_eq!(sent, ["KRAS c.35G>A"], "{typed}: {note}");
         assert!(!note.contains(" today."), "{typed}: {note}");
     }
+}
+
+/// People write ACTA for ACTA2 too, so the service gets the name itself and can ask.
+#[test]
+fn a_name_from_before_the_number_is_sent_as_it_is_typed() {
+    for typed in ["ACTA", "AC-TA", "GBA", "HARS", "AARS"] {
+        let (sent, note) = cell(typed);
+        assert_eq!(sent, [format!("{typed} c.35G>A")], "{note}");
+    }
+    // ABL is a name of MTTP too. The others name their gene in full, or aren't the name alone.
+    for (typed, sent) in [
+        ("ABL", ""),
+        ("ABL1", "ABL1 c.35G>A"),
+        ("ACTA (ACTA1)", "ACTA1 c.35G>A"),
+        ("acta", ""),
+    ] {
+        assert_eq!(cell(typed).0.concat(), sent, "{typed}");
+    }
+    let (_, sent) = read(
+        &[],
+        "Gene\tcDNA\nACTA\tc.35G>A\n\tc.37G>A\nBRAF\tc.1799T>A\n",
+    );
+    assert_eq!(sent, ["ACTA c.35G>A", "ACTA c.37G>A", "BRAF c.1799T>A"]);
+    // The change says itself where it is. Nothing is sent without one.
+    let typed = "Gene\tcDNA\nACTA\tNM_004985.5:c.35G>A\nACTA\tnot done\nACTA\t\n";
+    assert_eq!(read(&[], typed).1, ["NM_004985.5:c.35G>A"]);
 }
 
 #[test]
@@ -174,7 +198,12 @@ fn obliging(call: &Call) -> Reply {
             continue;
         }
         // Both are official names that the list still has, and the service says today's.
-        let today = if gene == "MUM1" { "PWWP3A" } else { gene };
+        let today = match gene {
+            "MUM1" => "PWWP3A",
+            "GBA" => "GBA1",
+            "ACTA" => "ACTA1",
+            _ => gene,
+        };
         if gene != today {
             row["read_as"]["gene_name"] = json!({"typed": gene, "today": today});
         }
@@ -182,7 +211,7 @@ fn obliging(call: &Call) -> Reply {
         if name.contains("rs") {
             row["read_as"]["rsid_agrees"] = json!(true);
         }
-        row["names"][0]["gene"] = json!(gene);
+        row["names"][0]["gene"] = json!(if gene == "ACTA" { today } else { gene });
         row["names"][0]["gene_today"] = json!(today);
     }
     (200, reply.to_string(), heads)
@@ -211,7 +240,8 @@ fn a_change_of_the_start_confirms_no_gene_by_another_name() {
         ("HER2\tc.100+1G>A\tp.?\t", "check"),
         // The service says that this one isn't today's.
         ("MUM1\tc.1A>G\tp.Met1?\t", "check"),
-        ("MUM1\tc.416C>T\tp.Ala139Val\t", "ok"),
+        ("GBA\tc.1A>G\tp.Met1?\t", "check"),
+        ("ACTA\tc.1A>G\tp.Met1?\t", "check"),
         ("HER2\tc.2329G>T\tp.Val777Leu\t", "ok"),
         ("HER2\tc.37G>A\tp.Ala13Thr\t", "ok"),
         // The number is that of this change in this gene.
@@ -231,6 +261,60 @@ fn the_question_which_gene_is_meant_stays_a_question() {
         "{}",
         said[0].1
     );
+}
+
+/// PWWP3A was officially called MUM1, and IRF4 is called so too.
+#[test]
+fn a_gene_found_by_a_name_of_several_is_to_check() {
+    let said = told(concat!(
+        "Gene\tcDNA\tProtein\trsID\n",
+        "MUM1\tc.416C>T\tp.Ala139Val\t\n",
+        "MUM1\tc.416C>T\tp.Ala139Val\trs121913529\n",
+        "GBA\tc.1226A>G\tp.Asn409Ser\t\n",
+        "ACTA\tc.541G>A\tp.Asp181Asn\t\n",
+    ));
+    let status: Vec<_> = said.iter().map(|row| row.0.as_str()).collect();
+    assert_eq!(status, ["check", "check", "ok", "ok"], "{said:?}");
+    let names = "'MUM1' can mean IRF4 or PWWP3A, so see which gene this row is about.";
+    assert!(said[0].1.contains(names), "{}", said[0].1);
+    // The list and the service both say it.
+    assert_eq!(said[3].1.matches("ACTA is ACTA1 today.").count(), 1);
+}
+
+/// ClinVar 9688 puts m.14484T>C in MT-ND6, and LHON was a name of MT-ND4. The reply is the one for
+/// KRAS c.35G>A without its names, at a place on the mitochondrion.
+#[test]
+fn a_gene_that_the_answer_does_not_name_was_not_compared() {
+    let bare = |call: &Call| {
+        let (status, reply, heads) = agreeable(call);
+        let mut reply: Value = serde_json::from_str(&reply).unwrap();
+        if call.path == "/search" {
+            for row in reply["results"].as_array_mut().unwrap() {
+                row["names"] = json!([]);
+                row["hgvs_g"] = json!("NC_012920.1:m.14484T>C");
+                row["read_as"]["name"] = row["hgvs_g"].clone();
+            }
+        }
+        (status, reply.to_string(), heads)
+    };
+    for (gene, status, said) in [
+        ("MT-ND6", "ok", "MT-ND6"),
+        ("LHON", "check", "MT-ND4"),
+        ("ND4", "check", "MT-ND4"),
+        ("MELAS", "check", "MELAS"),
+        ("", "ok", ""),
+    ] {
+        let typed = format!("Gene\tcDNA\n{gene}\tNC_012920.1:m.14484T>C\nBRAF\tc.1799T>A\n");
+        let (out, _) = ask(bare, &["--assembly", "GRCh38", "-"], typed.as_bytes());
+        let row = super::rows(&out, '\t').remove(0);
+        assert_eq!(row["hgvs_status"], status, "{gene}: {row:?}");
+        let text = format!("The answer names no gene, so {said} wasn't compared.");
+        assert_eq!(
+            row["hgvs_note"].contains(&text),
+            !said.is_empty(),
+            "{row:?}"
+        );
+    }
 }
 
 /// What is asked and said about one row of KRAS c.35G>A below these two headings.

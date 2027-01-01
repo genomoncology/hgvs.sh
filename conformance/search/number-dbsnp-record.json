@@ -1,0 +1,50 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "input": "rs2295778",
+  "status": "ok",
+  "label": "dbSNP 157 lists rs2295778. Which change do you mean?",
+  "number": "rs2295778",
+  "variants": [
+    {
+      "rsid": "rs2295778",
+      "frequency": 0.264778,
+      "gene": "HIF1AN",
+      "hgvs_g": "NC_000010.11:g.100536079C>G",
+      "address": "/variant/GRCh38-10-100536079-C-G",
+      "hgvs_c": "NM_017902.3:c.121C>G",
+      "hgvs_p": "NP_060372.2:p.(Pro41Ala)",
+      "clinvar": {
+        "records": [
+          {
+            "variant_id": 4683534,
+            "classifications": [
+              {
+                "kind": "germline",
+                "text": "Benign",
+                "review_status": "criteria provided, single submitter"
+              }
+            ],
+            "submission_count": 1
+          }
+        ]
+      }
+    },
+    {
+      "rsid": "rs2295778",
+      "frequency": 0.0,
+      "gene": "HIF1AN",
+      "hgvs_g": "NC_000010.11:g.100536079C>T",
+      "address": "/variant/GRCh38-10-100536079-C-T",
+      "hgvs_c": "NM_017902.3:c.121C>T",
+      "hgvs_p": "NP_060372.2:p.(Pro41Ser)",
+      "clinvar": {
+        "status": "no_match"
+      }
+    }
+  ]
+}

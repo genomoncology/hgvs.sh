@@ -1,0 +1,34 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "input": "rs2210",
+  "status": "ok",
+  "label": "dbSNP 157 lists rs2210. Which change do you mean?",
+  "number": "rs2210",
+  "variants": [
+    {
+      "rsid": "rs2210",
+      "gene": "DYNLRB2-AS1",
+      "hgvs_g": "NC_000016.10:g.80440720C>G",
+      "address": "/variant/GRCh38-16-80440720-C-G",
+      "hgvs_c": "NR_120307.1:n.252+87922G>C",
+      "clinvar": {
+        "status": "no_match"
+      }
+    },
+    {
+      "rsid": "rs2210",
+      "gene": "DYNLRB2-AS1",
+      "hgvs_g": "NC_000016.10:g.80440720C>T",
+      "address": "/variant/GRCh38-16-80440720-C-T",
+      "hgvs_c": "NR_120307.1:n.252+87922G>A",
+      "clinvar": {
+        "status": "no_match"
+      }
+    }
+  ]
+}

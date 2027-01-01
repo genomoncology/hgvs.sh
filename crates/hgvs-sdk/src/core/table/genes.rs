@@ -10,12 +10,14 @@ pub(super) fn is_gene(word: &str) -> bool {
 
 /// The official gene symbol matching `word`, also allowing ASCII case differences.
 pub(super) fn gene_symbol(word: &str) -> Option<&'static str> {
-    lookup(word).or_else(|| {
-        word.is_ascii()
-            .then(|| word.to_ascii_uppercase())
-            .filter(|upper| upper != word)
-            .and_then(|upper| lookup(&upper))
-    })
+    lookup(word)
+        .or_else(|| {
+            word.is_ascii()
+                .then(|| word.to_ascii_uppercase())
+                .filter(|upper| upper != word)
+                .and_then(|upper| lookup(&upper))
+        })
+        .and_then(|line| line.split(' ').next())
 }
 
 /// Every name with the first one of its line, sorted by its key.
@@ -41,6 +43,24 @@ fn key(name: &str) -> impl Iterator<Item = u8> {
 /// Whether a word is the official symbol of a gene, or was one.
 pub(super) fn is_or_was_official(word: &str) -> bool {
     is_gene(word) || NAMES.contains(&format!(" {}*", word.replace('-', "")))
+}
+
+/// The genes that a name can mean in their column, up to six of them, if there are several.
+pub(super) fn can_mean(name: &str) -> Option<String> {
+    let mut genes = genes_called(name, true);
+    let more = genes.split_off(genes.len().min(6)).len();
+    let genes = (genes.len() > 1).then(|| genes.join(" or "))?;
+    let more = (more > 0).then(|| format!(" and {more} more"));
+    Some(format!("can mean {genes}{}", more.unwrap_or_default()))
+}
+
+/// Whether a name was the official one of a gene that got a number, as `GBA` was of *GBA1*.
+pub(super) fn got_number(name: &str, gene: &str) -> bool {
+    let old = name.replace('-', "").to_ascii_uppercase();
+    let names = lookup(gene).unwrap_or_default().replace('-', "");
+    let (today, others) = names.split_once(' ').unwrap_or_default();
+    let number = today.strip_prefix(&old).unwrap_or_default();
+    number.parse::<u16>().is_ok() && others.split(' ').any(|name| name == format!("{old}*"))
 }
 
 /// The genes that a word can mean in their column. `Eric` and `end` are other names too, so a word of
@@ -83,7 +103,7 @@ fn lookup(word: &str) -> Option<&'static str> {
         let line = rest.split('\n').next().unwrap_or_default();
         let name = line.split(' ').next().unwrap_or_default();
         match name.cmp(word) {
-            std::cmp::Ordering::Equal => return Some(name),
+            std::cmp::Ordering::Equal => return Some(line),
             std::cmp::Ordering::Less => low = start + line.len() + 1,
             std::cmp::Ordering::Greater => high = start,
         }

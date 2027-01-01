@@ -323,7 +323,7 @@ record!(annotation_result_to_py, AnnotationResult, py, module, v,
 );
 
 record!(numbered_variant_to_py, NumberedVariant, py, module, v,
-    v.variant_id.get(),
+    v.variant_id.map(|x| x.get()),
     v.gene,
     v.hgvs_g,
     v.address,

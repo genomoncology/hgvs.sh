@@ -154,7 +154,7 @@ try {
 }
 ```
 
-For a shared number such as `rs334`, read each `NumberedVariant` with its own ClinVar record. The first change has no priority. The optional `combinations` lists ClinVar IDs for combinations under the same number.
+For a shared number such as `rs334`, read each `NumberedVariant` with its own ClinVar record. The first change has no priority. For a number such as `rs2210` the changes come from dbSNP, because ClinVar doesn't list it. They have no `variantId`, and `clinvar` says whether ClinVar has a record of the change. The optional `combinations` lists ClinVar IDs for combinations under the same number.
 
 Several DNA changes can give one protein change. `search` lists those that we found, each with ClinVar's status. For some protein changes, such as an insertion or a frameshift, it lists only those in ClinVar. If one stands out, the service gives its `answer.address` and says why in `answer.because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `undefined`. `kind` says which answer you have: `"changes"`, `"readings"` for an `X` that can mean a stop or any change or for a number that isn't today's, `"number"` for several changes in `variants` under one `number`, `"variant"` for one variant with `readAs` beside it, or `"unknown"` for an answer that is newer than this package. Its fields are then in `more`. `readAs` says which transcript and build the name was read on, and `notCompared` lists the parts of it that nobody checked. `input` is the name as you typed it. `annotate` takes exact names only.
 

@@ -219,7 +219,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For a shared number such as `rs334`, read each `NumberedVariant` with its own ClinVar record. The first change has no priority. The optional `combinations` lists ClinVar IDs for combinations under the same number.
+For a shared number such as `rs334`, read each `NumberedVariant` with its own ClinVar record. The first change has no priority. For a number such as `rs2210` the changes come from dbSNP, because ClinVar doesn't list it. They have no `variant_id`, and `clinvar` says whether ClinVar has a record of the change. The optional `combinations` lists ClinVar IDs for combinations under the same number.
 
 Several DNA changes can give one protein change. A search lists those that we found. When one stands out, `result.answer` holds a `StandsOut` with its `address` and the reason in `because`. Read the reason before deciding. If none stands out or the service predates this field, `answer` is `None`. `kind` says which answer you have: `Changes`, `Readings` for an `X` that can mean a stop or any change, `Number` for multiple changes under one `number` in `variants`, `Variant` for one variant with `read_as` beside it, or `Unknown` for an answer that is newer than this client, with its fields in `more`. `search_batch` keeps the order of a list, with each refusal in its place. `input` is the name as you typed it. `annotate` takes exact names only.
 

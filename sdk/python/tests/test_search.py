@@ -378,3 +378,16 @@ def test_recorded_answer(method: str, fixture: str) -> None:
         if method == "search":
             assert result.kind == "number"
             assert [v.hgvs_c for v in result.variants] == ["NM_000518.5:c.20A>C", "NM_000518.5:c.20A>T"]
+
+
+@pytest.mark.parametrize("fixture", ["number-dbsnp", "number-merged", "number-dbsnp-record"])
+def test_recorded_number_of_dbsnp(fixture: str) -> None:
+    import hgvs_sh as hgvs
+
+    reply = load_conformance(f"search/{fixture}.json")
+    with LoopbackServer(replies=[ScriptedReply(200, reply)]) as server, hgvs.Client(url=server.url) as client:
+        result = client.search(reply["input"])
+        assert result.to_dict() == reply
+        assert result.kind == "number"
+        assert [v.variant_id for v in result.variants] == [None, None]
+        assert [v.hgvs_g for v in result.variants] == [v["hgvs_g"] for v in reply["variants"]]

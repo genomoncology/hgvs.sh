@@ -12,7 +12,7 @@ use super::{
         take_numbers,
     },
     facts::Fact,
-    genes::{genes_called, is_gene},
+    genes::{can_mean, is_gene},
     grammar,
     hidden::{self, is_hidden, marked, plain},
     is_nothing,
@@ -1150,7 +1150,8 @@ impl<'a> Reader<'a> {
             if names.of.gene_above && self.on.gene.is_none() {
                 asked.says(Reason::FromAbove, GENE_ABOVE);
             }
-            asked.name = Some(format!("{gene} {change}"));
+            let typed = columns::old_name(names.gene, gene);
+            asked.name = Some(format!("{} {change}", typed.as_ref().unwrap_or(gene)));
         } else {
             let word = one.before.as_deref().filter(|_| gene.is_none());
             asked.refused = Some(no_gene(genes, names.gene, word, &asked));
@@ -1214,13 +1215,8 @@ fn no_gene(
         ),
         (Ok(genes), _) if !genes.is_empty() || !is_nothing(cell) && accessions(cell).is_empty() => {
             let name = shown(genes.first().map_or(cell, String::as_str));
-            let mut genes = genes_called(name.trim(), true);
-            let more = genes.split_off(genes.len().min(6)).len();
-            let why = match (genes.len(), more) {
-                (0 | 1, _) => "isn't a gene name that we know".to_owned(),
-                (_, 0) => format!("can mean {}", genes.join(" or ")),
-                _ => format!("can mean {} and {more} more", genes.join(" or ")),
-            };
+            let why = can_mean(name.trim());
+            let why = why.unwrap_or_else(|| "isn't a gene name that we know".to_owned());
             (
                 Reason::UnknownGene,
                 format!(

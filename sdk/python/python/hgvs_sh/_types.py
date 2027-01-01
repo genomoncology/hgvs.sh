@@ -1031,7 +1031,7 @@ def _plain(value: Any) -> Any:
 class NumberedVariant(_Part):
     """One change under a shared number. Only another build has it when only_on is set."""
 
-    variant_id: int
+    variant_id: int | None = None
     gene: str | None = None
     hgvs_g: str | None = None
     address: str | None = None

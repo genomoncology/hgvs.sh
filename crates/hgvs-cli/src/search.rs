@@ -178,8 +178,10 @@ impl Row for SearchResult {
                     for note in variant.notes() {
                         write!(out, "\t{}", escaped(&note))?;
                     }
-                    if !matches!(variant.clinvar, Some(ClinVar::Records { .. })) {
-                        write!(out, "\tClinVar {}", variant.variant_id)?;
+                    if let Some(id) = variant.variant_id
+                        && !matches!(variant.clinvar, Some(ClinVar::Records { .. }))
+                    {
+                        write!(out, "\tClinVar {id}")?;
                     }
                     write_clinvar(variant.clinvar.as_ref(), out)?;
                     writeln!(out)?;

@@ -138,11 +138,17 @@ pub struct StandsOut {
     pub more: Map<String, Value>,
 }
 
-/// One change among several that ClinVar lists under a number.
+/// One change among several that ClinVar or dbSNP lists under a number.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct NumberedVariant {
-    /// ClinVar record of this change.
-    pub variant_id: std::num::NonZeroU64,
+    /// ClinVar record that has the number for this change. Missing when only dbSNP lists it.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "std::num::NonZeroU64")]
+    pub variant_id: Option<std::num::NonZeroU64>,
     /// Gene symbol.
     #[serde(
         default,
@@ -654,7 +660,7 @@ flat_result_and_batch! {
         #[serde(default, deserialize_with = "optional", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "String")]
         number: Option<Box<str>>,
-        /// Each change that ClinVar lists under this number, in service order.
+        /// Each change that ClinVar or dbSNP lists under this number, in service order.
         #[serde(default, deserialize_with = "numbered_variants", skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Vec<NumberedVariant>", length(min = 2))]
         variants: Option<Box<[NumberedVariant]>>,
@@ -860,7 +866,18 @@ impl SearchResult {
     }
 }
 
-// The service echoes the requested rs numbers, including older numbers. It
+// dbSNP merges numbers. The service then answers with today's, and its label names both.
+fn number_fits(row: &SearchResult, number: &str) -> bool {
+    let label = row.more.get("label").and_then(Value::as_str);
+    let is_asked = |word: &str| word.starts_with("rs") && number_matches(&row.input, word);
+    number_matches(&row.input, number)
+        || label.is_some_and(|label| {
+            let mut words = label.split(|c: char| !c.is_ascii_alphanumeric());
+            number_matches(label, number) && words.any(is_asked)
+        })
+}
+
+// The service echoes the requested rs numbers, unless dbSNP merged them. It
 // folds full-width characters, drops leading zeroes and joins IDs with " and ".
 // A gene, change or label beside the number isn't part of the echo.
 fn number_matches(input: &str, number: &str) -> bool {
@@ -933,15 +950,18 @@ fn check_search_row(row: &SearchResult) -> bool {
         SearchKind::Number => {
             row.number
                 .as_ref()
-                .is_some_and(|number| number_matches(&row.input, number))
+                .is_some_and(|number| number_fits(row, number))
                 && row.variants.as_ref().is_some_and(|variants| {
                     variants.len() >= 2
                         && variants.iter().all(|v| {
-                            super::together::is_safe(v.variant_id)
+                            let Some(id) = v.variant_id else {
+                                return v.hgvs_g.is_some() || v.hgvs_c.is_some();
+                            };
+                            super::together::is_safe(id)
                                 && match &v.clinvar {
-                                    Some(ClinVar::Records { records, .. }) => records
-                                        .iter()
-                                        .any(|record| record.variant_id == v.variant_id),
+                                    Some(ClinVar::Records { records, .. }) => {
+                                        records.iter().any(|record| record.variant_id == id)
+                                    }
                                     _ => true,
                                 }
                         })

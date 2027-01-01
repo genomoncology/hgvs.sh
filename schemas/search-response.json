@@ -129,7 +129,7 @@
       "$ref": "#/$defs/Success"
     },
     "variants": {
-      "description": "Each change that ClinVar lists under this number, in service order.",
+      "description": "Each change that ClinVar or dbSNP lists under this number, in service order.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/NumberedVariant"
@@ -750,7 +750,7 @@
       ]
     },
     "NumberedVariant": {
-      "description": "One change among several that ClinVar lists under a number.",
+      "description": "One change among several that ClinVar or dbSNP lists under a number.",
       "type": "object",
       "properties": {
         "address": {
@@ -794,16 +794,13 @@
           "type": "string"
         },
         "variant_id": {
-          "description": "ClinVar record of this change.",
+          "description": "ClinVar record that has the number for this change. Missing when only dbSNP lists it.",
           "type": "integer",
           "format": "uint64",
           "minimum": 1
         }
       },
-      "additionalProperties": true,
-      "required": [
-        "variant_id"
-      ]
+      "additionalProperties": true
     },
     "OlderCount": {
       "description": "The same name in an older count, which left out the first amino acids.",

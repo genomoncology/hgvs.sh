@@ -712,6 +712,31 @@ fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
     );
 }
 
+/// A list from dbSNP alone is as little an answer for a row as one from ClinVar.
+#[test]
+fn a_number_that_only_dbsnp_lists_names_its_changes() {
+    let typed = "Marker\tNote\nrs2210\tone\nrs11510589\ttwo\n";
+    let rows = checked("GRCh38", typed, true, |name| {
+        let file = match name {
+            "rs2210" => "search/number-dbsnp.json",
+            _ => "search/number-merged.json",
+        };
+        let mut row = crate::annotate::load_fixture(file);
+        for shared in ["assembly", "releases", "canonical_set"] {
+            row.as_object_mut().unwrap().remove(shared);
+        }
+        row
+    });
+    for (row, text) in rows.iter().zip([
+        "rs2210 names several changes: NR_120307.1:n.252+87922G>C, NR_120307.1:n.252+87922G>A. Check which change was meant.",
+        "rs11510589 names several changes: ",
+    ]) {
+        assert_eq!(row["hgvs_status"], "not_read", "{row:?}");
+        assert!(row["hgvs_note"].contains(text), "{row:?}");
+        assert_eq!(row["hgvs_c"], "");
+    }
+}
+
 #[test]
 fn an_rs_only_table_matches_a_lone_number_in_a_mixed_table() {
     let mixed = format!("DNA\tNote\n{BRAF}\tchange\nrs113488022\tone\nrs334\tmany\nrs999\tnone\n");

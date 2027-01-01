@@ -108,7 +108,7 @@ An unreadable row, an echo for the wrong input or an unfamiliar value in a fixed
 
 Two keys still tell shapes apart. An answer with an `error` beside it is refused, and so is a `clinvar` object with both `records` and `status` or with neither.
 
-[check_service.py](check_service.py) compares each reply of a running service with what the command printed, and fails on any difference. It also fails on a field that `schemas/` doesn't list. The client passes that field on, but has no type for it. Run it with the client and the service that are about to be released:
+[check_service.py](check_service.py) compares each reply of a running service with what the command printed, and fails on any difference. It also fails on a field that `schemas/` doesn't list. The client passes that field on, but has no type for it. And it compares the service's own `/openapi.json` with `schemas/`: a field that the client needs and the service may leave out, or a new word in a fixed list, fails before anyone meets such an answer. Run it with the client and the service that are about to be released:
 
 ```sh
 python3 conformance/check_service.py "$(command -v hgvs)" "${HGVS_URL:?Set HGVS_URL to the service}"
@@ -204,4 +204,4 @@ Real examples are responses recorded from a service on GRCh38 on December 23–2
 
 ## Genes and numbers
 
-On December 28, 2026 we recorded [a projection with the gene](map/protein-gene.json), [a check with the wrong gene](validate/wrong-gene.json) and [the changes under rs334](search/number.json). Each request sent the reply's `input` as `variant` and `GRCh38` as `assembly`. The 100-name test varies the position in the recorded parse example and deliberately removes one edit.
+On December 28, 2026 we recorded [a projection with the gene](map/protein-gene.json), [a check with the wrong gene](validate/wrong-gene.json) and [the changes under rs334](search/number.json). Each request sent the reply's `input` as `variant` and `GRCh38` as `assembly`. On January 1, 2027 we recorded three numbers that ClinVar doesn't list, each as it came, with the fields that the client has no type for yet: [a list from dbSNP alone](search/number-dbsnp.json), [a number that dbSNP merged into another](search/number-merged.json) and [a list with a ClinVar record that lacks the number](search/number-dbsnp-record.json). The 100-name test varies the position in the recorded parse example and deliberately removes one edit.

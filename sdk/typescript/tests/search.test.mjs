@@ -239,3 +239,22 @@ for (const [method, fixture] of [
     });
   });
 }
+
+for (const fixture of ["number-dbsnp", "number-merged", "number-dbsnp-record"]) {
+  test(`a number that only dbSNP lists: ${fixture}`, async () => {
+    const body = loadConformance(`search/${fixture}.json`);
+    await withClient({ replies: [{ status: 200, body }] }, {}, async (client) => {
+      const answer = await client.search(body.input);
+      assert.equal(answer.kind, "number");
+      assert.equal(answer.number, body.number);
+      assert.deepEqual(answer.more, { label: body.label });
+      assert.deepEqual(answer.variants.map((one) => one.hgvsG), body.variants.map((one) => one.hgvs_g));
+      for (const one of answer.variants) {
+        assert.equal("variantId" in one, false);
+        assert.equal(one.more.rsid, body.number);
+      }
+      assert.deepEqual(answer.variants.map((one) => one.clinvar.records?.[0].variantId),
+        body.variants.map((one) => one.clinvar.records?.[0].variant_id));
+    });
+  });
+}

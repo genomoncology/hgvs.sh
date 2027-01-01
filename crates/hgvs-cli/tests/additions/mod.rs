@@ -1059,6 +1059,70 @@ fn recorded_number() {
     );
 }
 
+/// What `hgvs search` says of a number that only dbSNP lists, or that it merged into another.
+#[test]
+fn recorded_number_of_dbsnp() {
+    for (name, rows) in [
+        (
+            "number-dbsnp",
+            [
+                "DYNLRB2-AS1\tNR_120307.1:n.252+87922G>C\tNC_000016.10:g.80440720C>G\tClinVar no match",
+                "DYNLRB2-AS1\tNR_120307.1:n.252+87922G>A\tNC_000016.10:g.80440720C>T\tClinVar no match",
+            ],
+        ),
+        (
+            "number-merged",
+            [
+                "NC_000007.14:g.155125952A>G\tClinVar no match",
+                "NC_000007.14:g.155125952A>C\tClinVar no match",
+            ],
+        ),
+        (
+            "number-dbsnp-record",
+            [
+                "HIF1AN\tNM_017902.3:c.121C>G\tNP_060372.2:p.(Pro41Ala)\tNC_000010.11:g.100536079C>G\tClinVar 4683534",
+                "HIF1AN\tNM_017902.3:c.121C>T\tNP_060372.2:p.(Pro41Ser)\tNC_000010.11:g.100536079C>T\tClinVar no match",
+            ],
+        ),
+    ] {
+        let case = recorded("search", &format!("search/{name}.json"));
+        let out = run(&case, "text", &case.good);
+        let shown = String::from_utf8(out.stdout).unwrap();
+        for row in rows {
+            assert!(shown.contains(row), "{row} missing in {shown}");
+        }
+        assert_eq!(shown.lines().count(), 3, "{shown}");
+        let out = run(&case, "tsv", &case.good);
+        let shown = String::from_utf8(out.stdout).unwrap();
+        for (line, row) in shown.lines().skip(1).zip(rows) {
+            let place = row.split('\t').find(|word| word.starts_with("NC_"));
+            assert!(line.contains(place.unwrap()), "{row} missing in {line}");
+        }
+        assert_eq!(shown.lines().count(), 3, "{shown}");
+        assert_eq!(
+            lines(&run(&case, "json", &case.good).stdout),
+            std::slice::from_ref(&case.good)
+        );
+        rust_recording(case);
+    }
+}
+
+/// Without a record, a change has to have a name, and a merge has to name the number that was sent.
+#[test]
+fn damaged_number_of_dbsnp() {
+    let mut case = recorded("search", "search/number-dbsnp.json");
+    let row = case.good["variants"][0].as_object_mut().unwrap();
+    row.remove("hgvs_g");
+    row.remove("hgvs_c");
+    rejected(case);
+    let mut case = recorded("search", "search/number-merged.json");
+    retarget(&mut case, "rs113488022");
+    rejected(case);
+    let mut case = recorded("search", "search/number-merged.json");
+    case.good["number"] = json!("rs334");
+    rejected(case);
+}
+
 #[test]
 fn recorded_rust_number() {
     let case = recorded("search", "search/number.json");

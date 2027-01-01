@@ -11,7 +11,7 @@ use super::{
         symbols, take_numbers,
     },
     facts::{Fact, Facts},
-    genes::{genes_called, is_gene},
+    genes::{genes_called, got_number, is_gene},
     hidden::plain,
     place::{Place, is_chromosome, only_number, read},
     sheet::Sheet,
@@ -1759,6 +1759,14 @@ pub(super) fn genes_in_column(cell: &str) -> Result<Vec<String>, String> {
         Some([gene]) => vec![(*gene).to_owned()],
         _ => found,
     })
+}
+
+/// The name of a gene before it got a number. It's sent as typed, because a relative can be meant.
+pub(super) fn old_name(cell: &str, gene: &str) -> Option<String> {
+    let text = plain(cell);
+    let mut words = gene_words(&text);
+    let word = words.next().filter(|_| words.next().is_none())?;
+    (genes_called(word, true) == [gene] && got_number(word, gene)).then(|| word.to_owned())
 }
 
 /// Whether a cell below a heading for genes can be one.

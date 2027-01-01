@@ -417,9 +417,10 @@ impl SearchResult {
                         ),
                         ("note", variant.note(self)),
                     ]);
-                    if !matches!(variant.clinvar, Some(ClinVar::Records { .. })) {
-                        line.0
-                            .push(("clinvar.records.variant_id", variant.variant_id.to_string()));
+                    if let Some(id) = variant.variant_id
+                        && !matches!(variant.clinvar, Some(ClinVar::Records { .. }))
+                    {
+                        line.0.push(("clinvar.records.variant_id", id.to_string()));
                     }
                     line.clinvar(variant.clinvar.as_ref());
                     line

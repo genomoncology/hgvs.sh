@@ -870,8 +870,10 @@ pub(crate) fn annotation_result_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::Annotatio
 fn numbered_variant_to_js<'a>(cx: &mut Cx<'a>, v: hgvs_sh::NumberedVariant)
     -> JsResult<'a, JsObject> {
     let obj = part(cx, v.more)?;
-    let value = cx.number(v.variant_id.get() as f64);
-    obj.set(cx, "variantId", value)?;
+    if let Some(x) = v.variant_id {
+        let value = cx.number(x.get() as f64);
+        obj.set(cx, "variantId", value)?;
+    }
     if let Some(x) = v.gene {
         let value = cx.string(x);
         obj.set(cx, "gene", value)?;

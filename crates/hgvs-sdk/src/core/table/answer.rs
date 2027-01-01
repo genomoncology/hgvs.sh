@@ -10,6 +10,7 @@ use super::{
     HEADINGS,
     beside::{self, AboutColumn},
     cut::{shown, whole},
+    genes::{can_mean, genes_called, got_number, is_gene},
     lookup::{Replies, View},
     note::{Note, Reason},
     questions::{Asked, Questions, Row, is_transcript},
@@ -17,7 +18,7 @@ use super::{
     sheet::Sheet,
     verdict::{self, Verdict},
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a row says that was never asked about.
 const NOT_ASKED: &str = "This one wasn't asked yet, so there is no answer. Check the table again.";
@@ -542,6 +543,15 @@ fn write_frequency<'r>(
 
 /// Say it if the answer isn't in the gene that the table names.
 fn compare_gene(asked: &Asked, names: &[&TranscriptName], line: &mut Line) {
+    // Nothing in the row confirms a gene that the service found by a name of several.
+    if let Some(gene) = &asked.gene
+        && let Some(genes) = can_mean(gene)
+        && (asked.name.as_ref()).is_some_and(|name| name.starts_with(&format!("{gene} ")))
+        && !(genes_called(gene, true).iter()).any(|today| got_number(gene, today))
+    {
+        let text = format!("'{gene}' {genes}, so see which gene this row is about.");
+        line.check(Reason::OtherGene, text);
+    }
     if let Some(gene) = &asked.gene
         && names.is_empty()
         && !line.hgvs_g.starts_with("NC_012920")
@@ -550,6 +560,17 @@ fn compare_gene(asked: &Asked, names: &[&TranscriptName], line: &mut Line) {
             Reason::OtherGene,
             format!("The table says {gene}, but no transcript that the service has lies there."),
         );
+    }
+    if let Some(gene) = &asked.gene
+        && names.is_empty()
+        && line.hgvs_g.starts_with("NC_012920")
+    {
+        let is_other = |note: &Note| note.reason == Reason::AnotherName;
+        let text = format!("The answer names no gene, so {gene} wasn't compared.");
+        line.notes.push(Note {
+            is_doubt: !is_gene(gene) || asked.notes.iter().any(is_other),
+            ..Note::says(Reason::NotCompared, text)
+        });
     }
     if let Some(gene) = &asked.gene
         && !names.is_empty()
@@ -989,6 +1010,8 @@ fn compare_star_protein(asked: &Asked, names: &[&TranscriptName], line: &mut Lin
 fn line(asked: &Asked, of: Context<'_>, tally: &mut Tally) -> Line {
     let answers = of.answers;
     let mut line = answer(asked, answers, of.builds, tally);
+    let mut said = BTreeSet::new(); // The service can repeat what its gene is called today.
+    (line.notes).retain(|note| said.insert((note.text.clone(), note.is_doubt)));
     if let Some(note) = &asked.held_star {
         line.says(Reason::NoChange, note);
     }
@@ -1087,7 +1110,8 @@ fn answer(asked: &Asked, answers: &View<'_>, builds: Builds, tally: &mut Tally) 
                                 .or(variant.hgvs_g.as_ref())
                                 .or(variant.clinvar_name.as_ref())
                                 .cloned()
-                                .unwrap_or_else(|| format!("ClinVar {}", variant.variant_id))
+                                .or_else(|| Some(format!("ClinVar {}", variant.variant_id?)))
+                                .unwrap_or_default()
                         })
                         .collect::<Vec<_>>();
                     let text = format!(

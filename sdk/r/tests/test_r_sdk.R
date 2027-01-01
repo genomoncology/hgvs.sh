@@ -968,6 +968,11 @@ run_test("recorded_number", function() {
   assert_eq(v$hgvs_c, c("NM_000518.5:c.20A>C", "NM_000518.5:c.20A>T"))
   assert_eq(v$clinvar_variant_id, c("15175", "15333"))
   assert_eq(v$address, c("/variant/GRCh38-11-5227002-T-G", "/variant/GRCh38-11-5227002-T-A"))
+  enqueue_fixtures("search/number-dbsnp.json")
+  v <- hgvs_search("rs2210", client = cli)
+  assert_eq(v$kind, c("number", "number"))
+  assert_eq(v$hgvs_c, c("NR_120307.1:n.252+87922G>C", "NR_120307.1:n.252+87922G>A"))
+  assert_eq(v$clinvar_status, c("no_match", "no_match"))
 })
 
 # The fixture sources and rules are in conformance/README.md.

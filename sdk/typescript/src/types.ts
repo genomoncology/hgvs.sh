@@ -488,7 +488,7 @@ export interface AnnotationResult extends Part {
 
 /** One change among several listed under the same number. */
 export interface NumberedVariant extends Part {
-  readonly variantId: number;
+  readonly variantId?: number;
   readonly gene?: string;
   readonly hgvsG?: string;
   readonly address?: string;

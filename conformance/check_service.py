@@ -9,6 +9,7 @@ looks for each field in `schemas/`. Run it with the client and the service that 
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -33,6 +34,10 @@ SEARCHES = [
 SEARCHES.append({"operation": "search", "request": {"variant": HAPLOTYPE}, "reply": {
     **{key: value for key, value in ELSEWHERE.items() if key != "results"},
     **next(row for row in ELSEWHERE["results"] if row["input"] == HAPLOTYPE)}})
+# A number that ClinVar lists, and three that only dbSNP does: without a record, merged, and with a record that lacks it.
+SEARCHES += [{"operation": "search", "request": {"variant": reply["input"]}, "reply": reply}
+             for reply in map(load_conformance, ("search/number.json", "search/number-dbsnp.json",
+                                                 "search/number-merged.json", "search/number-dbsnp-record.json"))]
 FLAGS = {"transcripts": "--transcripts", "fields": "--fields"}
 SHARED = {"assembly", "canonical_set", "not_held", "releases"}
 # The schemas whose file isn't named after the operation: of a single reply, and of a list.
@@ -125,6 +130,59 @@ def untyped(root, schema, value, path=""):
                 yield f"the client passes on {at}, but has no type for it"
 
 
+def forms(root, schema):
+    """Return each form that a value may have: its fields, those always there, its items and its fixed values."""
+    if "$ref" in schema:
+        place = root
+        for name in schema["$ref"].removeprefix("#/").split("/"):
+            place = place[name]
+        schema = {**place, **{key: value for key, value in schema.items() if key != "$ref"}}
+    fixed = schema.get("enum", [schema["const"]] if "const" in schema else [])
+    found = [({name: [one] for name, one in schema.get("properties", {}).items()}, set(schema.get("required", [])),
+              [schema["items"]] if "items" in schema else [], set(map(json.dumps, fixed)))]
+    choices = [[one] for one in schema.get("allOf", [])] + [schema[key] for key in ("anyOf", "oneOf") if key in schema]
+    for choice in choices:
+        found = [({name: one[0].get(name, []) + other[0].get(name, []) for name in one[0].keys() | other[0].keys()},
+                  one[1] | other[1], one[2] + other[2], one[3] | other[3])
+                 for one in found for part in choice for other in forms(root, part)]
+    return found
+
+
+def unread(service, sent, client, read, path=""):
+    """Find what a reply may leave out or say by the service's own schema, and the client can't read."""
+    ours = [form for one in read for form in forms(client, one)]
+    for fields, always, items, fixed in [form for one in sent for form in forms(service, one)]:
+        if not any(needed <= always for _, needed, _, _ in ours):
+            lacks = min((sorted(needed - always) for _, needed, _, _ in ours), key=len)
+            yield from (f"{path}.{name}" if path else name for name in lacks)
+        if all(known for *_, known in ours):
+            yield from (f"{path} {value}" for value in sorted(fixed - set().union(*(known for *_, known in ours))))
+        for name, one in fields.items():
+            if known := [schema for form in ours for schema in form[0].get(name, [])]:
+                yield from unread(service, one, client, known, f"{path}.{name}" if path else name)
+        if items and (known := [schema for form in ours for schema in form[2]]):
+            yield from unread(service, items, client, known, f"{path}[]")
+
+
+# The service always sends these, and its schema doesn't say so.
+UNSAID = re.compile(r"assembly|releases|(.*\.)?clinvar\.records|readings\[\]\.canonical_has\.transcript")
+
+
+def compare_schemas(url):
+    """Find the kinds of answer that the service describes and the client refuses, before anyone asks for one."""
+    with urllib.request.urlopen(url.rstrip("/") + "/openapi.json", timeout=60) as reply:
+        service = json.load(reply)
+    for path, route in sorted(service["paths"].items()):
+        operation = path.rsplit("/", 1)[1]
+        if "post" in route:
+            sent = route["post"]["responses"]["200"]["content"]["application/json"]["schema"]
+            # The first is the reply to one name. Each row of a list has the same schema.
+            client = schema_of(operation, 200, {})
+            found = sorted(set(unread(service, sent["anyOf"][:1], client, [client])))
+            yield from (f"{operation}: the client can't do without {one}, or can't read it" for one in found
+                        if not UNSAID.fullmatch(one))
+
+
 def compare(status, sent, out):
     """Return the differences, and whether the reply held an answer."""
     if status != 200:
@@ -188,6 +246,7 @@ def survey(binary, handler):
 
 def check(binary, url):
     problems, skipped, operations = survey(binary, forward(url))
+    problems += compare_schemas(url)
     if skipped:
         print("\n".join(skipped), flush=True)
     if problems:
@@ -229,6 +288,14 @@ def check_self(binary):
         if path[-1] == 0:
             path = [*path, "envelope"]
         assert f"the client leaves out {dotted(path)}" in found, (entry["name"], found)
+    # A service whose schema promises less than the client needs, and one with a new word in a fixed list.
+    client = schema_of("search", 200, {})
+    assert not list(unread(client, [client], client, [client]))
+    service = json.loads(json.dumps(client))
+    service["$defs"]["DnaChange"]["required"].remove("transcript")
+    service["properties"]["status"] = {"enum": ["ok", "partly"]}
+    told = set(unread(service, [service], client, [client]))
+    assert told == {"changes[].transcript", "readings[].changes[].transcript", 'status "partly"'}, told
     # A service that refuses one request and answers another of its kind.
     asked = requests()
     refused = next(entry for entry in asked if entry["operation"] == "annotate" and "variant" in entry["request"])
@@ -241,7 +308,9 @@ def check_self(binary):
         return ScriptedReply(200, example(entry))
 
     problems, skipped, _ = survey(binary, refuse_one)
-    assert not problems, problems
+    # The recorded numbers of dbSNP keep three fields that the client passes on and has no type for yet.
+    assert {re.sub(r".* passes on (?:.*\.)?(\w+), but has no type for it", r"\1", one) for one in problems} == {
+        "label", "rsid", "frequency"}, problems
     assert skipped == [f"Skipped annotate {json.dumps(refused['request'])}: invalid_input"], skipped
     print(f"The service check notices each of {len(table)} added fields")
 

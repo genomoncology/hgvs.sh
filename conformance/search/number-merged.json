@@ -1,0 +1,30 @@
+{
+  "assembly": "GRCh38",
+  "releases": {
+    "clinvar": "2026_May",
+    "names": "UTA 2021 + NCBI November 2026 + MANE 1.5, release 2026-12-28"
+  },
+  "canonical_set": "mane",
+  "input": "rs11510589",
+  "status": "ok",
+  "label": "dbSNP 157 merged rs11510589 into rs7341516. Which change do you mean?",
+  "number": "rs7341516",
+  "variants": [
+    {
+      "rsid": "rs7341516",
+      "hgvs_g": "NC_000007.14:g.155125952A>G",
+      "address": "/variant/GRCh38-7-155125952-A-G",
+      "clinvar": {
+        "status": "no_match"
+      }
+    },
+    {
+      "rsid": "rs7341516",
+      "hgvs_g": "NC_000007.14:g.155125952A>C",
+      "address": "/variant/GRCh38-7-155125952-A-C",
+      "clinvar": {
+        "status": "no_match"
+      }
+    }
+  ]
+}
