@@ -304,6 +304,10 @@ export interface Vcf {
    */
   page(from: number, count: number, options?: { noted?: boolean }): Promise<Page>;
 
+  /** Pass the parsed /annotate reply for one variant. Missing cells are empty strings. */
+  presentFrequency(reply: unknown): Promise<{ most: string; group: string; read: string; any: string }
+    | Awaited<ReturnType<typeof presentVariant>> | null>;
+
   /**
    * Write the person's own note on a variant, replace it, or remove it with an empty text. `row` and
    * `alt` are those of its `Entry`. It works for every variant that was read, also for one that the

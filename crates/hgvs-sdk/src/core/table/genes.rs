@@ -24,7 +24,8 @@ static ALL: std::sync::LazyLock<Vec<(&str, &str)>> = std::sync::LazyLock::new(||
     let lines = NAMES.lines().filter(|line| !line.starts_with('#'));
     let names = lines.flat_map(|line| {
         let gene = line.split(' ').next().unwrap_or_default();
-        line.split(' ').map(move |name| (name, gene))
+        line.split(' ')
+            .map(move |name| (name.trim_end_matches('*'), gene))
     });
     let mut all: Vec<_> = names.collect();
     all.sort_by(|(one, _), (other, _)| key(one).cmp(key(other)));
@@ -35,6 +36,11 @@ static ALL: std::sync::LazyLock<Vec<(&str, &str)>> = std::sync::LazyLock::new(||
 fn key(name: &str) -> impl Iterator<Item = u8> {
     let bytes = name.bytes().filter(|byte| *byte != b'-');
     bytes.map(|byte| byte.to_ascii_lowercase())
+}
+
+/// Whether a word is the official symbol of a gene, or was one.
+pub(super) fn is_or_was_official(word: &str) -> bool {
+    is_gene(word) || NAMES.contains(&format!(" {}*", word.replace('-', "")))
 }
 
 /// The genes that a word can mean in their column. `Eric` and `end` are other names too, so a word of

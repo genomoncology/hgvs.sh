@@ -126,6 +126,7 @@ const calls = {
   step_view: ({ view, action, counts }) => ask('step_view', { view, action, counts }),
   viewer_words: () => ask('viewer_words'),
   present_variant: ({ variant }) => ask('present_variant', { variant }),
+  present_frequency: ({ reply = null }) => ask('present_frequency', { reply: JSON.stringify(reply) }),
   columns: () => ask('columns'),
   read_filter: ({ text }) => ask('read_filter', { text }),
   write_condition: ({ condition }) => ask('write_condition', { condition }),

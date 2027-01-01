@@ -202,6 +202,19 @@ impl Line {
     }
 }
 
+/// Whether the protein change is no proof of the gene: the name isn't official today, and every protein
+/// begins with Met1. An rs number that agrees is one.
+fn fits_any_gene(asked: &Asked, read: &ReadAs) -> bool {
+    let called = read.more.get("gene_name");
+    let is_other = called.is_some_and(|name| name.get("typed") != name.get("today"))
+        || (asked.notes.iter()).any(|note| note.reason == Reason::AnotherName);
+    let name = asked.name.as_deref().unwrap_or_default();
+    let protein = name.rsplit(" p.").next().unwrap_or_default();
+    let mut numbers = protein.split(|sign: char| !sign.is_ascii_digit());
+    let is_start = numbers.find(|number| !number.is_empty()) == Some("1");
+    is_other && is_start && read.rsid_agrees != Some(true)
+}
+
 /// Say how a transcript was chosen that the table doesn't name so. If it names another one, there is
 /// an answer only if the protein change agrees, and a person should look at it.
 fn choice(asked: &Asked, read: &ReadAs, line: &mut Line) -> Result<(), String> {
@@ -224,7 +237,7 @@ fn choice(asked: &Asked, read: &ReadAs, line: &mut Line) -> Result<(), String> {
         [_] if is_named => line.check(Reason::DefaultTranscript, format!(
             "The table {named}, so this is on {taken}, and nothing confirms it."
         )),
-        [] if agrees => line.says(Reason::DefaultTranscript, format!(
+        [] if agrees && !fits_any_gene(asked, read) => line.says(Reason::DefaultTranscript, format!(
             "The table {named}, so this is on {taken}, the gene's default one, and the protein change agrees."
         )),
         [] => line.check(Reason::DefaultTranscript, format!(

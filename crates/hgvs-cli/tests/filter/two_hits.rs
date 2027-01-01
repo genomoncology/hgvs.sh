@@ -86,8 +86,10 @@ fn two_hits_names_the_partners_and_counts_every_unresolved_allele() {
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
-        assert_eq!(summary(&out)["alleles_unknown"], 11);
-        assert!(!calls.iter().any(|call| call.body.contains("|106|")));
+        assert_eq!(summary(&out)["alleles_unknown"], 15);
+        for ruled_out in ["|106|", "|123|", "|148|"] {
+            assert!(!calls.iter().any(|call| call.body.contains(ruled_out)));
+        }
         let mut found = Vec::new();
         for row in rows(&out) {
             for a in row["alts"].as_array().unwrap() {
@@ -118,7 +120,7 @@ fn check_session(file: &str, sex: &str, filter: &str, expected: &[serde_json::Va
             assert!(entries.is_empty());
             continue;
         }
-        assert_eq!(page.progress()["unknown"], 11);
+        assert_eq!(page.progress()["unknown"], 15);
         let found: Vec<_> = entries
             .iter()
             .map(|a| {
@@ -139,8 +141,44 @@ fn check_session(file: &str, sex: &str, filter: &str, expected: &[serde_json::Va
     assert!(plain["entries"][0].get("partners").is_none());
     let mut page = Page::open(&service, file, &ask).unwrap();
     let counts = page.counts(&[filter], "").unwrap();
-    assert_eq!(counts[0]["results"], expected.len() - 11);
-    assert_eq!(counts[0]["unknown"], 11);
+    assert_eq!(counts[0]["results"], expected.len() - 15);
+    assert_eq!(counts[0]["unknown"], 15);
+}
+
+#[test]
+fn two_changes_at_one_place_need_a_gene_in_common() {
+    // On row 1 both lie in TWO, and on row 2 each has a gene of its own.
+    let service = |call: &Call| {
+        super::lookups::reply_to(call, &|input| {
+            let genes: &[_] = match input {
+                "chr1|201|A|C" => &["ONE", "TWO"],
+                "chr1|202|A|C" => &["THREE", "FOUR"],
+                "chr1|202|A|G" => &["FIVE"],
+                _ => &["TWO"],
+            };
+            let name = |gene| json!({"gene":gene,"canonical":true,"transcript":"NM_000001.1","hgvs_c":"NM_000001.1:c.1A>C","consequence":"missense"});
+            let names: Vec<_> = genes.iter().map(name).collect();
+            json!({"names":names,"clinvar":{"status":"no_match"}})
+        })
+    };
+    let row = |pos| format!("1\t{pos}\t.\tA\tC,G\t50\tPASS\t.\tGT\t1/2\t0/1\t1/1\n");
+    let file = format!("{HEADER}{COLUMNS}{}{}", row(201), row(202));
+    let args = [
+        &["--json", "vcf", "-", "--filter", "two_hits", "--fields"][..],
+        &["clinvar", "--keep-unknown"],
+        &ROLES,
+    ];
+    let (out, _) = pipe(service, &file, &args.concat());
+    let rows = rows(&out);
+    assert_eq!(rows.len(), 1);
+    let partners: Vec<_> = (0..2).map(|i| &rows[0]["alts"][i]["partners"]).collect();
+    assert_eq!(
+        json!(partners),
+        json!([
+            [{"row":1,"change":"1|201|A|G","gene":"TWO"}],
+            [{"row":1,"change":"1|201|A|C","gene":"TWO"}]
+        ])
+    );
 }
 
 #[test]

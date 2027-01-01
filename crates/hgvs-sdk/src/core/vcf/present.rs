@@ -1,11 +1,11 @@
 //! Words shared by VCF viewers. No abbreviation, styling or locale-specific punctuation.
 
-use super::super::GnomadStatus;
 use super::super::filter::{Comparison, Kind, MISSING, Simple, Step, UNKNOWN};
+use super::super::{Annotation, AnnotationBatchResponse, BatchItem, GnomadStatus, decode_answer};
 use super::family::{Part, location};
 use super::frequency::{LARGE, LEFT_OUT};
 use super::reply::INHERITED_ORDER;
-use super::{Build, COLUMNS, FamilyWord, Role, Roles, Sex};
+use super::{Build, COLUMNS, Column, FamilyWord, Role, Roles, Sex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -404,6 +404,36 @@ pub fn format_share_percent(share: f64) -> String {
         return "over 99%".into();
     }
     percent(share, Some(2))
+}
+
+/// Frequency cells or the explanation for a single variant in an annotation reply.
+pub fn frequency(reply: &str) -> Option<Value> {
+    let bytes = reply.as_bytes();
+    let result = if let Ok(batch) = decode_answer::<AnnotationBatchResponse>(bytes) {
+        let [BatchItem::Ok { result }]: [_; 1] = batch.into_items().try_into().ok()? else {
+            return None;
+        };
+        result
+    } else {
+        decode_answer::<Annotation>(bytes).ok()?.result
+    };
+    let g = result.gnomad.as_ref()?;
+    let mt = result.more.get("gnomad_mt");
+    if mt.is_some_and(|m| m["status"] != "not_mitochondrial") || !g.matches(&["gnomad".into()]) {
+        return None;
+    }
+    if g.status != GnomadStatus::Seen {
+        let variant = Variant {
+            gnomad: Some(g.status),
+            ..Variant::default()
+        };
+        return Some(json!(variant.present()));
+    }
+    let cell = |column| super::table::frequency_text(Some(&result), column);
+    Some(json!({
+        "most": cell(Column::GnomadMaxAf), "group": cell(Column::GnomadMaxGroup),
+        "read": cell(Column::GnomadMaxAn), "any": cell(Column::GnomadAnyGroup),
+    }))
 }
 
 /// A variant's readings. Omitted population counts mean that the service did not give them.

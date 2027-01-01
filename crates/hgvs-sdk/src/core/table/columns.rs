@@ -6,7 +6,10 @@ use super::{
     alleles::{Four, read_four},
     beside::{Beside, Number},
     builds::{build_of, glued, without_build},
-    cut::{changes, gene_words, has_other_meaning, is_date, proteins, shown, symbols},
+    cut::{
+        changes, gene_words, has_code, has_other_meaning, has_small, is_date, proteins, shown,
+        symbols, take_numbers,
+    },
     facts::{Fact, Facts},
     genes::{genes_called, is_gene},
     hidden::plain,
@@ -20,6 +23,11 @@ const NO_HEADINGS: &str =
     "The table has no headings above its first variant. Add a row with a heading for each column.";
 const NO_CHANGES: &str =
     "The table has no column with DNA or protein changes, such as c.76A>T, p.Gly12Ser or rs334.";
+
+pub(super) const RS_KEPT: &str = "A name such as RS1043 or rs001 can be a study's code for a person, so it stayed on your computer. If it is an rs number, write it in small letters and with no zero in front, as in rs1043.";
+
+/// The cells whose rs numbers stay here, by row and column: the text without them, and the reason.
+pub(super) type Codes = BTreeMap<(usize, usize), (String, String)>;
 
 /// The columns that a person names, by heading, number or letter, and the row of the headings.
 #[derive(Clone, Debug, Default)]
@@ -92,6 +100,38 @@ impl Choice {
             rows.push(stopped);
         }
         rows
+    }
+
+    /// The rs numbers that stay here. Capitals go only below a heading for rs numbers or in a chosen
+    /// column, up to the first blank row or cell with something else.
+    pub(super) fn kept_rs(&self, sheet: &Sheet, of: Columns, end: usize) -> Codes {
+        let mut kept = Codes::new();
+        for at in [of.dna, of.protein, of.rs].into_iter().flatten() {
+            let head = sheet.cell(of.header, at);
+            let same = heading_matches(head);
+            let is_chosen = of.chosen_dna && of.dna == Some(at);
+            let by_name = is_chosen && self.dna.as_deref().is_some_and(&same);
+            let code = (of.header + 1..end).find(|&row| has_code(sheet.cell(row, at)));
+            let note = code.map_or_else(|| RS_KEPT.to_owned(), |row| {
+                let (cell, title) = (shown(sheet.cell(row, at)), shown(head));
+                format!("'{cell}' in row {} isn't an rs number, because dbSNP writes none with a zero in front. So column '{title}' ({}) can hold a study's codes for people, and none of its rs numbers was sent. If the others are rs numbers, correct that cell.", row + 1, at + 1)
+            });
+            let mut is_open = is_chosen || says_rs(head);
+            for row in of.header + 1..end {
+                let (cell, mut numbers) = (sheet.cell(row, at), Vec::new());
+                let rest = take_numbers(cell, &mut numbers);
+                let has = |fact| sheet.has(row, at, fact);
+                let is_data = super::is_nothing(&rest) || has(Fact::Change) || has(Fact::Protein);
+                is_open &= is_data && texts(sheet, row).next().is_some();
+                is_open |= by_name && same(cell);
+                if !numbers.is_empty() && (code.is_some() || !is_open && !has_small(cell)) {
+                    // Without its number a region would be another name.
+                    let rest = if has(Fact::Whole) { "" } else { &rest };
+                    kept.insert((row, at), (rest.to_owned(), note.clone()));
+                }
+            }
+        }
+        kept
     }
 
     /// The column that a person means.
@@ -404,6 +444,21 @@ fn says_on_genome(heading: &str) -> bool {
     is_genome && !has(heading, &of_others)
 }
 
+/// Whether a heading says gene and nothing else, unlike `Gene panel` or `Locus`.
+fn says_only_gene(heading: &str) -> bool {
+    let only = ["gene", "genes", "symbol", "name", "hgnc", "hugo"];
+    let words = words(heading);
+    says_gene(heading) && words.iter().all(|word| only.contains(&word.as_str()))
+}
+
+/// The columns beside the one of the genes that say so as plainly as it does.
+pub(super) fn other_genes(sheet: &Sheet, columns: Columns) -> Vec<usize> {
+    let is_plain = |at: &usize| says_only_gene(sheet.cell(columns.header, *at));
+    let gene = columns.gene.filter(is_plain);
+    let is_other = |at: &usize| gene.is_some_and(|gene| gene != *at) && is_plain(at);
+    (0..sheet.width()).filter(is_other).collect()
+}
+
 /// Whether the column is from an earlier run.
 fn is_ours(heading: &str) -> bool {
     let name = heading.trim_end_matches(|sign: char| sign.is_ascii_digit() || sign == '_');
@@ -554,10 +609,12 @@ impl Finder<'_> {
     }
 
     fn gene(&self, taken: Columns) -> Option<usize> {
-        let mut columns = self
+        let columns = self
             .free(taken)
             .filter(|column| says_gene(self.heading(*column)));
-        columns.find(|column| self.mostly(*column, |row| is_gene_cell(self.sheet, row, *column)))
+        columns
+            .filter(|column| self.mostly(*column, |row| is_gene_cell(self.sheet, row, *column)))
+            .min_by_key(|column| !says_only_gene(self.heading(*column)))
     }
 
     /// A column that says it holds genes, or holds them, and that isn't one of those taken.
@@ -1099,9 +1156,23 @@ fn mostly_rs(sheet: &Sheet, column: usize) -> bool {
     good > 0 && good * 2 > all
 }
 
+/// Why no rs number of a column goes without a choice, if that is so.
+fn rs_refusal(sheet: &Sheet, at: usize) -> Option<Refusal> {
+    let header = rs_header(sheet, at).filter(|&row| !about_people(sheet.cell(row, at)))?;
+    let mut of = Columns::default();
+    (of.header, of.dna) = (header, Some(at));
+    let kept = Choice::default().kept_rs(sheet, of, sheet.len());
+    let goes = |row| sheet.has(row, at, Fact::Rs) && !kept.contains_key(&(row, at));
+    let refusal = kept.values().next().map(|(_, note)| note.clone().into());
+    refusal.filter(|_| !(header + 1..sheet.len()).any(goes))
+}
+
 fn count_rs(sheet: &Sheet, explicit: bool) -> Vec<usize> {
     let mut numbers = count(sheet, |_| Fact::Rs);
     if !explicit {
+        for (at, n) in numbers.iter_mut().enumerate().filter(|(_, n)| **n > 0) {
+            *n *= usize::from(rs_refusal(sheet, at).is_none());
+        }
         let headed = |at: usize| {
             rs_header(sheet, at).is_some_and(|header| allows_rs(sheet.cell(header, at)))
         };
@@ -1495,12 +1566,16 @@ pub(super) fn find(
     };
     found.map_err(|refusal| {
         if refusal.message == NO_CHANGES && !choice.has(Use::Dna) {
-            star_choice(sheet, choice.header_row).unwrap_or(refusal)
+            star_choice(sheet, choice.header_row)
+                .or_else(|| (0..sheet.width()).find_map(|at| rs_refusal(sheet, at)))
+                .unwrap_or(refusal)
         } else {
             refusal
         }
     })
 }
+
+pub(super) const ENDS: &[&str] = &["end", "chrend", "chromend", "endposition", "endpos"];
 
 fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<(Four, usize), Refusal> {
     let (mut slots, mut competing) = ([None; 4], None);
@@ -1546,14 +1621,16 @@ fn find_four(sheet: &Sheet, row: usize, taken: Columns) -> Result<(Four, usize),
     };
     let four = Four {
         cells: [chrom, pos, before, after],
-        end: only(&["end", "chrend", "chromend", "endposition", "endpos"]),
+        end: only(ENDS),
         // The strand of a transcript can stand far behind that of a MAF file.
         strand: named(&["strand"]).next(),
         is_maf,
         first_allele: named(&["tumorseqallele1"]).next().filter(|_| is_maf),
         builds: std::array::from_fn(|_| builds.next()),
     };
-    let valid = |&at: &usize| matches!(read_four(sheet, row, at, four), Ok(Some(_)));
+    let valid = |&at: &usize| {
+        matches!(read_four(sheet, row, at, four), Ok(Some(_))) || sheet.cell(at, pos).trim() == "0"
+    };
     let count = (row + 1..sheet.len()).filter(valid).count();
     match competing {
         _ if count == 0 => Err(no_changes()),

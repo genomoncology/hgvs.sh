@@ -2,7 +2,7 @@
 //! there again when that file is opened. The command is the judge of every saved file.
 
 use super::in_a_page::{Page, complete};
-use super::{pipe, service};
+use super::{HEADER, pipe, service};
 use hgvs_loopback::Call;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -841,6 +841,26 @@ fn a_hidden_variant_keeps_every_line_when_a_table_is_sorted_by_gene() {
         hidden.len() == 2 && has("\tAAA\t") && has("\tZZZ\t"),
         "{table}"
     );
+}
+
+#[test]
+fn a_hidden_variant_that_the_family_rules_out_is_not_looked_up_for_the_table() {
+    // The mother has two copies, so only another change of the same row could be its partner.
+    let columns = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tK\tD\tM";
+    let row = "1\t100\t.\tA\tC\t50\tPASS\t.\tGT\t0/1\t0/0\t1/1";
+    let vcf = format!("{HEADER}{columns}\n{row}\n");
+    let asked = std::sync::Mutex::new(0);
+    let counting = |call: &Call| {
+        *asked.lock().unwrap() += 1;
+        service(call)
+    };
+    let roles = json!({"child": "K", "father": "D", "mother": "M"});
+    let ask = json!({"filter": "two_hits", "roles": roles});
+    let mut page = Page::open(&counting, &vcf, &ask).unwrap();
+    write(&mut page, 1, "C", "mine");
+    let table = page.save_with_hidden_notes("tsv").unwrap();
+    assert!(table.contains("mine"), "{table}");
+    assert_eq!(*asked.lock().unwrap(), 0);
 }
 
 #[test]

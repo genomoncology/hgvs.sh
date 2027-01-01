@@ -722,21 +722,21 @@ fn a_dash_is_read_as_a_deletion_or_an_insertion() {
 }
 
 #[test]
-fn the_end_is_named_as_read_only_beside_a_dash() {
+fn the_end_is_checked_locally_and_part_of_the_address_beside_a_dash() {
     let whole = "13\t32340301\t32340303\tTTC\t-\n";
     let one = "7\t140753336\t140753336\tA\tT\n";
-    for (rows, is_read) in [(whole, true), (one, false), (&[one, whole].concat(), true)] {
+    for (rows, has_dash) in [(whole, true), (one, false), (&[one, whole].concat(), true)] {
         let table = format!("{ANNOVAR}{rows}");
         let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
-        let said = "Genomic address: 'Alt' (5). Genomic address: 'End' (3).";
-        assert_eq!(
-            text(&out.stderr).contains(said),
-            is_read,
-            "{}",
-            text(&out.stderr)
-        );
+        let role = if has_dash {
+            "Genomic address"
+        } else {
+            "Only checked"
+        };
+        let said = text(&out.stderr);
+        assert!(said.contains(&format!("{role}: 'End' (3).")), "{said}");
         let name = "chr13:g.32340301_32340303delTTC".to_owned();
-        assert_eq!(primary_sent(&calls).contains(&name), is_read);
+        assert_eq!(primary_sent(&calls).contains(&name), has_dash);
     }
     // Such a column was also said not to be compared.
     let table = format!("Chr\tStart\tEnd_Pos\tRef\tAlt\n{whole}");
@@ -1031,4 +1031,479 @@ fn a_maf_file_with_changes_is_read_by_them_and_alt_goes_before_tumor_allele() {
 
     let first_only = "Chr\tStart\tReference_Allele\tTumor_Seq_Allele1\n7\t140753336\tA\tT\n";
     assert!(refused(&["-"], first_only.as_bytes()).contains("no column with DNA"));
+}
+
+fn only_info(call: &Call) -> Reply {
+    assert_eq!(call.path, "/info", "unexpected lookup {}", call.body);
+    super::recorded(call)
+}
+
+#[test]
+fn end_must_fit_start_and_ref_in_each_file_and_on_the_page() {
+    let dir = std::env::temp_dir().join(format!("hgvs-ends-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("ends.xlsx");
+    // Both KRAS positions have C. The reference alone can't distinguish G12D from G12S.
+    for (header, change, end) in [
+        (
+            "chrom\tstart\tend\tref\talt",
+            "chr12\t25245350\t25245351\tC\tT",
+            "25245351",
+        ),
+        (
+            MAF.trim_end(),
+            "KRAS\tGRCh38\t12\t25245350\t25245351\t+\tC\tC\tT",
+            "25245351",
+        ),
+        (
+            ANNOVAR.trim_end(),
+            "12\t25245350\t25245349\tC\tT",
+            "25245349",
+        ),
+    ] {
+        let table = format!("{header}\n{change}\n");
+        let output = dir.join(format!("ends-{}-{end}.tsv", header.len()));
+        let heads: Vec<_> = header.split('\t').collect();
+        let values: Vec<_> = change.split('\t').collect();
+        let book = simple(&xlsx_rows(&[&heads, &values]));
+        std::fs::write(&input, book).unwrap();
+        for form in ["csv", "tsv", "xlsx"] {
+            let (out, calls) = match form {
+                "csv" => ask(only_info, &ON_GRCH38, table.replace('\t', ",").as_bytes()),
+                "tsv" => ask(only_info, &ON_GRCH38, table.as_bytes()),
+                _ => ask(
+                    only_info,
+                    &[
+                        input.to_str().unwrap(),
+                        "--assembly",
+                        "GRCh38",
+                        "-o",
+                        output.to_str().unwrap(),
+                    ],
+                    b"",
+                ),
+            };
+            assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+            let bytes = if form == "xlsx" {
+                std::fs::read(&output).unwrap()
+            } else {
+                out.stdout
+            };
+            let sheet = Sheet::read(bytes, if form == "csv" { b',' } else { b'\t' }).unwrap();
+            let row = sheet.row(1);
+            assert_eq!(&row[..heads.len()], values);
+            assert!(sent(&calls).is_empty());
+            assert_eq!(row[heads.len()], "not_read", "{form} {row:?}");
+            let note = &row[heads.len() + 1];
+            assert!(
+                note.contains(end) && note.contains("Start and Ref") && note.contains("25245350"),
+                "{note}"
+            );
+            assert!(row[heads.len() + 4].is_empty() && row[heads.len() + 6].is_empty());
+            assert_eq!(note.contains("count from 0"), end == "25245351", "{note}");
+        }
+    }
+}
+
+#[test]
+fn end_counts_reference_bases_and_distinguishes_a_mixed_table() {
+    for heading in ["End", "Chr_End", "chromEnd", "End_Position", "End_Pos"] {
+        let table = format!(
+            "Chr\tStart\t{heading}\tRef\tAlt\n1\t1213110\t1213111\tTG\tT\n7\t140753336\t140753337\tA\tT\n"
+        );
+        let (out, calls) = ask(service, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), ["1-1213110-TG-T"]);
+        let got = rows(&out, '\t');
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0]["hgvs_g"], "NC_000001.11:g.1213117del");
+        for row in &got[1..] {
+            assert_eq!(row["hgvs_status"], "not_read", "{row:?}");
+            let note = &row["hgvs_note"];
+            assert!(note.contains(heading) && note.contains("Ref"), "{note}");
+            assert!(!note.contains("count from 0"), "{note}");
+        }
+    }
+}
+
+#[test]
+fn end_can_be_empty_or_unrelated_to_the_change() {
+    for end in ["", ".", "2026-12-31", "12:30", "exon 3"] {
+        each_row(&format!("{ANNOVAR}7\t140753336\t{end}\tA\tT\n"), &[None]);
+    }
+}
+
+#[test]
+fn end_still_counts_when_the_address_goes_with_an_rs_number() {
+    let table = b"Chr\tStart\tEnd\tRef\tAlt\trsID\n7\t140753336\t140753337\tA\tT\trs113488022\n";
+    let (out, calls) = ask(only_info, &ON_GRCH38, table);
+    assert!(sent(&calls).is_empty());
+    assert!(
+        text(&out.stderr).contains("Only checked: 'End' (3)."),
+        "{}",
+        text(&out.stderr)
+    );
+    let got = rows(&out, '\t');
+    assert_eq!(got[0]["hgvs_status"], "not_read");
+    assert!(got[0]["hgvs_note"].contains("140753337"));
+}
+
+#[test]
+fn end_explains_a_table_even_when_it_begins_at_zero() {
+    let table = format!("{ANNOVAR}7\t0\t1\tA\tT\n");
+    let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(sent(&calls).is_empty());
+    let got = rows(&out, '\t');
+    assert_eq!(got[0]["hgvs_status"], "not_read");
+    assert!(got[0]["hgvs_note"].contains("add 1 to Start and leave End unchanged"));
+    let deletion = format!("{ANNOVAR}13\t32340301\t32340302\tT\t-\n");
+    assert!(refused(&["-"], deletion.as_bytes()).contains("no column with DNA"));
+}
+
+#[test]
+fn end_as_a_spreadsheet_number_can_still_contradict_start() {
+    for end in [
+        "140,753,337",
+        "140753337.0",
+        "140753337.00",
+        "1.40753337E8",
+        "'140753337",
+        "-1",
+    ] {
+        let table = format!("{ANNOVAR}7\t140753336\t{end}\tA\tT\n");
+        let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+        assert!(sent(&calls).is_empty());
+        let got = rows(&out, '\t');
+        assert_eq!(got[0]["hgvs_status"], "not_read");
+        assert!(got[0]["hgvs_note"].contains("140753336"));
+    }
+}
+
+#[test]
+fn bed_columns_beside_a_name_leave_its_request_and_answer_alone() {
+    for (heading, name, positions, expected, status) in [
+        ("cDNA", "c.35G>A", "start,end", "KRAS c.35G>A", "check"),
+        (
+            "Protein",
+            "p.Gly12Asp",
+            "start,end",
+            "KRAS p.Gly12Asp",
+            "ok",
+        ),
+        (
+            "rsID",
+            "rs121913529",
+            "chromStart,chromEnd",
+            "rs121913529",
+            "check",
+        ),
+    ] {
+        let table = format!(
+            "Gene,{heading},chrom,{positions},ref,alt\nKRAS,{name},chr12,25245349,25245350,C,T\n"
+        );
+        let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), [expected], "{table}");
+        let sheet = Sheet::read(out.stdout, b',').unwrap();
+        let row = sheet.row(1);
+        assert_eq!(row[7], status, "{row:?}");
+        assert_eq!(row[11], "NM_004985.5:c.35G>A");
+        assert_eq!(row[13], "NC_000012.12:g.25245350C>T");
+        assert!(!row[8].contains("Start and Ref"), "{row:?}");
+    }
+}
+
+#[test]
+fn only_the_numbers_that_fit_the_place_count_as_end() {
+    for table in [
+        "chrom,start,end,ref,alt,end_hg19\n12,25245350,25245350,C,T,25398284\n",
+        "chrom,pos,ref,alt,target,end\n12,25245350,C,T,KRAS_ex2,25245395\n",
+        "chrom,pos,ref,alt,end\n12,25245350,C,T,30\n",
+        "chrom,start,stop,ref,alt,end\n12,25245350,25245350,C,T,25245349\n",
+    ] {
+        let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), ["12-25245350-C-T"], "{table}");
+        let sheet = Sheet::read(out.stdout, b',').unwrap();
+        let row = sheet.row(1);
+        let columns = table.lines().next().unwrap().split(',').count();
+        assert_eq!(row[columns], "ok", "{row:?}");
+        assert_eq!(row[columns + 4], "NM_004985.5:c.35G>A");
+    }
+}
+
+#[test]
+fn a_shifted_column_holds_back_even_rows_with_no_end() {
+    for heading in [
+        "end",
+        "stop",
+        "Stop_Position",
+        "chromosome_end",
+        "chrom_stop",
+        "chr_stop",
+        "genomic_end",
+        "to",
+        "",
+        "last",
+    ] {
+        let table = format!(
+            "chrom\tstart\t{heading}\tref\talt\nchr7\t140753335\t140753336\tA\tT\nchr17\t7674219\t7674220\tC\tT\nchr12\t25245350\t\tC\tT\nchr12\t25245350\tNA\tC\tT\nchr12\t25245350\t25245351\tC\tT\n"
+        );
+        let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+        assert!(sent(&calls).is_empty(), "{heading}");
+        let got = rows(&out, '\t');
+        assert_eq!(got.len(), 5);
+        for row in got {
+            assert_eq!(row["hgvs_status"], "not_read");
+            assert!(
+                row["hgvs_note"].contains("add 1 to Start and leave End unchanged"),
+                "{row:?}"
+            );
+            assert_eq!(row["hgvs_c"], "");
+        }
+    }
+}
+
+#[test]
+fn bad_bases_keep_their_reason_and_cannot_hide_a_shift() {
+    let mut table = String::from("chrom\tstart\tend\tref\talt\n12\t25245350\t25245351\tC\tT\n");
+    for value in ["<DEL>", "N", "."] {
+        table +=
+            &format!("7\t140753336\t140753336\t{value}\tA\n7\t140753336\t140753336\tA\t{value}\n");
+    }
+    let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+    assert!(sent(&calls).is_empty());
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), 7);
+    assert!(got[0]["hgvs_note"].contains("count from 0"), "{got:?}");
+    for (row, column) in got[1..].iter().zip(["ref", "alt"].into_iter().cycle()) {
+        assert_eq!(row["hgvs_status"], "not_read");
+        assert!(
+            row["hgvs_note"].contains(&format!("in '{column}'")),
+            "{row:?}"
+        );
+    }
+}
+
+#[test]
+fn a_single_offset_on_chrm_is_enough_to_ask() {
+    let (out, calls) = ask(
+        only_info,
+        &ON_GRCH38,
+        b"chrom,start,to,ref,alt\nchrM,30,31,A,G\n",
+    );
+    assert!(sent(&calls).is_empty());
+    let sheet = Sheet::read(out.stdout, b',').unwrap();
+    assert!(sheet.row(1)[6].contains("count from 0"));
+}
+
+#[test]
+fn a_shift_also_blocks_valid_dashes_but_keeps_a_dash_error() {
+    let table = format!(
+        "{ANNOVAR}7\t140753335\t140753336\tA\tT\n13\t32340301\t32340301\tT\t-\n7\t55181318\t55181318\t-\tGCCAGCGTG\n7\t55181318\t55181320\t-\tG\n"
+    );
+    let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+    assert!(sent(&calls).is_empty());
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), 4);
+    for row in &got[..3] {
+        assert_eq!(row["hgvs_status"], "not_read");
+        assert!(row["hgvs_note"].contains("count from 0"), "{row:?}");
+    }
+    assert!(got[3]["hgvs_note"].contains("'55181320' in 'End'"));
+}
+
+#[test]
+fn a_stop_before_start_counts_only_without_a_better_column() {
+    for head in [
+        "Stop",
+        "End",
+        "End_Position",
+        "End_Pos",
+        "ChrEnd",
+        "ChromEnd",
+    ] {
+        let table = format!(
+            "chrom\tstart\t{head}\tref\talt\n7\t140753336\t140753335\tA\tT\n7\t140753336\t140753339\tA\tT\n7\t140753336\t30\tA\tT\n"
+        );
+        let (out, calls) = ask(service, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), ["7-140753336-A-T"]);
+        let got = rows(&out, '\t');
+        assert!(got[0]["hgvs_note"].contains("140753335"));
+        assert_eq!(got[0]["hgvs_status"], "not_read");
+        assert_eq!(got[1]["hgvs_status"], "ok");
+        assert_eq!(got[2]["hgvs_status"], "ok");
+    }
+}
+
+#[test]
+fn a_stop_beside_a_dash_does_not_replace_its_end() {
+    let stop = b"Chr\tStart\tStop\tRef\tAlt\n13\t32340301\t32340301\tT\t-\n";
+    assert!(refused(&["-"], stop).contains("no column with DNA"));
+    let both = b"Chr\tStart\tEnd\tRef\tAlt\tStop\n13\t32340301\t32340301\tT\t-\t32340400\n";
+    let (out, calls) = ask(service, &ON_GRCH38, both);
+    assert_eq!(sent(&calls), ["chr13:g.32340301delT"]);
+    assert_eq!(rows(&out, '\t')[0]["hgvs_status"], "ok");
+}
+
+#[test]
+fn a_shift_does_not_fill_in_an_empty_change() {
+    let table=b"chrom\tstart\tstop\tref\talt\tnote\nchr12\t25245350\t25245351\tC\tT\tone\nchr12\t.\t.\t.\t.\ttwo\n";
+    let (out, calls) = ask(only_info, &ON_GRCH38, table);
+    assert!(sent(&calls).is_empty());
+    let got = rows(&out, '\t');
+    assert_eq!(got[0]["hgvs_status"], "not_read");
+    assert_eq!(got[1]["hgvs_status"], "no_variant");
+    assert!(!got[1]["hgvs_note"].contains("count from 0"));
+}
+
+#[test]
+fn one_odd_number_does_not_hide_the_shift() {
+    for odd in ["0", "5", "25245349", "3.2E+07", "31000000"] {
+        let table = format!(
+            "chrom\tstart\tStop\tref\talt\nchr12\t25245350\t25245351\tC\tT\n17\t31330415\t{odd}\tC\tG\n17\t31330415\t31330415\tC\tCT\n12\t25245350\tNA\tC\tT\n"
+        );
+        let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+        assert!(sent(&calls).is_empty());
+        let got = rows(&out, '\t');
+        assert_eq!(got.len(), 4);
+        for row in got {
+            assert_eq!(row["hgvs_status"], "not_read");
+            assert!(row["hgvs_note"].contains("count from 0"), "{row:?}");
+        }
+    }
+}
+
+#[test]
+fn an_exact_end_outvotes_a_flank_in_either_order() {
+    for (head, values) in [
+        ("end\tflank_end", "25245350\t25245351"),
+        ("End\tchromEnd", "25245351\t25245350"),
+    ] {
+        let table = format!("chrom\tstart\tref\talt\t{head}\n12\t25245350\tC\tT\t{values}\n");
+        let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), ["12-25245350-C-T"]);
+        assert_eq!(rows(&out, '\t')[0]["hgvs_status"], "ok");
+        let checked = if head.starts_with("end") {
+            "'end' (5)"
+        } else {
+            "'chromEnd' (6)"
+        };
+        let err = text(&out.stderr);
+        assert!(err.contains(&format!("Only checked: {checked}.")), "{err}");
+        assert_eq!(err.matches("Only checked:").count(), 1);
+    }
+}
+
+#[test]
+fn insertions_alone_cannot_establish_the_origin() {
+    for stop in ["31330415", "31330416", "31330417"] {
+        let table = format!("chrom\tstart\tStop\tref\talt\n17\t31330415\t{stop}\tC\tCT\n");
+        let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table.as_bytes());
+        assert_eq!(sent(&calls), ["17-31330415-C-CT"]);
+        assert!(!text(&out.stderr).contains("Only checked: 'Stop'"));
+        assert!(!rows(&out, '\t')[0]["hgvs_note"].contains("count from 0"));
+    }
+}
+
+#[test]
+fn a_mixed_end_holds_only_the_shifted_rows() {
+    let table=b"chrom\tstart\tStop\tref\talt\n12\t25245350\t25245350\tC\tT\n12\t25245350\t25245351\tC\tT\n17\t31330415\t31330416\tC\tCT\n17\t31330415\t31330417\tC\tCT\n7\t140753336\t0\tA\tT\n7\t140753336\t200000000\tA\tT\n";
+    let (out, calls) = ask(super::private::agreeable, &ON_GRCH38, table);
+    assert_eq!(
+        sent(&calls),
+        ["12-25245350-C-T", "17-31330415-C-CT", "7-140753336-A-T"]
+    );
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), 6);
+    for (i, row) in got.iter().enumerate() {
+        assert_eq!(
+            row["hgvs_status"] == "not_read",
+            matches!(i, 1 | 3),
+            "{row:?}"
+        );
+        assert!(!row["hgvs_note"].contains("count from 0"));
+    }
+}
+
+#[test]
+fn a_minority_of_matches_cannot_make_a_column_an_end() {
+    let table=b"chrom\tstart\tto\tref\talt\n7\t140753336\t140753337\tA\tT\n7\t140753336\t30\tA\tT\n7\t140753336\t40\tA\tT\n";
+    let (out, calls) = ask(service, &ON_GRCH38, table);
+    assert_eq!(sent(&calls), ["7-140753336-A-T"]);
+    assert!(rows(&out, '\t').iter().all(|r| r["hgvs_status"] == "ok"));
+    assert!(!text(&out.stderr).contains("Only checked: 'to'"));
+}
+
+#[test]
+fn an_insertion_two_bases_ahead_votes_beside_a_substitution() {
+    let table =
+        b"chrom\tstart\tto\tref\talt\n17\t31330414\t31330416\tC\tCT\n12\t25245350\t0\tC\tT\n";
+    let (out, calls) = ask(only_info, &ON_GRCH38, table);
+    assert!(sent(&calls).is_empty());
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), 2);
+    assert!(
+        got.iter()
+            .all(|row| row["hgvs_note"].contains("count from 0"))
+    );
+}
+
+fn shifted_end_wins(table: &str, heading: &str, column: usize) {
+    let (out, calls) = ask(only_info, &ON_GRCH38, table.as_bytes());
+    assert!(sent(&calls).is_empty(), "{table}");
+    let err = text(&out.stderr);
+    assert!(
+        err.contains(&format!("Only checked: '{heading}' ({column}).")),
+        "{err}"
+    );
+    let got = rows(&out, '\t');
+    assert_eq!(got.len(), table.lines().count() - 1, "{err}");
+    for row in got {
+        assert_eq!(row["hgvs_status"], "not_read", "{row:?}");
+        assert!(row["hgvs_note"].contains("count from 0"), "{row:?}");
+        assert!(row["hgvs_note"].contains(heading), "{row:?}");
+    }
+}
+
+#[test]
+fn bed_uses_chrom_end_even_when_thick_start_repeats_start() {
+    shifted_end_wins(
+        "chrom\tchromStart\tchromEnd\tname\tscore\tstrand\tthickStart\tthickEnd\tref\talt\nchr12\t25245350\t25245351\tv1\t0\t+\t25245350\t25245351\tC\tT\n",
+        "chromEnd",
+        3,
+    );
+}
+
+#[test]
+fn a_copy_of_start_cannot_overrule_a_qualifying_end_or_stop() {
+    for heading in [
+        "end",
+        "CHr_End",
+        "Chrom-End",
+        "End_Position",
+        "end pos",
+        "sToP",
+    ] {
+        let table = format!(
+            "chrom\tstart\t{heading}\tref\talt\tstart0\nchr12\t25245350\t25245351\tC\tT\t25245350\n"
+        );
+        shifted_end_wins(&table, heading, 3);
+    }
+}
+
+#[test]
+fn a_target_matching_half_the_rows_cannot_overrule_end() {
+    shifted_end_wins(
+        "chrom\tstart\ttarget_end\tref\talt\tend\nchr12\t25245350\t25245350\tC\tT\t25245351\nchr7\t140753335\t140753400\tA\tT\t140753336\n",
+        "end",
+        6,
+    );
+}
+
+#[test]
+fn an_end_with_too_few_votes_cannot_overrule_an_unnamed_one() {
+    shifted_end_wins(
+        "chrom\tstart\tend\tref\talt\tto\nchr12\t25245350\t25245350\tC\tT\t25245351\nchr7\t140753335\t140753400\tA\tT\t140753336\nchr17\t7674219\t7674300\tC\tT\t7674220\n",
+        "to",
+        6,
+    );
 }

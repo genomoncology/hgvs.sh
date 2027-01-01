@@ -5,7 +5,7 @@ use super::{
     Missing, Refusal,
     beside::{Beside, Others},
     builds::{build_in_cell, build_of, glued},
-    columns::{self, Choice, Columns},
+    columns::{self, Choice, Codes, Columns},
     cut::{proteins, read_changes, shown, take_numbers},
     facts::Fact,
     note::Reason,
@@ -69,6 +69,7 @@ pub(super) struct Table {
     pub(super) end: usize,
     pub(super) columns: Columns,
     star_rows: Vec<Option<usize>>,
+    kept_rs: Codes,
     pub(super) others: Others,
     pub(super) build: String,
     /// Whether a person, a heading or a title names that build.
@@ -99,6 +100,7 @@ impl Table {
             is_build_said: self.is_build_said,
             configured: self.configured,
             star_rows: &self.star_rows,
+            kept_rs: &self.kept_rs,
             others: &self.others,
         }
     }
@@ -263,6 +265,7 @@ impl Reading {
                 end: section.end,
                 columns: section.columns,
                 star_rows: wish.columns.star_rows(sheet, section.columns, section.end),
+                kept_rs: wish.columns.kept_rs(sheet, section.columns, section.end),
                 others,
                 build: build.name.to_owned(),
                 is_build_said: is_said,
@@ -322,7 +325,7 @@ impl Reading {
                     return true;
                 }
                 if let Some(learning) = self.learning.take() {
-                    table.habits = learning.finish(table.columns);
+                    table.habits = learning.finish(sheet, table.columns);
                 }
             }
             let hold = self.hold.get_or_insert_with(|| Hold {

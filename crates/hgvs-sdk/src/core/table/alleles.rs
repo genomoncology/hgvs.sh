@@ -18,50 +18,34 @@ pub(super) struct Alleles {
 
 impl Alleles {
     pub(super) fn address_columns(self) -> Option<[usize; 4]> {
-        Some([
-            self.chromosome?,
-            self.position?,
-            self.reference?,
-            self.alternate?,
-        ])
+        let (chr, pos) = (self.chromosome?, self.position?);
+        Some([chr, pos, self.reference?, self.alternate?])
     }
 
     pub(super) fn read(self, sheet: &Sheet, row: usize) -> Option<Box<Evidence>> {
-        let get = |column: Option<usize>| {
-            let text = sheet.cell(row, column?).trim();
+        let mut ambiguous = self.ambiguous;
+        let mut get = |column: Option<usize>| {
+            let at = column?;
+            ambiguous |= sheet.is_raised(row, at);
+            let text = sheet.cell(row, at).trim();
             (!is_nothing(text)).then(|| text.to_ascii_uppercase())
         };
-        let ordered = [get(self.reference), get(self.alternate)];
-        let pair = [get(self.effect), get(self.other)];
         let chromosome = get(self.chromosome);
         let position = get(self.position);
-        if ordered.iter().chain(&pair).all(Option::is_none)
-            && chromosome.is_none()
-            && position.is_none()
-        {
+        let ordered = [get(self.reference), get(self.alternate)];
+        let pair = [get(self.effect), get(self.other)];
+        let mut alleles = ordered.iter().chain(&pair);
+        if chromosome.is_none() && position.is_none() && alleles.all(Option::is_none) {
             return None;
         }
-        let mut evidence = Evidence {
+        Some(Box::new(Evidence {
             ordered,
             pair,
             chromosome,
             position,
-            ambiguous: self.ambiguous,
+            ambiguous,
             sent: false,
-        };
-        let present_columns = [
-            self.chromosome,
-            self.position,
-            self.reference,
-            self.alternate,
-            self.effect,
-            self.other,
-        ];
-        evidence.ambiguous |= present_columns
-            .into_iter()
-            .flatten()
-            .any(|column| sheet.is_raised(row, column));
-        Some(Box::new(evidence))
+        }))
     }
 }
 
@@ -179,50 +163,18 @@ fn position(text: &str) -> Option<usize> {
     text.parse().ok().filter(|_| is_plain)
 }
 
-/// Whether the cells beside the bases fit them: each column, whether it does, and what would.
-fn check_beside<'a>(
-    four: Four,
-    cell: impl Fn(usize) -> &'a str,
-    alleles: [&str; 2],
-) -> Vec<(usize, bool, &'static str)> {
-    // A dash isn't nothing here: it can be a strand or a deletion.
-    let is_empty = |text: &str| is_nothing(text) && text.is_ascii() && !text.contains('-');
-    let is_known = |text: &str| is_nothing(text) || build_in_cell(text).is_some();
-    let is_plus = |text: &str| matches!(text, "+" | "1" | "+1") || is_empty(text);
-    let is_ours = |text: &str| {
-        is_empty(text)
-            || alleles
-                .iter()
-                .any(|allele| allele.eq_ignore_ascii_case(text))
-    };
-    let strand = four
-        .strand
-        .filter(|_| four.is_maf || alleles.contains(&"-"));
-    let builds = four.builds.into_iter().flatten();
-    let builds = builds.map(|column| (column, is_known(cell(column)), BUILD));
-    let strand = strand.map(|column| (column, is_plus(cell(column)), STRAND));
-    let first = four.first_allele;
-    let first = first.map(|column| (column, is_ours(cell(column)), FIRST_ALLELE));
-    builds.chain(strand).chain(first).collect()
+pub(super) fn whole(text: &str) -> Option<i64> {
+    let text = text.trim().trim_start_matches('\'');
+    if text.contains(',') {
+        let (n, rest) = super::place::number(text)?;
+        return rest.is_empty().then_some(n);
+    }
+    let number = text.parse::<f64>().ok()?;
+    (number.fract() == 0.).then_some(number as i64)
 }
 
-/// The deletion or insertion of a row with a `-` in Alt or Ref, if it ends there.
-fn dashed_change(
-    (start, end): (usize, usize),
-    [reference, alternate]: [&str; 2],
-    is_maf: bool,
-) -> Option<String> {
-    if reference == "-" {
-        // ANNOVAR repeats the position as the end, and only MAF gives the one behind it.
-        let behind = start + 1;
-        let is_end = end == start || is_maf && end == behind;
-        return is_end.then(|| format!("{start}_{behind}ins{alternate}"));
-    }
-    let range = match reference.len() {
-        1 => start.to_string(),
-        _ => format!("{start}_{end}"),
-    };
-    (end + 1 == start + reference.len()).then(|| format!("{range}del{reference}"))
+pub(super) fn bases(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b"ACGTacgt".contains(&b))
 }
 
 /// Read chromosome, position, Ref and Alt once, or say which cell doesn't fit.
@@ -249,51 +201,67 @@ pub(super) fn read_four(
     }
     let [upper, _, reference, alternate] = cells.map(str::to_ascii_uppercase);
     let chromosome = upper.strip_prefix("CHR").unwrap_or(&upper);
-    let bases = |text: &str| !text.is_empty() && text.bytes().all(|byte| b"ACGT".contains(&byte));
     // A `-` stands for no bases, but not on both sides.
     let is_insertion = reference == "-" && alternate != "-";
     let is_deletion = alternate == "-";
     let start = position(pos_cell);
-    let is_chrom = grammar::is_accession(&format!("chr{chromosome}"));
-    let [chrom_column, pos_column, ref_column, alt_column] = columns;
-    let mut checks = vec![
-        (chrom_column, is_chrom, "a known chromosome"),
-        (pos_column, start.is_some(), POSITION),
-        (ref_column, is_insertion || bases(&reference), BASES),
-        (alt_column, is_deletion || bases(&alternate), BASES),
-    ];
-    let alleles = [reference.as_str(), alternate.as_str()];
-    checks.extend(check_beside(four, cell, alleles));
-    let mut change = None;
-    if is_insertion || is_deletion {
-        let dashed = if is_insertion { ref_column } else { alt_column };
-        let end_column = four.end.unwrap_or(dashed);
-        let end = position(cell(end_column));
-        let ends = start.zip(end);
-        change = ends.and_then(|ends| dashed_change(ends, alleles, four.is_maf));
-        checks.extend([
-            (
-                dashed,
-                four.end.is_some(),
-                "clear without one End column beside it",
-            ),
-            (end_column, end.is_some(), POSITION),
-            (end_column, change.is_some(), END),
-        ]);
-    }
-    if let Some((column, _, expected)) = checks.into_iter().find(|(_, is_fit, _)| !is_fit) {
-        let head = shown(sheet.cell(header, column).trim());
-        let text = match cell(column) {
+    let check = |at, fits: bool, expected: &str| {
+        if fits {
+            return Ok(());
+        }
+        let head = shown(sheet.cell(header, at).trim());
+        let text = match cell(at) {
             "" => format!("'{head}' is empty."),
             value => format!("'{}' in '{head}' isn't {expected}.", shown(value)),
         };
-        return Err(note::Note::doubt(note::Reason::NoChange, text));
+        Err(note::Note::doubt(note::Reason::NoChange, text))
+    };
+    let [chr, pos, before, after] = columns;
+    let known = grammar::is_accession(&format!("chr{chromosome}"));
+    check(chr, known, "a known chromosome")?;
+    check(pos, start.is_some(), POSITION)?;
+    check(before, is_insertion || bases(&reference), BASES)?;
+    check(after, is_deletion || bases(&alternate), BASES)?;
+    for at in four.builds.into_iter().flatten() {
+        let value = cell(at);
+        let known = is_nothing(value) || build_in_cell(value).is_some();
+        check(at, known, BUILD)?;
     }
-    if let Some(change) = change {
-        return Ok(Some(format!("chr{chromosome}:g.{change}")));
+    // A dash can be a strand or a deletion.
+    let empty = |s: &str| is_nothing(s) && s.is_ascii() && !s.contains('-');
+    let dashed = is_insertion || is_deletion;
+    if let Some(at) = four.strand.filter(|_| four.is_maf || dashed) {
+        let strand = cell(at);
+        let plus = matches!(strand, "+" | "1" | "+1") || empty(strand);
+        check(at, plus, STRAND)?;
     }
-    Ok(Some(match chromosome {
-        "M" => format!("chrM:{pos_cell}:{reference}:{alternate}"),
+    if let Some(at) = four.first_allele {
+        let first = cell(at).to_ascii_uppercase();
+        let fits = empty(&first) || first == reference || first == alternate;
+        check(at, fits, FIRST_ALLELE)?;
+    }
+    let ends = start.zip(four.end.and_then(|at| position(cell(at))));
+    if dashed {
+        let dash = if is_insertion { before } else { after };
+        let single = "clear without one End column beside it";
+        check(dash, four.end.is_some(), single)?;
+        let at = four.end.unwrap_or(dash);
+        check(at, ends.is_some(), POSITION)?;
+        if let Some((a, b)) = ends {
+            let fits = if is_insertion {
+                a == b || four.is_maf && b == a + 1
+            } else {
+                b + 1 == a + reference.len()
+            };
+            check(at, fits, END)?;
+        }
+    }
+    let prefix = format!("chr{chromosome}:g.");
+    Ok(Some(match ends {
+        Some((start, _)) if is_insertion => format!("{prefix}{start}_{}ins{alternate}", start + 1),
+        Some((a, b)) if is_deletion && a == b => format!("{prefix}{a}del{reference}"),
+        Some((a, b)) if is_deletion => format!("{prefix}{a}_{b}del{reference}"),
+        _ if chromosome == "M" => format!("chrM:{pos_cell}:{reference}:{alternate}"),
         _ => format!("{chromosome}-{pos_cell}-{reference}-{alternate}"),
     }))
 }

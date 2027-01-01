@@ -284,9 +284,24 @@ impl RowFilter {
 
     /// What the file says about each alternate allele, in order.
     pub fn screen(&self, row: &Row<'_>) -> Vec<Screened> {
-        row.with_sample(self.sample())
-            .map(|allele| self.screen_allele(&allele))
-            .collect()
+        self.screen_row(row.with_sample(self.sample()))
+    }
+
+    /// The same for the alleles of a row that may be kept in another form than a [`Row`].
+    pub(super) fn screen_row<'a>(
+        &self,
+        alleles: impl Iterator<Item = impl AlleleValues<'a>>,
+    ) -> Vec<Screened> {
+        let mut screened: Vec<_> = alleles.map(|a| self.screen_allele(&a)).collect();
+        let (no, row) = (Answer::No.into(), super::family::hits::Side::Row);
+        if screened.iter().filter(|one| one.outlook != no).count() < 2 {
+            for one in &mut screened {
+                if one.origin.is_some_and(|origin| origin.side == row) {
+                    (one.origin, one.outlook) = (None, no);
+                }
+            }
+        }
+        screened
     }
 
     /// What the file says about this allele.

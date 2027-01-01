@@ -818,15 +818,10 @@ impl Run {
     }
 
     fn consider(&self, contents: &Contents, place: &RowPlace) -> Considered {
-        let kept = |index| contents.columns.allele(place.block, index);
-        let alleles = place.alleles.clone().filter_map(kept);
-        let screened: Option<Vec<_>> = self.plan.selection.as_ref().map(|rows| {
-            alleles
-                .clone()
-                .map(|allele| rows.filter.screen_allele(&&allele))
-                .collect()
-        });
-        let lookups = alleles.enumerate().map(|(index, allele)| {
+        let alleles = alleles(contents, place);
+        let selection = self.plan.selection.as_ref();
+        let screened = selection.map(|rows| rows.filter.screen_row(alleles.iter()));
+        let lookups = alleles.iter().enumerate().map(|(index, allele)| {
             let screened = screened.as_ref().and_then(|all| all.get(index).copied());
             let held_back = match (&self.plan.selection, screened) {
                 (Some(rows), Some(screened)) => rows.holds_back(screened),
@@ -835,7 +830,7 @@ impl Run {
             match held_back {
                 Some(lookup) => lookup,
                 None if self.scopes.is_empty() => Lookup::Skip(LOOKUP_OFF),
-                None => self.wire(contents, &allele),
+                None => self.wire(contents, allele),
             }
         });
         let lookups = lookups.collect();
@@ -1092,10 +1087,7 @@ impl Run {
                 continue;
             }
             let alleles = alleles(contents, &place);
-            let screened: Vec<_> = alleles
-                .iter()
-                .map(|a| selection.filter.screen_allele(&a))
-                .collect();
+            let screened = selection.filter.screen_row(alleles.iter());
             let mut answers = Vec::new();
             for i in place.alleles.clone() {
                 let at = (block, i);
@@ -1381,10 +1373,17 @@ impl Run {
     /// Why an allele of the results can't be looked up, or what to send.
     pub(super) fn lookup(&self, contents: &Contents, (block, index): Place) -> Option<Lookup> {
         let allele = contents.columns.allele(block, index)?;
-        if let Some(rows) = &self.plan.selection
-            && let Some(held_back) = rows.holds_back(rows.filter.screen_allele(&&allele))
-        {
-            return Some(held_back);
+        if let Some(rows) = &self.plan.selection {
+            let mut screened = rows.filter.screen_allele(&&allele);
+            // The only possible second hit can be another change of its row.
+            if screened.origin.is_some() {
+                let row = contents.columns.row_of(block, index)?;
+                let all = rows.filter.screen_row(alleles(contents, &row).iter());
+                screened = *all.get(index - row.alleles.start)?;
+            }
+            if let Some(held_back) = rows.holds_back(screened) {
+                return Some(held_back);
+            }
         }
         Some(self.wire(contents, &allele))
     }

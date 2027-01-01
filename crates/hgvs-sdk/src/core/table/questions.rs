@@ -3,10 +3,10 @@
 use super::{
     super::asides::renamed,
     Missing, Refusal,
-    alleles::read_four,
+    alleles::{bases, read_four, whole},
     beside::{Given, LeftOut, Others, Own, Pair},
-    builds::build_in_cell,
-    columns::{self, Columns},
+    builds::{build_in_cell, without_build},
+    columns::{self, Codes, Columns},
     cut::{
         self, Found, accessions, changes, read_changes, read_only_proteins, read_proteins, shown,
         take_numbers,
@@ -304,10 +304,19 @@ impl Once {
         }
         self.last = Some(cell);
     }
+}
 
-    fn holds(&self) -> bool {
-        self.column.is_some()
-    }
+// A small positive number can be minutes even under End.
+fn earlier(n: i64, start: i64) -> bool {
+    n < start && !(start >= 1_000_000 && (1..60).contains(&n))
+}
+
+fn span(sheet: &Sheet, row: usize, of: Columns) -> Option<([usize; 4], i64, i64, bool)> {
+    let cells = of.four.map(|f| f.cells).or(of.alleles.address_columns())?;
+    let [_, pos, reference, alt] = cells.map(|at| sheet.cell(row, at).trim());
+    let start = i64::from(pos.parse::<u32>().ok()?);
+    let last = start + i64::try_from(reference.len()).ok()? - 1;
+    (bases(reference) && bases(alt)).then_some((cells, start, last, alt.len() > reference.len()))
 }
 
 /// Finds out what all rows of a table tell about each of them, one row after the other.
@@ -316,6 +325,7 @@ pub(super) struct Learning {
     /// The next row.
     pub(super) row: usize,
     habits: Habits,
+    votes: BTreeMap<usize, [usize; 4]>,
     gene: Once,
     transcript: Once,
 }
@@ -326,6 +336,7 @@ impl Learning {
         Self {
             row: columns.header + 1,
             habits: Habits::default(),
+            votes: BTreeMap::new(),
             gene: once(columns.gene),
             transcript: once(columns.transcript),
         }
@@ -333,6 +344,22 @@ impl Learning {
 
     pub(super) fn see(&mut self, sheet: &Sheet, columns: Columns) {
         let row = self.row;
+        if let Some((cells, start, last, insertion)) = span(sheet, row, columns) {
+            let others = (0..sheet.width()).filter(|at| !cells.contains(at));
+            let number = |at| whole(sheet.cell(row, at)).map(|n| (at, n));
+            for (at, n) in others.filter_map(number) {
+                if earlier(n, start) {
+                    self.habits.ends.insert(at);
+                }
+                if !insertion || n == last + 2 {
+                    let [exact, fits, total, plain] = self.votes.entry(at).or_default();
+                    *exact += usize::from(n == last);
+                    *fits += usize::from(insertion || n == last || n == last + 1);
+                    *total += 1;
+                    *plain += usize::from(!insertion);
+                }
+            }
+        }
         self.row += 1;
         self.gene.see(sheet, row);
         self.transcript.see(sheet, row);
@@ -345,13 +372,29 @@ impl Learning {
         }
     }
 
-    pub(super) fn finish(mut self, columns: Columns) -> Habits {
-        self.habits.fills_gene = self.gene.holds();
-        // Beside a gene it follows the gene, and a new gene never takes the transcript above.
-        self.habits.fills_transcript = if columns.gene.is_some() {
-            self.gene.holds()
+    pub(super) fn finish(mut self, sheet: &Sheet, columns: Columns) -> Habits {
+        let named = |&at: &usize| {
+            let head = without_build(sheet.cell(columns.header, at));
+            head == "stop" || columns::ENDS.contains(&head.as_str())
+        };
+        let mut votes = self.votes;
+        votes.retain(|_, [_, fits, n, plain]| *plain > 0 && *fits * 2 >= *n);
+        if votes.is_empty() {
+            self.habits.ends.retain(named);
         } else {
-            self.transcript.holds()
+            let known = votes.keys().any(named);
+            votes.retain(|at, _| !known || named(at));
+            let one = votes.values().any(|[exact, ..]| *exact > 0);
+            self.habits.origin = Some(u8::from(one));
+            votes.retain(|_, [exact, ..]| !one || *exact > 0);
+            self.habits.ends = votes.into_keys().collect();
+        }
+        self.habits.other_genes = columns::other_genes(sheet, columns);
+        self.habits.fills_gene = self.gene.column.is_some();
+        // Beside a gene it follows the gene, and a new gene never takes the transcript above.
+        self.habits.fills_transcript = match columns.gene {
+            Some(_) => self.habits.fills_gene,
+            None => self.transcript.column.is_some(),
         };
         self.habits
     }
@@ -366,12 +409,17 @@ pub(super) struct Reader<'a> {
     pub(super) is_build_said: bool,
     pub(super) configured: bool,
     pub(super) star_rows: &'a [Option<usize>],
+    pub(super) kept_rs: &'a Codes,
     pub(super) others: &'a Others,
 }
 
 impl<'a> Reader<'a> {
-    fn cell(&self, row: usize, column: Option<usize>) -> &'a str {
-        column.map_or("", |column| self.sheet.cell(row, column))
+    /// A cell without the rs numbers that stay here.
+    pub(super) fn cell(&self, row: usize, column: Option<usize>) -> &'a str {
+        column.map_or("", |column| match self.kept_rs.get(&(row, column)) {
+            Some((rest, _)) => rest,
+            None => self.sheet.cell(row, column),
+        })
     }
 
     fn is_raised(&self, row: usize, columns: [Option<usize>; 2]) -> bool {
@@ -397,15 +445,44 @@ impl<'a> Reader<'a> {
                     };
                     self.asked(row, names, &[one], 0)
                 }
-                Ok(None) => Vec::new(),
+                Ok(None) => return Vec::new(),
+                Err(note) if self.sheet.cell(row, four.cells[1]).trim() != "0" => {
+                    return vec![Asked::refused(note.reason, note.text)];
+                }
                 Err(note) => vec![Asked::refused(note.reason, note.text)],
             },
         };
+        let evidence = asked.iter().find_map(|one| one.evidence.as_ref());
+        if self.columns.four.is_some() || evidence.is_some_and(|bases| bases.sent) {
+            let habits = self.whose.habits;
+            let zero = habits.origin == Some(0);
+            let conflict = span(self.sheet, row, self.columns).and_then(|(_, start, last, ins)| {
+                habits.ends.iter().find_map(|&at| {
+                    let n = whole(self.sheet.cell(row, at))?;
+                    let shifted = n == last + 1 + i64::from(ins);
+                    let bad = habits.origin.map_or_else(|| earlier(n, start), |_| shifted);
+                    bad.then_some((at, n, last))
+                })
+            });
+            if zero || conflict.is_some() {
+                let mut note = conflict.map_or_else(String::new, |(at, n, last)| {
+                    let head = shown(self.sheet.cell(self.columns.header, at));
+                    format!("'{n}' in '{head}' conflicts with Start and Ref ending at {last}.")
+                });
+                if zero {
+                    note += " This table seems to count from 0. If so, add 1 to Start and leave End unchanged.";
+                }
+                let mut one = Asked::refused(Reason::NoChange, note.trim());
+                one.evidence = asked.into_iter().find_map(|one| one.evidence);
+                return vec![one];
+            }
+        }
         if names.of.is_raised || self.is_raised(row, [self.columns.dna, self.columns.protein]) {
             for one in &mut asked {
                 one.doubt(Reason::RaisedText, RAISED);
             }
         }
+        self.say_kept(row, &mut asked);
         if let Some(at) = self.held_column(row) {
             if let Some(first) = asked.first_mut() {
                 if self.columns.chosen_dna {
@@ -424,6 +501,31 @@ impl<'a> Reader<'a> {
         self.say_hidden(row, names, &mut asked);
         self.finish_row(row, &mut asked);
         asked
+    }
+
+    /// Say which rs number of the row stays here, and why.
+    fn say_kept(&self, row: usize, asked: &mut Vec<Asked>) {
+        let numbers = |cell: &str| {
+            let mut found = Vec::new();
+            let _ = take_numbers(cell, &mut found);
+            found
+        };
+        let read = [self.columns.dna, self.columns.protein, self.columns.rs];
+        let others = read.map(|at| numbers(self.cell(row, at))).concat();
+        // The same number can stand in another cell of the row that may go.
+        let stays = |((_, at), _): &(&(usize, usize), _)| {
+            let mut own = numbers(self.sheet.cell(row, *at)).into_iter();
+            own.any(|number| !others.contains(&number))
+        };
+        let mut kept = self.kept_rs.range((row, 0)..(row + 1, 0));
+        if let Some((_, (_, note))) = kept.find(stays) {
+            for one in asked.iter_mut() {
+                one.doubt(Reason::NotCompared, note);
+            }
+            if asked.is_empty() {
+                asked.push(Asked::refused(Reason::NoChange, note));
+            }
+        }
     }
 
     fn star_refusal(&self, row: usize) -> Option<String> {
@@ -570,6 +672,7 @@ impl<'a> Reader<'a> {
                 ),
             }
         }
+        asked.named.extend(self.whose.rivals(row, &asked));
         if !is_nothing(names.transcript) || self.on.transcript.is_some() {
             asked.doubt(
                 Reason::NotCompared,
@@ -586,7 +689,7 @@ impl<'a> Reader<'a> {
             (true, false) => self.columns.protein,
             (false, false) => None,
         }?;
-        let cell = self.sheet.cell(row, column);
+        let cell = self.cell(row, Some(column));
         if let Some(number) = cut::lone_number(cell) {
             let mut asked = self.number(row, names, number);
             if self.columns.rs == Some(column) && self.sheet.is_raised(row, column) {
@@ -906,6 +1009,7 @@ impl<'a> Reader<'a> {
         } else {
             self.whose.named(row, names)
         };
+        asked.named.extend(self.whose.rivals(row, &asked));
         let has = |text: &str| asked.notes.iter().any(|note| note.text == text);
         let is_transcript = has(TRANSCRIPT_ABOVE);
         if is_transcript || has(GENE_ABOVE) {
@@ -1110,11 +1214,12 @@ fn no_gene(
         ),
         (Ok(genes), _) if !genes.is_empty() || !is_nothing(cell) && accessions(cell).is_empty() => {
             let name = shown(genes.first().map_or(cell, String::as_str));
-            let genes = genes_called(name.trim(), true);
-            let why = match genes.len() {
-                0 | 1 => "isn't a gene name that we know".to_owned(),
-                2 | 3 => format!("can mean {}", genes.join(" or ")),
-                count => format!("can mean {count} genes"),
+            let mut genes = genes_called(name.trim(), true);
+            let more = genes.split_off(genes.len().min(6)).len();
+            let why = match (genes.len(), more) {
+                (0 | 1, _) => "isn't a gene name that we know".to_owned(),
+                (_, 0) => format!("can mean {}", genes.join(" or ")),
+                _ => format!("can mean {} and {more} more", genes.join(" or ")),
             };
             (
                 Reason::UnknownGene,
@@ -1360,15 +1465,17 @@ impl Questions {
     /// What some row needs beside its place or number. The end is sent only for a `-`.
     fn beside_address(&self, table: &Table, sheet: &Sheet) -> Vec<(Use, usize)> {
         let checked = |column| (Use::Checked, column);
+        let rows = || table.columns.header + 1..table.end;
+        let ends = table.habits.ends.iter().copied().map(checked);
         let Some(four) = table.columns.four else {
             let (of, sent) = (table.columns.alleles, self.address_columns(table));
             let mut asked = self.changes_in(table.from..table.end);
             let is_read = asked.any(|one| one.evidence.is_some());
             let bases = [of.reference, of.alternate, of.effect, of.other].into_iter();
             let is_own = |at: &usize| is_read && sent.is_none_or(|sent| !sent.contains(at));
-            return bases.flatten().filter(is_own).map(checked).collect();
+            let other = bases.flatten().filter(is_own).map(checked);
+            return other.chain(ends.filter(|_| sent.is_some())).collect();
         };
-        let rows = || table.columns.header + 1..table.end;
         let cell = |row, column| sheet.cell(row, column).trim();
         let builds = four.builds.into_iter().flatten().map(|at| {
             let is_named = rows().any(|row| build_in_cell(cell(row, at)).is_some());
@@ -1378,10 +1485,12 @@ impl Questions {
         let has_dash = rows().any(|row| {
             !is_nothing(cell(row, position)) && bases.iter().any(|at| cell(row, *at) == "-")
         });
-        let end = four.end.filter(|_| has_dash).map(|at| (Use::Place, at));
+        let sent = four.end.filter(|_| has_dash);
         let strand = four.strand.filter(|_| four.is_maf || has_dash);
         let others = strand.into_iter().chain(four.first_allele).map(checked);
-        end.into_iter().chain(builds).chain(others).collect()
+        let other = ends.filter(|&(_, at)| Some(at) != sent);
+        let ends = sent.map(|at| (Use::Place, at)).into_iter().chain(other);
+        ends.chain(builds).chain(others).collect()
     }
 
     /// The columns that were taken from each table in the file.

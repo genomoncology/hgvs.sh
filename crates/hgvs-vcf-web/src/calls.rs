@@ -114,6 +114,9 @@ enum Call {
     PresentVariant {
         variant: present::Variant,
     },
+    PresentFrequency {
+        reply: String,
+    },
     Columns,
 }
 
@@ -235,11 +238,7 @@ impl Calls {
                 })
             })),
             Call::Progress => write(self.session().map(|session| session.progress())),
-            Call::Step => write(
-                self.session
-                    .as_mut()
-                    .map_or(Ok(Step::Idle), |s| Ok(s.step())),
-            ),
+            Call::Step => write(Ok(self.session.as_mut().map_or(Step::Idle, Session::step))),
             Call::Page(view) => write(self.rows().map(|s| s.page(view))),
             Call::SetNote { row, alt, text } => {
                 write(self.rows().and_then(|s| s.set_note(row, &alt, &text)))
@@ -301,6 +300,7 @@ impl Calls {
             } => write(view.step(action, counts)),
             Call::ViewerWords => write(Ok(present::words())),
             Call::PresentVariant { variant } => write(Ok(variant.present())),
+            Call::PresentFrequency { reply } => write(Ok(present::frequency(&reply))),
             Call::Columns => write(Ok(columns())),
         }
     }

@@ -432,7 +432,7 @@ pub static COLUMNS: &[Field<Column>] = &[
         "two_hits",
         Kind::Flag,
         &[],
-        "Two different changes in one gene on opposite copies in the child. Both must pass the other conditions. Needs the gene from a lookup and either transmission from different parents or opposite phase within one PS.",
+        "Two different changes in one gene on opposite copies in the child. Both must pass the other conditions. Needs the gene from a lookup, and two changes at one place (1/2), transmission from different parents or opposite phase within one PS.",
         "pass and two_hits",
     ),
     field(

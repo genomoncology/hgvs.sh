@@ -204,6 +204,7 @@ class Vcf {
     return counts.map((count) => (count.fault ? { error: new VcfError(count.fault) } : count));
   }
 
+  presentFrequency(reply) { return this.#reader.ask('present_frequency', { reply }); }
   familyCounts({ within } = {}) { return this.#now('diagram', { kind: 'family', within }); }
   tumorNormalCounts({ within } = {}) { return this.#now('diagram', { kind: 'tumor_normal', within }); }
   shareBars({ within, who } = {}) { return this.#now('diagram', { kind: 'shares', within, who }); }

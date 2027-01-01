@@ -51,6 +51,8 @@ if (rows.question === progress.question) show(rows.question.filter, progress.res
 
 `viewerWords()` gives the column lists, labels and explanations. `presentVariant({ shares: [0.00997] })` gives `["just under 1%"]` in `percent`. Supply chromosome, position, assembly and people for copy wording.
 
+If you already have the parsed `/annotate` reply for one variant with the full `gnomad` field, call `await vcf.presentFrequency(reply)` on the open reader. It uses the same worker and makes no request. For `seen`, `most`, `group`, `read` and `any` give the text of `gnomad_max_af`, `gnomad_max_group`, `gnomad_max_an` and `gnomad_any_group`. An empty cell is `""`. For other known statuses you get the result of `presentVariant({ gnomad: status })`, including `frequencyExplanation` for `zero` and `not_seen`. A mitochondrial answer, an unknown status or an unreadable reply gives `null`.
+
 For the Highest frequency column, pass `gnomad`, `gnomad_any_group_af` and `gnomad_any_group` as `gnomad`, `anyGroupAf` and `anyGroup`. Omit missing values. For example, `(await presentVariant({ gnomad: "seen", anyGroupAf: 0.0053, anyGroup: "asj" })).common` gives `0.53%*`. Use `(await viewerWords()).frequencyStar` for the explanation. In an opened row, show `frequencyExplanation` from `presentVariant` when present. It explains why gnomAD reports “Not seen” or “Zero copies”. Filter and sort by `gnomad_any_group_af` to keep the full precision.
 
 ```js

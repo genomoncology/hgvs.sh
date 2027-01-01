@@ -527,13 +527,8 @@ pub fn field_text(
         Column::ClinVar | Column::ClinVarTumor => false,
         Column::ClinVarStars | Column::ClinVarTumorStars => true,
         _ => {
-            return match frequency(reply, column) {
-                Some(Value::Flag(flag)) => flag.to_string(),
-                Some(Value::Number(number)) => number.to_string(),
-                Some(Value::Text(text)) => text.to_owned(),
-                Some(_) => String::new(),
-                None => Allele::at(row, place, sample).text(column),
-            };
+            return frequency_text(reply, column)
+                .unwrap_or_else(|| Allele::at(row, place, sample).text(column));
         }
     };
     // Every classification has its place, so that the stars stand where their text does.
@@ -548,6 +543,15 @@ pub fn field_text(
         joined(entries.map(Option::unwrap_or_default), "&")
     });
     joined(records, "|")
+}
+
+pub(super) fn frequency_text(reply: Option<&AnnotationResult>, column: Column) -> Option<String> {
+    Some(match frequency(reply, column)? {
+        Value::Flag(flag) => flag.to_string(),
+        Value::Number(number) => number.to_string(),
+        Value::Text(text) => text.to_owned(),
+        _ => String::new(),
+    })
 }
 
 /// Nothing at all if every part is empty.

@@ -268,6 +268,21 @@ fn several_none_unlisted_and_older_service_refusals_are_not_read() {
     );
 }
 
+#[test]
+fn bed_columns_beside_a_star_keep_the_star_lookup_and_its_answer() {
+    let table =
+        "Gene\tAllele\tchrom\tstart\tend\tref\talt\nCYP2C9\t*3\tchr10\t94981295\t94981296\tA\tC\n";
+    assert_eq!(
+        sent_with(&["--dna-column", "Allele"], table).0,
+        ["CYP2C9*3"]
+    );
+    let rows = checked_star(table, star_answer);
+    assert_eq!(rows[0]["hgvs_status"], "check");
+    assert_eq!(rows[0]["hgvs_c"], CYP2C9_3_C);
+    assert_eq!(rows[0]["hgvs_g"], CYP2C9_3_G);
+    assert!(rows[0]["hgvs_note"].contains("place beside the star name"));
+}
+
 /// Point 3: one-change star name is `check` alone, and `ok` only when confirmed by an rs number
 /// beside it or alleles that agree. Never a false `ok`.
 #[test]

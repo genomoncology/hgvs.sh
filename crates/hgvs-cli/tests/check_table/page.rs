@@ -12,19 +12,19 @@ use hgvs_table_web::Calls;
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, process::Output};
 
-type Service<'s> = &'s dyn Fn(&Call) -> Reply;
+pub(super) type Service<'s> = &'s dyn Fn(&Call) -> Reply;
 
 /// A page with one file, which does what its script would do.
-struct Page<'s> {
+pub(super) struct Page<'s> {
     calls: Calls,
     service: Service<'s>,
     /// The page's time, in milliseconds.
     now: u64,
-    sent: Vec<Call>,
+    pub(super) sent: Vec<Call>,
 }
 
 /// What the package says: the answer or the reason why there is none.
-type Said = Result<Value, Value>;
+pub(super) type Said = Result<Value, Value>;
 
 fn today() -> String {
     let seconds = std::time::SystemTime::now()
@@ -36,7 +36,7 @@ fn today() -> String {
 }
 
 impl<'s> Page<'s> {
-    fn open(service: Service<'s>, file: &[u8], more: &Value) -> Result<Self, Value> {
+    pub(super) fn open(service: Service<'s>, file: &[u8], more: &Value) -> Result<Self, Value> {
         let mut page = Self {
             calls: Calls::default(),
             service,
@@ -63,7 +63,7 @@ impl<'s> Page<'s> {
     }
 
     /// Ask until there is an answer, with a step between two times.
-    fn wait(&mut self, call: &Value) -> Said {
+    pub(super) fn wait(&mut self, call: &Value) -> Said {
         for _ in 0..2_000 {
             let said = self.once(call)?;
             if !said.is_null() {
@@ -74,7 +74,7 @@ impl<'s> Page<'s> {
         panic!("{call} never has an answer");
     }
 
-    fn plan(&mut self, choices: &Value) -> Said {
+    pub(super) fn plan(&mut self, choices: &Value) -> Said {
         self.once(&json!({"do": "plan", "choices": choices}))?;
         self.wait(&json!({"do": "planned"}))
     }
@@ -127,7 +127,7 @@ impl<'s> Page<'s> {
     }
 
     /// Say yes, and send everything.
-    fn look_up(&mut self) -> Result<(), Value> {
+    pub(super) fn look_up(&mut self) -> Result<(), Value> {
         self.agree(None);
         while let Some(request) = self.request()? {
             self.send(&request);
@@ -365,6 +365,33 @@ fn assert_nothing_that_stays_is_sent(page: &mut Page<'_>, plan: &Value, of: &Val
         };
         let columns = table["columns"].as_array().unwrap().iter();
         let (sent, compared): (Vec<_>, Vec<_>) = columns.partition(|one| one["isSent"] == true);
+        // An End identical to Start can disappear from the plan without changing a request.
+        let places: Vec<_> = sent.iter().filter(|c| c["use"] == "place").collect();
+        if let [_, start, reference, alternate] = places.as_slice() {
+            for column in table["notSent"].as_array().unwrap() {
+                let fits = |row: &&Value| {
+                    let base = |at| matches!(cell(row, at).as_str(), "A" | "C" | "G" | "T");
+                    let pos = cell(row, start).parse::<u32>().ok()?;
+                    let end = cell(row, column).parse::<u32>().ok()?;
+                    Some(base(reference) && base(alternate) && pos == end)
+                };
+                // A checked End can displace a copy of Start.
+                let has_end = compared.iter().any(|c| {
+                    rows.iter().any(|row| {
+                        let pos = cell(row, start).parse::<u32>();
+                        pos.is_ok_and(|n| {
+                            cell(row, c)
+                                .parse::<u32>()
+                                .is_ok_and(|v| v == n || v == n + 1)
+                        })
+                    })
+                });
+                assert!(
+                    has_end || rows.is_empty() || !rows.iter().all(|row| fits(row) == Some(true)),
+                    "Missing End {column}"
+                );
+            }
+        }
         // A gene can stand in a row above, and a heading can name the genome build.
         let read = sent.iter().flat_map(|column| {
             let cells = rows.iter().map(|row| cell(row, column));
@@ -542,17 +569,33 @@ fn a_column_that_is_compared_is_never_said_to_stay() {
     assert_eq!(checked, ["checked Strand"]);
     assert_eq!(stays, json!([["Note", STAYS], ["Strand", CHECKED]]));
 
-    // Without a dash nobody reads the end or the strand, and a row without a place has no dash.
+    // A dash in a row without a place does not make End part of the address.
     for row in [
         "7\t140753336\t140753336\tA\tT",
         "7\t140753336\t140753336\tA\tT\t+\t\n\t.\t.\t-\t-",
     ] {
         let ([sent, checked], stays) = annovar(row);
         assert_eq!(sent, four);
-        assert!(checked.is_empty());
+        assert_eq!(checked, ["checked End"]);
         let what = "aren’t sent, and stay in your table.";
-        assert_eq!(stays, json!([["End, Strand and Note", what]]));
+        assert_eq!(stays, json!([["Strand and Note", what], ["End", CHECKED]]));
     }
+
+    for (last, checked) in [("25245350", vec!["checked to"]), ("25245411", vec![])] {
+        let table =
+            format!("Chr\tStart\tRef\tAlt\tto\tEnd\n12\t25245350\tC\tT\t{last}\t25245395\n");
+        let ([sent, compared], stays, _) = uses_and_stays(&table, &json!({}));
+        assert_eq!(sent, four);
+        assert_eq!(compared, checked);
+        assert!(stays.to_string().contains("End"), "{stays}");
+    }
+
+    // The flank also qualifies, but End has the heading.
+    let table = "Chr\tStart\tRef\tAlt\tEnd\tflank_end\n12\t25245350\tC\tT\t25245350\t25245351\n7\t140753336\tA\tT\t140753336\t140753336\n";
+    let ([sent, checked], stays, _) = uses_and_stays(table, &json!({}));
+    assert_eq!(sent, four);
+    assert_eq!(checked, ["checked End"]);
+    assert_eq!(stays, json!([["flank_end", STAYS], ["End", CHECKED]]));
 
     // The answer to an rs number is compared with the bases beside it.
     let table = "rsID\teffect_allele\tother_allele\tNote\nrs121913529\tT\tC\tmine\n";
@@ -583,10 +626,17 @@ fn a_column_that_names_the_genome_build_is_said_to_go() {
         for (build, choices) in [("GRCh38", &json!({})), ("38.0", &chosen)] {
             let ([sent, checked], stays, says) = uses_and_stays(&maf(build), choices);
             assert!(sent.contains(&format!("build {heading}")), "{sent:?}");
-            assert_eq!(checked, ["checked Strand", "checked Tumor_Seq_Allele1"]);
+            assert_eq!(
+                checked,
+                [
+                    "checked End_Position",
+                    "checked Strand",
+                    "checked Tumor_Seq_Allele1"
+                ]
+            );
             let others = [["Strand", CHECKED], ["Tumor_Seq_Allele1", CHECKED]];
             let all = json!([
-                ["End_Position", STAYS],
+                ["End_Position", CHECKED],
                 [heading, GOES],
                 others[0],
                 others[1]
@@ -596,7 +646,7 @@ fn a_column_that_names_the_genome_build_is_said_to_go() {
         }
         // Empty cells name none, so none goes.
         let ([_, checked], _, says) = uses_and_stays(&maf(""), &json!({}));
-        assert_eq!(checked[0], format!("checked {heading}"));
+        assert_eq!(checked[1], format!("checked {heading}"));
         assert!(!says.contains("genome build"), "{says}");
     }
     // A heading that names it belongs to a column that is sent.

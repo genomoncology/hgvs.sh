@@ -1184,7 +1184,7 @@ fn every_screen_fits_a_small_window() {
 /// A table whose only variant column holds rs numbers opens under any heading and sends only them.
 #[test]
 fn an_rs_only_table_opens_and_looks_up_in_the_viewer() {
-    let typed = "Marker\tNote\nrs113488022\tmelanoma\nRS334\tsickle\n";
+    let typed = "Marker\tNote\nrs113488022\tmelanoma\nrs334\tsickle\n";
     let beside: Value = serde_json::from_str(include_str!(
         "../../../../../conformance/additions/beside.json"
     ))
@@ -1250,7 +1250,7 @@ fn an_rs_only_table_opens_and_looks_up_in_the_viewer() {
                 .find(|line| line.starts_with("rs number"))
                 .unwrap_or_else(|| panic!("rs number line missing in\n{}", seen.text()));
             assert!(
-                rs_line.contains("Marker") && rs_line.contains("rs113488022, RS334"),
+                rs_line.contains("Marker") && rs_line.contains("rs113488022, rs334"),
                 "{rs_line}"
             );
             seen.assert_lacks(&["DNA change"]);
@@ -1273,11 +1273,11 @@ fn an_rs_only_table_opens_and_looks_up_in_the_viewer() {
                 "2    To check",
                 "rs113488022",
                 "3    Not read",
-                "RS334",
+                "rs334",
             ]);
             seen.keys(&[KeyCode::Down, KeyCode::Enter]).assert_has(&[
                 "Row 3",
-                "RS334",
+                "rs334",
                 "rs334 names several changes:",
             ]);
         });
@@ -1330,7 +1330,7 @@ fn rs_only_column_label_and_workbook_sheet_count_in_the_viewer() {
                 &book::rows(&[
                     &["Marker", "Note"],
                     &["rs113488022", "melanoma"],
-                    &["RS334", "sickle"],
+                    &["rs334", "sickle"],
                 ]),
             ),
         ],

@@ -41,15 +41,17 @@ impl Calls {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Side {
+pub(crate) enum Side {
     Father,
     Mother,
     Unassigned,
+    /// A parent has two copies, which rules out a partner in another row.
+    Row,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Origin {
-    side: Side,
+    pub(crate) side: Side,
     missing: bool,
 }
 
@@ -60,7 +62,11 @@ impl Trio {
 
     /// A definite exclusion cannot be rescued by another row, or a missing quality.
     pub(crate) fn origin<'a>(self, allele: &impl AlleleValues<'a>) -> Option<Origin> {
-        if !allele.is_alternate() || matches!(allele.value(Column::Alt), Value::Text("*")) {
+        let Value::Text(alt) = allele.value(Column::Alt) else {
+            return None;
+        };
+        // None of these is a change of its own.
+        if matches!(alt, "*" | "<*>" | "<NON_REF>") {
             return None;
         }
         let ways = part(allele).ways(self.build, self.sex);
@@ -71,14 +77,13 @@ impl Trio {
         let child = self.copies(Role::Child, allele);
         let father = self.copies(Role::Father, allele);
         let mother = self.copies(Role::Mother, allele);
-        // A father's single X reads as hom. Elsewhere hom rules out a parent.
-        if matches!(child, Some(Copies::None | Copies::All))
-            || mother == Some(Copies::All)
-            || (father == Some(Copies::All) && !ways.contains(&Some(Way::GirlsX)))
-        {
+        if matches!(child, Some(Copies::None | Copies::All)) {
             return None;
         }
         let side = match (father, mother) {
+            // A father's single X reads as hom. Elsewhere hom rules out a parent.
+            (_, Some(Copies::All)) => Side::Row,
+            (Some(Copies::All), _) if !ways.contains(&Some(Way::GirlsX)) => Side::Row,
             (Some(Copies::None), Some(Copies::One)) => Side::Mother,
             (Some(Copies::One | Copies::All), Some(Copies::None)) => Side::Father,
             _ => Side::Unassigned,
@@ -106,13 +111,15 @@ impl Hit {
         if self.origin.missing || other.origin.missing {
             return Answer::Unknown;
         }
-        let opposite =
-            self.origin.side != Side::Unassigned && other.origin.side != Side::Unassigned;
+        // GT names one allele for each copy.
+        let beside = self.row == other.row;
+        let opposite = beside
+            || (self.origin.side != Side::Unassigned && other.origin.side != Side::Unassigned);
         let phased = self
             .calls
             .phase
             .zip(other.calls.phase)
-            .filter(|_| self.calls.set == other.calls.set);
+            .filter(|_| !beside && self.calls.set == other.calls.set);
         if let Some((left, right)) = phased {
             if left == right {
                 return if opposite {
@@ -138,6 +145,7 @@ struct Group {
     father: Vec<usize>,
     mother: Vec<usize>,
     uncertain: Vec<usize>,
+    row: Vec<usize>,
 }
 
 impl Group {
@@ -147,6 +155,7 @@ impl Group {
             Side::Father => self.mother.iter().chain([].iter()),
             Side::Mother => self.father.iter().chain([].iter()),
             Side::Unassigned => self.father.iter().chain(&self.mother),
+            Side::Row => return [].iter().chain([].iter()).chain([].iter()),
         };
         known.chain(&self.uncertain)
     }
@@ -202,6 +211,7 @@ impl Hits {
                     Side::Father => &mut group.father,
                     Side::Mother => &mut group.mother,
                     Side::Unassigned => &mut group.uncertain,
+                    Side::Row => &mut group.row,
                 };
                 // Several transcripts can name the same gene.
                 if side.last() != Some(&index) {
@@ -241,12 +251,21 @@ impl Hits {
             .overlaps
             .get(&index)
             .map_or(std::slice::from_ref(&hit.group), Vec::as_slice);
+        // The hits of a row follow each other.
+        let beside = |i: &usize| self.hits.get(*i).is_some_and(|other| other.row == hit.row);
+        let row = (0..index).rev().take_while(beside);
+        let row: Vec<_> = row.chain((index + 1..).take_while(beside)).collect();
         let mut result = Answer::No;
         for id in groups {
             let Some(group) = self.groups.get(*id) else {
                 continue;
             };
-            for i in group.candidates(hit.origin.side) {
+            let row = row.iter().filter(|i| match self.overlaps.get(i) {
+                Some(groups) => groups.contains(id),
+                None => self.hits.get(**i).is_some_and(|other| other.group == *id),
+            });
+            let others = group.candidates(hit.origin.side).filter(|i| !beside(i));
+            for i in row.chain(others) {
                 let Some(other) = self.hits.get(*i) else {
                     continue;
                 };

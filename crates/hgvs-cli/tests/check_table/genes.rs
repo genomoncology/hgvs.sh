@@ -1,6 +1,8 @@
 //! Which names of a gene are read in the column of the genes, and nowhere else.
 
-use super::{ask, private::agreeable, sent, text};
+use super::{Reply, ask, private::agreeable, sent, text};
+use hgvs_loopback::Call;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 const KNOWN: &str = "NM_004333.6\tc.1799T>A\tp.Val600Glu\n";
@@ -37,6 +39,9 @@ fn another_name_of_one_gene_is_asked_under_todays() {
         ("HER2/neu", "ERBB2"),
         // C9orf16 is an earlier name that the list has for itself too.
         ("C9ORF16", "BBLN"),
+        // ACTA2 is another gene, but ACTA was the official name of ACTA1.
+        ("ACTA", "ACTA1"),
+        ("LGMD2A", "CAPN3"),
     ] {
         let (sent, note) = cell(typed);
         assert_eq!(sent, [format!("{today} c.35G>A")], "{typed}: {note}");
@@ -73,11 +78,23 @@ fn a_name_of_several_genes_is_not_sent() {
     for (typed, said) in [
         ("MLL2", "'MLL2' can mean KMT2B or KMT2D, so"),
         ("NS", "'NS' can mean GNL3 or KRAS or SPINK5, so"),
-        ("P1", "'P1' can mean 6 genes, so"),
+        ("P1", "'P1' can mean A4GALT or"),
+        // HGNC and NCBI give each of these names to one gene, and to others with a number behind it.
+        ("HBA", "'HBA' can mean CD99 or HBA1 or HBA2 or SCN2A, so"),
+        ("HHT", "'HHT' can mean ACVRL1 or ENG or GDF2, so"),
+        (
+            "MODY",
+            "'MODY' can mean ABCC8 or APPL1 or BLK or CEL or GCK or HNF1A and 8 more, so",
+        ),
+        // FAM20C is called G-CK. GCK is a gene of its own.
+        ("G-CK", "'G-CK' can mean FAM20C or GCK, so"),
+        ("PKD", "'PKD' can mean"),
+        ("ALL", "'ALL' can mean"),
+        ("MT", "'MT' can mean"),
         ("Smith", "'Smith' isn't a gene name that we know, so"),
         ("MRN 12345", "'MRN' isn't a gene name that we know, so"),
         // The cell holds more than names of genes.
-        ("ID:556677", "'ID' isn't a gene name that we know, so"),
+        ("ID:556677", "'ID' can mean"),
         (
             "p53 (Smith)",
             "'p53 (Smith)' isn't a gene name that we know, so",
@@ -138,4 +155,188 @@ fn a_star_name_goes_with_another_name_of_its_gene() {
     let (_, calls) = ask(agreeable, &["-"], typed);
     let bodies = calls.iter().map(|call| call.body.as_str());
     assert!(!bodies.collect::<String>().contains('*'));
+}
+
+/// A service that finds every change in the gene that is asked for. The replies are made by hand from
+/// the one for KRAS c.35G>A, in the form of the service's own for `HER2 c.1A>G p.Met1?`.
+fn obliging(call: &Call) -> Reply {
+    let (status, reply, heads) = agreeable(call);
+    if call.path != "/search" {
+        return (status, reply, heads);
+    }
+    let mut reply: Value = serde_json::from_str(&reply).unwrap();
+    for row in reply["results"].as_array_mut().unwrap() {
+        let name = row["input"].as_str().unwrap().to_owned();
+        let gene = name.split(' ').next().unwrap();
+        if gene == "TAZ" {
+            *row = json!({"input": name, "status": "error", "error": {"code": "ambiguous_gene",
+                "message": "Several genes are called TAZ. `TAFAZZIN c.1A>G` fits. `WWTR1 c.1A>G` fits."}});
+            continue;
+        }
+        // Both are official names that the list still has, and the service says today's.
+        let today = if gene == "MUM1" { "PWWP3A" } else { gene };
+        if gene != today {
+            row["read_as"]["gene_name"] = json!({"typed": gene, "today": today});
+        }
+        row["read_as"]["protein_agrees"] = json!(name.contains("p."));
+        if name.contains("rs") {
+            row["read_as"]["rsid_agrees"] = json!(true);
+        }
+        row["names"][0]["gene"] = json!(gene);
+        row["names"][0]["gene_today"] = json!(today);
+    }
+    (200, reply.to_string(), heads)
+}
+
+/// The status and the note of each row.
+fn told(typed: &str) -> Vec<(String, String)> {
+    let (out, _) = ask(obliging, &["--assembly", "GRCh38", "-"], typed.as_bytes());
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let cells =
+        |row: BTreeMap<String, String>| (row["hgvs_status"].clone(), row["hgvs_note"].clone());
+    super::rows(&out, '\t').into_iter().map(cells).collect()
+}
+
+/// Every protein begins with Met1, so this protein change is there in any gene.
+#[test]
+fn a_change_of_the_start_confirms_no_gene_by_another_name() {
+    for (row, status) in [
+        ("ERBB2\tc.1A>G\tp.Met1?\t", "ok"),
+        ("HER2\tc.1A>G\tp.Met1?\t", "check"),
+        ("HER2\tc.1A>G\tp.(Met1?)\t", "check"),
+        ("HER2\tc.2T>C\tM1?\t", "check"),
+        ("PARK2\tc.3G>A\tp.M1?\t", "check"),
+        ("HER2\tc.36G>A\tp.=\t", "check"),
+        ("HER2\tc.36G>A\tp.(=)\t", "check"),
+        ("HER2\tc.100+1G>A\tp.?\t", "check"),
+        // The service says that this one isn't today's.
+        ("MUM1\tc.1A>G\tp.Met1?\t", "check"),
+        ("MUM1\tc.416C>T\tp.Ala139Val\t", "ok"),
+        ("HER2\tc.2329G>T\tp.Val777Leu\t", "ok"),
+        ("HER2\tc.37G>A\tp.Ala13Thr\t", "ok"),
+        // The number is that of this change in this gene.
+        ("HER2\tc.1A>G\tp.Met1?\trs121913529", "ok"),
+    ] {
+        let said = told(&format!("Gene\tcDNA\tProtein\trsID\n{row}\n"));
+        assert_eq!(said[0].0, status, "{row}: {}", said[0].1);
+    }
+}
+
+#[test]
+fn the_question_which_gene_is_meant_stays_a_question() {
+    let said = told("Gene\tcDNA\tProtein\nTAZ\tc.1A>G\tp.Met1?\n");
+    assert_eq!(said[0].0, "not_read");
+    assert!(
+        said[0].1.contains("Several genes are called TAZ."),
+        "{}",
+        said[0].1
+    );
+}
+
+/// What is asked and said about one row of KRAS c.35G>A below these two headings.
+fn beside(heads: &str, genes: &str) -> (Vec<String>, String, String) {
+    let typed = format!("{heads}\tcDNA\tProtein\n{genes}\tc.35G>A\tp.Gly12Asp\n");
+    let (out, calls) = ask(obliging, &["-"], typed.as_bytes());
+    let row = super::whole_rows(&out, '\t').remove(0);
+    (
+        sent(&calls),
+        row["hgvs_status"].clone(),
+        row["hgvs_note"].clone(),
+    )
+}
+
+/// FAM20C is called G-CK, and capitals don't count.
+#[test]
+fn a_symbol_of_today_is_its_own_gene_first() {
+    for (typed, gene) in [("GCK", "GCK"), ("gck", "GCK"), ("mlc1", "MLC1")] {
+        assert_eq!(cell(typed).0, [format!("{gene} c.35G>A")], "{typed}");
+    }
+}
+
+/// No rule holds the names of the other columns here, and nothing in them is compared.
+#[test]
+fn the_column_that_says_only_gene_has_the_genes() {
+    let cells = ["BRCA2", "MODY", "PARK2"].into_iter().cycle();
+    let others = [
+        "Gene panel",
+        "Panel gene",
+        "Locus",
+        "Gene list",
+        "Disease gene",
+        "Nearest gene",
+        "Gene synonyms",
+        "Previous symbol",
+    ];
+    for (other, cell) in others.into_iter().zip(cells) {
+        for head in [
+            "Gene",
+            "Genes",
+            "Gene symbol",
+            "HGNC symbol",
+            "GENE_SYMBOL",
+            "Gene name",
+            "Hugo_Symbol",
+        ] {
+            {
+                for (heads, genes) in [
+                    (format!("{other}\t{head}"), format!("{cell}\tGCK")),
+                    (format!("{head}\t{other}"), format!("GCK\t{cell}")),
+                ] {
+                    let (sent, status, note) = beside(&heads, &genes);
+                    assert_eq!(sent, ["GCK c.35G>A p.Gly12Asp"], "{heads}");
+                    assert_eq!(status, "ok", "{heads} {genes}: {note}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn two_plain_columns_of_genes_have_to_agree() {
+    for (heads, genes, rival) in [
+        ("Gene\tGene symbol", "TP53\tBRCA1", "BRCA1"),
+        ("Hugo_Symbol\tGene", "TP53\tBRCA1", "BRCA1"),
+        ("Gene\tGene", "TP53\tBRCA1", "BRCA1"),
+        // MYL1 is called MLC-1, and MLC1 is a gene of its own.
+        ("Gene\tGene name", "MLC1\tMYL1", "MYL1"),
+        ("Gene\tGene name", "MYL1\tMLC1", "MLC1"),
+        // PARK2 was the official name of PRKN, and C9orf16 that of BBLN.
+        ("Gene\tGene symbol", "TP53\tPARK2", "PARK2"),
+        ("Gene\tGene symbol", "TP53\tC9orf16", "C9orf16"),
+        ("Gene\tGene symbol\tGene name", "TP53\tTP53\tBRCA1", "BRCA1"),
+        ("Gene\tGene symbol", "GCK\tGCK", ""),
+        ("Gene\tGene symbol", "PRKN\tPARK2", ""),
+        // Not one official symbol: another name, a family, two genes, a full name, nothing.
+        ("Gene\tGene name", "TP53\tHER2", ""),
+        ("Gene\tGene name", "GCK\tMODY", ""),
+        ("Gene\tGene name", "TP53\tBRCA1, BRCA2", ""),
+        ("Gene\tGene name", "HOXB13\thomeobox B13", ""),
+        ("Gene\tGene name", "BRIP1\tBRCA1 interacting helicase 1", ""),
+        ("Gene\tGene name", "BRCA1\t-", ""),
+        ("Gene\tGene name", "BRCA1\t", ""),
+    ] {
+        let (_, status, note) = beside(heads, genes);
+        assert_eq!(status == "check", !rival.is_empty(), "{genes}: {note}");
+        let said = format!(" names {rival}, and this is in ");
+        assert_eq!(note.contains(&said), !rival.is_empty(), "{genes}: {note}");
+    }
+}
+
+/// A row with a transcript or an rs number alone is compared too, also if its first gene is missing.
+#[test]
+fn another_plain_column_counts_beside_a_transcript_and_a_number() {
+    for (row, is_said) in [
+        ("KRAS\tBRCA2\tNM_004985.5:c.35G>A", true),
+        ("KRAS\tKRAS\tNM_004985.5:c.35G>A", false),
+        ("\tBRCA2\tNM_004985.5:c.35G>A", true),
+        ("\tKRAS\tNM_004985.5:c.35G>A", false),
+        ("KRAS\tBRCA2\trs121913529", true),
+        ("KRAS\tKRAS\trs121913529", false),
+    ] {
+        let typed = format!("Gene\tSymbol\tVariant\n{row}\nKRAS\tKRAS\tKRAS c.34G>A\n");
+        let (rows, _) = read(&[], &typed);
+        let said = rows[0]["hgvs_note"].contains(" names BRCA2, and this is in KRAS, so");
+        assert_eq!(said, is_said, "{row}: {:?}", rows[0]);
+        assert!(!is_said || rows[0]["hgvs_status"] == "check", "{row}");
+    }
 }

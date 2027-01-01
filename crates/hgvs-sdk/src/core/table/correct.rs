@@ -4,9 +4,10 @@
 //! in it goes before those of the row, which count only for a text that names none.
 
 use super::{
+    columns::RS_KEPT,
     cut::{
-        Found, is_star_pair, lone_number, read_changes, read_only_proteins, read_proteins,
-        star_allele, star_name, take_numbers,
+        Found, has_code, has_small, is_star_pair, lone_number, read_changes, read_only_proteins,
+        read_proteins, star_allele, star_name, take_numbers,
     },
     genes::is_gene,
     note::Reason,
@@ -80,6 +81,9 @@ impl Questions {
         let Some(table) = self.table_of(row) else {
             return Vec::new();
         };
+        if has_code(text) || !has_small(text) && take_numbers(text, &mut Vec::new()) != text {
+            return vec![Asked::refused(Reason::NoChange, RS_KEPT)];
+        }
         if is_star_pair(text) {
             return vec![Asked::refused(Reason::NoChange, STAR_PAIR)];
         }
@@ -89,10 +93,7 @@ impl Questions {
         }
         let mut numbers = Vec::new();
         let text = &*take_numbers(text, &mut numbers);
-        let protein = table
-            .columns
-            .protein
-            .map_or("", |column| sheet.cell(row, column));
+        let protein = table.reader(sheet).cell(row, table.columns.protein);
         if let Some(star) = star_name(text) {
             let nothing = On::default();
             return vec![table.reader_on(sheet, &nothing).star(
@@ -133,7 +134,7 @@ impl Questions {
         let is_dna = read.found.iter().any(|one| !one.change.is_empty());
         let has_protein = read.found.iter().any(|one| one.protein.is_some());
         let found = if is_dna && !has_protein && of.dna.is_some() {
-            let cell = of.protein.map_or("", |column| sheet.cell(row, column));
+            let cell = reader.cell(row, of.protein);
             // This cell stays, and so does its number.
             let cell = take_numbers(cell, &mut numbers);
             pair(read.found, &read_proteins(&cell, of.bare_protein).found)

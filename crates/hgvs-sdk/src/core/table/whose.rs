@@ -8,9 +8,10 @@ use super::{
     columns::{Columns, gene_of, genes_in_column, holds_change},
     cut::{has_other_meaning, is_symbol, shown},
     facts::Fact,
-    genes::is_gene,
-    hidden::is_hidden,
+    genes::{genes_called, is_gene, is_or_was_official},
+    hidden::{is_hidden, plain},
     note::{Note, Reason},
+    questions::Asked,
     sheet::Sheet,
 };
 use std::collections::BTreeSet;
@@ -53,10 +54,14 @@ pub(super) struct Habits {
     /// The words before a change that number something, such as samples, with a gene among them. If
     /// a table holds `C1` to `C9`, some of them are genes by chance, and none is meant as one.
     series: BTreeSet<String>,
+    pub(super) ends: BTreeSet<usize>,
+    pub(super) origin: Option<u8>,
     /// Whether the table names each gene once, so that an empty cell means the one above.
     pub(super) fills_gene: bool,
     /// The same for the transcript.
     pub(super) fills_transcript: bool,
+    /// The columns beside the one of the genes that say so as plainly as it does.
+    pub(super) other_genes: Vec<usize>,
 }
 
 impl Habits {
@@ -165,6 +170,20 @@ impl<'a> Whose<'a> {
             genes.map(at(format!("Row {}", heading + 1)))
         });
         own.chain(above).chain(heading).collect()
+    }
+
+    /// The official symbols in other columns that say only gene, if they aren't the row's own gene's.
+    pub(super) fn rivals(&self, row: usize, asked: &Asked) -> Vec<(String, String)> {
+        let own = genes_called(asked.gene.as_deref().unwrap_or_default(), false);
+        let rival = |at: &usize| {
+            let cell = plain(self.sheet.cell(row, *at)).trim().to_owned();
+            let genes = genes_called(&cell, false);
+            let is_own = genes.is_empty() || genes.iter().any(|gene| own.contains(gene));
+            let head = shown(self.cell(self.columns.header, Some(*at)));
+            let place = format!("Column {} ('{head}')", at + 1);
+            (!is_own && is_or_was_official(&cell)).then_some((place, cell))
+        };
+        self.habits.other_genes.iter().filter_map(rival).collect()
     }
 
     /// What stands before a change, if a gene has this name and no sample does.

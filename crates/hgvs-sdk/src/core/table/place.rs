@@ -347,7 +347,7 @@ pub fn address(text: &str) -> Option<Address> {
 }
 
 /// The number at the start of a text, also with commas in it, and what follows.
-fn number(text: &str) -> Option<(i64, &str)> {
+pub(super) fn number(text: &str) -> Option<(i64, &str)> {
     let is_digit = |sign: &u8| sign.is_ascii_digit();
     let bytes = text.as_bytes();
     let mut end = bytes.iter().take_while(|sign| is_digit(sign)).count();

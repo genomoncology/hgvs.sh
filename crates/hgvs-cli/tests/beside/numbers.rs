@@ -56,7 +56,7 @@ fn of_both(name: &str) -> Value {
 #[test]
 fn a_number_is_a_whole_word_and_goes_with_its_change() {
     for (cell, name) in [
-        ("BRAF, RS334", "BRAF rs334"),
+        ("BRAF, rs334", "BRAF rs334"),
         ("BRAF (rs334)", "BRAF rs334"),
         ("BRAF [rs334/RS334]; rs334", "BRAF rs334"),
         ("rs334;BRAF", "BRAF rs334"),
@@ -225,7 +225,7 @@ fn the_command_says_how_many_numbers_go_out() {
             Some("1 rs number goes to the service with its change."),
         ),
         (
-            format!("DNA\tSeen\n{BRAF} rs334\tyes\n{HBB} rs334\tyes\n{HBB} RS12\tyes\n"),
+            format!("DNA\tSeen\n{BRAF} rs334\tyes\n{HBB} rs334\tyes\n{HBB} rs12\tyes\n"),
             Some("2 rs numbers go to the service with their changes."),
         ),
         (format!("DNA\tSeen\n{BRAF}; {HBB} rs334\tyes\n"), None),
@@ -624,10 +624,10 @@ fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
     for heading in [
         "rsID", "SNP", "dbSNP", "Variant", "Marker", "Col1", "Locus", "ID",
     ] {
-        // Single-row table, lowercase and uppercase with surrounding spaces.
+        // Single-row table, also with surrounding spaces.
         assert_eq!(sent(&format!("{heading}\nrs334\n")), ["rs334"], "{heading}");
         assert_eq!(
-            sent(&format!("{heading}\tNote\n RS334 \thit\n")),
+            sent(&format!("{heading}\tNote\n rs334 \thit\n")),
             ["rs334"],
             "{heading}"
         );
@@ -635,7 +635,7 @@ fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
 
     // Empty cells, `.`, `NA` and `-` before and after the rs numbers must stay data rows.
     let sparse =
-        "Marker\tNote\nNA\tone\n-\ttwo\n.\tthree\n\tfour\n RS334 \tfive\nrs113488022\tsix\n";
+        "Marker\tNote\nNA\tone\n-\ttwo\n.\tthree\n\tfour\n rs334 \tfive\nrs113488022\tsix\n";
     let (names, stderr) = sent_with(&[], sparse);
     assert_eq!(names, ["rs334", "rs113488022"]);
     assert!(
@@ -648,7 +648,7 @@ fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
     for row in &rows[..4] {
         assert_eq!(row["hgvs_status"], "no_variant", "{row:?}");
     }
-    assert_eq!(rows[4]["Marker"], " RS334 ");
+    assert_eq!(rows[4]["Marker"], " rs334 ");
     assert_eq!(rows[4]["hgvs_status"], "not_read");
     assert_eq!(rows[5]["hgvs_c"], BRAF);
     assert_eq!(rows[5]["hgvs_status"], "check");
@@ -714,8 +714,8 @@ fn an_rs_only_table_is_read_under_any_heading_or_dna_column() {
 
 #[test]
 fn an_rs_only_table_matches_a_lone_number_in_a_mixed_table() {
-    let mixed = format!("DNA\tNote\n{BRAF}\tchange\nrs113488022\tone\nRS334\tmany\nrs999\tnone\n");
-    let only = "Marker\tNote\nrs113488022\tone\nRS334\tmany\nrs999\tnone\n";
+    let mixed = format!("DNA\tNote\n{BRAF}\tchange\nrs113488022\tone\nrs334\tmany\nrs999\tnone\n");
+    let only = "Marker\tNote\nrs113488022\tone\nrs334\tmany\nrs999\tnone\n";
     let mixed_rows = checked("GRCh38", &mixed, true, rs_answer);
     let only_rows = checked("GRCh38", only, true, rs_answer);
     assert_eq!(only_rows.len(), 3);
@@ -761,7 +761,7 @@ fn an_rs_only_table_matches_a_lone_number_in_a_mixed_table() {
     for (typed, expected) in [
         ("Marker\nrs334\n", "1 rs number goes to the service."),
         (
-            "Marker\nrs334\nRS334\nrs113488022\n",
+            "Marker\nrs334\nrs334\nrs113488022\n",
             "2 rs numbers go to the service.",
         ),
         (only, "3 rs numbers go to the service."),
@@ -901,9 +901,9 @@ fn an_rs_only_table_works_in_csv_tsv_jsonl_and_pipes_while_mixed_tables_stay() {
     let folder = std::env::temp_dir().join(format!("hgvs-rs-text-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
 
-    let csv = "Marker,Note\nrs113488022,melanoma\nRS334,sickle\n";
+    let csv = "Marker,Note\nrs113488022,melanoma\nrs334,sickle\n";
     let tsv = csv.replace(',', "\t");
-    let jsonl = "{\"marker\":\"rs113488022\",\"note\":\"melanoma\"}\n{\"marker\":\"RS334\",\"note\":\"sickle\"}\n";
+    let jsonl = "{\"marker\":\"rs113488022\",\"note\":\"melanoma\"}\n{\"marker\":\"rs334\",\"note\":\"sickle\"}\n";
 
     // CSV file and CSV via pipe.
     let (csv_out, csv_err, csv_sent) = run_rs_file(&folder, "in.csv", csv.as_bytes(), None);
@@ -977,7 +977,7 @@ fn an_rs_only_excel_workbook_picks_the_rs_sheet() {
     let rs_rows = book::rows(&[
         &["Marker", "Note"],
         &["rs113488022", "melanoma"],
-        &["RS334", "sickle"],
+        &["rs334", "sickle"],
     ]);
     let single_xlsx = book::simple(&rs_rows);
     let multi_xlsx = book::zipped(&book::parts(

@@ -600,6 +600,19 @@ fn rs_number(word: &str) -> Option<String> {
     (is_number && !is_gene(&word)).then_some(small)
 }
 
+/// Whether the cell has an rs number with `rs` in small letters, as dbSNP writes it.
+pub(super) fn has_small(cell: &str) -> bool {
+    let is_small = |word: &str| visible(word).starts_with(&['r', 's']) && rs_number(word).is_some();
+    cell.split(ends_number).any(is_small)
+}
+
+/// Whether a word begins like an rs number with a zero in front, such as `RS001`. dbSNP has none.
+pub(super) fn has_code(cell: &str) -> bool {
+    let cell: String = visible(cell).into_iter().collect();
+    let mut words = cell.split(ends_number).filter_map(|word| word.get(..3));
+    words.any(|word| word.eq_ignore_ascii_case("rs0"))
+}
+
 /// The cell as if no rs number had ever stood there. Each goes into `found`, once.
 pub(super) fn take_numbers<'c>(cell: &'c str, found: &mut Vec<String>) -> Cow<'c, str> {
     // No cell of a long table is cut into words for nothing.
